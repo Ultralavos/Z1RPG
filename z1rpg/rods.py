@@ -11,7 +11,8 @@ The shot's end (fixed bank $F3D9: LDA $0661 / BEQ - the book's flame) becomes LD
 The shot's flight ($F379: LDA $0394,X / BNE +0 - dead bytes) becomes LDX #ICE / JSR GATE. ICE: the Ice Rod in use
 with the book, in a level, the wand's shot ($AC + $0E bit 7): the square under its middle, water ($F4), becomes ice -
 PlayAreaTiles' ($6530) four $68 (sand's tile: walkable) and the same through the tile buffer, its attribute quadrant
-palette 0 (white, grey, blue). The room's next layout (Link leaving) brings the water back. X back to the shot's $0E.
+palette 0 (white, grey, blue; the byte's
+other squares keep theirs: water 3, else 2). The room's next layout (Link leaving) brings the water back. X back to the shot's $0E.
 """
 from . import rom as R
 from .asm import Asm
@@ -74,9 +75,10 @@ def routines(a: Asm) -> None:
     a.b(0xC6, 0x02, 0xE6, 0x03).abs(0x20, "ic_q").b(0xC6, 0x03).abs(0x20, "ic_q")      # TR, TL
     a.b(0xA5, 0x04).abs(0x9D, 0x030F).b(0xA9, 0xFF).abs(0x9D, 0x0310)
     a.b(0x8A, 0x18, 0x69, 0x0E).abs(0x8D, 0x0301).abs(0x4C, "ic_x")
-    # ic_q: the square ($02 row, $03 column) into $04's next 2 bits: 0 ice, 2 else
+    # ic_q: the square ($02 row, $03 column) into $04's next 2 bits: 0 ice, 3 water (its blue), 2 else
     a.label("ic_q").abs(0x20, "ic_sq").b(0x06, 0x04, 0x06, 0x04, 0xA0, 0x00, 0xB1, 0x00, 0xC9, ICE_TILE)
-    a.br(0xF0, "ic_qr").b(0xA5, 0x04, 0x09, 0x02, 0x85, 0x04)
+    a.br(0xF0, "ic_qr").b(0xC9, WATER_TILE).br(0xD0, "ic_q2").b(0xA5, 0x04, 0x09, 0x01, 0x85, 0x04)
+    a.label("ic_q2").b(0xA5, 0x04, 0x09, 0x02, 0x85, 0x04)
     a.label("ic_qr").b(0x60)
     # ic_sq: ($00) = PlayAreaTiles + 44 * column + 2 * row (Y lost)
     a.label("ic_sq").b(0xA9, PLAY & 0xFF, 0x85, 0x00, 0xA9, PLAY >> 8, 0x85, 0x01)
