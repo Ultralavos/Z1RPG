@@ -106,3 +106,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - Multiplier by triforce pieces (dungeon: n pieces = level n+1's; overworld x1, x3 at 3, x4 at 6, x5 at 8). Damage to Link 16-bit (no 255 cap). Enemy health over 255 halved to fit, Link's hits on it halved as often (0.032)
 - Digdogger: each little one ($18) 60-80, body 50 (big and little), XP 90 for the last little one (0.033)
 - Arrows: wood 16 + STR/2, silver 40 + INT. Red Gohma 20-40, fireball 25, body 50, XP 75; blue Gohma 60-120 (own roll; every enemy its own roll, 0.035), fireball 38, body 75, XP 150 (0.034)
+- Patra (both kinds, own rolls): 60-80, body 65, XP 200 on her death; small eyes 30-40, touch 50, no XP (0.036)

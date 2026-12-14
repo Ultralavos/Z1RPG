@@ -37,6 +37,7 @@ RED_WIZZROBE, BLUE_WIZZROBE, LIKE_LIKE = 0x23, 0x24, 0x17
 WALLMASTER, AQUAMENTUS, MANHANDLA = 0x27, 0x3D, 0x3C
 LITTLE_DIGDOGGER = 0x18                 # (the recorder's split: the Digdogger's real fight)
 RED_GOHMA, BLUE_GOHMA = 0x34, 0x33
+PATRA1, PATRA2, EYES1, EYES2 = 0x47, 0x48, 0x25, 0x26    # (Patra's two kinds and their small eyes)
 GLEEOK2 = 0x43                          # (the two-headed Gleeok)
 BLUE_TEKTITE, RED_TEKTITE, ROPE = 0x0D, 0x0E, 0x28
 NAMES = {RED_SLOW: "red Octorok (slow)", RED_FAST: "red Octorok (fast)",
@@ -47,6 +48,8 @@ NAMES = {RED_SLOW: "red Octorok (slow)", RED_FAST: "red Octorok (fast)",
          RED_WIZZROBE: "red Wizzrobe", BLUE_WIZZROBE: "blue Wizzrobe", LIKE_LIKE: "Like Like",
          MANHANDLA: "Manhandla (each head)",
          LITTLE_DIGDOGGER: "little Digdogger (each)", RED_GOHMA: "red Gohma", BLUE_GOHMA: "blue Gohma",
+         PATRA1: "Patra ($47)", PATRA2: "Patra ($48)", EYES1: "Patra ($47)'s small eyes (each)",
+         EYES2: "Patra ($48)'s small eyes (each)",
          GLEEOK2: "two-headed Gleeok (first head; the second 60%)"}
 
 
@@ -80,6 +83,10 @@ def roll(rng) -> dict:
     h[LITTLE_DIGDOGGER] = rng.randint(60, 80)          # (owner 2026-12-14: Aquamentus' x 2)
     h[RED_GOHMA] = rng.randint(20, 40)                  # (owner 2026-12-14)
     h[BLUE_GOHMA] = rng.randint(60, 120)                # (owner 2026-12-14: the red's x 3, its own roll)
+    for t in (EYES1, EYES2):                            # (owner 2026-12-14: Aquamentus' range)
+        h[t] = rng.randint(30, 40)
+    for t in (PATRA1, PATRA2):                          # (owner 2026-12-14: twice that)
+        h[t] = rng.randint(60, 80)
     h[GLEEOK2] = rng.randint(60, 80)                   # (owner 2026-12-14: the first head Aquamentus' x 2)
     return h
 
