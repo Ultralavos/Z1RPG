@@ -49,7 +49,7 @@ def main():
             h = build.roll(sd)["health"]
             assert all(3 <= h[t] <= 8 for t in (7, 8)) and all(6 <= h[t] <= 10 for t in (9, 10))
             assert 8 <= h[0x10] <= 12 and 12 <= h[0x0F] <= 20 and 14 <= h[0x11] <= 25 and 0 <= h[0x1B] == h[0x1C] == h[0x1D] == h[0x14] <= 5
-            assert 10 <= h[0x2A] <= 14 and 15 <= h[0x06] <= 20
+            assert 10 <= h[0x2A] <= 14 and 15 <= h[0x06] <= 20 and 8 <= h[0x27] <= 16 and 30 <= h[0x3D] <= 40
         # IPS round trip
         assert R.apply_ips(src, R.make_ips(src, out)) == out
         n += 1

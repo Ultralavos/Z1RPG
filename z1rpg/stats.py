@@ -28,7 +28,7 @@ The game's writers of hearts call bank 8 through the gate instead:
   kill      bank 7 $FCBD (the death routine's kill count, bank 4 in) -> KILL: the game's count, XP, levels.
 
 XP for a kill (object types below $4B): XP_VALUE's where set (owner 2026-12-14: red Octoroks 1, blue 2; red Leevers 3, blue 5; Zora 7; Keese, Gels 1; Stalfos 3; red
-Goriya 5), times the area's multiplier, else the
+Goriya 5; Wallmaster 3), times the area's multiplier, else the
 enemy's health (the game's table, 1-15) + its damage in HP / 8, at least 1. The levels: LEVEL_XP, the XP in all
 (owner 2026-12-14: 2: 10, 3: 20, 4: 30, 5: 50, 6: 75, 7: 100, 8: 150, 9: 200, 10: 300; 11-30 for now 100 more each).
 Each level up adds the seed's gains for that level (owner 2026-12-14: HP 4-16, STR 1-4, MP 2-6, INT 1-4, DEF 1-4;
@@ -67,15 +67,17 @@ for _l in range(11, MAX_LV + 1):
     LEVEL_XP[_l] = LEVEL_XP[_l - 1] + 100
 CUM = [0] + [LEVEL_XP[l + 1] for l in range(1, MAX_LV)] + [0xFFFF]   # CUM[L]: the XP to reach L + 1
 XP_VALUE = {0x07: 1, 0x08: 1, 0x09: 2, 0x0A: 2, 0x10: 3, 0x0F: 5, 0x11: 7, 0x1B: 1, 0x1C: 1, 0x1D: 1,
-            0x14: 1, 0x15: 1, 0x2A: 3, 0x06: 5}   # (Octoroks; Leevers; Zora; Keese, Gels; Stalfos; red Goriya)
+            0x14: 1, 0x15: 1, 0x2A: 3, 0x06: 5, 0x27: 3}   # (Octoroks; Leevers; Zora; Keese, Gels; Stalfos; red Goriya)
 DMG_TYPES = 0x60
 # (owner 2026-12-14) enemy damage by area, in halves: the overworld x1, levels 1-9 x1.5, 2, 2.5, 3, 3, 3.5, 4, 4.5, 5
 # (shrines x2.5 once there are shrines); before DEF, rounded half up, at most 255
 AREA_MULT = (2, 3, 4, 5, 6, 6, 7, 8, 9, 10)
 DMG_HP = {0x07: 2, 0x08: 2, 0x09: 2, 0x0A: 2, 0x53: 3, 0x10: 5, 0x0F: 10, 0x11: 6, 0x55: 10, 0x1B: 2, 0x1C: 2, 0x1D: 2,
-          0x14: 2, 0x15: 2, 0x2A: 6, 0x06: 7, 0x5C: 10}   # (owner 2026-12-14) damage to Link in HP by type (Octorok body 2,
+          0x14: 2, 0x15: 2, 0x2A: 6, 0x06: 7, 0x5C: 10, 0x27: 6, 0x3D: 15}   # (owner 2026-12-14) damage to Link in HP by type (Octorok body 2,
                                                         #  the rock 3; red Leever 5, blue 10; Zora 6, its fireball ($55, shared by others) 10; Keese and Gels 2;
-                                                        #  Stalfos 6; red Goriya 7, the boomerang ($5C, every Goriya's) 10); else the game's as HP                  # (owner 2026-12-14) a kill's XP by type; else the formula
+                                                        #  Stalfos 6; red Goriya 7, the boomerang ($5C, every Goriya's) 10;
+                                                        #  Wallmaster 6; Aquamentus 15, its fireballs AQUA_FIRE)
+AQUA_FIRE = 20                          # (a $55 fireball while an Aquamentus is in the room; else the Zora's 10); else the game's as HP                  # (owner 2026-12-14) a kill's XP by type; else the formula
 HP_TABLE = 0xFB4E                       # (fixed bank) object health, a nibble each
 DMG_TABLE = 0x7A4A                      # (WRAM) object damage to Link
 ROW_PPU = (0x2056, 0x2076, 0x2096, 0x20B6, 0x20D6)
@@ -154,7 +156,11 @@ def _routines(a: Asm, g: Gate):
     a.label("hc_r").b(0x60)
     # ---- DMG
     a.label("DMG").b(0xBA).abs(0xBD, ARG).b(0xAA).abs(0xBC, 0x034F).b(0xC0, DMG_TYPES).br(0xB0, "dm_g")
-    a.abs(0xB9, "dmgv").br(0xF0, "dm_g").abs(0x8D, TMP).abs(0x4C, "dm_d0")                   # a set damage
+    # (owner 2026-12-14) a fireball ($55) while an Aquamentus ($3D) is in the room: its fireball's damage
+    a.b(0xC0, 0x55).br(0xD0, "dm_v").b(0xA2, 0x0B)
+    a.label("dm_aq").abs(0xBD, 0x034F).b(0xC9, 0x3D).br(0xF0, "dm_af").b(0xCA).br(0xD0, "dm_aq").br(0xF0, "dm_v")
+    a.label("dm_af").b(0xA9, AQUA_FIRE).abs(0x8D, TMP).abs(0x4C, "dm_d0")
+    a.label("dm_v").abs(0xB9, "dmgv").br(0xF0, "dm_g").abs(0x8D, TMP).abs(0x4C, "dm_d0")       # a set damage
     a.label("dm_g").b(0xA5, 0x0E, 0x4A, 0x4A, 0x4A, 0x4A).abs(0x8D, TMP)
     a.b(0xA5, 0x0D, 0x0A, 0x0A, 0x0A, 0x0A, 0x18).abs(0x6D, TMP).abs(0x8D, TMP)
     a.label("dm_d0")
