@@ -67,8 +67,8 @@ for _l in range(11, MAX_LV + 1):
 CUM = [0] + [LEVEL_XP[l + 1] for l in range(1, MAX_LV)] + [0xFFFF]   # CUM[L]: the XP to reach L + 1
 XP_VALUE = {0x07: 1, 0x08: 1, 0x09: 2, 0x0A: 2, 0x10: 3, 0x0F: 5}   # (Octoroks; red, blue Leevers)
 DMG_TYPES = 0x60
-DMG_HP = {0x07: 1, 0x08: 1, 0x09: 1, 0x0A: 1, 0x53: 2, 0x10: 2, 0x0F: 5}   # (owner 2026-12-14) damage to Link in HP by type (Octorok body 1,
-                                                        #  the rock 2; red Leever 2, blue 5); else the game's table as HP                  # (owner 2026-12-14) a kill's XP by type; else the formula
+DMG_HP = {0x07: 2, 0x08: 2, 0x09: 2, 0x0A: 2, 0x53: 3, 0x10: 5, 0x0F: 10}   # (owner 2026-12-14) damage to Link in HP by type (Octorok body 2,
+                                                        #  the rock 3; red Leever 5, blue 10); else the game's table as HP                  # (owner 2026-12-14) a kill's XP by type; else the formula
 HP_TABLE = 0xFB4E                       # (fixed bank) object health, a nibble each
 DMG_TABLE = 0x7A4A                      # (WRAM) object damage to Link
 ROW_PPU = (0x2056, 0x2076, 0x2096, 0x20B6, 0x20D6)
