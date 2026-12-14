@@ -4,7 +4,7 @@ The first: the potion shop on screen $64 (G5: a forest cave, open) becomes the l
 one ware, gone once it is taken - the screen's own taken bit). Entering (InitCave, bank 1 $862F: LDA $03 / ASL /
 ROL / ROL, the cave's flags - LDX #TCAVE / JSR GATE; TCAVE does them): his words are "BRING ME A BROOM AND I'LL
 GIVE YOU THE FIRE ROD." (spare quote $1A - no one says it - its words in bank 1's free run $9EC4) and no ware,
-or the Fire Rod (the wand's item, $10: taken on the overworld it is the Fire Rod, z1rpg.stick's TAKE) once traded.
+or the Fire Rod (its own item, z1rpg.stick's FIRE_ROD_ITEM) once traded.
 B pressed there with the broom in use (stats' DRAW: z1rpg.quest's slot, QSEL 2) takes the broom (QOWN bit 2) and
 marks the trade (QOWN bit 7, saved); the Fire Rod appears in the middle place for Link to grab.
 """
@@ -19,7 +19,8 @@ LEVEL_BLOCK_DEST = 0x8480               # bank 6: the overworld screens' cave de
 QUOTE = 0x1A
 QUOTES = 0x8000                         # bank 1: the quotes' pointers
 WORDS_AT = 0x9EC4                       # bank 1's free run
-WARE_MID, NONE, ROD_ITEM = 0x0423, 0x3F, 0x10
+from .stick import FIRE_ROD_ITEM
+WARE_MID, NONE, ROD_ITEM = 0x0423, 0x3F, FIRE_ROD_ITEM
 BROOM_BIT, TRADED_BIT = 0x04, 0x80
 WANT = 2                                # the broom (z1rpg.quest's item number)
 REWARD = "FIRE ROD"
@@ -57,14 +58,6 @@ def trade(a, done: str, sound: str) -> None:
     a.abs(0xAD, QOWN).b(0x29, 0xFF ^ BROOM_BIT, 0x09, TRADED_BIT).abs(0x8D, QOWN)
     a.b(0xA9, ROD_ITEM).abs(0x8D, WARE_MID).abs(0x4C, sound)
     a.label("tr_x").abs(0x4C, done)
-
-
-def palette(a, attr: int) -> None:
-    """In DRAW, after the rod's palette: in the trade cave the wand's item (its palette is the B item's, WRAM
-    $72F4) red, the Fire Rod's."""
-    a.b(0xA5, 0x10).br(0xD0, "tp_x").b(0xA5, 0x12, 0xC9, 0x0B).br(0xD0, "tp_x").b(0xA5, 0xEB, 0xC9, SCREEN)
-    a.br(0xD0, "tp_x").b(0xA9, 0x02).abs(0x8D, attr)
-    a.label("tp_x")
 
 
 def apply(rom: bytearray, g) -> None:

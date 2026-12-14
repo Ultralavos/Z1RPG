@@ -41,7 +41,9 @@ BASES = (1, 8, 16, 25, 40, 75)          # (owner 2026-12-14) melee damage = BASE
 SLOTS = (1, 1, 1, 2, 3, 3)              # the game's sword level for each tier
 WAND = STATS + 14                       # (owner 2026-12-14) the rods owned (saved): bit 0 the Ice Rod, bit 1 the Fire Rod
 WAND_BASES = (25, 25)                   # the shot's damage = base + INT: the same for both rods (owner: the white sword's base)
-ICE_ROD_ITEM = 0x10                     # the game's wand item is the Ice Rod; the Fire Rod's item comes with the item placing
+ICE_ROD_ITEM = 0x10                     # the game's wand item is the Ice Rod
+FIRE_ROD_ITEM = 0x24                    # (owner 2026-12-14) the Fire Rod: an item code of its own past the game's $23
+#   (drawn as the wand in red: z1rpg.quest's FD; any cave or shop can hold it - a level room's item has 5 bits: later)
 WAND_SHOT = 0x7CB1                      # (WRAM) the shot's damage: LDY #$20's operand in the beam's hit check
 BEAM_DMG = (0x7CBA, 0x7CC3, 0x7CC9)     # (WRAM) the sword beam's damage operands (magical / white / wood; LDY #$40 / #$20 / #$10)
 WSEL = STATS + 15                       # (owner 2026-12-14) the rod in use (saved): 1 the Ice Rod, 2 the Fire Rod (B in the submenu)
@@ -110,9 +112,11 @@ def helpers(back: int):
     a.label("h_r").b(0x60)
     a.label("rest").b(0xA9, SWORD_V).abs(0x8D, TILE_TABLE).b(0xA9, SWORD_H).abs(0x8D, TILE_TABLE + 1).b(0x60)
     # TAKE: any sword (items 1-3) is the next weapon (progressive: the tier + 1, at most 5); A kept; the game's two
-    a.label("take").b(0x48, 0xC9, ICE_ROD_ITEM).br(0xD0, "t_s")             # the game's wand: a rod
-    # (owner 2026-12-14) in a level the Ice Rod; on the overworld (z1rpg.trade's cave) the Fire Rod
-    a.b(0xA2, 0x01, 0xA5, 0x10).br(0xD0, "t_i").b(0xA2, 0x02)
+    # (owner 2026-12-14) the rods: the game's wand (item $10) the Ice Rod; FIRE_ROD_ITEM the Fire Rod - taken as the
+    # wand from here on (A $10: $065F, the slot), the rod's bit its own
+    a.label("take").b(0x48, 0xC9, FIRE_ROD_ITEM).br(0xD0, "t_w").b(0xA2, 0x02, 0x68, 0xA9, ICE_ROD_ITEM, 0x48)
+    a.br(0xD0, "t_i")
+    a.label("t_w").b(0xC9, ICE_ROD_ITEM).br(0xD0, "t_s").b(0xA2, 0x01)
     a.label("t_i").b(0x8A).abs(0x0D, WAND).abs(0x8D, WAND).abs(0xAD, WSEL).br(0xD0, "t_x")      # the rod owned
     a.abs(0x8E, WSEL).br(0xD0, "t_x")                                                    # (in use if none was)
     a.label("t_s").b(0xC9, 0x04).br(0xB0, "t_x").b(0xC9, 0x01).br(0x90, "t_x")
@@ -120,5 +124,5 @@ def helpers(back: int):
     a.label("t_x").b(0x68, 0xA2, 0x08).abs(0x8E, 0x0602).b(0x60)
     from . import quest
     quest.helpers(a)                                                            # (the quest slot's)
-    a.final()
+    assert a.org + len(a.final()) <= 0x6512, "stick: the save RAM helpers run past $6511"
     return a

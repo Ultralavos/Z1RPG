@@ -42,7 +42,10 @@ Base game first, randomizer later. Each step is playable on its own and checked 
   (owned: $0677's bits 2-6). Next: who gives and takes each one (the chain), and what the lens reveals.
 - Trade people (0.008, z1rpg.trade), one potion shop at a time: G5's ($64) is an old man - "BRING ME A BROOM AND
   I'LL GIVE YOU THE FIRE ROD." B with the broom in use there trades it (saved: $0677 bit 7); the red rod appears to
-  grab; once taken he is gone. (The wand's item taken on the overworld is the Fire Rod, in a level the Ice Rod.)
+  grab; once taken he is gone.
+- The Fire Rod has its own item code (0.009: $24, drawn as the wand in red); the game's wand item is the Ice Rod,
+  wherever it lies. Any cave, shop or trade can hold either. A level room's floor item has 5 bits ($00-$1F): the
+  randomizer will need a way to put codes past $1F there.
 
 ## The web page
 - The game is built (and randomized) by a web page like the Gambitomizer's: the player's ROM, a seed and options in,

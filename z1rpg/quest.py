@@ -29,6 +29,7 @@ from .stats import QSEL, COMMON_BG, _tile
 
 BAIT_SLOT, LETTER = 6, 0x0F
 QOWN = 0x0677
+FIRE_INV = 0x12                         # an inventory place no item uses (its palette red)
 HELPERS2 = 0x6042                       # (save RAM: files 2-3's items, free with one file; copied at a file's load)
 LETTER_TILE_AT, LETTER_PAL_AT = 0x78DC + 0x17, 0x72EC + LETTER     # (WRAM)
 LETTER_TILE, LETTER_PAL = 0x4C, 0x01                               # the game's
@@ -164,7 +165,13 @@ def helpers2() -> Asm:
     a.br(0x90, "ql_l").b(0xA9, 0x01).br(0xD0, "ql_r")
     a.label("ql_l").abs(0xAD, 0x0666)
     a.label("ql_r").b(0x09, 0x00, 0x60)
-    a.final()
+    # FD (owner 2026-12-14): the item draw by code (fixed bank $E71D: TAX / LDA $72C8,X - JMP FD): the Fire Rod's
+    # code past the game's tables: as the wand ($04 1) in the spare inventory place FIRE_INV (its palette red, $72EC
+    # + $12 = 2; its picture the wand's: bank 1's $78B7 + $12 := the wand's)
+    from .stick import FIRE_ROD_ITEM
+    a.label("FD").b(0xAA, 0xE0, FIRE_ROD_ITEM).br(0xF0, "fd_f").abs(0xBD, 0x72C8).abs(0x4C, 0xE721)
+    a.label("fd_f").b(0xA9, 0x01, 0x85, 0x04, 0xA2, FIRE_INV, 0xA0, FIRE_INV).abs(0x4C, 0xE73A)
+    assert a.org + len(a.final()) <= 0x6092, "quest: helpers 2 run into file 1's room memory ($6092)"
     return a
 
 
@@ -205,6 +212,13 @@ def _jsr(h, name):
 def apply(rom: bytearray, h: Asm) -> None:
     """h: the save RAM helpers (z1rpg.stick.helpers), assembled with these."""
     h2 = helpers2()
+    # the Fire Rod's picture: FIRE_INV's tile index the wand's (bank 1's copy of WRAM $78B7); the draw by code
+    t = R.off(1, 0x78B7 + 0x3870)
+    assert rom[t + 8] == 0x0F and rom[R.off(1, 0x72EC + 0x3870) + FIRE_INV] == 0x02, "quest: the wand's picture"
+    rom[t + FIRE_INV] = rom[t + 8]
+    old = bytes.fromhex("aabdc872c930")
+    c = R.find(rom, 7, old, "quest: the item draw by code")
+    R.patch(rom, 7, c, old[:4], bytes([0x4C]) + _jsr(h2, "FD")[1:], "quest: the item draw by code")
     # the pictures
     for k, (top, bottom) in enumerate(pictures()):
         for t, data in ((FIRST_TILE + 2 * k, top), (FIRST_TILE + 2 * k + 1, bottom)):

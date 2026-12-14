@@ -357,7 +357,6 @@ def _routines(a: Asm, g: Gate):
     # the wand in use: red (palette 2) for the second, else 1
     a.b(0xA9, 0x01).abs(0xAC, WSEL).b(0xC0, 0x02).br(0x90, "dw_p").b(0xA9, 0x02)
     a.label("dw_p").abs(0x8D, WPAL).abs(0x8D, WAND_ATTR)
-    trade.palette(a, WAND_ATTR)                         # (the Fire Rod lying in the trade cave: red)
     # the book's flame: the book and the Fire Rod in use
     a.b(0xA9, 0x00).abs(0xAC, 0x0661).br(0xF0, "dw_bf").abs(0xAC, WSEL).b(0xC0, 0x02).br(0xD0, "dw_bf").b(0xA9, 0x01)
     a.label("dw_bf").abs(0x8D, BOOKF)
