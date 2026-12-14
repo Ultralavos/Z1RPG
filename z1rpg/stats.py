@@ -53,7 +53,7 @@ HPL, HPH, MHL, MHH, MP, MMP, LV, XPL, XPH, STR, INT, DEF, ROW = (STATS + k for k
 RB = T                                  # the row's 10 tiles
 NUML, NUMH, DG, CUR, TMP, TMP2 = T + 10, T + 11, T + 12, T + 17, T + 18, T + 19
 SCRATCH_END = T + 20                    # (save RAM free after this)
-DEFAULTS = {0: 48, 1: 0, 2: 48, 3: 0, 4: 0, 5: 0, 6: 1, 7: 0, 8: 0, 9: 16, 10: 0, 11: 0}
+DEFAULTS = {0: 48, 1: 0, 2: 48, 3: 0, 4: 0, 5: 0, 6: 1, 7: 0, 8: 0, 9: 16, 10: 0, 11: 0, 13: 0}   # (13: the weapon tier, 0 the stick)
 MAX_LV = 30
 MAX_HP = 999                            # (owner 2026-12-14: 999 for now)
 START_HP = 48
@@ -113,8 +113,14 @@ def _routines(a: Asm, g: Gate):
     a.b(0x29, 0xF0).abs(0x8D, TMP2)                                          # containers - 1, high nibble
     a.abs(0xAD, HPL).br(0xF0, "sy_z").b(0x38, 0xE9, 0x01)
     a.label("sy_h").abs(0x8D, TMP).b(0x0A, 0x0A, 0x0A, 0x0A, 0x09, 0x0F).abs(0x8D, 0x0670)
-    a.abs(0xAD, TMP).b(0x4A, 0x4A, 0x4A, 0x4A).abs(0x0D, TMP2).abs(0x8D, 0x066F).b(0x60)
+    a.abs(0xAD, TMP).b(0x4A, 0x4A, 0x4A, 0x4A).abs(0x0D, TMP2).abs(0x8D, 0x066F)
+    a.abs(0x20, "stk").br(0xF0, "sy_r").abs(0xAD, 0x0670).br(0x10, "sy_r").b(0xA9, 0x7F).abs(0x8D, 0x0670)
+    a.label("sy_r").b(0x60)
     a.label("sy_z").abs(0xAD, TMP2).abs(0x8D, 0x066F).b(0xA9, 0x00).abs(0x8D, 0x0670).b(0x60)
+    # ---- STK: Z clear while a stick is held (the weapon tier 0 or 1)
+    from .stick import TIER as _TIER
+    a.label("stk").abs(0xAD, _TIER).b(0xC9, 0x02).br(0x90, "sk_y").b(0xA9, 0x00, 0x60)
+    a.label("sk_y").b(0xA9, 0x01, 0x60)
     # ---- DEFT: A = DEF + the ring's (blue 4, red 8)
     a.label("deft").abs(0xAD, 0x0662).b(0x0A, 0x0A, 0x18).abs(0x6D, DEF).b(0x60)
     # ---- add16: HP += A (cap max HP); HPMAX: HP = max HP
@@ -254,7 +260,15 @@ def _routines(a: Asm, g: Gate):
     a.label("rw_nx").b(0x0A, 0xA8).abs(0xB9, "cum").b(0x38).abs(0xED, XPL).abs(0x8D, NUML)
     a.abs(0xB9, "cum1").abs(0xED, XPH).abs(0x8D, NUMH).abs(0x4C, "putn")
     # ---- DRAW: two rows after the counts' records; $FF ends the buffer
-    a.label("DRAW").b(0xA2, BUF_AT)
+    a.label("DRAW")
+    from .stick import TIER, DMG_TABLE as SWD, BASES
+    # the melee damage: the tier's base + STR (at most 255), in the game's table at the sword slot's level
+    a.abs(0xAC, TIER).b(0xC0, len(BASES)).br(0x90, "dw_t").b(0xA0, len(BASES) - 1)
+    a.label("dw_t").abs(0xB9, "bases").b(0x18).abs(0x6D, STR).br(0x90, "dw_c").b(0xA9, 0xFF)
+    a.label("dw_c").abs(0xAC, 0x0657).br(0xF0, "dw_r").b(0xC0, 0x04).br(0xB0, "dw_r").abs(0x99, SWD)
+    a.abs(0x4C, "dw_r")
+    a.label("bases").b(*BASES)
+    a.label("dw_r").b(0xA2, BUF_AT)
     for k in range(2):
         a.b(0x8A, 0x48).abs(0xAD, ROW).abs(0x20, "row")                         # RB := row ROW
         a.b(0x68, 0xAA).abs(0xAC, ROW).b(0xA9, 0x20).abs(0x9D, BUF).abs(0xB9, "ppulo").abs(0x9D, BUF + 1)

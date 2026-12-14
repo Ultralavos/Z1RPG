@@ -1,0 +1,91 @@
+"""The stick (owner 2026-12-14): Link starts with a stick, not a sword. Damage 1 + STR; the wood sword's colors; its own
+picture in the A box and its own swings, vertical and horizontal; no beam.
+
+Weapon tiers (owner 2026-12-14; stats' byte 13, saved): 0 the stick (1 + STR), 1 a blue stick (8 + STR), 2 the wood
+sword (16 + STR), 3 the white (25 + STR), 4 the magical (40 + STR), 5 the magical sword recolored (75 + STR). A new
+file starts at tier 0 with the sword slot at 1; taking a sword (items 1-3) raises the tier to 2-4. (Not yet: where
+the blue stick and tier 5 are found, and their colors.)
+
+How (nothing new runs in play but a few writes in DRAW, every other frame):
+  damage    the melee damage comes from a table in WRAM ($7D25 + the sword slot's level: $10 / $20 / $40); stats'
+            DRAW writes the slot's entry as the tier's base + STR (at most 255). (The beam keeps the game's damage.)
+  pictures  the item draw's tile table (WRAM $78DC: the sword's vertical tile $20, its horizontal $82) is shared by
+            the swing, the A box and a sword lying in a cave. Only the swing's call (fixed bank $F803: LDY #0 /
+            CPX #$0D / ... / JSR $7915) and the A box's (fixed bank $E7EB: JMP $B81C, after the A box's place is set and
+            bank 5 put in) jump to
+            HELPERS (save RAM $6450, copied there by every file's load: the draws must run with the caller's bank
+            in, so not in bank 8), which call the game's draw as it did: while the stick is held they put
+            $3B (vertical: an 8x16 sprite from the background table's $3A/$3B, common patterns, blank in both ROMs;
+            drawn alone, as the sword's $20) and $1C (horizontal: the sprite table's $1C/$1D, blank in both ROMs; a
+            tile below $20 is drawn twice, the second mirrored: a 16-wide straight stick) in the table for that one
+            draw, then the sword's back. The cave's wood sword stays a sword.
+  no beam   SYNC keeps the hearts mirror's last heart below half while the stick is held (the beam needs it at
+            half or more).
+  the sword TakeItem's start (WRAM $7370: LDX #$08 / STX $0602) becomes JSR TAKE (a helper): a sword raises the
+            tier; then the game's two instructions.
+"""
+from . import rom as R, space
+from .asm import Asm
+from .stats import COMMON_BG, STATS, _tile
+
+TIER = STATS + 13                       # the weapon tier (saved): 0 stick, 1 blue stick, 2 wood sword, 3 white, 4 magical, 5 the magical sword recolored
+BASES = (1, 8, 16, 25, 40, 75)          # (owner 2026-12-14) melee damage = BASES[tier] + STR
+SPRITE_PATTERNS = 32911                 # (file) Link's and the items' sprite patterns, tile 0
+V_TILE, H_TILE = 0x3B, 0x1C             # the vertical picture (background table $3A/$3B), the horizontal (sprites $1C/$1D)
+SWORD_V, SWORD_H = 0x20, 0x82
+TILE_TABLE = 0x78DC                     # (WRAM) the item draw's tiles: [0] vertical sword, [1] horizontal
+DMG_TABLE = 0x7D25                      # (WRAM) the melee damage by the sword slot's level (+1..+3)
+
+VERTICAL = ["...3....", "...32...", "...32...", "....3...", "...32...", "...32.3.", "...323..", "...33...",
+            "...32...", "...32...", "....32..", "....32..", "...32...", "...32...", "...33...", "........"]
+HORIZONTAL = ["........"] * 6 + ["........", "..32323.", ".3333333", "...3...."] + ["........"] * 6
+
+
+def tiles():
+    v = VERTICAL
+    h = HORIZONTAL
+    return _tile(v[:8]), _tile(v[8:]), _tile(h[:8]), _tile(h[8:])
+
+
+def apply(rom: bytearray, g) -> None:
+    vt, vb, ht, hb = tiles()
+    for base, t, data in ((COMMON_BG, V_TILE - 1, vt), (COMMON_BG, V_TILE, vb),
+                          (SPRITE_PATTERNS, H_TILE, ht), (SPRITE_PATTERNS, H_TILE + 1, hb)):
+        o = base + 16 * t
+        assert all(x == 0 for x in rom[o:o + 16]), f"stick: tile {t:#x} not blank"
+        rom[o:o + 16] = data
+    c = R.find(rom, 1, bytes.fromhex("a2088e0206c90e"), "stick: TakeItem")
+    h = helpers(0)
+    R.patch(rom, 1, c, bytes.fromhex("a2088e0206"), bytes([0x20]) + h.labels["take"].to_bytes(2, "little"),
+            "stick: TakeItem")
+    # the swing's and the A box's draws: JMP to the helpers (save RAM, copied there by every file's load)
+    sw = R.find(rom, 7, bytes.fromhex("a000e00df002a008201579"), "stick: the swing's draw")
+    h = helpers(sw + 11)
+    R.patch(rom, 7, sw, bytes.fromhex("a000e00df002a008201579"), bytes([0x4C]) + h.labels["swing"].to_bytes(2, "little"),
+            "stick: the swing's draw")
+    ab = R.find(rom, 7, bytes.fromhex("a91f8501a9948500a905 20acff 4c1cb8".replace(" ", "")), "stick: the A box's draw")
+    R.patch(rom, 7, ab + 13, bytes.fromhex("4c1cb8"), bytes([0x4C]) + h.labels["abox"].to_bytes(2, "little"),
+            "stick: the A box's draw")
+    return h
+
+
+HELPERS = 0x6450                        # (save RAM, free: z1rpg.save copies the helpers here at a file's load)
+
+
+def helpers(back: int):
+    """The swing's and the A box's draws, the stick's pictures in the table for that one draw while it is held."""
+    a = Asm(HELPERS)
+    a.label("swing").b(0xE0, 0x0D).br(0xD0, "h_n").abs(0x20, "set").b(0xA0, 0x00).abs(0x20, 0x7915)
+    a.abs(0x20, "rest").abs(0x4C, back)
+    a.label("h_n").b(0xA0, 0x08).abs(0x20, 0x7915).abs(0x4C, back)
+    a.label("abox").abs(0x20, "set").abs(0x20, 0xB81C).abs(0x4C, "rest")       # (bank 5 in, as the game left it)
+    a.label("set").abs(0xAD, TIER).b(0xC9, 0x02).br(0xB0, "h_r")
+    a.b(0xA9, V_TILE).abs(0x8D, TILE_TABLE).b(0xA9, H_TILE).abs(0x8D, TILE_TABLE + 1)
+    a.label("h_r").b(0x60)
+    a.label("rest").b(0xA9, SWORD_V).abs(0x8D, TILE_TABLE).b(0xA9, SWORD_H).abs(0x8D, TILE_TABLE + 1).b(0x60)
+    # TAKE: a sword (items 1-3) raises the weapon tier to 2-4 (never lowers it); A kept; then the game's two
+    a.label("take").b(0x48, 0xC9, 0x04).br(0xB0, "t_x").b(0xC9, 0x01).br(0x90, "t_x").b(0x18, 0x69, 0x01)
+    a.abs(0xCD, TIER).br(0x90, "t_x").abs(0x8D, TIER)
+    a.label("t_x").b(0x68, 0xA2, 0x08).abs(0x8E, 0x0602).b(0x60)
+    a.final()
+    return a

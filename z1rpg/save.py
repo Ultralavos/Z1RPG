@@ -48,7 +48,7 @@ def _copy(a: Asm, to_saved: bool) -> None:
     a.b(0xA0, ST.N_STATS - 1).label(lb).abs(0xB9, src).abs(0x99, dst).b(0x88).br(0x10, lb)
 
 
-def apply(rom: bytearray, gt, start: dict = None) -> dict:
+def apply(rom: bytearray, gt, start: dict = None, helpers=None) -> dict:
     start = start or {"start_hp": 16, "start_mp": 1, "str": 1, "int": 1, "def": 1}
     a = Asm(space.next_free(rom, "bank2"))
     # LOAD: a new file clears its grids' saved memory; saved -> working; the game's tail
@@ -64,10 +64,19 @@ def apply(rom: bytearray, gt, start: dict = None) -> dict:
     a.b(0xA9, start["start_mp"]).abs(0x8D, ST.SAVED + 4).abs(0x8D, ST.SAVED + 5)            # MP and max MP 1-16
     for key, k in (("str", 9), ("int", 10), ("def", 11)):
         a.b(0xA9, start[key]).abs(0x8D, ST.SAVED + k)
+    a.b(0xA9, 0x01).abs(0x8D, 0x0657)                                       # the stick in the sword slot
     a.label("l_cp")
+    if helpers is not None:                                                  # z1rpg.stick's helpers into save RAM
+        hb = helpers.final()
+        a.b(0xA0, len(hb) - 1).label("hl_c").abs(0xB9, "hblob").abs(0x99, helpers.org).b(0x88).br(0xD0, "hl_c")
+        a.abs(0xAD, "hblob").abs(0x8D, helpers.org)
     _copy(a, False)
     a.b(*call(gt.fn("SYNC")))
     a.abs(0x4C, 0xEBA1)
+    if helpers is not None:
+        a.abs(0x4C, "save_e")
+        a.label("hblob").b(*helpers.final())
+        a.label("save_e")
     # SAVE: working -> saved; the game's save
     a.label("save")
     _copy(a, True)
