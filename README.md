@@ -18,10 +18,10 @@ Tests: `Z1RPG_PRG1=path/to/zelda.nes python tests/test_build.py`
 
 ## What's in it so far (0.002)
 
-- **256 KB ROM.** Banks 8-14 are new and empty; bank 15 is the fixed bank.
+- **256 KB ROM.** Banks 8-14 are new (bank 8 holds the RPG code so far); bank 15 is the fixed bank.
 - **One save file, twice the room.** The file select shows a single file. Files 2 and 3's save memory becomes the
   first file's: room memory for dungeon grids 3 and 4 (a working copy and a saved copy each, so a reset without
-  saving undoes progress there as everywhere else), plus 256 bytes kept free for stats, XP and quests.
+  saving undoes progress there as everywhere else), the stats, and about 200 bytes kept free for quests.
 - **No second quest.** The name ZELDA and finishing the game both stay in the first quest; the file always saves it.
 - **Four grids for levels.** Each level's room block and room memory are set per level (`z1rpg.levels.set_grid`), so
   any level can live in any of the four grids. For now the levels sit where the first quest has them (grids 1 and
