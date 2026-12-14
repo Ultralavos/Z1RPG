@@ -9,12 +9,17 @@ the trade (its own saved bit); the reward appears in the middle place for Link t
 The words are built from what the trade holds (owner 2026-12-14: "BRING ME A <wanted> AND I'LL GIVE YOU THE
 <reward>." - by seed once rewards are placed), each its own quote (z1rpg.quotes).
 
-  G5 ($64, the potion shop): an old man; the broom for the Fire Rod (its own item, z1rpg.stick's FIRE_ROD_ITEM).
-     Traded: QOWN bit 7.
+  G5 ($64, a potion shop): an old man; the broom for the Fire Rod (its own item, z1rpg.stick's FIRE_ROD_ITEM).
   A11 ($0A, the white sword cave): a Peahat; the pineapple for (owner 2026-12-14: for now) a sword - item 1, the next
-     weapon tier: the blue stick after the stick. Traded: QOWN bit 0. The Peahat: while Link is in that cave, DRAW
-     (upkeep) gives the old man's sprite ($72: WRAM FRAMES $7594 + $73) the Peahat's first frame (FRAMES + $1B);
-     anywhere else, the old man's own.
+     weapon tier: the blue stick after the stick.
+  C2 ($21, the magical sword cave): an old man; the hibiscus for a sword (item 3, the next tier as ever).
+  G9 ($68, a door repair - behind a wall to bomb): an old man; the magnifying lens for the broom.
+  H7 ($76, a money making game - behind a wall to bomb): an old woman; the necklace for the pineapple.
+The old man takes the trade person's look while Link is in that cave (DRAW's upkeep: his sprite's frame, WRAM FRAMES
+$7594 + $73, made the person's - the Peahat's $1A, the potion shop's old woman $74 - and his own anywhere else).
+The traded flags: DONE ($0678, an inventory byte the game never uses, saved with the file), one bit a trade.
+A quest item as a reward is ware $3E (QREWARD: cave wares go up to $3E): bank 8's MCG draws the trade's quest item
+on this screen (its picture and palette), BOOST gives its QOWN bit.
 """
 from . import rom as R
 from .gate import GATE, ARG
@@ -26,15 +31,23 @@ DEST = 0x18                             # the letter cave's: an old man, one war
 LEVEL_BLOCK_DEST = 0x8480               # bank 6: the overworld screens' cave dest (bits 2-7)
 WARE_MID, NONE = 0x0423, 0x3F
 FRAMES, OLD_MAN, PEAHAT = 0x7594, 0x72, 0x1A
-SWORD = 0x01
+SWORD, MAGICAL = 0x01, 0x03
+QREWARD = 0x3E                          # (a quest item as a ware: the cave's trade's reward, by screen - bank 8's
+                                        #  MCG draws it, BOOST gives its QOWN bit; cave wares go up to $3E)
+BROOM_ITEM, PINEAPPLE_ITEM = (QREWARD, 2), (QREWARD, 4)
+OLD_WOMAN = 0x74                        # (the potion shop's)
 CHARS = {**{str(d): d for d in range(10)}, **{chr(65 + i): 10 + i for i in range(26)}, " ": 0x24, ",": 0x28,
          "!": 0x29, "'": 0x2A, ".": 0x2C, "?": 0x2E, "-": 0x2F}
 
-# (screen, its dest before, wanted quest item (z1rpg.quest's number), traded bit (QOWN), reward item, reward's name,
-#  the person: None the old man, else an enemy type whose first frame he wears)
+# (screen, its dest before, wanted quest item (z1rpg.quest's number), traded flag (address, bit; saved with the
+#  file), reward item, reward's name, the person: None the old man, else a type whose first frame he wears)
+DONE = 0x0678                           # (an inventory byte the game never uses: saved with the file)
 TRADES = (
-    (0x64, 0x1A, 2, 0x80, FIRE_ROD_ITEM, "FIRE ROD", None),
-    (0x0A, 0x12, 4, 0x01, SWORD, "BLUE STICK", PEAHAT),
+    (0x64, 0x1A, 2, (DONE, 0x08), FIRE_ROD_ITEM, "FIRE ROD", None),        # G5, the potion shop
+    (0x0A, 0x12, 4, (DONE, 0x10), SWORD, "BLUE STICK", PEAHAT),            # A11, the white sword cave
+    (0x21, 0x13, 5, (DONE, 0x01), MAGICAL, "MAGICAL SWORD", None),         # C2, the magical sword cave
+    (0x68, 0x17, 6, (DONE, 0x02), BROOM_ITEM, "BROOM", None),              # G9, a door repair
+    (0x76, 0x16, 3, (DONE, 0x04), PINEAPPLE_ITEM, "PINEAPPLE", OLD_WOMAN), # H7, a money making game
 )
 ITEM_NAMES = {2: "BROOM", 3: "NECKLACE", 4: "PINEAPPLE", 5: "HIBISCUS", 6: "MAGNIFYING LENS"}
 _quotes = {}
@@ -52,17 +65,44 @@ def words(rows) -> bytes:
     return bytes(out)
 
 
+def wrap(words_, width=24):
+    rows, row = [], ""
+    for w in words_.split():
+        if row and len(row) + 1 + len(w) > width:
+            rows.append(row)
+            row = w
+        else:
+            row = f"{row} {w}" if row else w
+    return rows + [row]
+
+
 def text(want: int, reward: str):
-    return [f"BRING ME A {ITEM_NAMES[want]} AND", "I'LL GIVE YOU THE", reward + "."]
+    """The words: the reward alone on the last row when the rest fits two rows of 24, else wrapped."""
+    head = wrap(f"BRING ME A {ITEM_NAMES[want]} AND I'LL GIVE YOU THE")
+    rows = head + [reward + "."] if len(head) <= 2 else wrap(f"BRING ME A {ITEM_NAMES[want]} AND I'LL GIVE YOU THE {reward}.")
+    assert len(rows) <= 3 and all(len(r) <= 24 for r in rows), rows
+    return rows
+
+
+def code(item) -> int:
+    return item[0] if isinstance(item, tuple) else item
+
+
+def reward_tables(a) -> None:
+    """Bank 8: the trades whose reward is a quest item - tq_scr their screens, tq_num the quest item (MCG, BOOST)."""
+    q = [(screen, item[1]) for screen, _, _, _, item, _, _ in TRADES if isinstance(item, tuple)]
+    a.label("tq_scr").b(*[sc for sc, _ in q], 0xFF)
+    a.label("tq_num").b(*[n for _, n in q], 0)
 
 
 def routines(a) -> None:
     """Bank 8: TCAVE (the cave's start). The quote numbers: quotes_for's, set before bank 8 is built."""
-    a.label("TCAVE").b(0xA5, 0x10).br(0xD0, "tc_x")
-    for k, (screen, _, _, bit, item, _, _) in enumerate(TRADES):
+    a.label("TCAVE").b(0xA5, 0x10).br(0xF0, "tc_go").abs(0x4C, "tc_x")
+    a.label("tc_go")
+    for k, (screen, _, _, (flag, bit), item, _, _) in enumerate(TRADES):
         a.b(0xA5, 0xEB, 0xC9, screen).br(0xD0, f"tc_n{k}")
         a.b(0xA9, 2 * _quotes.get(k, 0)).abs(0x8D, 0x0415)
-        a.b(0xA0, NONE).abs(0xAD, QOWN).b(0x29, bit).br(0xF0, f"tc_w{k}").b(0xA0, item)
+        a.b(0xA0, NONE).abs(0xAD, flag).b(0x29, bit).br(0xF0, f"tc_w{k}").b(0xA0, code(item))
         a.label(f"tc_w{k}").abs(0x8C, WARE_MID).abs(0x4C, "tc_x")
         a.label(f"tc_n{k}")
     a.label("tc_x").b(0xA5, 0x03, 0x0A, 0x2A, 0x2A, 0xBA).abs(0x9D, ARG).b(0x60)
@@ -71,15 +111,19 @@ def routines(a) -> None:
 def trade(a, done: str, sound: str) -> None:
     """In DRAW, B just pressed, no submenu: in a trade cave with its wanted item in use, the trade."""
     a.b(0xA5, 0x10).br(0xD0, "tr_x").b(0xA5, 0x12, 0xC9, 0x0B).br(0xD0, "tr_x")
-    a.abs(0xAD, 0x0656).b(0xC9, BAIT_SLOT).br(0xD0, "tr_x")
-    for k, (screen, _, want, bit, item, _, _) in enumerate(TRADES):
-        own = 1 << want
-        a.b(0xA5, 0xEB, 0xC9, screen).br(0xD0, f"tr_n{k}").abs(0xAD, QSEL).b(0xC9, want).br(0xD0, "tr_x")
-        a.abs(0xAD, QOWN).b(0x29, own).br(0xF0, "tr_x")
-        a.abs(0xAD, QOWN).b(0x29, 0xFF ^ own, 0x09, bit).abs(0x8D, QOWN)
-        a.b(0xA9, item).abs(0x8D, WARE_MID).abs(0x4C, sound)
-        a.label(f"tr_n{k}")
+    a.abs(0xAD, 0x0656).b(0xC9, BAIT_SLOT).br(0xF0, "tr_go")
     a.label("tr_x").abs(0x4C, done)
+    a.label("tr_go")
+    for k, (screen, _, want, (flag, bit), item, _, _) in enumerate(TRADES):
+        own = 1 << want
+        a.b(0xA5, 0xEB, 0xC9, screen).br(0xD0, f"tr_n{k}").abs(0xAD, QSEL).b(0xC9, want).br(0xD0, f"tr_f{k}")
+        a.abs(0xAD, QOWN).b(0x29, own).br(0xF0, f"tr_f{k}")
+        a.abs(0xAD, QOWN).b(0x29, 0xFF ^ own).abs(0x8D, QOWN)
+        a.abs(0xAD, flag).b(0x09, bit).abs(0x8D, flag)
+        a.b(0xA9, code(item)).abs(0x8D, WARE_MID).abs(0x4C, sound)
+        a.label(f"tr_f{k}").abs(0x4C, done)
+        a.label(f"tr_n{k}")
+    a.abs(0x4C, done)
 
 
 def upkeep(a) -> None:

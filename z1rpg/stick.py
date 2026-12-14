@@ -121,7 +121,7 @@ def helpers(back: int):
     # (owner 2026-12-14) a stat boost ($25-$29, z1rpg.statmen): bank 8's BOOST
     from .stats import ROUTINES
     from .gate import GATE
-    a.label("t_b").b(0xC9, 0x25).br(0x90, "t_s").b(0xC9, 0x3E).br(0xB0, "t_x")             # (to $3D: z1rpg.mapcomp)
+    a.label("t_b").b(0xC9, 0x25).br(0x90, "t_s").b(0xC9, 0x3F).br(0xB0, "t_x")             # (to $3D: z1rpg.mapcomp)
     a.b(0xA2, ROUTINES.index("BOOST")).abs(0x20, GATE).abs(0x4C, "t_x")
     a.label("t_s").b(0xC9, 0x04).br(0xB0, "t_x").b(0xC9, 0x01).br(0x90, "t_x")
     a.abs(0xAD, TIER).b(0xC9, len(BASES) - 1).br(0xB0, "t_x").abs(0xEE, TIER)

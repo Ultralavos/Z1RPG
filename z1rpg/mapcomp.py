@@ -46,7 +46,15 @@ def routines(a: Asm, sd: int, fdt: int) -> None:
     draws it in the caller's bank ($7940's path needs it): with a number as the game's wide items are drawn."""
     from .gate import ARG
     TMP, TMP2 = MCL, MCK
-    a.label("MCG").b(0xBA).abs(0xBD, ARG).b(0x38, 0xE9, FIRST, 0xA0, 0x00, 0xC9, 0x09).br(0x90, "mg_m")
+    # (owner 2026-12-14) a quest item as a trade's reward (z1rpg.trade's QREWARD): the trade's on this screen -
+    # its picture (z1rpg.quest's q_tile) and palette (MCK, q_pal), no number
+    from .trade import QREWARD
+    a.label("MCG").b(0xBA).abs(0xBD, ARG).b(0xC9, QREWARD).br(0xD0, "mg_0").b(0xA2, 0x00)
+    a.label("mg_ql").abs(0xBD, "tq_scr").b(0xC9, 0xFF).br(0xF0, "mg_qf").b(0xC5, 0xEB).br(0xF0, "mg_qf").b(0xE8)
+    a.br(0xD0, "mg_ql")
+    a.label("mg_qf").abs(0xBC, "tq_num").abs(0xB9, "q_pal").abs(0x8D, MCK).b(0xA9, 0x00).abs(0x8D, OVT)
+    a.abs(0xB9, "q_tile").b(0xBA).abs(0x9D, ARG).b(0x60)
+    a.label("mg_0").b(0x38, 0xE9, FIRST, 0xA0, 0x00, 0xC9, 0x09).br(0x90, "mg_m")
     a.b(0xE9, 0x09, 0xC8)
     a.label("mg_m").abs(0x8D, TMP).abs(0x8C, TMP2).b(0xA9, 0x00).abs(0x8D, OVT).abs(0xAD, TMP)
     a.b(0x18, 0x69, 0x01, 0xC5, 0x10).br(0xF0, "mg_r")                               # its own level: no number
@@ -55,7 +63,7 @@ def routines(a: Asm, sd: int, fdt: int) -> None:
     a.abs(0xAE, NEXT).b(0xE8, 0xE0, 0x03).br(0x90, "mg_n").b(0xA2, 0x00)
     a.label("mg_n").abs(0x8E, NEXT).abs(0xAD, TMP).abs(0x9D, SLOTD)
     a.label("mg_f").abs(0xBD, "mg_st").abs(0x8D, OVT)
-    a.label("mg_r").abs(0xAC, TMP2).abs(0xB9, "mg_base").b(0xBA).abs(0x9D, ARG).b(0x60)
+    a.label("mg_r").abs(0xAC, TMP2).abs(0xB9, "mg_base").b(0xBA).abs(0x9D, ARG).b(0xA9, 0x02).abs(0x8D, MCK).b(0x60)
     a.label("mg_base").b(MAP_TILE, COMPASS_TILE)
     a.label("mg_st").b(*[t + 1 for t in SLOT_TILES])
 

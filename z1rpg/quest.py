@@ -152,10 +152,8 @@ def helpers(a: Asm) -> None:
     a.b(0xA9, LETTER, 0x60)
     a.label("qa_6").b(0xA9, BAIT_SLOT)
     a.label("qa_r").b(0x60)
-    # (QOWN's bits 0 and 7 are trades done, not items: masked)
-    a.label("QM").b(0xC0, BAIT_SLOT).br(0xD0, "qm_o").abs(0xAD, QOWN).b(0x29, 0x7C).abs(0x0D, 0x0666)
-    a.abs(0x19, 0x0657).b(0x60)
-    a.label("qm_o").abs(0xB9, 0x0657).b(0x60)
+    a.label("QM").abs(0xB9, 0x0657).b(0xC0, BAIT_SLOT).br(0xD0, "qm_r").abs(0x0D, 0x0666).abs(0x0D, QOWN)
+    a.label("qm_r").b(0x09, 0x00, 0x60)
 
 
 def helpers2() -> Asm:
@@ -183,8 +181,10 @@ def helpers2() -> Asm:
     # (z1rpg.mapcomp) a map or compass: bank 8's MCG its picture's tile (A); drawn here (the caller's bank: $7940's
     # path needs it); then MCO its number (a second sprite)
     from .mapcomp import OVT, X_OFF
-    a.label("fd_n").b(0xE0, LAST + 1).br(0xB0, "fd_v").b(0xE0, FIRST).br(0x90, "fd_o").b(0x8A, 0xA2, ROUTINES.index("MCG")).abs(0x20, GATE)
-    a.abs(0x8D, "fdt").b(0xA9, 0x02).br(0xD0, "SD")
+    from .trade import QREWARD
+    from .mapcomp import MCK
+    a.label("fd_n").b(0xE0, QREWARD + 1).br(0xB0, "fd_v").b(0xE0, FIRST).br(0x90, "fd_o").b(0x8A, 0xA2, ROUTINES.index("MCG")).abs(0x20, GATE)
+    a.abs(0x8D, "fdt").abs(0xAD, MCK).br(0x10, "SD")                       # (MCK: MCG's palette, 0-3)
     a.label("fd_o").b(0xA9, 0x00).abs(0x8D, OVT)                            # (no number)
     a.b(0x8A, 0x38, 0xE9, 0x24, 0xAA).abs(0xBD, "x_tile").abs(0x8D, "fdt").abs(0xBD, "x_pal")
     # SD: $790C's start (WRAM: the item's sprite, A its palette) with the tile FDT, not the item tables'

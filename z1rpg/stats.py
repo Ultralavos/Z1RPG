@@ -138,6 +138,7 @@ DMG_HP = {0x07: 2, 0x08: 2, 0x09: 2, 0x0A: 2, 0x53: 3, 0x10: 5, 0x0F: 10, 0x11: 
                                                         #  Zora's fireball's - their fireballs ($55) the same)
 BLUE_BOOM = 15                          # (owner 2026-12-14) a boomerang while a blue Goriya is in the room (red's 10 x 1.5)
 MANH_FIRE = 25                          # (owner 2026-12-14) a $55/$56 fireball while a Manhandla is in the room (Aquamentus' x 1.25)
+QOWN_ = 0x0677                          # (z1rpg.quest's QOWN)
 ARROW_BASE, SILVER_BASE = 16, 40         # (owner 2026-12-14) the wood sword's and the magical sword's bases
 ARROW_DMG = 0x600A                      # (save RAM: file 2's name, free) the wood arrow's damage, then the silver's
 MOBLIN_ARROW = (12, 10)                 # (owner 2026-12-14) red Moblin's (red Darknut x 0.9), blue's (blue Goriya x 0.9)
@@ -371,6 +372,9 @@ def _routines(a: Asm, g: Gate):
         a.abs(0xB9, f"gains{col}").b(0x18).abs(0x6D, addr).br(0x90, f"gn_s{k}").b(0xA9, 0xFF)
         a.label(f"gn_s{k}").abs(0x8D, addr)
     a.b(0xA9, 0x08).abs(0x8D, 0x0602).b(0x60)                                   # (the item jingle)
+    from . import trade as _tr
+    a.label("dw_tr")                                    # (DRAW's: a trade person's trade, out of line)
+    _tr.trade(a, "dw_nb", "dw_sn")
     a.label("gains")
     for row in GAINS:
         a.b(*row)
@@ -458,9 +462,8 @@ def _routines(a: Asm, g: Gate):
     # (owner 2026-12-14) both rods in one slot: B pressed in the open submenu ($E1 8: 7 while it scrolls down) with the rod chosen ($0656 8)
     # switches the rod in use (WSEL 1 Ice <-> 2 Fire) once both are owned (WAND 3); the cursor's sound
     a.abs(0xAD, 0x00FA).b(0x29, 0x40).abs(0x8D, TMP).abs(0x4D, WLAST).abs(0x2D, TMP).br(0xF0, "dw_nx")   # B now, not before
-    a.b(0xA5, 0xE1).br(0xD0, "dw_sm")
+    a.b(0xA5, 0xE1).br(0xD0, "dw_sm").abs(0x4C, "dw_tr")   # (owner 2026-12-14) no submenu: a trade person's trade
     from . import trade
-    trade.trade(a, "dw_nb", "dw_sn")                    # (owner 2026-12-14) no submenu: a trade person's trade
     a.label("dw_nx").abs(0x4C, "dw_nb")
     a.label("dw_sm").b(0xC9, 0x08).br(0xD0, "dw_nx").abs(0xAD, 0x0656).b(0xC9, 0x08).br(0xD0, "dw_qb")
     a.abs(0xAD, WAND).b(0xC9, 0x03).br(0xD0, "dw_nb").abs(0xAD, WSEL).b(0x49, 0x03).abs(0x8D, WSEL)
@@ -535,12 +538,18 @@ def _routines(a: Asm, g: Gate):
     mapcomp.routines(a, h2.labels["SD"], h2.labels["fdt"])
     rods.routines(a)
     trade.routines(a)
+    trade.reward_tables(a)
     # ---- BOOST (owner 2026-12-14: z1rpg.statmen): the argument a stat boost's item code ($25 HP, $26 MP, $27 STR,
     # $28 INT, $29 DEF): the seed's amount, as a level's gain (its own row past the levels')
-    a.label("BOOST").b(0xBA).abs(0xBD, ARG).b(0x38, 0xE9, 0x25).b(0xC9, 0x05).br(0xF0, "bo_mp")
+    a.label("BOOST").b(0xBA).abs(0xBD, ARG).b(0x38, 0xE9, 0x25).b(0xC9, 0x19).br(0xF0, "bo_q").b(0xC9, 0x05).br(0xF0, "bo_mp")
     a.b(0xC9, 0x06).br(0xF0, "bo_rb").br(0xB0, "bo_mc")
     a.b(0xAA).abs(0xBD, "boosty").b(0xA8)
     a.abs(0x20, "gainy").abs(0x4C, "sync")
+    # (owner 2026-12-14) a quest item, a trade's reward ($3E, z1rpg.trade): the trade's on this screen, owned
+    a.label("bo_q").b(0xA2, 0x00)
+    a.label("bo_ql").abs(0xBD, "tq_scr").b(0xC9, 0xFF).br(0xF0, "bo_qf").b(0xC5, 0xEB).br(0xF0, "bo_qf").b(0xE8)
+    a.br(0xD0, "bo_ql")
+    a.label("bo_qf").abs(0xBC, "tq_num").abs(0xB9, "q_bit").abs(0x0D, QOWN_).abs(0x8D, QOWN_).b(0x60)
     # (owner 2026-12-14) the mini potion ($2A, z1rpg.drops): MP + MINI_MP, at most max MP
     a.label("bo_mp").abs(0xAD, MP).b(0x18, 0x69, MINI_MP).br(0xB0, "bo_mc").abs(0xCD, MMP).br(0x90, "bo_mw")
     a.label("bo_mc").abs(0xAD, MMP)
