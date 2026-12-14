@@ -89,7 +89,7 @@ DMG_TYPES = 0x60
 # (shrines x2.5 once there are shrines); before DEF, rounded half up, at most 255
 AREA_MULT = (2, 3, 4, 5, 6, 6, 7, 8, 9, 10)
 DMG_HP = {0x07: 2, 0x08: 2, 0x09: 2, 0x0A: 2, 0x53: 3, 0x10: 5, 0x0F: 10, 0x11: 6, 0x55: 10, 0x1B: 2, 0x1C: 2, 0x1D: 2,
-          0x14: 2, 0x15: 2, 0x2A: 6, 0x06: 7, 0x5C: 10, 0x27: 6, 0x3D: 15, 0x0E: 3, 0x0D: 6, 0x28: 6, 0x05: 11, 0x0B: 13, 0x0C: 26, 0x13: 6, 0x12: 15, 0x30: 23, 0x16: 23, 0x23: 20, 0x58: 65, 0x24: 40, 0x59: 100, 0x17: 21}   # (owner 2026-12-14) damage to Link in HP by type (Octorok body 2,
+          0x14: 2, 0x15: 2, 0x2A: 6, 0x06: 7, 0x5C: 10, 0x27: 6, 0x3D: 15, 0x0E: 3, 0x0D: 6, 0x28: 6, 0x05: 11, 0x0B: 13, 0x0C: 26, 0x13: 6, 0x12: 15, 0x30: 23, 0x16: 23, 0x23: 20, 0x58: 65, 0x24: 40, 0x59: 50, 0x17: 21}   # (owner 2026-12-14) damage to Link in HP by type (Octorok body 2,
                                                         #  the rock 3; red Leever 5, blue 10; Zora 6, its fireball ($55, shared by others) 10; Keese and Gels 2;
                                                         #  Stalfos 6; red Goriya 7, the boomerang ($5C, every Goriya's) 10;
                                                         #  Wallmaster 6; Aquamentus 15, its fireballs AQUA_FIRE;
@@ -99,7 +99,7 @@ DMG_HP = {0x07: 2, 0x08: 2, 0x09: 2, 0x0A: 2, 0x53: 3, 0x10: 5, 0x0F: 10, 0x11: 
                                                         #  Zol 6 - the Stalfos'; Vire 15 - its x 2.5;
                                                         #  Gibdo 23 - the blue Darknut's x 0.9; Pols Voice the same;
                                                         #  red Wizzrobe 20, its spell ($58) 65; blue 40, its spell
-                                                        #  ($59) 100; Like Like 21)
+                                                        #  ($59) 50; Like Like 21)
 BLUE_BOOM = 15                          # (owner 2026-12-14) a boomerang while a blue Goriya is in the room (red's 10 x 1.5)
 AQUA_FIRE = 20                          # (a $55 fireball while an Aquamentus is in the room; else the Zora's 10); else the game's as HP                  # (owner 2026-12-14) a kill's XP by type; else the formula
 HP_TABLE = 0xFB4E                       # (fixed bank) object health, a nibble each
