@@ -27,7 +27,7 @@ The game's writers of hearts call bank 8 through the gate instead:
   old man   bank 1 $8C1F (pay with a heart container) -> TAKE: max HP - 16 (above 48; HP - 16, at least 1), else HP 1.
   kill      bank 7 $FCBD (the death routine's kill count, bank 4 in) -> KILL: the game's count, XP, levels.
 
-XP for a kill (object types below $4B): XP_VALUE's where set (owner 2026-12-14: red Octoroks 1, blue 2), else the
+XP for a kill (object types below $4B): XP_VALUE's where set (owner 2026-12-14: red Octoroks 1, blue 2; red Leevers 3, blue 5), else the
 enemy's health (the game's table, 1-15) + its damage in HP / 8, at least 1. The levels: LEVEL_XP, the XP in all
 (owner 2026-12-14: 2: 10, 3: 20, 4: 30, 5: 50, 6: 75, 7: 100, 8: 150, 9: 200, 10: 300; 11-30 for now 100 more each).
 Each level up adds the seed's gains for that level (owner 2026-12-14: HP 4-16, STR 1-4, MP 2-6, INT 1-4, DEF 1-4;
@@ -65,10 +65,10 @@ LEVEL_XP = {2: 10, 3: 20, 4: 30, 5: 50, 6: 75, 7: 100, 8: 150, 9: 200, 10: 300}
 for _l in range(11, MAX_LV + 1):
     LEVEL_XP[_l] = LEVEL_XP[_l - 1] + 100
 CUM = [0] + [LEVEL_XP[l + 1] for l in range(1, MAX_LV)] + [0xFFFF]   # CUM[L]: the XP to reach L + 1
-XP_VALUE = {0x07: 1, 0x08: 1, 0x09: 2, 0x0A: 2}
+XP_VALUE = {0x07: 1, 0x08: 1, 0x09: 2, 0x0A: 2, 0x10: 3, 0x0F: 5}   # (Octoroks; red, blue Leevers)
 DMG_TYPES = 0x60
-DMG_HP = {0x07: 1, 0x08: 1, 0x09: 1, 0x0A: 1, 0x53: 2}   # (owner 2026-12-14) damage to Link in HP by type (Octorok body 1,
-                                                        #  the rock 2); else the game's table (hearts) as HP                  # (owner 2026-12-14) a kill's XP by type; else the formula
+DMG_HP = {0x07: 1, 0x08: 1, 0x09: 1, 0x0A: 1, 0x53: 2, 0x10: 2, 0x0F: 5}   # (owner 2026-12-14) damage to Link in HP by type (Octorok body 1,
+                                                        #  the rock 2; red Leever 2, blue 5); else the game's table as HP                  # (owner 2026-12-14) a kill's XP by type; else the formula
 HP_TABLE = 0xFB4E                       # (fixed bank) object health, a nibble each
 DMG_TABLE = 0x7A4A                      # (WRAM) object damage to Link
 ROW_PPU = (0x2056, 0x2076, 0x2096, 0x20B6, 0x20D6)
