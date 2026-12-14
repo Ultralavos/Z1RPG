@@ -345,15 +345,11 @@ def _routines(a: Asm, g: Gate):
     a.b(0xA5, 0xE1, 0xC9, 0x08).br(0xD0, "dw_nb").abs(0xAD, 0x0656).b(0xC9, 0x08).br(0xD0, "dw_qb")
     a.abs(0xAD, WAND).b(0xC9, 0x03).br(0xD0, "dw_nb").abs(0xAD, WSEL).b(0x49, 0x03).abs(0x8D, WSEL)
     a.label("dw_sn").b(0xA9, 0x01).abs(0x8D, 0x0602).br(0xD0, "dw_nb")
-    # (owner 2026-12-14) the quest slot (the bait's, $0656 6): B switches the quest item in use (QSEL 0 the bait,
-    # 1 the letter) when both are owned
-    a.label("dw_qb").b(0xC9, 0x06).br(0xD0, "dw_nb").abs(0xAD, 0x065D).br(0xF0, "dw_nb").abs(0xAD, 0x0666)
-    a.br(0xF0, "dw_nb").abs(0xAD, QSEL).b(0x49, 0x01).abs(0x8D, QSEL).br(0x10, "dw_sn")
+    # (owner 2026-12-14) the quest slot (the bait's, $0656 6): B switches to the next quest item owned (z1rpg.quest)
+    from . import quest
+    quest.draw(a, "dw_qb", "dw_sn", "dw_nb")
     a.label("dw_nb").abs(0xAD, TMP).abs(0x8D, WLAST)
-    # QSEL kept to an owned one: no letter - the bait; no bait - the letter
-    a.abs(0xAD, QSEL).b(0x29, 0x01).abs(0xAE, 0x0666).br(0xD0, "dw_q1").b(0xA9, 0x00)
-    a.label("dw_q1").abs(0xAE, 0x065D).br(0xD0, "dw_q2").abs(0xAE, 0x0666).br(0xF0, "dw_q2").b(0xA9, 0x01)
-    a.label("dw_q2").abs(0x8D, QSEL)
+    quest.upkeep(a)                                     # QSEL kept to an owned one; its picture in the letter's entries
     # the wand in use: red (palette 2) for the second, else 1
     a.b(0xA9, 0x01).abs(0xAC, WSEL).b(0xC0, 0x02).br(0x90, "dw_p").b(0xA9, 0x02)
     a.label("dw_p").abs(0x8D, WPAL).abs(0x8D, WAND_ATTR)

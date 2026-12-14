@@ -66,16 +66,19 @@ def apply(rom: bytearray, gt, start: dict = None, helpers=None) -> dict:
         a.b(0xA9, start[key]).abs(0x8D, ST.SAVED + k)
     a.b(0xA9, 0x01).abs(0x8D, 0x0657)                                       # the stick in the sword slot
     a.label("l_cp")
-    if helpers is not None:                                                  # z1rpg.stick's helpers into save RAM
-        hb = helpers.final()
-        a.b(0xA0, len(hb) - 1).label("hl_c").abs(0xB9, "hblob").abs(0x99, helpers.org).b(0x88).br(0xD0, "hl_c")
-        a.abs(0xAD, "hblob").abs(0x8D, helpers.org)
+    blobs = [] if helpers is None else (list(helpers) if isinstance(helpers, (list, tuple)) else [helpers])
+    for k, h in enumerate(blobs):                                            # the helpers into save RAM
+        hb = h.final()
+        assert 0 < len(hb) <= 256
+        a.b(0xA0, len(hb) - 1).label(f"hl_c{k}").abs(0xB9, f"hblob{k}").abs(0x99, h.org).b(0x88).br(0xD0, f"hl_c{k}")
+        a.abs(0xAD, f"hblob{k}").abs(0x8D, h.org)
     _copy(a, False)
     a.b(*call(gt.fn("SYNC")))
     a.abs(0x4C, 0xEBA1)
-    if helpers is not None:
+    if blobs:
         a.abs(0x4C, "save_e")
-        a.label("hblob").b(*helpers.final())
+        for k, h in enumerate(blobs):
+            a.label(f"hblob{k}").b(*h.final())
         a.label("save_e")
     # SAVE: working -> saved; the game's save
     a.label("save")
