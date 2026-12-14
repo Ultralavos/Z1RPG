@@ -35,7 +35,9 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - To decide: where the Fire Rod is found; MP costs; which bosses can be frozen.
 
 ## 6. Quests
-- To design.
+- The quest item slot (0.006, z1rpg.quest): the bait's slot holds the quest items - the bait (still thrown, still for
+  the hungry Goriya) and the letter (moved from the potion's slot, which now holds only potions). B in the submenu
+  switches the one in use when both are owned. More quest items (delivery and trade items) come with the quests.
 
 ## The web page
 - The game is built (and randomized) by a web page like the Gambitomizer's: the player's ROM, a seed and options in,
@@ -53,5 +55,7 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 | $6292-$6311 | grid 4 room memory, working |
 | $6312-$6391 | grid 3 room memory, saved |
 | $6392-$6411 | grid 4 room memory, saved |
-| $6412-$6511 | free (256 bytes) |
+| $6412-$6431 | stats, working and saved (z1rpg.stats) |
+| $6432-$6449 | scratch |
+| $6450-$6508 | save RAM helpers (copied at file load) |
 | $6042-$6091, $600A-$6019 | free (files 2-3's items and names) |

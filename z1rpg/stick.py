@@ -116,5 +116,7 @@ def helpers(back: int):
     a.label("t_s").b(0xC9, 0x04).br(0xB0, "t_x").b(0xC9, 0x01).br(0x90, "t_x")
     a.abs(0xAD, TIER).b(0xC9, len(BASES) - 1).br(0xB0, "t_x").abs(0xEE, TIER)
     a.label("t_x").b(0x68, 0xA2, 0x08).abs(0x8E, 0x0602).b(0x60)
+    from . import quest
+    quest.helpers(a)                                                            # (the quest slot's)
     a.final()
     return a

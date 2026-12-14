@@ -54,12 +54,13 @@ STATS = 0x6412                          # working (save RAM)
 SAVED = 0x6422                          # saved copy
 N_STATS = 16
 T = 0x6432                              # scratch
-HPL, HPH, MHL, MHH, MP, MMP, LV, XPL, XPH, STR, INT, DEF, ROW = (STATS + k for k in range(13))
+HPL, HPH, MHL, MHH, MP, MMP, LV, XPL, XPH, STR, INT, DEF, QSEL = (STATS + k for k in range(13))   # (QSEL: z1rpg.quest)
 RB = T                                  # the row's 10 tiles
 NUML, NUMH, DG, CUR, TMP, TMP2 = T + 10, T + 11, T + 12, T + 17, T + 18, T + 19
 WPAL_S, WLAST, BOOKF = T + 20, T + 21, T + 22   # (z1rpg.stick: the rod's palette now; B's last state; the book's flame)
 SAVY = T + 23                           # (z1rpg.rods: Y kept)
-SCRATCH_END = T + 24                    # (save RAM free after this)
+ROW = T + 24                            # the HUD row DRAW writes next (was stats' byte 12, now QSEL)
+SCRATCH_END = T + 25                    # (save RAM free after this)
 DEFAULTS = {0: 48, 1: 0, 2: 48, 3: 0, 4: 0, 5: 0, 6: 1, 7: 0, 8: 0, 9: 16, 10: 0, 11: 0, 13: 0}   # (13: the weapon tier, 0 the stick)
 MAX_LV = 30
 MAX_HP = 999                            # (owner 2026-12-14: 999 for now)
@@ -338,13 +339,21 @@ def _routines(a: Asm, g: Gate):
     a.label("dw_bc")
     for o_ in BEAM_DMG:
         a.abs(0x8D, o_)
-    # (owner 2026-12-14) both rods in one slot: B pressed in the open submenu ($E1 7) with the rod chosen ($0656 8)
+    # (owner 2026-12-14) both rods in one slot: B pressed in the open submenu ($E1 8: 7 while it scrolls down) with the rod chosen ($0656 8)
     # switches the rod in use (WSEL 1 Ice <-> 2 Fire) once both are owned (WAND 3); the cursor's sound
     a.abs(0xAD, 0x00FA).b(0x29, 0x40).abs(0x8D, TMP).abs(0x4D, WLAST).abs(0x2D, TMP).br(0xF0, "dw_nb")   # B now, not before
-    a.b(0xA5, 0xE1, 0xC9, 0x07).br(0xD0, "dw_nb").abs(0xAD, 0x0656).b(0xC9, 0x08).br(0xD0, "dw_nb")
+    a.b(0xA5, 0xE1, 0xC9, 0x08).br(0xD0, "dw_nb").abs(0xAD, 0x0656).b(0xC9, 0x08).br(0xD0, "dw_qb")
     a.abs(0xAD, WAND).b(0xC9, 0x03).br(0xD0, "dw_nb").abs(0xAD, WSEL).b(0x49, 0x03).abs(0x8D, WSEL)
-    a.b(0xA9, 0x01).abs(0x8D, 0x0602)
+    a.label("dw_sn").b(0xA9, 0x01).abs(0x8D, 0x0602).br(0xD0, "dw_nb")
+    # (owner 2026-12-14) the quest slot (the bait's, $0656 6): B switches the quest item in use (QSEL 0 the bait,
+    # 1 the letter) when both are owned
+    a.label("dw_qb").b(0xC9, 0x06).br(0xD0, "dw_nb").abs(0xAD, 0x065D).br(0xF0, "dw_nb").abs(0xAD, 0x0666)
+    a.br(0xF0, "dw_nb").abs(0xAD, QSEL).b(0x49, 0x01).abs(0x8D, QSEL).br(0x10, "dw_sn")
     a.label("dw_nb").abs(0xAD, TMP).abs(0x8D, WLAST)
+    # QSEL kept to an owned one: no letter - the bait; no bait - the letter
+    a.abs(0xAD, QSEL).b(0x29, 0x01).abs(0xAE, 0x0666).br(0xD0, "dw_q1").b(0xA9, 0x00)
+    a.label("dw_q1").abs(0xAE, 0x065D).br(0xD0, "dw_q2").abs(0xAE, 0x0666).br(0xF0, "dw_q2").b(0xA9, 0x01)
+    a.label("dw_q2").abs(0x8D, QSEL)
     # the wand in use: red (palette 2) for the second, else 1
     a.b(0xA9, 0x01).abs(0xAC, WSEL).b(0xC0, 0x02).br(0x90, "dw_p").b(0xA9, 0x02)
     a.label("dw_p").abs(0x8D, WPAL).abs(0x8D, WAND_ATTR)
@@ -358,7 +367,8 @@ def _routines(a: Asm, g: Gate):
     a.label("wbases").b(0, *WAND_BASES)
     a.label("bases").b(*BASES)
     a.label("slots").b(*SLOTS)
-    a.label("dw_r").b(0xA2, BUF_AT)
+    a.label("dw_r").abs(0xAD, ROW).b(0xC9, 0x05).br(0x90, "dw_r0").b(0xA9, 0x00).abs(0x8D, ROW)   # (ROW: scratch)
+    a.label("dw_r0").b(0xA2, BUF_AT)
     for k in range(2):
         a.b(0x8A, 0x48).abs(0xAD, ROW).abs(0x20, "row")                         # RB := row ROW
         a.b(0x68, 0xAA).abs(0xAC, ROW).b(0xA9, 0x20).abs(0x9D, BUF).abs(0xB9, "ppulo").abs(0x9D, BUF + 1)
