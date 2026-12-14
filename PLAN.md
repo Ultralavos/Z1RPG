@@ -55,7 +55,8 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 
 ## Small changes (0.011, z1rpg.tweaks)
 - Level 1's bow and Level 6's wand (the Ice Rod) trade places; so do Level 1's boomerang and Level 8's book.
-- Level 1's Wallmaster room south of Aquamentus is a double moat room (room $23's layout and its blue water).
+- Level 1's Wallmaster room south of Aquamentus is a double moat room (two moats across it,
+  near the top and near the bottom: layout $19, blue water).
 - Fast text: a person's words come one letter a frame. Heart containers: max HP and HP + 15.
 
 ## The web page
