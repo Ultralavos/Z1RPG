@@ -4,13 +4,14 @@ Link takes one, the other two vanish, and the old man is gone for good (the room
 
 The boosts are items $25-$29 (HP, MP, STR, INT, DEF), drawn as their HUD names over a plus (tiles $46-$4F, white:
 z1rpg.quest's NEW_ITEMS / FD); taken, bank 8's BOOST adds the seed's amount (stats' BOOSTS) as a level's gain does
-(HP: max HP and HP; MP: max MP and MP). Amounts (owner 2026-12-14: rolled per seed, about 250% of a level's average
-gain; the ranges to be set): BOOST_RANGES.
+(HP: max HP and HP; MP: max MP and MP). Amounts (owner 2026-12-14: rolled per seed, about 150% of a level's average
+gain - HP 10, MP 4, the rest 2.5): BOOST_RANGES.
 
 How (as the Gambitomizer's gambit.oldman): InitUnderworldPerson's jump table (bank 1 $8A07 + 2 * level) goes, for a
 level with a stat old man, to a stub (bank 1's free run): in his room, CHOICE; else the level's own routine. CHOICE
 makes him the take-any old man ($6B), puts his three boosts in cave 1's wares (RAM $6A81, no prices) for InitCave
-($85D0), then puts cave 1's back. His words are the take-any cave's own.
+($85D0), then puts cave 1's back. His words (owner 2026-12-14): "YOU RESCUED ME! LET ME MAKE YOU STRONGER!" (spare
+quote $1D - no one says it - its words in bank 1's free run).
 """
 from . import rom as R, space
 from .asm import Asm
@@ -22,12 +23,14 @@ CANDIDATES = ((1, 0x41), (2, 0x1F), (3, 0x2B), (4, 0x00), (5, 0x15), (5, 0x67), 
 COUNT = (3, 5)
 NAMES = ("HP", "MP", "ST", "IN", "DF")          # items $25-$29
 FIRST_ITEM = 0x25
-BOOST_RANGES = ((20, 30), (8, 12), (5, 7), (5, 7), (5, 7))     # (placeholders: about 250% of a level's average)
+BOOST_RANGES = ((12, 18), (5, 7), (3, 5), (3, 5), (3, 5))     # (owner 2026-12-14: about 150% of a level's average)
 FIRST_TILE = 0x46
 TABLE = 0x8A07                          # bank 1: InitUnderworldPerson's jump table (entry = level)
 INIT_CAVE = 0x85D0
 WARES, PRICES = 0x6A81, 0x6ABD          # cave 1's three items and prices (RAM), as InitCave reads them
 TAKE_ANY = 0x6B
+QUOTE, QUOTES = 0x1D, 0x8000
+TEXT = ["YOU RESCUED ME!", "LET ME MAKE YOU", "STRONGER!"]
 
 
 def roll(rng) -> dict:
@@ -60,6 +63,9 @@ def apply(rom: bytearray, choice: dict) -> None:
     if not men:
         return
     b1 = lambda x: R.off(1, x)
+    from .trade import words
+    at = space.alloc(rom, "bank1", words(TEXT))
+    rom[b1(QUOTES) + 2 * QUOTE:b1(QUOTES) + 2 * QUOTE + 2] = bytes([at & 0xFF, at >> 8])
     vanilla = {lv: rom[b1(TABLE) + 2 * lv] | rom[b1(TABLE) + 2 * lv + 1] << 8 for lv, _, _ in men}
 
     def build(org):
@@ -76,7 +82,7 @@ def apply(rom: bytearray, choice: dict) -> None:
         a.b(0xA9, 0x00).abs(0x9D, PRICES).b(0xCA).br(0x10, "sv")
         a.abs(0xB9, "w0").abs(0x8D, WARES).abs(0xB9, "w1").abs(0x8D, WARES + 1)
         a.abs(0xB9, "w2").b(0x09, 0x40).abs(0x8D, WARES + 2)                  # (cave 1's flag: its third ware's $40)
-        a.abs(0xAE, SAVX).abs(0x20, INIT_CAVE)
+        a.abs(0xAE, SAVX).abs(0x20, INIT_CAVE).b(0xA9, 2 * QUOTE).abs(0x8D, 0x0415)
         a.b(0xA2, 0x00).label("rs").b(0x68).abs(0x9D, PRICES).b(0x68).abs(0x9D, WARES).b(0xE8, 0xE0, 0x03)
         a.br(0xD0, "rs").abs(0xAE, SAVX).b(0x60)
         for k in range(3):

@@ -35,10 +35,10 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - To decide: where the Fire Rod is found; MP costs; which bosses can be frozen.
 
 ## 5b. Stat old men (0.010, z1rpg.statmen)
-- 3-5 of levels 1-8's old men (the seed's; Levels 5 and 6 have two each, both may be chosen) say "TAKE ANY ONE YOU
-  WANT." over three of HP / MP / ST / IN / DF (items $25-$29, drawn as their names over a plus); one taken, the
-  rest vanish and he is gone. Amounts per seed (placeholders: HP 20-30, MP 8-12, ST / IN / DF 5-7; to be set,
-  about 250% of a level's average gain). Dungeon old men offer no items in Z1RPG.
+- 3-5 of levels 1-8's old men (the seed's; Levels 5 and 6 have two each, both may be chosen) say "YOU RESCUED ME!
+  LET ME MAKE YOU STRONGER!" over three of HP / MP / ST / IN / DF (items $25-$29, drawn as their names over a plus); one taken, the
+  rest vanish and he is gone. Amounts per seed, about 150% of a level's average gain: HP 12-18, MP 5-7,
+  ST / IN / DF 3-5. Dungeon old men offer no items in Z1RPG.
 
 ## 6. Quests
 - The quest item slot (0.006, z1rpg.quest): the bait's slot holds the quest items - the bait (still thrown, still for
