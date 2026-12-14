@@ -49,6 +49,7 @@ TRADES = (
     (0x68, 0x17, 6, (DONE, 0x02), BROOM_ITEM, "BROOM", None),              # G9, a door repair
     (0x76, 0x16, 3, (DONE, 0x04), PINEAPPLE_ITEM, "PINEAPPLE", OLD_WOMAN), # H7, a money making game
 )
+SWORD_CAVES = ((0x6C, 4), (0x6D, 8))    # (the white and magical sword caves' people, triforce pieces wanted)
 ITEM_NAMES = {2: "BROOM", 3: "NECKLACE", 4: "PINEAPPLE", 5: "HIBISCUS", 6: "MAGNIFYING LENS"}
 _quotes = {}
 _orig = {}
@@ -76,10 +77,25 @@ def wrap(words_, width=24):
     return rows + [row]
 
 
+# (owner 2026-12-14) how a reward is named in the words: a sword (progressive) "A BETTER WEAPON"; an item with
+# upgrades by its kind - "A CANDLE", "A RING", "A BOOMERANG", "AN ARROW"; anything else "THE <its name>"
+KINDS = {0x01: "A BETTER WEAPON", 0x02: "A BETTER WEAPON", 0x03: "A BETTER WEAPON", 0x06: "A CANDLE",
+         0x07: "A CANDLE", 0x12: "A RING", 0x13: "A RING", 0x1D: "A BOOMERANG", 0x1E: "A BOOMERANG",
+         0x08: "AN ARROW", 0x09: "AN ARROW"}
+
+
+def phrase(item, name: str) -> str:
+    if isinstance(item, tuple):
+        return "THE " + ITEM_NAMES[item[1]]
+    return KINDS.get(item, "THE " + name)
+
+
 def text(want: int, reward: str):
-    """The words: the reward alone on the last row when the rest fits two rows of 24, else wrapped."""
-    head = wrap(f"BRING ME A {ITEM_NAMES[want]} AND I'LL GIVE YOU THE")
-    rows = head + [reward + "."] if len(head) <= 2 else wrap(f"BRING ME A {ITEM_NAMES[want]} AND I'LL GIVE YOU THE {reward}.")
+    """The words: the reward ("THE <name>", "A BETTER WEAPON", ...) on the last row when the rest fits two rows of 24,
+    else wrapped."""
+    head = wrap(f"BRING ME A {ITEM_NAMES[want]} AND I'LL GIVE YOU")
+    rows = head + [reward + "."] if len(head) <= 2 and len(reward) < 24 else \
+        wrap(f"BRING ME A {ITEM_NAMES[want]} AND I'LL GIVE YOU {reward}.")
     assert len(rows) <= 3 and all(len(r) <= 24 for r in rows), rows
     return rows
 
@@ -99,6 +115,11 @@ def routines(a) -> None:
     """Bank 8: TCAVE (the cave's start). The quote numbers: quotes_for's, set before bank 8 is built."""
     a.label("TCAVE").b(0xA5, 0x10).br(0xF0, "tc_go").abs(0x4C, "tc_x")
     a.label("tc_go")
+    # (owner 2026-12-14) the sword caves' people (z1rpg.tweaks: their swords want triforce pieces): their own words
+    for k, (person, _) in enumerate(SWORD_CAVES):
+        a.abs(0xAD, 0x0350).b(0xC9, person).br(0xD0, f"tc_s{k}").b(0xA9, 2 * _quotes.get(("sword", k), 0))
+        a.abs(0x8D, 0x0415).abs(0x4C, "tc_x")
+        a.label(f"tc_s{k}")
     for k, (screen, _, _, (flag, bit), item, _, _) in enumerate(TRADES):
         a.b(0xA5, 0xEB, 0xC9, screen).br(0xD0, f"tc_n{k}")
         a.b(0xA9, 2 * _quotes.get(k, 0)).abs(0x8D, 0x0415)
@@ -143,8 +164,10 @@ def quotes_for(rom: bytearray) -> None:
     """The trades' words: their quote numbers (before bank 8's routines are built)."""
     from . import quotes
     _orig["frame"] = wram(rom, FRAMES + OLD_MAN + 1)
+    for k, (_, n) in enumerate(SWORD_CAVES):
+        _quotes[("sword", k)] = quotes.add(rom, wrap(f"SHOW ME {n} PIECES OF THE TRIFORCE AND I'LL GIVE YOU A BETTER WEAPON."))
     for k, (_, _, want, _, _, reward, _) in enumerate(TRADES):
-        _quotes[k] = quotes.add(rom, text(want, reward))
+        _quotes[k] = quotes.add(rom, text(want, phrase(TRADES[k][4], reward)))
 
 
 def wram(rom, addr) -> int:
