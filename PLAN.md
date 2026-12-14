@@ -63,6 +63,10 @@ Base game first, randomizer later. Each step is playable on its own and checked 
   near the top and near the bottom: layout $19, blue water).
 - Fast text: a person's words come one letter a frame. Heart containers: max HP and HP + 15.
 
+## The item counter (0.017, z1rpg.counter)
+- In a level, once Link has its compass: a chest and found/total of the level's major items (equipment, heart
+  containers) between the rupees and the keys. ROOMS is the first quest's for now: redo it with the new dungeons.
+
 ## Drops and refills (0.013, z1rpg.drops)
 - Mini potion (item $2A, a small blue potion): MP + 5. Group A's drop table (red Octoroks...) has two of its single
   rupees changed to it, group B's (the money group: Wallmasters...) one single heart, group D's (blue Darknuts...)

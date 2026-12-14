@@ -63,7 +63,8 @@ SAVY = T + 23                           # (z1rpg.rods: Y kept)
 ROW = T + 24                            # the HUD row DRAW writes next (was stats' byte 12, now QSEL)
 SAVX = T + 25                           # (z1rpg.statmen: X kept)
 LASTRM, LASTLV = T + 26, T + 27         # the room and level DRAW saw last (the MP a room)
-SCRATCH_END = T + 28                    # (save RAM free after this)
+CTX = T + 28                            # (z1rpg.counter: the record's place)
+SCRATCH_END = T + 29                    # (save RAM free after this)
 DEFAULTS = {0: 48, 1: 0, 2: 48, 3: 0, 4: 0, 5: 0, 6: 1, 7: 0, 8: 0, 9: 16, 10: 0, 11: 0, 13: 0}   # (13: the weapon tier, 0 the stick)
 MAX_LV = 30
 MAX_HP = 999                            # (owner 2026-12-14: 999 for now)
@@ -410,6 +411,8 @@ def _routines(a: Asm, g: Gate):
         a.b(0xE8, 0xE8, 0xE8)
         a.abs(0xAC, ROW).b(0xC8, 0xC0, 0x05).br(0x90, f"dr_w{k}").b(0xA0, 0x00)
         a.label(f"dr_w{k}").abs(0x8C, ROW)
+    from . import counter
+    counter.draw(a, BUF, TMP, TMP2)                     # (owner 2026-12-14) the item counter's row
     a.b(0xA9, 0xFF).abs(0x9D, BUF).b(0x60)
     a.label("ppulo").b(*[p & 0xFF for p in ROW_PPU])
     from . import rods, trade
