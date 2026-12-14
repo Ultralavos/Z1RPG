@@ -12,13 +12,18 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - Shrines (4-8) in the room left over.
 - Every level and shrine has its own map and compass (the game keeps bits for levels 1-9; shrines need their own).
 
-## 3. The RPG HUD and stats
-- The status bar's LIFE and hearts become: HP, MP, LV and XP on the left; STR, INT, DEF on the right.
-- HP as one 16-bit number (1 HP = 1/16 heart in the game's terms); max HP from about 50 up to 999.
-- STR against enemy health on a finer scale; DEF against enemy damage (at least 1); rings and swords as gear bonuses.
+## 3. The RPG HUD and stats (0.002, done)
+- HUD: HP, MP, LV, XP, STR, INT, DEF, NX. HP 16-bit (1 HP = 1/16 heart), start 48. DEF against damage (at least 1);
+  rings as DEF. XP from kills; levels 1-30 at 6 x (L^2 - 1) XP.
+- Not yet: STR in the sword's damage (16 = the wood sword's, so nothing changes until levels raise it); max HP over
+  256 (the hearts mirror is exact up to 256).
 
-## 4. XP and levels
-- Z1RPG's own XP and level system (not the Gambitomizer's): about 30 levels in the base game, room to stretch later.
+## 3b. The stick (next)
+- Link starts with a stick: the wood sword's colors, its own picture in the A box, new horizontal and vertical
+  swing pictures.
+
+## 4. Level-ups
+- Stats grow with levels (HP, STR, DEF, later MP / INT); STR drives sword damage (+ the sword's bonus).
 
 ## 5. Magic
 - MP and INT: magic items cost MP (to decide: the wand, the candle, the book, others), INT scales magic damage.

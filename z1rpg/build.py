@@ -5,14 +5,18 @@
 import argparse
 import sys
 
-from . import VERSION, rom as R, space, save, levels
+from . import VERSION, rom as R, space, save, levels, stats, gate
 
 
 def build(src: bytes, layout: dict = None) -> bytes:
     R.version(src)
     out = R.expand(src)
     space.reset(out)
-    save.apply(out)
+    g = gate.Gate()
+    code = stats.build(out, g)              # bank 8's routines (registered in g)
+    save.apply(out, g)
+    gate.install(out, g, code)
+    stats.hooks(out, g)
     levels.apply(out, layout)
     return bytes(R.finish(out))
 

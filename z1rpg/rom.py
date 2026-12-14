@@ -44,6 +44,19 @@ def patch(rom: bytearray, bank: int, cpu: int, old: bytes, new: bytes, what: str
     rom[at:at + len(old)] = bytes(new) + b"\xEA" * (len(old) - len(new))
 
 
+def find(rom: bytes, bank: int, pattern: bytes, what: str) -> int:
+    """The CPU address of the one place in the bank holding pattern (PRG0 and PRG1 differ in places)."""
+    base = 0xC000 if bank == 7 else 0x8000
+    lo = off(bank, base)
+    hits, i = [], bytes(rom).find(pattern, lo, lo + BANK_SIZE)
+    while i >= 0:
+        hits.append(i)
+        i = bytes(rom).find(pattern, i + 1, lo + BANK_SIZE)
+    if len(hits) != 1:
+        raise ValueError(f"{what}: {len(hits)} places hold {pattern.hex()} in bank {bank}")
+    return hits[0] - lo + base
+
+
 def put(rom: bytearray, bank: int, cpu: int, data: bytes) -> None:
     at = off(bank, cpu)
     rom[at:at + len(data)] = bytes(data)

@@ -1,0 +1,284 @@
+"""Stats, the HUD and XP (owner 2026-12-14).
+
+Units: 1 HP = 1/16 of a heart; 1 ATK = 1/16 of a wood-sword hit (an enemy's health byte: a red Octorok 16).
+
+  HP / max HP   16 bits each (start 48 / 48: three hearts)      MP / max MP   8 bits (0 / 0: magic comes later)
+  LV            1-30 (start 1)                                   XP            16 bits
+  STR           16 (the wood sword's damage; it drives damage once levels raise it)
+  INT 0         DEF 0 (+4 the blue ring, +8 the red: rings no longer halve damage)
+
+The file's stats: STATS (save RAM, working) and SAVED (its saved copy; z1rpg.save copies them with the grids' room
+memory: load, save, a new file's defaults).
+
+Hearts as a mirror. Link's hearts bytes ($066F: containers - 1 | full hearts, $0670: the last heart's part) follow
+HP and max HP (SYNC, after every change), so the game's own readers keep working: the sword beam at full health, the
+low-health beep, the white and magical swords' heart checks, the file select's hearts. (Exact while max HP <= 256.)
+
+The game's writers of hearts call bank 8 through the gate instead:
+  damage    WRAM $7B5B (after the damage is read: $0D whole hearts, $0E sixteenths) -> DMG: damage = $0D * 16 + $0E / 16,
+            minus DEF (at least 1), from HP; HP 0: the game's death.
+  refill    bank 5 $B1EF (a fairy, a potion, the triforce: a step a frame) -> HSTEP: HP + 1 a frame; done when full.
+  heart     WRAM $744E (a heart picked up: $0A + 1 hearts) -> HEART: HP + 16 a heart.
+  container WRAM $7404 -> CONT: max HP + 16, HP + 16.
+  start     bank 5 $8B77 (a file started or continued: three hearts) -> START: HP = max HP, at most 48.
+  old man   bank 1 $8C1F (pay with a heart container) -> TAKE: max HP - 16 (above 48; HP - 16, at least 1), else HP 1.
+  kill      bank 7 $FCBD (the death routine's kill count, bank 4 in) -> KILL: the game's count, XP, levels.
+
+XP for a kill = the enemy's health (the game's table, 1-15) + its damage in HP / 8, at least 1 (object types below
+$4B). A level L reaches L + 1 at 6 * ((L + 1)^2 - 1) XP in all (level 2: 18, level 10: 594, level 30: 5394).
+
+The HUD. The status bar's right part (columns 22-31, rows 2-6) shows, in place of -LIFE- and the hearts:
+  [HP]48/48         [MP]0/0          [LV]1  [XP]0          [ST]16 [IN]0        [DF]0  [NX]18
+(icons: two small letters in one tile, common background patterns $31-$39; $3A a slash). The game's status record
+(WRAM $6D00, every other frame: the hearts and the counts) keeps the counts; DRAW adds two of the five rows after them
+each time (all five within 10 frames).
+"""
+from . import rom as R, space
+from .asm import Asm
+from .gate import Gate, call, ARG, GATE
+
+STATS = 0x6412                          # working (save RAM)
+SAVED = 0x6422                          # saved copy
+N_STATS = 16
+T = 0x6432                              # scratch
+HPL, HPH, MHL, MHH, MP, MMP, LV, XPL, XPH, STR, INT, DEF, ROW = (STATS + k for k in range(13))
+RB = T                                  # the row's 10 tiles
+NUML, NUMH, DG, CUR, TMP, TMP2 = T + 10, T + 11, T + 12, T + 17, T + 18, T + 19
+SCRATCH_END = T + 20                    # (save RAM free after this)
+DEFAULTS = {0: 48, 1: 0, 2: 48, 3: 0, 4: 0, 5: 0, 6: 1, 7: 0, 8: 0, 9: 16, 10: 0, 11: 0}
+MAX_LV = 30
+START_HP = 48
+CUM = [6 * ((l + 1) ** 2 - 1) for l in range(MAX_LV + 1)]      # CUM[L]: the XP to reach L + 1
+HP_TABLE = 0xFB4E                       # (fixed bank) object health, a nibble each
+DMG_TABLE = 0x7A4A                      # (WRAM) object damage to Link
+ROW_PPU = (0x2056, 0x2076, 0x2096, 0x20B6, 0x20D6)
+BUF = 0x0302
+BUF_AT = 0x12                           # our rows after the counts' records
+
+ICON_TILE = 0x31
+ICONS = ["HP", "MP", "LV", "XP", "ST", "IN", "DF", "NX"]
+SLASH = ICON_TILE + len(ICONS)          # $39
+COMMON_BG = 34703                       # (file) the common background patterns, tile 0
+FONT = {"H": ["X.X", "X.X", "XXX", "X.X", "X.X"], "P": ["XX.", "X.X", "XX.", "X..", "X.."],
+        "M": ["X.X", "XXX", "XXX", "X.X", "X.X"], "L": ["X..", "X..", "X..", "X..", "XXX"],
+        "V": ["X.X", "X.X", "X.X", "X.X", ".X."], "X": ["X.X", "X.X", ".X.", "X.X", "X.X"],
+        "S": [".XX", "X..", ".X.", "..X", "XX."], "T": ["XXX", ".X.", ".X.", ".X.", ".X."],
+        "I": ["XXX", ".X.", ".X.", ".X.", "XXX"], "N": ["XX.", "X.X", "X.X", "X.X", "X.X"],
+        "D": ["XX.", "X.X", "X.X", "X.X", "XX."], "F": ["XXX", "X..", "XX.", "X..", "X.."]}
+
+
+def _tile(rows8):
+    """8 rows of 8 chars ('3' color 3, else 0) -> 16 bytes of NES pattern."""
+    p0 = bytes(sum(1 << (7 - c) for c in range(8) if r[c] in "13") for r in rows8)
+    p1 = bytes(sum(1 << (7 - c) for c in range(8) if r[c] in "23") for r in rows8)
+    return p0 + p1
+
+
+def icon_tiles():
+    out = []
+    for name in ICONS:
+        a, b = FONT[name[0]], FONT[name[1]]
+        rows = ["........"] + [(a[i] + "." + b[i] + ".").replace("X", "3") for i in range(5)] + ["........"] * 2
+        out.append(_tile(rows))
+    slash = [".......3", "......3.", ".....3..", "....3...", "...3....", "..3.....", ".3......", "........"]
+    out.append(_tile(slash))
+    return out
+
+
+def _routines(a: Asm, g: Gate):
+    # ---- SYNC: the hearts mirror from HP / max HP
+    a.label("sync")
+    a.abs(0xAD, MHH).br(0xD0, "sy_c").abs(0xAD, MHL).b(0x38, 0xE9, 0x01).abs(0x4C, "sy_m")
+    a.label("sy_c").b(0xA9, 0xFF)
+    a.label("sy_m").b(0x29, 0xF0).abs(0x8D, TMP2)                            # containers - 1, high nibble
+    a.abs(0xAD, HPH).br(0xD0, "sy_hc").abs(0xAD, HPL).br(0xF0, "sy_z").b(0x38, 0xE9, 0x01).abs(0x4C, "sy_h")
+    a.label("sy_hc").b(0xA9, 0xFF)
+    a.label("sy_h").abs(0x8D, TMP).b(0x0A, 0x0A, 0x0A, 0x0A, 0x09, 0x0F).abs(0x8D, 0x0670)
+    a.abs(0xAD, TMP).b(0x4A, 0x4A, 0x4A, 0x4A).abs(0x0D, TMP2).abs(0x8D, 0x066F).b(0x60)
+    a.label("sy_z").abs(0xAD, TMP2).abs(0x8D, 0x066F).b(0xA9, 0x00).abs(0x8D, 0x0670).b(0x60)
+    # ---- DEFT: A = DEF + the ring's (blue 4, red 8)
+    a.label("deft").abs(0xAD, 0x0662).b(0x0A, 0x0A, 0x18).abs(0x6D, DEF).b(0x60)
+    # ---- add16: HP += A (cap max HP); HPMAX: HP = max HP
+    a.label("hpadd").b(0x18).abs(0x6D, HPL).abs(0x8D, HPL).b(0x90, 0x03).abs(0xEE, HPH)
+    a.label("hpcap").abs(0xAD, MHL).abs(0xCD, HPL).abs(0xAD, MHH).abs(0xED, HPH).br(0xB0, "hc_r")
+    a.label("hpmax").abs(0xAD, MHL).abs(0x8D, HPL).abs(0xAD, MHH).abs(0x8D, HPH)
+    a.label("hc_r").b(0x60)
+    # ---- DMG
+    a.label("DMG").b(0xA5, 0x0E, 0x4A, 0x4A, 0x4A, 0x4A).abs(0x8D, TMP)
+    a.b(0xA5, 0x0D, 0x0A, 0x0A, 0x0A, 0x0A, 0x18).abs(0x6D, TMP).abs(0x8D, TMP)
+    a.abs(0x20, "deft").abs(0x8D, TMP2).abs(0xAD, TMP).b(0x38).abs(0xED, TMP2).br(0x90, "dm_1").br(0xD0, "dm_s")
+    a.label("dm_1").b(0xA9, 0x01)
+    a.label("dm_s").abs(0x8D, TMP).b(0xA9, 0x00).abs(0x8D, 0x0627).b(0x85, 0x50, 0x85, 0x51)
+    a.abs(0xAD, HPL).b(0x38).abs(0xED, TMP).abs(0x8D, HPL).abs(0xAD, HPH).b(0xE9, 0x00).abs(0x8D, HPH)
+    a.br(0x90, "dm_d").abs(0x0D, HPL).br(0xF0, "dm_d").abs(0x4C, "sync")
+    a.label("dm_d").b(0xA9, 0x00).abs(0x8D, HPL).abs(0x8D, HPH).abs(0x20, "sync")
+    a.abs(0x20, 0xEBA3).abs(0x8D, 0x0670).b(0x85, 0xAC, 0xA9, 0x11, 0x85, 0x12, 0xA9, 0x04, 0x85, 0x98, 0x60)
+    # ---- HSTEP: one HP of a refill; the result 0 once full
+    a.label("HSTEP").b(0xA9, 0x01).abs(0x20, "hpadd").abs(0x20, "sync")
+    a.abs(0xAD, HPL).abs(0xCD, MHL).br(0xD0, "hs_n").abs(0xAD, HPH).abs(0xCD, MHH).br(0xD0, "hs_n")
+    a.b(0xA9, 0x00).br(0xF0, "hs_r")
+    a.label("hs_n").b(0xA9, 0x01)
+    a.label("hs_r").b(0xBA).abs(0x9D, ARG).b(0x60)
+    # ---- HEART: (the argument + 1) hearts
+    a.label("HEART").b(0xBA).abs(0xBD, ARG).b(0xAA, 0xE8)
+    a.label("he_l").b(0xA9, 0x10).abs(0x20, "hpadd").b(0xCA).br(0xD0, "he_l").abs(0x4C, "sync")
+    # ---- CONT: a heart container
+    a.label("CONT").b(0xA9, 0x10, 0x18).abs(0x6D, MHL).abs(0x8D, MHL).b(0x90, 0x03).abs(0xEE, MHH)
+    a.b(0xA9, 0x10).abs(0x20, "hpadd").abs(0x4C, "sync")
+    # ---- START: HP = max HP, at most 48
+    a.label("START").abs(0xAD, MHH).br(0xD0, "st_48").abs(0xAD, MHL).b(0xC9, START_HP + 1).br(0xB0, "st_48")
+    a.abs(0x20, "hpmax").abs(0x4C, "sync")
+    a.label("st_48").b(0xA9, START_HP).abs(0x8D, HPL).b(0xA9, 0x00).abs(0x8D, HPH).abs(0x4C, "sync")
+    # ---- TAKE: the old man's heart container
+    a.label("TAKE").abs(0xAD, MHH).br(0xD0, "tk_y").abs(0xAD, MHL).b(0xC9, START_HP + 1).br(0x90, "tk_1")
+    a.label("tk_y").abs(0xAD, MHL).b(0x38, 0xE9, 0x10).abs(0x8D, MHL).b(0xB0, 0x03).abs(0xCE, MHH)
+    a.abs(0xAD, HPL).b(0x38, 0xE9, 0x10).abs(0x8D, TMP).abs(0xAD, HPH).b(0xE9, 0x00).br(0x90, "tk_1")
+    a.abs(0x8D, HPH).abs(0x0D, TMP).br(0xF0, "tk_1").abs(0xAD, TMP).abs(0x8D, HPL).abs(0x20, "hpcap")
+    a.abs(0x4C, "sync")
+    a.label("tk_1").b(0xA9, 0x01).abs(0x8D, HPL).b(0xA9, 0x00).abs(0x8D, HPH).abs(0x4C, "sync")
+    # ---- SYNC as a gate routine (the load)
+    a.label("SYNC").abs(0x4C, "sync")
+    # ---- KILL: the game's kill count, then XP and levels. The argument: the object's slot.
+    a.label("KILL").b(0xBA).abs(0xBD, ARG).b(0xAA).abs(0xBD, 0x034F).b(0xC9, 0x11).br(0xF0, "kl_c").abs(0xEE, 0x034F)
+    a.label("kl_c").abs(0xBD, 0x034F).b(0xC9, 0x4B).br(0x90, "kl_v").b(0x60)
+    a.label("kl_v").b(0xA8, 0x4A, 0xAA).abs(0xBD, HP_TABLE).abs(0x8D, TMP)               # health: the type's nibble
+    a.b(0x98, 0x29, 0x01).br(0xD0, "kl_lo").abs(0xAD, TMP).b(0x4A, 0x4A, 0x4A, 0x4A).abs(0x8D, TMP)
+    a.label("kl_lo").abs(0xAD, TMP).b(0x29, 0x0F).abs(0x8D, TMP)
+    a.abs(0xB9, DMG_TABLE).abs(0x8D, TMP2).b(0x29, 0x0F, 0x0A)                          # damage: whole * 2
+    a.abs(0x8D, NUML).abs(0xAD, TMP2).b(0x0A, 0xA9, 0x00, 0x2A).b(0x18).abs(0x6D, NUML)  # + sixteenths / 8
+    a.b(0x18).abs(0x6D, TMP)                                                             # (= HP / 8) + health
+    a.br(0xD0, "kl_a").b(0xA9, 0x01)
+    a.label("kl_a").b(0x18).abs(0x6D, XPL).abs(0x8D, XPL).br(0x90, "kl_up").abs(0xEE, XPH).br(0xD0, "kl_up")
+    a.b(0xA9, 0xFF).abs(0x8D, XPL).abs(0x8D, XPH)
+    a.label("kl_up").abs(0xAD, LV).b(0xC9, MAX_LV).br(0xB0, "kl_r").b(0x0A, 0xA8)
+    a.abs(0xAD, XPL).abs(0xD9, "cum").abs(0xAD, XPH).abs(0xF9, "cum1").br(0x90, "kl_r")
+    a.abs(0xEE, LV).abs(0x4C, "kl_up")
+    a.label("kl_r").b(0x60)
+    a.label("cum")
+    for c in CUM:
+        a.b(c & 0xFF, c >> 8)
+    a.labels["cum1"] = a.labels["cum"] + 1
+    # ---- numbers: DEC5 (NUML/NUMH -> DG, five digits), PUTN (left-aligned at RB[CUR]), PUTC (A at RB[CUR])
+    a.label("dec5").b(0xA2, 0x00)
+    a.label("d5_l").b(0xA0, 0x00)
+    a.label("d5_s").abs(0xAD, NUML).b(0x38).abs(0xFD, "p10lo").abs(0x8D, TMP).abs(0xAD, NUMH).abs(0xFD, "p10hi")
+    a.br(0x90, "d5_n").abs(0x8D, NUMH).abs(0xAD, TMP).abs(0x8D, NUML).b(0xC8).br(0xD0, "d5_s")
+    a.label("d5_n").b(0x98).abs(0x9D, DG).b(0xE8, 0xE0, 0x04).br(0xD0, "d5_l")
+    a.abs(0xAD, NUML).abs(0x8D, DG + 4).b(0x60)
+    a.label("p10lo").b(*[p & 0xFF for p in (10000, 1000, 100, 10)])
+    a.label("p10hi").b(*[p >> 8 for p in (10000, 1000, 100, 10)])
+    a.label("putn").abs(0x20, "dec5").b(0xA2, 0x00)
+    a.label("pn_z").b(0xE0, 0x04).br(0xF0, "pn_w").abs(0xBD, DG).br(0xD0, "pn_w").b(0xE8).br(0xD0, "pn_z")
+    a.label("pn_w").abs(0xBD, DG).abs(0x20, "putc").b(0xE8, 0xE0, 0x05).br(0xD0, "pn_w").b(0x60)
+    a.label("putc").abs(0xAC, CUR).abs(0x99, RB).abs(0xEE, CUR).b(0x60)
+
+    def num8(addr):                      # NUM = an 8-bit stat
+        a.abs(0xAD, addr).abs(0x8D, NUML).b(0xA9, 0x00).abs(0x8D, NUMH).abs(0x20, "putn")
+
+    def num16(lo, hi):
+        a.abs(0xAD, lo).abs(0x8D, NUML).abs(0xAD, hi).abs(0x8D, NUMH).abs(0x20, "putn")
+
+    def icon(k):
+        a.b(0xA9, ICON_TILE + k).abs(0x20, "putc")
+
+    def at(c):
+        a.b(0xA9, c).abs(0x8D, CUR)
+
+    # ---- the five rows (RB), row number in A
+    a.label("row").b(0xA2, 0x09, 0xA8, 0xA9, 0x24)
+    a.label("rw_b").abs(0x9D, RB).b(0xCA).br(0x10, "rw_b")
+    at(0)
+    a.b(0x98).br(0xD0, "rw_1")
+    icon(0); num16(HPL, HPH); a.b(0xA9, SLASH).abs(0x20, "putc"); num16(MHL, MHH); a.b(0x60)
+    a.label("rw_1").b(0xC0, 0x01).br(0xD0, "rw_2")
+    icon(1); num8(MP); a.b(0xA9, SLASH).abs(0x20, "putc"); num8(MMP); a.b(0x60)
+    a.label("rw_2").b(0xC0, 0x02).br(0xD0, "rw_3")
+    icon(2); num8(LV); at(4); icon(3); num16(XPL, XPH); a.b(0x60)
+    a.label("rw_3").b(0xC0, 0x03).br(0xD0, "rw_4")
+    icon(4); num8(STR); at(4); icon(5); num8(INT); a.b(0x60)
+    a.label("rw_4")
+    icon(6)
+    a.abs(0x20, "deft").abs(0x8D, NUML).b(0xA9, 0x00).abs(0x8D, NUMH).abs(0x20, "putn")
+    at(4); icon(7)
+    # NEXT: CUM[LV] - XP (0 at the top level)
+    a.abs(0xAD, LV).b(0xC9, MAX_LV).br(0x90, "rw_nx").b(0xA9, 0x00).abs(0x8D, NUML).abs(0x8D, NUMH)
+    a.abs(0x4C, "putn")
+    a.label("rw_nx").b(0x0A, 0xA8).abs(0xB9, "cum").b(0x38).abs(0xED, XPL).abs(0x8D, NUML)
+    a.abs(0xB9, "cum1").abs(0xED, XPH).abs(0x8D, NUMH).abs(0x4C, "putn")
+    # ---- DRAW: two rows after the counts' records; $FF ends the buffer
+    a.label("DRAW").b(0xA2, BUF_AT)
+    for k in range(2):
+        a.b(0x8A, 0x48).abs(0xAD, ROW).abs(0x20, "row")                         # RB := row ROW
+        a.b(0x68, 0xAA).abs(0xAC, ROW).b(0xA9, 0x20).abs(0x9D, BUF).abs(0xB9, "ppulo").abs(0x9D, BUF + 1)
+        a.b(0xA9, 0x0A).abs(0x9D, BUF + 2).b(0xA0, 0x00)
+        a.label(f"dr_c{k}").abs(0xB9, RB).abs(0x9D, BUF + 3).b(0xE8, 0xC8, 0xC0, 0x0A).br(0xD0, f"dr_c{k}")
+        a.b(0xE8, 0xE8, 0xE8)
+        a.abs(0xAC, ROW).b(0xC8, 0xC0, 0x05).br(0x90, f"dr_w{k}").b(0xA0, 0x00)
+        a.label(f"dr_w{k}").abs(0x8C, ROW)
+    a.b(0xA9, 0xFF).abs(0x9D, BUF).b(0x60)
+    a.label("ppulo").b(*[p & 0xFF for p in ROW_PPU])
+    for name in ("DMG", "HSTEP", "HEART", "CONT", "START", "TAKE", "SYNC", "KILL", "DRAW"):
+        g.fn(name)
+
+
+def build(rom: bytearray, g: Gate) -> Asm:
+    a = Asm(space.next_free(rom, "bank8"))
+    _routines(a, g)
+    a.final()
+    a2 = Asm(a.org)                                 # (a second pass: every label known)
+    _routines(a2, g)
+    code = a2.final()
+    assert space.alloc(rom, "bank8", code) == a2.org
+    return a2
+
+
+def hooks(rom: bytearray, g: Gate) -> None:
+    """Each spot found by its bytes (PRG0 and PRG1 put some of them at other addresses), then patched."""
+    f = g.fn
+
+    def at(bank, old_hex, what):
+        old = bytes.fromhex(old_hex.replace(" ", ""))
+        return R.find(rom, bank, old, what), old
+
+    c, old = at(1, "ac6206f007460d660e88d0f9", "stats: damage")
+    R.patch(rom, 1, c, old, bytes([0x8A, 0x48]) + call(f("DMG")) + bytes([0x68, 0xAA, 0x60]), "stats: damage")
+    c, old = at(5, "a910 8d0406 ad7006 c9f8 b007 186906", "stats: refill")
+    c += 5                                          # (the refill step after its sound)
+    old = old[5:]
+    R.patch(rom, 5, c, old, call(f("HSTEP")) + bytes([0xD0, 0x24 - 7, 0x4C]) + (c + 0x1B).to_bytes(2, "little"),
+            "stats: refill")
+    R.expect(rom, R.off(5, c + 0x1B), bytes.fromhex("a9008d2e05"), "stats: the refill's end")
+    c, old = at(1, "a50a8501206c74d007", "stats: a heart")
+    R.patch(rom, 1, c, old, bytes([0xA5, 0x0A]) + call(f("HEART")) + b"\x60", "stats: a heart")
+    c, old = at(1, "b95706c9f0b0ad69114cb573", "stats: a heart container")
+    R.patch(rom, 1, c, old, call(f("CONT")) + b"\x60", "stats: a heart container")
+    c, old = at(5, "ad6f0629f009028d6f06a9ff8d7006", "stats: a file's start")
+    R.patch(rom, 5, c, old, call(f("START")), "stats: a file's start")
+    c, old = at(1, "ad6f0629f0c930b00b8d6f06a9008d7006", "stats: the old man's heart")
+    end = c + 0x2E
+    R.expect(rom, R.off(1, end), bytes.fromhex("a908"), "stats: the old man's heart's end")
+    R.patch(rom, 1, c, bytes(rom[R.off(1, c):R.off(1, end)]), call(f("TAKE")) + bytes([0x4C]) +
+            end.to_bytes(2, "little"), "stats: the old man's heart")
+    c, old = at(7, "bd4f03c911f003ee4f03", "stats: a kill")
+    R.patch(rom, 7, c, old, bytes([0x8A]) + call(f("KILL")) + bytes([0xAA]), "stats: a kill")
+    # the status record: the counts' three records first (their digits' offsets moved), our rows after
+    counts = bytes.fromhex("206c03210024 20ac03210024 20cc03210024 ff".replace(" ", ""))
+    c, old = at(1, "20b608" + "24" * 8 + "20d608" + "24" * 8 + counts.hex(), "stats: the status record")
+    R.patch(rom, 1, c, old, counts, "stats: the status record")
+    c, old = at(1, "a028 b9976c 990203 88 10f7".replace(" ", ""), "stats: the record's copy")
+    R.patch(rom, 1, c, old[:2], bytes.fromhex("a012"), "stats: the record's length")
+    c, old = at(1, "a003ad6f06850ead7006850f20796e", "stats: the hearts' tiles")
+    R.patch(rom, 1, c, old, call(f("DRAW")), "stats: the hearts' tiles")
+    for old_y, new_y, ctx in ((0x1B, 0x05, "ad6d06a0" + "1b"), (0x21, 0x0B, "a0" + "21" + "ad6406"),
+                              (0x27, 0x11, "ad5806a0" + "27")):
+        c, o = at(1, ctx, f"stats: count {old_y:#x}")
+        k = o.index(bytes([0xA0, old_y]))
+        R.patch(rom, 1, c + k, bytes([0xA0, old_y]), bytes([0xA0, new_y]), "stats: a count's place")
+    # -LIFE- gone from the status bar (bank 6's template)
+    c, old = at(6, "6215120f0e62", "stats: -LIFE-")
+    R.patch(rom, 6, c, old, b"\x24" * 6, "stats: -LIFE-")
+    # the icons
+    for k, t in enumerate(icon_tiles()):
+        o = COMMON_BG + 16 * (ICON_TILE + k)
+        assert all(x == 0 for x in rom[o:o + 16]), f"stats: tile {ICON_TILE + k:#x} not blank"
+        rom[o:o + 16] = t

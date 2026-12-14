@@ -9,7 +9,8 @@ the first file's extra room:
     $6292-$6311  grid 4's room memory, working copy   (the old levels 7-9 grid)
     $6312-$6391  grid 3's, saved copy
     $6392-$6411  grid 4's, saved copy
-    $6412-$6511  FREE (256 bytes): kept for stats, XP, quests
+    $6412-$6421  the stats, working copy (z1rpg.stats)   $6422-$6431  their saved copy   $6432-$6445  stats scratch
+    $6446-$6511  FREE (204 bytes): kept for quests
   file 2's / 3's items $6042-$6091 (80 bytes), names $600A-$6019 (16 bytes): FREE (the menus never show them)
 
 Grids 1 and 2 keep the game's own room memory (RAM $06FF / $077F, saved with the file by the game). Grids 3 and 4's
@@ -17,21 +18,23 @@ working copies live in save RAM: a load copies saved -> working (a new file clea
 working -> saved, so a reset without saving undoes progress there just as it does in grids 1 and 2.
 
 Menus (bank 2):
-  load   $A635 (JMP $EBA1, a file started) -> LOAD: a new file (MARKER not set) clears the saved copies; then
-         saved -> working; JMP $EBA1.
-  save   $A72B (JSR $9D2A, the save) -> SAVE: working -> saved; JMP $9D2A.
+  load   $A635 (JMP $EBA1, a file started) -> LOAD: a new file (MARKER not set) clears the grids' saved copies and
+         sets the stats' to their starting values; then saved -> working; the hearts mirror (stats SYNC); JMP $EBA1.
+  save   $A72B (JSR $9D2A, the save) -> SAVE: working -> saved (grids and stats); JMP $9D2A.
   rows   the file select's 2nd and 3rd rows and Links aren't drawn; the cursor and REGISTER / ELIMINATE skip them;
          the menu's file check and its erase of unregistered files leave files 2 and 3's save RAM alone.
   quest  the file always saves the first quest (no second quest: z1rpg.quest).
 """
 from . import rom as R, space
 from .asm import Asm
+from . import stats as ST
+from .gate import call
 
 SLOT = 0x16                             # the menu's current file
 MARKER, MARKER_VALUE = 0x067B, 0x5A     # (the file's unused item byte) $5A once this file's grid memory is set up
 GRID_WORK = {3: 0x6212, 4: 0x6292}
 GRID_SAVED = {3: 0x6312, 4: 0x6392}
-FREE_SAVE = (0x6412, 0x6512)            # save RAM free for later (stats, XP, quests)
+FREE_SAVE = (ST.SCRATCH_END, 0x6512)     # save RAM free for later (quests)
 CELLS = 0x80
 
 
@@ -40,17 +43,23 @@ def _copy(a: Asm, to_saved: bool) -> None:
         src, dst = (GRID_WORK[g], GRID_SAVED[g]) if to_saved else (GRID_SAVED[g], GRID_WORK[g])
         lb = f"cp{to_saved}{g}"
         a.b(0xA0, CELLS - 1).label(lb).abs(0xB9, src).abs(0x99, dst).b(0x88).br(0x10, lb)
+    src, dst = (ST.STATS, ST.SAVED) if to_saved else (ST.SAVED, ST.STATS)
+    lb = f"cps{to_saved}"
+    a.b(0xA0, ST.N_STATS - 1).label(lb).abs(0xB9, src).abs(0x99, dst).b(0x88).br(0x10, lb)
 
 
-def apply(rom: bytearray) -> dict:
+def apply(rom: bytearray, gt) -> dict:
     a = Asm(space.next_free(rom, "bank2"))
     # LOAD: a new file clears its grids' saved memory; saved -> working; the game's tail
     a.label("load").abs(0xAD, MARKER).b(0xC9, MARKER_VALUE).br(0xF0, "l_cp")
     a.b(0xA9, MARKER_VALUE).abs(0x8D, MARKER).b(0xA9, 0x00)
     for g in (3, 4):
         a.b(0xA0, CELLS - 1).label(f"cl{g}").abs(0x99, GRID_SAVED[g]).b(0x88).br(0x10, f"cl{g}")
+    for k in range(ST.N_STATS):                                              # the stats' starting values
+        a.b(0xA9, ST.DEFAULTS.get(k, 0)).abs(0x8D, ST.SAVED + k)
     a.label("l_cp")
     _copy(a, False)
+    a.b(*call(gt.fn("SYNC")))
     a.abs(0x4C, 0xEBA1)
     # SAVE: working -> saved; the game's save
     a.label("save")

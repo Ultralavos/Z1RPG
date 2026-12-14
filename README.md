@@ -16,7 +16,7 @@ python -m z1rpg.build zelda.nes z1rpg.nes [--ips z1rpg.ips]
 
 Tests: `Z1RPG_PRG1=path/to/zelda.nes python tests/test_build.py`
 
-## What's in it so far (0.001)
+## What's in it so far (0.002)
 
 - **256 KB ROM.** Banks 8-14 are new and empty; bank 15 is the fixed bank.
 - **One save file, twice the room.** The file select shows a single file. Files 2 and 3's save memory becomes the
@@ -26,6 +26,13 @@ Tests: `Z1RPG_PRG1=path/to/zelda.nes python tests/test_build.py`
 - **Four grids for levels.** Each level's room block and room memory are set per level (`z1rpg.levels.set_grid`), so
   any level can live in any of the four grids. For now the levels sit where the first quest has them (grids 1 and
   2); grids 3 and 4 are free to build into.
+
+- **Stats on the HUD** in place of -LIFE- and the hearts: HP, MP, LV, XP, STR, INT, DEF and NX (the XP to the next
+  level). 1 HP = 1/16 of a heart; Link starts at 48 / 48 HP, LV 1, STR 16. Enemy damage is in HP (a red Octorok's
+  half heart is 8) minus DEF, at least 1; the blue ring is DEF +4 and the red DEF +8. Hearts, fairies, potions and
+  heart containers heal or raise HP (16 a heart). Kills give XP (the enemy's health plus its damage / 8); a level
+  is reached at 6 x (L^2 - 1) XP, up to 30. Levels don't raise stats yet. The game's hearts bytes mirror HP, so the
+  sword beam at full health and the low-health beep work as before.
 
 See [PLAN.md](PLAN.md) for what comes next.
 
@@ -38,4 +45,6 @@ See [PLAN.md](PLAN.md) for what comes next.
 | `z1rpg/space.py` | the map of free ROM space the build uses |
 | `z1rpg/save.py` | the one-file menus and the grids' save memory |
 | `z1rpg/levels.py` | levels to grids; no second quest |
+| `z1rpg/gate.py` | the gate into bank 8 from any bank |
+| `z1rpg/stats.py` | stats, the HUD, damage, healing, XP and levels |
 | `z1rpg/build.py` | the build |
