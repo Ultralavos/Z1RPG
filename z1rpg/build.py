@@ -1,20 +1,30 @@
 """Build Z1RPG from a clean Legend of Zelda (USA) ROM.
 
-    python -m z1rpg.build zelda.nes z1rpg.nes [--ips z1rpg.ips]
+    python -m z1rpg.build zelda.nes z1rpg.nes [--seed N] [--ips z1rpg.ips]
+
+The seed decides the randomized parts (so far: Link's starting HP, 1-16). The web page will run this same build.
 """
 import argparse
+import random
 import sys
 
 from . import VERSION, rom as R, space, save, levels, stats, gate
 
 
-def build(src: bytes, layout: dict = None) -> bytes:
+def roll(seed: int) -> dict:
+    """The seed's choices (the web build and this one make the same game from the same seed)."""
+    rng = random.Random(seed)
+    return {"start_hp": rng.randint(1, 16)}
+
+
+def build(src: bytes, layout: dict = None, seed: int = 0) -> bytes:
     R.version(src)
+    choices = roll(seed)
     out = R.expand(src)
     space.reset(out)
     g = gate.Gate()
     code = stats.build(out, g)              # bank 8's routines (registered in g)
-    save.apply(out, g)
+    save.apply(out, g, choices["start_hp"])
     gate.install(out, g, code)
     stats.hooks(out, g)
     levels.apply(out, layout)
@@ -26,13 +36,15 @@ def main(argv=None) -> int:
     p.add_argument("rom")
     p.add_argument("out")
     p.add_argument("--ips")
+    p.add_argument("--seed", type=int, help="the seed (default: a random one)")
     a = p.parse_args(argv)
     src = open(a.rom, "rb").read()
-    out = build(src)
+    seed = a.seed if a.seed is not None else random.randrange(1 << 31)
+    out = build(src, seed=seed)
     open(a.out, "wb").write(out)
     if a.ips:
         open(a.ips, "wb").write(R.make_ips(src, out))
-    print(f"Z1RPG {VERSION}: {a.out} ({R.version(src)})")
+    print(f"Z1RPG {VERSION}: {a.out} ({R.version(src)}), seed {seed}: start HP {roll(seed)['start_hp']}")
     return 0
 
 

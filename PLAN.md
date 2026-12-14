@@ -31,6 +31,11 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 ## 6. Quests
 - To design.
 
+## The web page
+- The game is built (and randomized) by a web page like the Gambitomizer's: the player's ROM, a seed and options in,
+  the patched game out. The Python build runs there as it does here; the seed decides every random part (so far:
+  the starting HP, 1-16).
+
 ## Later
 - The Gambitomizer's enemies and relics (not yet).
 - A randomizer: dungeon shapes, entrances, shrines, items.

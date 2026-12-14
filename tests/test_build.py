@@ -35,6 +35,11 @@ def main():
         spans.append(save.FREE_SAVE)
         spans.sort()
         assert all(a[1] <= b[0] for a, b in zip(spans, spans[1:])) and spans[0][0] >= 0x6212 and spans[-1][1] <= 0x6512
+        # the seed's starting HP: written for a new file, the same for the same seed
+        for sd in (1, 2, 3):
+            hp = build.roll(sd)["start_hp"]
+            assert 1 <= hp <= 16 and build.build(src, seed=sd) == build.build(src, seed=sd)
+            assert bytes([0xA9, hp, 0x8D, 0x22, 0x64]) in build.build(src, seed=sd)
         # IPS round trip
         assert R.apply_ips(src, R.make_ips(src, out)) == out
         n += 1

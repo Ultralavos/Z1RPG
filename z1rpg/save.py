@@ -48,7 +48,8 @@ def _copy(a: Asm, to_saved: bool) -> None:
     a.b(0xA0, ST.N_STATS - 1).label(lb).abs(0xB9, src).abs(0x99, dst).b(0x88).br(0x10, lb)
 
 
-def apply(rom: bytearray, gt) -> dict:
+def apply(rom: bytearray, gt, start_hp: int = 16) -> dict:
+    assert 1 <= start_hp <= 255
     a = Asm(space.next_free(rom, "bank2"))
     # LOAD: a new file clears its grids' saved memory; saved -> working; the game's tail
     a.label("load").abs(0xAD, MARKER).b(0xC9, MARKER_VALUE).br(0xF0, "l_cp")
@@ -57,8 +58,8 @@ def apply(rom: bytearray, gt) -> dict:
         a.b(0xA0, CELLS - 1).label(f"cl{g}").abs(0x99, GRID_SAVED[g]).b(0x88).br(0x10, f"cl{g}")
     for k in range(ST.N_STATS):                                              # the stats' starting values
         a.b(0xA9, ST.DEFAULTS.get(k, 0)).abs(0x8D, ST.SAVED + k)
-    # (owner 2026-12-14) the starting HP and max HP: a roll of 1-16 (the game's random byte, $18)
-    a.b(0xA5, 0x18, 0x29, 0x0F, 0x18, 0x69, 0x01).abs(0x8D, ST.SAVED + 0).abs(0x8D, ST.SAVED + 2)
+    # (owner 2026-12-14) the starting HP and max HP: the seed's roll of 1-16 (the build's, z1rpg.build)
+    a.b(0xA9, start_hp).abs(0x8D, ST.SAVED + 0).abs(0x8D, ST.SAVED + 2)
     a.label("l_cp")
     _copy(a, False)
     a.b(*call(gt.fn("SYNC")))

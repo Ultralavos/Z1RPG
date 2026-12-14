@@ -2,7 +2,7 @@
 
 Units: 1 HP = 1/16 of a heart; 1 ATK = 1/16 of a wood-sword hit (an enemy's health byte: a red Octorok 16).
 
-  HP / max HP   16 bits each (a new file: a roll of 1-16 for both, owner 2026-12-14; max HP at most 999)      MP / max MP   8 bits (0 / 0: magic comes later)
+  HP / max HP   16 bits each (a new file: the seed's roll of 1-16 for both, owner 2026-12-14; max HP at most 999)      MP / max MP   8 bits (0 / 0: magic comes later)
   LV            1-30 (start 1)                                   XP            16 bits
   STR           16 (the wood sword's damage; it drives damage once levels raise it)
   INT 0         DEF 0 (+4 the blue ring, +8 the red: rings no longer halve damage)
