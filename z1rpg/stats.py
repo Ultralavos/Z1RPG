@@ -28,7 +28,11 @@ XP for a kill = the enemy's health (the game's table, 1-15) + its damage in HP /
 $4B). A level L reaches L + 1 at 6 * ((L + 1)^2 - 1) XP in all (level 2: 18, level 10: 594, level 30: 5394).
 
 The HUD. The status bar's right part (columns 22-31, rows 2-6) shows, in place of -LIFE- and the hearts:
-  [HP]48/48         [MP]0/0          [LV]1  [XP]0          [ST]16 [IN]0        [DF]0  [NX]18
+  [HP]48/48
+  [MP]0/0
+  [ST]16 [LV]1
+  [DF]0  [XP]0
+  [IN]0  [NX]18          (owner 2026-12-14: INT under DEF; LV, XP and NX on the right)
 (icons: two small letters in one tile, common background patterns $31-$39; $3A a slash). The game's status record
 (WRAM $6D00, every other frame: the hearts and the counts) keeps the counts; DRAW adds two of the five rows after them
 each time (all five within 10 frames).
@@ -193,12 +197,13 @@ def _routines(a: Asm, g: Gate):
     a.label("rw_1").b(0xC0, 0x01).br(0xD0, "rw_2")
     icon(1); num8(MP); a.b(0xA9, SLASH).abs(0x20, "putc"); num8(MMP); a.b(0x60)
     a.label("rw_2").b(0xC0, 0x02).br(0xD0, "rw_3")
-    icon(2); num8(LV); at(4); icon(3); num16(XPL, XPH); a.b(0x60)
+    icon(4); num8(STR); at(4); icon(2); num8(LV); a.b(0x60)
     a.label("rw_3").b(0xC0, 0x03).br(0xD0, "rw_4")
-    icon(4); num8(STR); at(4); icon(5); num8(INT); a.b(0x60)
-    a.label("rw_4")
     icon(6)
     a.abs(0x20, "deft").abs(0x8D, NUML).b(0xA9, 0x00).abs(0x8D, NUMH).abs(0x20, "putn")
+    at(4); icon(3); num16(XPL, XPH); a.b(0x60)
+    a.label("rw_4")
+    icon(5); num8(INT)
     at(4); icon(7)
     # NEXT: CUM[LV] - XP (0 at the top level)
     a.abs(0xAD, LV).b(0xC9, MAX_LV).br(0x90, "rw_nx").b(0xA9, 0x00).abs(0x8D, NUML).abs(0x8D, NUMH)
