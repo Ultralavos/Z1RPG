@@ -39,6 +39,7 @@ LITTLE_DIGDOGGER = 0x18                 # (the recorder's split: the Digdogger's
 RED_GOHMA, BLUE_GOHMA = 0x34, 0x33
 GANON = 0x3E
 DODONGO1, DODONGO2 = 0x31, 0x32
+MOLDORM, RED_LANMOLA, BLUE_LANMOLA = 0x41, 0x3A, 0x3B
 PATRA1, PATRA2, EYES1, EYES2 = 0x47, 0x48, 0x25, 0x26    # (Patra's two kinds and their small eyes)
 GLEEOK2 = 0x43                          # (the two-headed Gleeok)
 BLUE_TEKTITE, RED_TEKTITE, ROPE = 0x0D, 0x0E, 0x28
@@ -52,6 +53,8 @@ NAMES = {RED_SLOW: "red Octorok (slow)", RED_FAST: "red Octorok (fast)",
          LITTLE_DIGDOGGER: "little Digdogger (each)", RED_GOHMA: "red Gohma", BLUE_GOHMA: "blue Gohma",
          PATRA1: "Patra ($47)", PATRA2: "Patra ($48)", EYES1: "Patra ($47)'s small eyes (each)",
          EYES2: "Patra ($48)'s small eyes (each)", GANON: "Ganon", DODONGO1: "Dodongo ($31)", DODONGO2: "Dodongo ($32)",
+         MOLDORM: "Moldorm (each segment)", RED_LANMOLA: "red Lanmola (each segment)",
+         BLUE_LANMOLA: "blue Lanmola (each segment)",
          GLEEOK2: "two-headed Gleeok (first head; the second 60%)"}
 
 
@@ -91,6 +94,9 @@ def roll(rng) -> dict:
         h[t] = rng.randint(60, 80)
     for t in (DODONGO1, DODONGO2):                      # (owner 2026-12-14)
         h[t] = rng.randint(40, 60)
+    h[MOLDORM] = rng.randint(15, 20)                   # (owner 2026-12-14: the red Goriya's)
+    h[RED_LANMOLA] = rng.randint(19, 25)               # (owner 2026-12-14: Moldorm's x 1.25)
+    h[BLUE_LANMOLA] = rng.randint(33, 44)              # (owner 2026-12-14: the red Lanmola's x 1.75)
     h[GANON] = rng.randint(100, 150)                   # (owner 2026-12-14)
     h[GLEEOK2] = rng.randint(60, 80)                   # (owner 2026-12-14: the first head Aquamentus' x 2)
     return h
@@ -149,6 +155,9 @@ def apply(rom: bytearray, health: dict) -> None:
     a.label("dd").b(0xA5, 0x07).abs(0xDD, 0x0485).br(0x90, "dn2")
     a.b(0xA9, 0x0A, 0x85, 0x50, 0x85, 0x51)                      # (a deadly stab: the bomb drop, as the game's stab death)
     a.label("dn2").b(0x68, 0xA8).abs(0xBD, 0x0485).b(0xC5, 0x07, 0x60)
+    # SEG (bank 4 $94C4 Moldorm's, $AA34 a Lanmola's: a segment hit to 0 comes back - the worm loses its last one
+    # instead - with the game's $20): the type's health, as HP gives it (owner 2026-12-14)
+    a.label("seg").b(0x98, 0x48).abs(0x20, "kfor").abs(0x9D, 0x0485).b(0x68, 0xA8, 0x60)
     # ---- Dodongo (owner 2026-12-14): real health; Link's sword (not the sticks) hurts it only stunned
     # DEAT (bank 4 $992C, a bomb eaten - the bloat's start): the bomb's damage (WRAM BOMB_DMG, halved as its health
     # was) off its health; 0: the bloat's bomb count 2 (it dies, the game's second-bomb death), else 0 (it recovers)
@@ -200,6 +209,9 @@ def apply(rom: bytearray, health: dict) -> None:
                 "enemies: the Gleeok's heads' health")
     R.patch(rom, 4, 0xAF16, bytes.fromhex("a9f09d8504"), bytes([0x20]) + a.labels["gr"].to_bytes(2, "little"),
             "enemies: Ganon's health again")
+    for at in (0x94C4, 0xAA34):
+        R.patch(rom, 4, at, bytes.fromhex("a9209d8504"), bytes([0x20]) + a.labels["seg"].to_bytes(2, "little"),
+                "enemies: a worm's segment back")
     for at, old_, lab in ((0x992C, "bd37041869019d3704", "deat"), (0x99F6, "a90295ac", "dstun"),
                           (0x99A0, "a00d4c297d", "dsw"), (0x9980, "205299a90a85508551", "dk")):
         op = 0x4C if lab == "dsw" else 0x20

@@ -109,3 +109,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - Patra (both kinds, own rolls): 60-80, body 65, XP 200 on her death; small eyes 30-40, touch 50, no XP (0.036)
 - Ganon: 100-150 (refilled to it each time he turns brown), body 98, fireballs 25, XP 255 on his death (his own death path hooked) (0.037)
 - Dodongo (both types, own rolls): 40-60. An eaten bomb (the bloat) deals the bomb's damage; at 0 it dies (the game's bloat death). A blast next to it stuns it (the game's) and lowers its health to at most 25% of its spawn health. Stunned, any sword (not the sticks) hurts it; a stab kill drops a bomb pack (the game's $50/$51). XP 38, body 15 (0.039)
+- Moldorm segments 15-20, body 10, XP 8 a worm; red Lanmola segments 19-25, body 43, XP 19; blue 33-44, body 64, XP 28. A segment brought back (the game's $20) gets the type's health (0.040)
