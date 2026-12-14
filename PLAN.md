@@ -121,3 +121,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - The sword caves want the seed's pieces (white 3-5, magical 6-8) and say 'COME BACK WITH N TRIFORCE PIECES.' (0.049)
 - Level 5's hidden old man ($15) and the bomb wall to him gone; his room slot is Level 2's item cellar with the necklace, down stairs under a push block in $5E (the ringleader rule gone there). Counter: Level 2 has 3 major items (0.050)
 - Red bomb upgrade: Level 5's room south of Digdogger ($34) drops it once the Gibdos are dead (0.051)
+- Hibiscus: Level 6's three-headed Gleeok ($18) drops it (0.052)

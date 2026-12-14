@@ -52,7 +52,7 @@ TRADES = (
 SWORD_CAVES = (0x6C, 0x6D)              # (the white and magical sword caves' people: the seed's triforce pieces wanted)
 # quest items on a dungeon floor (z1rpg.roomext's EXTRA, code QREWARD): (room, quest item) - owner 2026-12-14:
 # Level 2's cellar $15, the necklace
-FLOOR_QUEST = [(0x15, 3)]
+FLOOR_QUEST = [(0x15, 3), (0x18, 5)]    # (+ Level 6's Gleeok room $18: the hibiscus)
 ITEM_NAMES = {2: "BROOM", 3: "NECKLACE", 4: "PINEAPPLE", 5: "HIBISCUS", 6: "MAGNIFYING LENS"}
 _quotes = {}
 _orig = {}
