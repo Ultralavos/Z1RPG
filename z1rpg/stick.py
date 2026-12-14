@@ -5,7 +5,9 @@ Weapon tiers (owner 2026-12-14; stats' byte 13, saved): 0 the stick (1 + STR), 1
 sword (16 + STR), 3 the white (25 + STR), 4 the magical (40 + STR), 5 the magical sword recolored (75 + STR). A new
 file starts at tier 0. The wand is progressive too (owner 2026-12-14): taking a wand (item $10) is the next wand
 (stats' byte 14: 1 the wand, 2 the second); its magic shot does WAND_BASES[wand - 1] + INT (DRAW writes it into the
-shot's damage, WRAM $7CB1). (Not yet: the second wand's colors; the world has one wand.)
+shot's damage, WRAM $7CB1). The second wand is red (owner 2026-12-14): its swing's palette (the weapon draw's
+ORA #$01 for a non-sword, fixed bank $F7E6, becomes ORA WPAL) and the B box's (WRAM $72F4) are 2. (The world has
+one wand.) Sword beams (owner 2026-12-14): the sword's base + INT (DRAW writes the beam's damage, WRAM $7CBA/C3/C9).
 Weapons are progressive (owner 2026-12-14): any sword taken (items 1-3) is the next tier, in
 order; the sword slot ($0657, the game's sword level: its pictures, beams, checks) follows the tier: stick, blue
 stick and wood sword 1, white 2, magical and its recolor 3 (stats' DRAW sets it). (Not yet: the blue stick's and
@@ -38,7 +40,10 @@ BASES = (1, 8, 16, 25, 40, 75)          # (owner 2026-12-14) melee damage = BASE
 SLOTS = (1, 1, 1, 2, 3, 3)              # the game's sword level for each tier
 WAND = STATS + 14                       # (owner 2026-12-14) the wand tier (saved): 0 none, 1 the wand, 2 the second wand
 WAND_BASES = (20, 40)                   # its magic shot's damage = base + INT (to be set by the owner)
-WAND_SHOT = 0x7CB2 - 1                  # (WRAM) the shot's damage: LDY #$20's operand ($7CB1) in the beam's hit check
+WAND_SHOT = 0x7CB1                      # (WRAM) the shot's damage: LDY #$20's operand in the beam's hit check
+BEAM_DMG = (0x7CBA, 0x7CC3, 0x7CC9)     # (WRAM) the sword beam's damage operands (magical / white / wood; LDY #$40 / #$20 / #$10)
+WPAL = STATS + 15                       # the wand's palette for its swing (1 blue, 2 red: the second wand)
+WAND_ATTR = 0x72EC + 8                  # (WRAM) the inventory's palette for the wand's slot (the B box)
 SPRITE_PATTERNS = 32911                 # (file) Link's and the items' sprite patterns, tile 0
 V_TILE, H_TILE = 0x3B, 0x1C             # the vertical picture (background table $3A/$3B), the horizontal (sprites $1C/$1D)
 SWORD_V, SWORD_H = 0x20, 0x82
@@ -67,6 +72,11 @@ def apply(rom: bytearray, g) -> None:
     h = helpers(0)
     R.patch(rom, 1, c, bytes.fromhex("a2088e0206"), bytes([0x20]) + h.labels["take"].to_bytes(2, "little"),
             "stick: TakeItem")
+    # the weapon draw's palette: a sword's level - 1, else (the wand) WPAL - was ORA #$01
+    c = R.find(rom, 7, bytes.fromhex("e00df00509014cf2f7186d570638e901"), "stick: the weapon's palette")
+    new = bytes([0xE0, 0x0D, 0xF0, 0x05, 0x0D, WPAL & 0xFF, WPAL >> 8, 0xD0, (c + 16) - (c + 9),
+                 0x18, 0x6D, 0x57, 0x06, 0x38, 0xE9, 0x01])
+    R.patch(rom, 7, c, bytes.fromhex("e00df00509014cf2f7186d570638e901"), new, "stick: the weapon's palette")
     # the swing's and the A box's draws: JMP to the helpers (save RAM, copied there by every file's load)
     sw = R.find(rom, 7, bytes.fromhex("a000e00df002a008201579"), "stick: the swing's draw")
     h = helpers(sw + 11)

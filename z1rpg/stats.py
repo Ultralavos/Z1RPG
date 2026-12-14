@@ -324,14 +324,23 @@ def _routines(a: Asm, g: Gate):
     a.abs(0xB9, "cum1").abs(0xED, XPH).abs(0x8D, NUMH).abs(0x4C, "putn")
     # ---- DRAW: two rows after the counts' records; $FF ends the buffer
     a.label("DRAW")
-    from .stick import TIER, DMG_TABLE as SWD, BASES, SLOTS, WAND, WAND_BASES, WAND_SHOT
+    from .stick import TIER, DMG_TABLE as SWD, BASES, SLOTS, WAND, WAND_BASES, WAND_SHOT, BEAM_DMG, WPAL, WAND_ATTR
     # the melee damage: the tier's base + STR (at most 255), in the game's table at the sword slot's level
     a.abs(0xAC, TIER).b(0xC0, len(BASES)).br(0x90, "dw_t").b(0xA0, len(BASES) - 1)
     a.label("dw_t").abs(0xB9, "slots").abs(0x8D, 0x0657)                   # the sword slot follows the tier
     a.abs(0xB9, "bases").b(0x18).abs(0x6D, STR).br(0x90, "dw_c").b(0xA9, 0xFF)
     a.label("dw_c").abs(0xAC, 0x0657).br(0xF0, "dw_w").b(0xC0, 0x04).br(0xB0, "dw_w").abs(0x99, SWD)
+    # (owner 2026-12-14) the sword beam: the sword's base + INT (every level's operand: only the slot's is used)
+    a.label("dw_w").abs(0xAC, TIER).b(0xC0, len(BASES)).br(0x90, "dw_bt").b(0xA0, len(BASES) - 1)
+    a.label("dw_bt").abs(0xB9, "bases").b(0x18).abs(0x6D, INT).br(0x90, "dw_bc").b(0xA9, 0xFF)
+    a.label("dw_bc")
+    for o_ in BEAM_DMG:
+        a.abs(0x8D, o_)
+    # the wand: red (palette 2) for the second, else 1
+    a.b(0xA9, 0x01).abs(0xAC, WAND).b(0xC0, 0x02).br(0x90, "dw_p").b(0xA9, 0x02)
+    a.label("dw_p").abs(0x8D, WPAL).abs(0x8D, WAND_ATTR)
     # the wand's shot: its tier's base + INT
-    a.label("dw_w").abs(0xAC, WAND).br(0xF0, "dw_r").b(0xC0, len(WAND_BASES) + 1).br(0xB0, "dw_r")
+    a.label("dw_w2").abs(0xAC, WAND).br(0xF0, "dw_r").b(0xC0, len(WAND_BASES) + 1).br(0xB0, "dw_r")
     a.abs(0xB9, "wbases").b(0x18).abs(0x6D, INT).br(0x90, "dw_wc").b(0xA9, 0xFF)
     a.label("dw_wc").abs(0x8D, WAND_SHOT).abs(0x4C, "dw_r")
     a.label("wbases").b(0, *WAND_BASES)
