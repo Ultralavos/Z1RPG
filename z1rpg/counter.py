@@ -17,6 +17,7 @@ CHEST = bytes.fromhex("0000000018100000007eff00e7e7ff00")      # (3Q/4Q's tile $
 SLASH, BLANK = 0x55, 0x24
 SLASH_TILE = bytes.fromhex("0102040810204000" "0000000000000000")   # (the digits' color, 1: white here)
 PPU = 0x208B
+HEAD = 0x2042                           # the level's name over the minimap
 ROOM_FLAGS, TAKEN = 0x06FF, 0x10
 # level: rooms holding a major item (Z1RPG 0.016: the first quest's levels with z1rpg.tweaks' swaps)
 ROOMS = {1: (0x35, 0x44, 0x7F),         # heart container, book (was the boomerang), Ice Rod (cellar; was the bow)
@@ -53,6 +54,20 @@ def draw(a, buf: int, tmp: int, tmp2: int) -> None:
     a.label("ct_tot").b(0, *[len(ROOMS[lv]) for lv in range(1, 10)])
     a.label("ct_rm").b(*rooms)
     a.label("ct_e")
+    # (owner 2026-12-14) the level's name over the minimap ("LEVEL-N", nametable $2042-$2048): blank in a level
+    # until Link has its map ($0668's bit (level - 1); Level 9's: $066A bit 0)
+    a.abs(0x8E, CTX).b(0xA5, 0x10).br(0xF0, "hd_x").b(0xC9, 10).br(0xB0, "hd_x").b(0xA8, 0xC0, 9).br(0xD0, "hd_8")
+    a.abs(0xAD, 0x066A).b(0x29, 0x01).br(0xD0, "hd_s").br(0xF0, "hd_b")
+    a.label("hd_8").abs(0xB9, "ct_bit").abs(0x2D, 0x0668).br(0xF0, "hd_b")
+    a.label("hd_s").b(0xA0, 0x00)
+    a.label("hd_l").abs(0xB9, "hd_txt").abs(0x9D, buf + 3).b(0xE8, 0xC8, 0xC0, 0x06).br(0xD0, "hd_l")
+    a.b(0xA5, 0x10).abs(0x9D, buf + 3).br(0x10, "hd_h")
+    a.label("hd_b").b(0xA0, 0x07, 0xA9, BLANK)
+    a.label("hd_k").abs(0x9D, buf + 3).b(0xE8, 0x88).br(0xD0, "hd_k")
+    a.label("hd_h").abs(0xAE, CTX).b(0xA9, HEAD >> 8).abs(0x9D, buf).b(0xA9, HEAD & 0xFF).abs(0x9D, buf + 1)
+    a.b(0xA9, 0x07).abs(0x9D, buf + 2).b(0x8A, 0x18, 0x69, 0x0A, 0xAA).abs(0x4C, "hd_x")
+    a.label("hd_txt").b(0x15, 0x0E, 0x1F, 0x0E, 0x15, 0x62)
+    a.label("hd_x")
 
 
 def apply(rom: bytearray) -> None:
