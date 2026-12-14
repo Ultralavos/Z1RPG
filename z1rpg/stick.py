@@ -5,7 +5,8 @@ Weapon tiers (owner 2026-12-14; stats' byte 13, saved): 0 the stick (1 + STR), 1
 sword (16 + STR), 3 the white (25 + STR), 4 the magical (40 + STR), 5 the magical sword recolored (75 + STR). A new
 file starts at tier 0. The wand is progressive too (owner 2026-12-14): taking a wand (item $10) is the next wand
 (stats' byte 14: 1 the wand, 2 the second); its magic shot does WAND_BASES[wand - 1] + INT (DRAW writes it into the
-shot's damage, WRAM $7CB1). The second wand is red (owner 2026-12-14): its swing's palette (the weapon draw's
+shot's damage, WRAM $7CB1). Both wands share the wand's slot (owner 2026-12-14): the newest taken is in use; B in the submenu with the wand
+chosen switches between them (WSEL). The second wand is red (owner 2026-12-14): its swing's palette (the weapon draw's
 ORA #$01 for a non-sword, fixed bank $F7E6, becomes ORA WPAL) and the B box's (WRAM $72F4) are 2. (The world has
 one wand.) Sword beams (owner 2026-12-14): the sword's base + INT (DRAW writes the beam's damage, WRAM $7CBA/C3/C9).
 Weapons are progressive (owner 2026-12-14): any sword taken (items 1-3) is the next tier, in
@@ -42,7 +43,8 @@ WAND = STATS + 14                       # (owner 2026-12-14) the wand tier (save
 WAND_BASES = (20, 40)                   # its magic shot's damage = base + INT (to be set by the owner)
 WAND_SHOT = 0x7CB1                      # (WRAM) the shot's damage: LDY #$20's operand in the beam's hit check
 BEAM_DMG = (0x7CBA, 0x7CC3, 0x7CC9)     # (WRAM) the sword beam's damage operands (magical / white / wood; LDY #$40 / #$20 / #$10)
-WPAL = STATS + 15                       # the wand's palette for its swing (1 blue, 2 red: the second wand)
+WSEL = STATS + 15                       # (owner 2026-12-14) the wand in use (saved): 1 the wand, 2 the second (B in the submenu)
+from .stats import WPAL_S as WPAL       # the wand's palette for its swing now (1 blue, 2 red: the second wand)
 WAND_ATTR = 0x72EC + 8                  # (WRAM) the inventory's palette for the wand's slot (the B box)
 SPRITE_PATTERNS = 32911                 # (file) Link's and the items' sprite patterns, tile 0
 V_TILE, H_TILE = 0x3B, 0x1C             # the vertical picture (background table $3A/$3B), the horizontal (sprites $1C/$1D)
@@ -104,7 +106,8 @@ def helpers(back: int):
     a.label("rest").b(0xA9, SWORD_V).abs(0x8D, TILE_TABLE).b(0xA9, SWORD_H).abs(0x8D, TILE_TABLE + 1).b(0x60)
     # TAKE: any sword (items 1-3) is the next weapon (progressive: the tier + 1, at most 5); A kept; the game's two
     a.label("take").b(0x48, 0xC9, 0x10).br(0xD0, "t_s")                       # the wand: the next wand
-    a.abs(0xAD, WAND).b(0xC9, len(WAND_BASES)).br(0xB0, "t_x").abs(0xEE, WAND).br(0xD0, "t_x")
+    a.abs(0xAD, WAND).b(0xC9, len(WAND_BASES)).br(0xB0, "t_x").abs(0xEE, WAND).abs(0xAD, WAND).abs(0x8D, WSEL)
+    a.br(0xD0, "t_x")                                                           # (the new wand in use)
     a.label("t_s").b(0xC9, 0x04).br(0xB0, "t_x").b(0xC9, 0x01).br(0x90, "t_x")
     a.abs(0xAD, TIER).b(0xC9, len(BASES) - 1).br(0xB0, "t_x").abs(0xEE, TIER)
     a.label("t_x").b(0x68, 0xA2, 0x08).abs(0x8E, 0x0602).b(0x60)

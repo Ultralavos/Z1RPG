@@ -57,7 +57,8 @@ T = 0x6432                              # scratch
 HPL, HPH, MHL, MHH, MP, MMP, LV, XPL, XPH, STR, INT, DEF, ROW = (STATS + k for k in range(13))
 RB = T                                  # the row's 10 tiles
 NUML, NUMH, DG, CUR, TMP, TMP2 = T + 10, T + 11, T + 12, T + 17, T + 18, T + 19
-SCRATCH_END = T + 20                    # (save RAM free after this)
+WPAL_S, WLAST = T + 20, T + 21         # (z1rpg.stick: the wand's palette now; the B button's last state)
+SCRATCH_END = T + 22                    # (save RAM free after this)
 DEFAULTS = {0: 48, 1: 0, 2: 48, 3: 0, 4: 0, 5: 0, 6: 1, 7: 0, 8: 0, 9: 16, 10: 0, 11: 0, 13: 0}   # (13: the weapon tier, 0 the stick)
 MAX_LV = 30
 MAX_HP = 999                            # (owner 2026-12-14: 999 for now)
@@ -324,7 +325,7 @@ def _routines(a: Asm, g: Gate):
     a.abs(0xB9, "cum1").abs(0xED, XPH).abs(0x8D, NUMH).abs(0x4C, "putn")
     # ---- DRAW: two rows after the counts' records; $FF ends the buffer
     a.label("DRAW")
-    from .stick import TIER, DMG_TABLE as SWD, BASES, SLOTS, WAND, WAND_BASES, WAND_SHOT, BEAM_DMG, WPAL, WAND_ATTR
+    from .stick import TIER, DMG_TABLE as SWD, BASES, SLOTS, WAND, WSEL, WAND_BASES, WAND_SHOT, BEAM_DMG, WPAL, WAND_ATTR
     # the melee damage: the tier's base + STR (at most 255), in the game's table at the sword slot's level
     a.abs(0xAC, TIER).b(0xC0, len(BASES)).br(0x90, "dw_t").b(0xA0, len(BASES) - 1)
     a.label("dw_t").abs(0xB9, "slots").abs(0x8D, 0x0657)                   # the sword slot follows the tier
@@ -336,11 +337,18 @@ def _routines(a: Asm, g: Gate):
     a.label("dw_bc")
     for o_ in BEAM_DMG:
         a.abs(0x8D, o_)
-    # the wand: red (palette 2) for the second, else 1
-    a.b(0xA9, 0x01).abs(0xAC, WAND).b(0xC0, 0x02).br(0x90, "dw_p").b(0xA9, 0x02)
+    # (owner 2026-12-14) both wands in one slot: B pressed in the open submenu ($E1 7) with the wand chosen ($0656 8)
+    # switches the wand in use (WSEL 1 <-> 2) once both are owned; the cursor's sound
+    a.abs(0xAD, 0x00FA).b(0x29, 0x40).abs(0x8D, TMP).abs(0x4D, WLAST).abs(0x2D, TMP).br(0xF0, "dw_nb")   # B now, not before
+    a.b(0xA5, 0xE1, 0xC9, 0x07).br(0xD0, "dw_nb").abs(0xAD, 0x0656).b(0xC9, 0x08).br(0xD0, "dw_nb")
+    a.abs(0xAD, WAND).b(0xC9, 0x02).br(0x90, "dw_nb").abs(0xAD, WSEL).b(0x49, 0x03).abs(0x8D, WSEL)
+    a.b(0xA9, 0x01).abs(0x8D, 0x0602)
+    a.label("dw_nb").abs(0xAD, TMP).abs(0x8D, WLAST)
+    # the wand in use: red (palette 2) for the second, else 1
+    a.b(0xA9, 0x01).abs(0xAC, WSEL).b(0xC0, 0x02).br(0x90, "dw_p").b(0xA9, 0x02)
     a.label("dw_p").abs(0x8D, WPAL).abs(0x8D, WAND_ATTR)
-    # the wand's shot: its tier's base + INT
-    a.label("dw_w2").abs(0xAC, WAND).br(0xF0, "dw_r").b(0xC0, len(WAND_BASES) + 1).br(0xB0, "dw_r")
+    # the wand's shot: the wand in use's base + INT
+    a.label("dw_w2").abs(0xAC, WSEL).br(0xF0, "dw_r").b(0xC0, len(WAND_BASES) + 1).br(0xB0, "dw_r")
     a.abs(0xB9, "wbases").b(0x18).abs(0x6D, INT).br(0x90, "dw_wc").b(0xA9, 0xFF)
     a.label("dw_wc").abs(0x8D, WAND_SHOT).abs(0x4C, "dw_r")
     a.label("wbases").b(0, *WAND_BASES)
