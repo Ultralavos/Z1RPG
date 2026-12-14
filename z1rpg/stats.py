@@ -33,7 +33,8 @@ Goriya 5, blue 8; red Darknut 6, blue 12; Zol 3 (killed in one hit: one that spl
 is no kill); Vire 8; Gibdo 11; Pols Voice 10; red Wizzrobe 6; blue Wizzrobe 15;
 Like Like 14; Manhandla 75 (the game counts only its last
 death - the body's, once the heads are gone - as a kill);
-two-headed Gleeok 150 (the same: once every head is off), three-headed 175, four-headed 200 (owner 2026-12-14: 25 a head past two); Wallmaster 3; Aquamentus 50; red Tektite 1, blue 2; Rope 3), times the multiplier (by triforce pieces), else the
+two-headed Gleeok 150 (the same: once every head is off), three-headed 175, four-headed 200 (owner 2026-12-14: 25 a head past two);
+Digdogger 90, for the last little one ($18) killed; Wallmaster 3; Aquamentus 50; red Tektite 1, blue 2; Rope 3), times the multiplier (by triforce pieces), else the
 enemy's health (the game's table, 1-15) + its damage in HP / 8, at least 1. The levels: LEVEL_XP, the XP to reach
 each level from the one before (owner 2026-12-14: XP counts from 0 again at each level; 2: 10, 3: 20, 4: 30, 5: 50,
 6: 75, 7: 100, 8: 150, 9: 200, 10: 300; 11-30 for now 100 more each). NX: the XP still needed.
@@ -85,7 +86,7 @@ for _l in range(11, MAX_LV + 1):
     LEVEL_XP[_l] = LEVEL_XP[_l - 1] + 100
 CUM = [0] + [LEVEL_XP[l + 1] for l in range(1, MAX_LV)] + [0xFFFF]   # CUM[L]: the XP at level L to reach L + 1
 XP_VALUE = {0x07: 1, 0x08: 1, 0x09: 2, 0x0A: 2, 0x10: 3, 0x0F: 5, 0x11: 7, 0x1B: 1, 0x1C: 1, 0x1D: 1,
-            0x14: 1, 0x15: 1, 0x2A: 3, 0x06: 5, 0x27: 3, 0x3D: 50, 0x0E: 1, 0x0D: 2, 0x28: 3, 0x05: 8, 0x0B: 6, 0x0C: 12, 0x13: 3, 0x12: 8, 0x30: 11, 0x16: 10, 0x23: 6, 0x24: 15, 0x17: 14, 0x3C: 75, 0x43: 150, 0x44: 175, 0x45: 200}   # (Octoroks; Leevers; Zora; Keese, Gels; Stalfos; red Goriya)
+            0x14: 1, 0x15: 1, 0x2A: 3, 0x06: 5, 0x27: 3, 0x3D: 50, 0x0E: 1, 0x0D: 2, 0x28: 3, 0x05: 8, 0x0B: 6, 0x0C: 12, 0x13: 3, 0x12: 8, 0x30: 11, 0x16: 10, 0x23: 6, 0x24: 15, 0x17: 14, 0x3C: 75, 0x43: 150, 0x44: 175, 0x45: 200, 0x18: 90}   # (Octoroks; Leevers; Zora; Keese, Gels; Stalfos; red Goriya)
 DMG_TYPES = 0x60
 # (owner 2026-12-14) enemy damage by area, in halves: the overworld x1, levels 1-9 x1.5, 2, 2.5, 3, 3, 3.5, 4, 4.5, 5
 # (shrines x2.5 once there are shrines); before DEF, rounded half up, at most 255
@@ -107,7 +108,7 @@ def mult_code(a) -> None:
     a.label("mt_d").b(*DUNGEON_MULT)
     a.label("mt_w").b(*OVERWORLD_MULT)
 DMG_HP = {0x07: 2, 0x08: 2, 0x09: 2, 0x0A: 2, 0x53: 3, 0x10: 5, 0x0F: 10, 0x11: 6, 0x55: 10, 0x1B: 2, 0x1C: 2, 0x1D: 2,
-          0x14: 2, 0x15: 2, 0x2A: 6, 0x06: 7, 0x5C: 10, 0x27: 6, 0x3D: 15, 0x0E: 3, 0x0D: 6, 0x28: 6, 0x05: 11, 0x0B: 13, 0x0C: 26, 0x13: 6, 0x12: 15, 0x30: 23, 0x16: 23, 0x23: 20, 0x58: 65, 0x24: 40, 0x59: 50, 0x17: 21, 0x3C: 15, 0x43: 15, 0x46: 45}   # (owner 2026-12-14) damage to Link in HP by type (Octorok body 2,
+          0x14: 2, 0x15: 2, 0x2A: 6, 0x06: 7, 0x5C: 10, 0x27: 6, 0x3D: 15, 0x0E: 3, 0x0D: 6, 0x28: 6, 0x05: 11, 0x0B: 13, 0x0C: 26, 0x13: 6, 0x12: 15, 0x30: 23, 0x16: 23, 0x23: 20, 0x58: 65, 0x24: 40, 0x59: 50, 0x17: 21, 0x3C: 15, 0x43: 15, 0x46: 45, 0x38: 50, 0x39: 50, 0x18: 50}   # (owner 2026-12-14) damage to Link in HP by type (Octorok body 2,
                                                         #  the rock 3; red Leever 5, blue 10; Zora 6, its fireball ($55, shared by others) 10; Keese and Gels 2;
                                                         #  Stalfos 6; red Goriya 7, the boomerang ($5C, every Goriya's) 10;
                                                         #  Wallmaster 6; Aquamentus 15, its fireballs AQUA_FIRE;
@@ -120,7 +121,8 @@ DMG_HP = {0x07: 2, 0x08: 2, 0x09: 2, 0x0A: 2, 0x53: 3, 0x10: 5, 0x0F: 10, 0x11: 
                                                         #  ($59) 50; Like Like 21; Manhandla 15, its
                                                         #  fireballs MANH_FIRE; the two-headed Gleeok 15 (a head on
                                                         #  its neck), its fireballs GLEE_FIRE; a flying head ($46, every
-                                                        #  Gleeok's) 45)
+                                                        #  Gleeok's) 45; Digdogger ($38/$39) and the little
+                                                        #  ones ($18) 50)
 BLUE_BOOM = 15                          # (owner 2026-12-14) a boomerang while a blue Goriya is in the room (red's 10 x 1.5)
 MANH_FIRE = 25                          # (owner 2026-12-14) a $55/$56 fireball while a Manhandla is in the room (Aquamentus' x 1.25)
 GLEE_FIRE = 30                          # (owner 2026-12-14) a $55/$56 fireball while a two-headed Gleeok is in the room (Aquamentus' x 1.5)
@@ -281,7 +283,11 @@ def _routines(a: Asm, g: Gate):
     # ---- KILL: the game's kill count, then XP and levels. The argument: the object's slot.
     a.label("KILL").b(0xBA).abs(0xBD, ARG).b(0xAA).abs(0xBD, 0x034F).b(0xC9, 0x11).br(0xF0, "kl_c").abs(0xEE, 0x034F)
     a.label("kl_c").abs(0xBD, 0x034F).b(0xC9, 0x4B).br(0x90, "kl_v").b(0x60)
-    a.label("kl_v").b(0xA8).abs(0xB9, "xpv").br(0xF0, "kl_f").abs(0x4C, "kl_a")              # a set value
+    # (owner 2026-12-14) a little Digdogger ($18): XP only for the last one (no other $18 in the room)
+    a.label("kl_v").b(0xC9, 0x18).br(0xD0, "kl_v2").abs(0x8E, TMP2).b(0xA2, 0x0B)     # (TMP2: the slot)
+    a.label("kl_dl").abs(0xEC, TMP2).br(0xF0, "kl_dn").abs(0xBD, 0x034F).b(0xC9, 0x18).br(0xD0, "kl_dn").b(0x60)
+    a.label("kl_dn").b(0xCA).br(0xD0, "kl_dl").abs(0xAE, TMP2).b(0xA9, 0x18)
+    a.label("kl_v2").b(0xA8).abs(0xB9, "xpv").br(0xF0, "kl_f").abs(0x4C, "kl_a")              # a set value
     a.label("kl_f").b(0x98, 0x4A, 0xAA).abs(0xBD, HP_TABLE).abs(0x8D, TMP)                  # health: the type's nibble
     a.b(0x98, 0x29, 0x01).br(0xD0, "kl_lo").abs(0xAD, TMP).b(0x4A, 0x4A, 0x4A, 0x4A).abs(0x8D, TMP)
     a.label("kl_lo").abs(0xAD, TMP).b(0x29, 0x0F).abs(0x8D, TMP)

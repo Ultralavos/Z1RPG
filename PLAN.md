@@ -104,3 +104,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - Manhandla: each head 38-50, body 15, fireballs 25, XP 75 on the body's death only (0.029)
 - Two-headed Gleeok: first head 60-80, second 60% of it; attached head 15, fireballs 30, flying head 45; XP 150 when all is dead (0.030); 3-headed 175 XP, 4-headed 200 (0.031). 3/4-headed: to decide
 - Multiplier by triforce pieces (dungeon: n pieces = level n+1's; overworld x1, x3 at 3, x4 at 6, x5 at 8). Damage to Link 16-bit (no 255 cap). Enemy health over 255 halved to fit, Link's hits on it halved as often (0.032)
+- Digdogger: each little one ($18) 60-80, body 50 (big and little), XP 90 for the last little one (0.033)
