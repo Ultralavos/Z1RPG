@@ -40,6 +40,9 @@ Base game first, randomizer later. Each step is playable on its own and checked 
   switches the one in use when both are owned. More quest items (delivery and trade items) come with the quests.
 - The trade items (0.007): the broom, the necklace, the pineapple, the hibiscus and the magnifying lens join the slot
   (owned: $0677's bits 2-6). Next: who gives and takes each one (the chain), and what the lens reveals.
+- Trade people (0.008, z1rpg.trade), one potion shop at a time: G5's ($64) is an old man - "BRING ME A BROOM AND
+  I'LL GIVE YOU THE FIRE ROD." B with the broom in use there trades it (saved: $0677 bit 7); the red rod appears to
+  grab; once taken he is gone. (The wand's item taken on the overworld is the Fire Rod, in a level the Ice Rod.)
 
 ## The web page
 - The game is built (and randomized) by a web page like the Gambitomizer's: the player's ROM, a seed and options in,

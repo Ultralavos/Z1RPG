@@ -110,9 +110,11 @@ def helpers(back: int):
     a.label("h_r").b(0x60)
     a.label("rest").b(0xA9, SWORD_V).abs(0x8D, TILE_TABLE).b(0xA9, SWORD_H).abs(0x8D, TILE_TABLE + 1).b(0x60)
     # TAKE: any sword (items 1-3) is the next weapon (progressive: the tier + 1, at most 5); A kept; the game's two
-    a.label("take").b(0x48, 0xC9, ICE_ROD_ITEM).br(0xD0, "t_s")             # the game's wand: the Ice Rod
-    a.abs(0xAD, WAND).b(0x09, 0x01).abs(0x8D, WAND).abs(0xAD, WSEL).br(0xD0, "t_x")       # the Ice Rod owned
-    a.b(0xA9, 0x01).abs(0x8D, WSEL).br(0xD0, "t_x")                                      # (in use if none was)
+    a.label("take").b(0x48, 0xC9, ICE_ROD_ITEM).br(0xD0, "t_s")             # the game's wand: a rod
+    # (owner 2026-12-14) in a level the Ice Rod; on the overworld (z1rpg.trade's cave) the Fire Rod
+    a.b(0xA2, 0x01, 0xA5, 0x10).br(0xD0, "t_i").b(0xA2, 0x02)
+    a.label("t_i").b(0x8A).abs(0x0D, WAND).abs(0x8D, WAND).abs(0xAD, WSEL).br(0xD0, "t_x")      # the rod owned
+    a.abs(0x8E, WSEL).br(0xD0, "t_x")                                                    # (in use if none was)
     a.label("t_s").b(0xC9, 0x04).br(0xB0, "t_x").b(0xC9, 0x01).br(0x90, "t_x")
     a.abs(0xAD, TIER).b(0xC9, len(BASES) - 1).br(0xB0, "t_x").abs(0xEE, TIER)
     a.label("t_x").b(0x68, 0xA2, 0x08).abs(0x8E, 0x0602).b(0x60)

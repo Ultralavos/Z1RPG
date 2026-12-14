@@ -341,8 +341,12 @@ def _routines(a: Asm, g: Gate):
         a.abs(0x8D, o_)
     # (owner 2026-12-14) both rods in one slot: B pressed in the open submenu ($E1 8: 7 while it scrolls down) with the rod chosen ($0656 8)
     # switches the rod in use (WSEL 1 Ice <-> 2 Fire) once both are owned (WAND 3); the cursor's sound
-    a.abs(0xAD, 0x00FA).b(0x29, 0x40).abs(0x8D, TMP).abs(0x4D, WLAST).abs(0x2D, TMP).br(0xF0, "dw_nb")   # B now, not before
-    a.b(0xA5, 0xE1, 0xC9, 0x08).br(0xD0, "dw_nb").abs(0xAD, 0x0656).b(0xC9, 0x08).br(0xD0, "dw_qb")
+    a.abs(0xAD, 0x00FA).b(0x29, 0x40).abs(0x8D, TMP).abs(0x4D, WLAST).abs(0x2D, TMP).br(0xF0, "dw_nx")   # B now, not before
+    a.b(0xA5, 0xE1).br(0xD0, "dw_sm")
+    from . import trade
+    trade.trade(a, "dw_nb", "dw_sn")                    # (owner 2026-12-14) no submenu: a trade person's trade
+    a.label("dw_nx").abs(0x4C, "dw_nb")
+    a.label("dw_sm").b(0xC9, 0x08).br(0xD0, "dw_nx").abs(0xAD, 0x0656).b(0xC9, 0x08).br(0xD0, "dw_qb")
     a.abs(0xAD, WAND).b(0xC9, 0x03).br(0xD0, "dw_nb").abs(0xAD, WSEL).b(0x49, 0x03).abs(0x8D, WSEL)
     a.label("dw_sn").b(0xA9, 0x01).abs(0x8D, 0x0602).br(0xD0, "dw_nb")
     # (owner 2026-12-14) the quest slot (the bait's, $0656 6): B switches to the next quest item owned (z1rpg.quest)
@@ -353,6 +357,7 @@ def _routines(a: Asm, g: Gate):
     # the wand in use: red (palette 2) for the second, else 1
     a.b(0xA9, 0x01).abs(0xAC, WSEL).b(0xC0, 0x02).br(0x90, "dw_p").b(0xA9, 0x02)
     a.label("dw_p").abs(0x8D, WPAL).abs(0x8D, WAND_ATTR)
+    trade.palette(a, WAND_ATTR)                         # (the Fire Rod lying in the trade cave: red)
     # the book's flame: the book and the Fire Rod in use
     a.b(0xA9, 0x00).abs(0xAC, 0x0661).br(0xF0, "dw_bf").abs(0xAC, WSEL).b(0xC0, 0x02).br(0xD0, "dw_bf").b(0xA9, 0x01)
     a.label("dw_bf").abs(0x8D, BOOKF)
@@ -375,9 +380,10 @@ def _routines(a: Asm, g: Gate):
         a.label(f"dr_w{k}").abs(0x8C, ROW)
     a.b(0xA9, 0xFF).abs(0x9D, BUF).b(0x60)
     a.label("ppulo").b(*[p & 0xFF for p in ROW_PPU])
-    from . import rods
+    from . import rods, trade
     rods.routines(a)
-    for name in ("DMG", "HSTEP", "HEART", "CONT", "START", "TAKE", "SYNC", "KILL", "DRAW", "BOOM", "ICE"):
+    trade.routines(a)
+    for name in ("DMG", "HSTEP", "HEART", "CONT", "START", "TAKE", "SYNC", "KILL", "DRAW", "BOOM", "ICE", "TCAVE"):
         g.fn(name)
 
 
