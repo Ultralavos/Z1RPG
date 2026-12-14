@@ -34,7 +34,8 @@ is no kill); Vire 8; Gibdo 11; Pols Voice 10; red Wizzrobe 6; blue Wizzrobe 15;
 Like Like 14; Manhandla 75 (the game counts only its last
 death - the body's, once the heads are gone - as a kill);
 two-headed Gleeok 150 (the same: once every head is off), three-headed 175, four-headed 200 (owner 2026-12-14: 25 a head past two);
-Digdogger 90, for the last little one ($18) killed; Wallmaster 3; Aquamentus 50; red Tektite 1, blue 2; Rope 3), times the multiplier (by triforce pieces), else the
+Digdogger 90, for the last little one ($18) killed;
+red Gohma ($34) 75, blue ($33) 150; Wallmaster 3; Aquamentus 50; red Tektite 1, blue 2; Rope 3), times the multiplier (by triforce pieces), else the
 enemy's health (the game's table, 1-15) + its damage in HP / 8, at least 1. The levels: LEVEL_XP, the XP to reach
 each level from the one before (owner 2026-12-14: XP counts from 0 again at each level; 2: 10, 3: 20, 4: 30, 5: 50,
 6: 75, 7: 100, 8: 150, 9: 200, 10: 300; 11-30 for now 100 more each). NX: the XP still needed.
@@ -86,7 +87,7 @@ for _l in range(11, MAX_LV + 1):
     LEVEL_XP[_l] = LEVEL_XP[_l - 1] + 100
 CUM = [0] + [LEVEL_XP[l + 1] for l in range(1, MAX_LV)] + [0xFFFF]   # CUM[L]: the XP at level L to reach L + 1
 XP_VALUE = {0x07: 1, 0x08: 1, 0x09: 2, 0x0A: 2, 0x10: 3, 0x0F: 5, 0x11: 7, 0x1B: 1, 0x1C: 1, 0x1D: 1,
-            0x14: 1, 0x15: 1, 0x2A: 3, 0x06: 5, 0x27: 3, 0x3D: 50, 0x0E: 1, 0x0D: 2, 0x28: 3, 0x05: 8, 0x0B: 6, 0x0C: 12, 0x13: 3, 0x12: 8, 0x30: 11, 0x16: 10, 0x23: 6, 0x24: 15, 0x17: 14, 0x3C: 75, 0x43: 150, 0x44: 175, 0x45: 200, 0x18: 90}   # (Octoroks; Leevers; Zora; Keese, Gels; Stalfos; red Goriya)
+            0x14: 1, 0x15: 1, 0x2A: 3, 0x06: 5, 0x27: 3, 0x3D: 50, 0x0E: 1, 0x0D: 2, 0x28: 3, 0x05: 8, 0x0B: 6, 0x0C: 12, 0x13: 3, 0x12: 8, 0x30: 11, 0x16: 10, 0x23: 6, 0x24: 15, 0x17: 14, 0x3C: 75, 0x43: 150, 0x44: 175, 0x45: 200, 0x18: 90, 0x34: 75, 0x33: 150}   # (Octoroks; Leevers; Zora; Keese, Gels; Stalfos; red Goriya)
 DMG_TYPES = 0x60
 # (owner 2026-12-14) enemy damage by area, in halves: the overworld x1, levels 1-9 x1.5, 2, 2.5, 3, 3, 3.5, 4, 4.5, 5
 # (shrines x2.5 once there are shrines); before DEF, rounded half up, at most 255
@@ -108,7 +109,7 @@ def mult_code(a) -> None:
     a.label("mt_d").b(*DUNGEON_MULT)
     a.label("mt_w").b(*OVERWORLD_MULT)
 DMG_HP = {0x07: 2, 0x08: 2, 0x09: 2, 0x0A: 2, 0x53: 3, 0x10: 5, 0x0F: 10, 0x11: 6, 0x55: 10, 0x1B: 2, 0x1C: 2, 0x1D: 2,
-          0x14: 2, 0x15: 2, 0x2A: 6, 0x06: 7, 0x5C: 10, 0x27: 6, 0x3D: 15, 0x0E: 3, 0x0D: 6, 0x28: 6, 0x05: 11, 0x0B: 13, 0x0C: 26, 0x13: 6, 0x12: 15, 0x30: 23, 0x16: 23, 0x23: 20, 0x58: 65, 0x24: 40, 0x59: 50, 0x17: 21, 0x3C: 15, 0x43: 15, 0x46: 45, 0x38: 50, 0x39: 50, 0x18: 50}   # (owner 2026-12-14) damage to Link in HP by type (Octorok body 2,
+          0x14: 2, 0x15: 2, 0x2A: 6, 0x06: 7, 0x5C: 10, 0x27: 6, 0x3D: 15, 0x0E: 3, 0x0D: 6, 0x28: 6, 0x05: 11, 0x0B: 13, 0x0C: 26, 0x13: 6, 0x12: 15, 0x30: 23, 0x16: 23, 0x23: 20, 0x58: 65, 0x24: 40, 0x59: 50, 0x17: 21, 0x3C: 15, 0x43: 15, 0x46: 45, 0x38: 50, 0x39: 50, 0x18: 50, 0x34: 50, 0x33: 75}   # (owner 2026-12-14) damage to Link in HP by type (Octorok body 2,
                                                         #  the rock 3; red Leever 5, blue 10; Zora 6, its fireball ($55, shared by others) 10; Keese and Gels 2;
                                                         #  Stalfos 6; red Goriya 7, the boomerang ($5C, every Goriya's) 10;
                                                         #  Wallmaster 6; Aquamentus 15, its fireballs AQUA_FIRE;
@@ -122,9 +123,13 @@ DMG_HP = {0x07: 2, 0x08: 2, 0x09: 2, 0x0A: 2, 0x53: 3, 0x10: 5, 0x0F: 10, 0x11: 
                                                         #  fireballs MANH_FIRE; the two-headed Gleeok 15 (a head on
                                                         #  its neck), its fireballs GLEE_FIRE; a flying head ($46, every
                                                         #  Gleeok's) 45; Digdogger ($38/$39) and the little
-                                                        #  ones ($18) 50)
+                                                        #  ones ($18) 50; red Gohma 50, its fireballs MANH_FIRE;
+                                                        #  blue Gohma 75, its fireballs BLUE_GOHMA_FIRE)
 BLUE_BOOM = 15                          # (owner 2026-12-14) a boomerang while a blue Goriya is in the room (red's 10 x 1.5)
 MANH_FIRE = 25                          # (owner 2026-12-14) a $55/$56 fireball while a Manhandla is in the room (Aquamentus' x 1.25)
+ARROW_BASE, SILVER_BASE = 16, 40         # (owner 2026-12-14) the wood sword's and the magical sword's bases
+ARROW_DMG = 0x600A                      # (save RAM: file 2's name, free) the wood arrow's damage, then the silver's
+BLUE_GOHMA_FIRE = 38                    # (owner 2026-12-14) a blue Gohma's fireball (the red's - MANH_FIRE - x 1.5)
 GLEE_FIRE = 30                          # (owner 2026-12-14) a $55/$56 fireball while a two-headed Gleeok is in the room (Aquamentus' x 1.5)
 AQUA_FIRE = 20                          # (a $55 fireball while an Aquamentus is in the room; else the Zora's 10); else the game's as HP                  # (owner 2026-12-14) a kill's XP by type; else the formula
 HP_TABLE = 0xFB4E                       # (fixed bank) object health, a nibble each
@@ -220,7 +225,10 @@ def _routines(a: Asm, g: Gate):
     # (owner 2026-12-14) a fireball while the two-headed Gleeok ($43) is in the room: GLEE_FIRE
     a.label("dm_aq").abs(0xBD, 0x034F).b(0xC9, 0x3D).br(0xF0, "dm_af").b(0xC9, 0x3C).br(0xF0, "dm_mf")
     a.b(0xC9, 0x43).br(0xF0, "dm_gf")
+    # (owner 2026-12-14) a fireball while a red Gohma ($34) is in the room: MANH_FIRE; a blue one ($33): BLUE_GOHMA_FIRE
+    a.b(0xC9, 0x34).br(0xF0, "dm_mf").b(0xC9, 0x33).br(0xF0, "dm_bg2")
     a.b(0xCA).br(0xD0, "dm_aq").br(0xF0, "dm_v")
+    a.label("dm_bg2").b(0xA9, BLUE_GOHMA_FIRE).abs(0x8D, TMP).abs(0x4C, "dm_d0")
     a.label("dm_gf").b(0xA9, GLEE_FIRE).abs(0x8D, TMP).abs(0x4C, "dm_d0")
     a.label("dm_mf").b(0xA9, MANH_FIRE).abs(0x8D, TMP).abs(0x4C, "dm_d0")
     a.label("dm_af").b(0xA9, AQUA_FIRE).abs(0x8D, TMP).abs(0x4C, "dm_d0")
@@ -443,6 +451,11 @@ def _routines(a: Asm, g: Gate):
     a.label("dw_bd").abs(0x8D, BOMB_DMG)
     a.b(0xA9, 0x01).abs(0xAC, RED).br(0xF0, "dw_bp").b(0xA9, 0x02)
     a.label("dw_bp").abs(0x8D, BOMB_PAL)
+    # (owner 2026-12-14) arrows: wood ARROW_BASE + STR / 2, silver SILVER_BASE + INT (at most 255; ARROW_DMG, read by
+    # the arrow's hit, WRAM $7D7C: LDY $0659 / LDA ARROW_DMG - 1,Y)
+    a.abs(0xAD, STR).b(0x4A, 0x18, 0x69, ARROW_BASE).br(0x90, "dw_aw").b(0xA9, 0xFF)
+    a.label("dw_aw").abs(0x8D, ARROW_DMG).abs(0xAD, INT).b(0x18, 0x69, SILVER_BASE).br(0x90, "dw_as").b(0xA9, 0xFF)
+    a.label("dw_as").abs(0x8D, ARROW_DMG + 1)
     # the wand in use: red (palette 2) for the second, else 1
     a.b(0xA9, 0x01).abs(0xAC, WSEL).b(0xC0, 0x02).br(0x90, "dw_p").b(0xA9, 0x02)
     a.label("dw_p").abs(0x8D, WPAL).abs(0x8D, WAND_ATTR)
@@ -567,6 +580,9 @@ def hooks(rom: bytearray, g: Gate) -> None:
     R.expect(rom, R.off(1, end), bytes.fromhex("a908"), "stats: the old man's heart's end")
     R.patch(rom, 1, c, bytes(rom[R.off(1, c):R.off(1, end)]), call(f("TAKE")) + bytes([0x4C]) +
             end.to_bytes(2, "little"), "stats: the old man's heart")
+    c, old = at(1, "a9048509a920ac5906c001f0010aa00b", "stats: the arrow's damage")
+    R.patch(rom, 1, c + 4, old[4:14], bytes([0xAC, 0x59, 0x06, 0xB9]) + (ARROW_DMG - 1).to_bytes(2, "little"),
+            "stats: the arrow's damage")
     c, old = at(7, "bd4f03c911f003ee4f03", "stats: a kill")
     R.patch(rom, 7, c, old, bytes([0x8A]) + call(f("KILL")) + bytes([0xAA]), "stats: a kill")
     # the status record: the counts' three records first (their digits' offsets moved), our rows after

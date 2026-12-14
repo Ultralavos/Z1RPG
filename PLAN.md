@@ -105,3 +105,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - Two-headed Gleeok: first head 60-80, second 60% of it; attached head 15, fireballs 30, flying head 45; XP 150 when all is dead (0.030); 3-headed 175 XP, 4-headed 200 (0.031). 3/4-headed: to decide
 - Multiplier by triforce pieces (dungeon: n pieces = level n+1's; overworld x1, x3 at 3, x4 at 6, x5 at 8). Damage to Link 16-bit (no 255 cap). Enemy health over 255 halved to fit, Link's hits on it halved as often (0.032)
 - Digdogger: each little one ($18) 60-80, body 50 (big and little), XP 90 for the last little one (0.033)
+- Arrows: wood 16 + STR/2, silver 40 + INT. Red Gohma 20-40, fireball 25, body 50, XP 75; blue Gohma 3x health, fireball 38, body 75, XP 150 (0.034)
