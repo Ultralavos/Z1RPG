@@ -2,7 +2,7 @@
 
     python -m z1rpg.build zelda.nes z1rpg.nes [--seed N] [--ips z1rpg.ips]
 
-The seed decides the randomized parts (so far: Link's starting HP, 1-16). The web page will run this same build.
+The seed decides the randomized parts (so far Link's start: HP 1-16, MP 1-16, STR, INT and DEF 1-5 each). The web page will run this same build.
 """
 import argparse
 import random
@@ -14,7 +14,9 @@ from . import VERSION, rom as R, space, save, levels, stats, gate
 def roll(seed: int) -> dict:
     """The seed's choices (the web build and this one make the same game from the same seed)."""
     rng = random.Random(seed)
-    return {"start_hp": rng.randint(1, 16)}
+    return {"start_hp": rng.randint(1, 16),             # (owner 2026-12-14)
+            "str": rng.randint(1, 5), "int": rng.randint(1, 5), "def": rng.randint(1, 5),
+            "start_mp": rng.randint(1, 16)}
 
 
 def build(src: bytes, layout: dict = None, seed: int = 0) -> bytes:
@@ -24,7 +26,7 @@ def build(src: bytes, layout: dict = None, seed: int = 0) -> bytes:
     space.reset(out)
     g = gate.Gate()
     code = stats.build(out, g)              # bank 8's routines (registered in g)
-    save.apply(out, g, choices["start_hp"])
+    save.apply(out, g, choices)
     gate.install(out, g, code)
     stats.hooks(out, g)
     levels.apply(out, layout)
@@ -44,7 +46,7 @@ def main(argv=None) -> int:
     open(a.out, "wb").write(out)
     if a.ips:
         open(a.ips, "wb").write(R.make_ips(src, out))
-    print(f"Z1RPG {VERSION}: {a.out} ({R.version(src)}), seed {seed}: start HP {roll(seed)['start_hp']}")
+    print(f"Z1RPG {VERSION}: {a.out} ({R.version(src)}), seed {seed}: {roll(seed)}")
     return 0
 
 

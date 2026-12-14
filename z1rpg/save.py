@@ -48,18 +48,22 @@ def _copy(a: Asm, to_saved: bool) -> None:
     a.b(0xA0, ST.N_STATS - 1).label(lb).abs(0xB9, src).abs(0x99, dst).b(0x88).br(0x10, lb)
 
 
-def apply(rom: bytearray, gt, start_hp: int = 16) -> dict:
-    assert 1 <= start_hp <= 255
+def apply(rom: bytearray, gt, start: dict = None) -> dict:
+    start = start or {"start_hp": 16, "start_mp": 1, "str": 1, "int": 1, "def": 1}
     a = Asm(space.next_free(rom, "bank2"))
     # LOAD: a new file clears its grids' saved memory; saved -> working; the game's tail
-    a.label("load").abs(0xAD, MARKER).b(0xC9, MARKER_VALUE).br(0xF0, "l_cp")
+    a.label("load").abs(0xAD, MARKER).b(0xC9, MARKER_VALUE).br(0xD0, "l_new").abs(0x4C, "l_cp")
+    a.label("l_new")
     a.b(0xA9, MARKER_VALUE).abs(0x8D, MARKER).b(0xA9, 0x00)
     for g in (3, 4):
         a.b(0xA0, CELLS - 1).label(f"cl{g}").abs(0x99, GRID_SAVED[g]).b(0x88).br(0x10, f"cl{g}")
     for k in range(ST.N_STATS):                                              # the stats' starting values
         a.b(0xA9, ST.DEFAULTS.get(k, 0)).abs(0x8D, ST.SAVED + k)
-    # (owner 2026-12-14) the starting HP and max HP: the seed's roll of 1-16 (the build's, z1rpg.build)
-    a.b(0xA9, start_hp).abs(0x8D, ST.SAVED + 0).abs(0x8D, ST.SAVED + 2)
+    # (owner 2026-12-14) the seed's start (z1rpg.build): HP and max HP 1-16, MP and max MP 1-16, STR / INT / DEF 1-5
+    a.b(0xA9, start["start_hp"]).abs(0x8D, ST.SAVED + 0).abs(0x8D, ST.SAVED + 2)
+    a.b(0xA9, start["start_mp"]).abs(0x8D, ST.SAVED + 4).abs(0x8D, ST.SAVED + 5)            # MP and max MP 1-16
+    for key, k in (("str", 9), ("int", 10), ("def", 11)):
+        a.b(0xA9, start[key]).abs(0x8D, ST.SAVED + k)
     a.label("l_cp")
     _copy(a, False)
     a.b(*call(gt.fn("SYNC")))
