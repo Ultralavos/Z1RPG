@@ -26,8 +26,9 @@ The game's writers of hearts call bank 8 through the gate instead:
   old man   bank 1 $8C1F (pay with a heart container) -> TAKE: max HP - 16 (above 48; HP - 16, at least 1), else HP 1.
   kill      bank 7 $FCBD (the death routine's kill count, bank 4 in) -> KILL: the game's count, XP, levels.
 
-XP for a kill = the enemy's health (the game's table, 1-15) + its damage in HP / 8, at least 1 (object types below
-$4B). A level L reaches L + 1 at 6 * ((L + 1)^2 - 1) XP in all (level 2: 18, level 10: 594, level 30: 5394).
+XP for a kill (object types below $4B): XP_VALUE's where set (owner 2026-12-14: red Octoroks 1, blue 2), else the
+enemy's health (the game's table, 1-15) + its damage in HP / 8, at least 1. The levels: LEVEL_XP, the XP in all
+(owner 2026-12-14: 2: 10, 3: 20, 4: 30, 5: 50, 6: 75, 7: 100, 8: 150, 9: 200, 10: 300; 11-30 for now 100 more each).
 Each level up adds the seed's gains for that level (owner 2026-12-14: HP 4-16, STR 1-4, MP 2-6, INT 1-4, DEF 1-4;
 set per level 2-30 by the seed): max HP and HP (max HP at most 999), max MP and MP, STR, INT, DEF (each at most 255),
 and plays the item jingle.
@@ -58,7 +59,12 @@ DEFAULTS = {0: 48, 1: 0, 2: 48, 3: 0, 4: 0, 5: 0, 6: 1, 7: 0, 8: 0, 9: 16, 10: 0
 MAX_LV = 30
 MAX_HP = 999                            # (owner 2026-12-14: 999 for now)
 START_HP = 48
-CUM = [6 * ((l + 1) ** 2 - 1) for l in range(MAX_LV + 1)]      # CUM[L]: the XP to reach L + 1
+# (owner 2026-12-14) the XP (in all) to reach levels 2-10; 11-30 for now 100 more each (to be set)
+LEVEL_XP = {2: 10, 3: 20, 4: 30, 5: 50, 6: 75, 7: 100, 8: 150, 9: 200, 10: 300}
+for _l in range(11, MAX_LV + 1):
+    LEVEL_XP[_l] = LEVEL_XP[_l - 1] + 100
+CUM = [0] + [LEVEL_XP[l + 1] for l in range(1, MAX_LV)] + [0xFFFF]   # CUM[L]: the XP to reach L + 1
+XP_VALUE = {0x07: 1, 0x08: 1, 0x09: 2, 0x0A: 2}                  # (owner 2026-12-14) a kill's XP by type; else the formula
 HP_TABLE = 0xFB4E                       # (fixed bank) object health, a nibble each
 DMG_TABLE = 0x7A4A                      # (WRAM) object damage to Link
 ROW_PPU = (0x2056, 0x2076, 0x2096, 0x20B6, 0x20D6)
@@ -177,7 +183,8 @@ def _routines(a: Asm, g: Gate):
     # ---- KILL: the game's kill count, then XP and levels. The argument: the object's slot.
     a.label("KILL").b(0xBA).abs(0xBD, ARG).b(0xAA).abs(0xBD, 0x034F).b(0xC9, 0x11).br(0xF0, "kl_c").abs(0xEE, 0x034F)
     a.label("kl_c").abs(0xBD, 0x034F).b(0xC9, 0x4B).br(0x90, "kl_v").b(0x60)
-    a.label("kl_v").b(0xA8, 0x4A, 0xAA).abs(0xBD, HP_TABLE).abs(0x8D, TMP)               # health: the type's nibble
+    a.label("kl_v").b(0xA8).abs(0xB9, "xpv").br(0xF0, "kl_f").abs(0x4C, "kl_a")              # a set value
+    a.label("kl_f").b(0x98, 0x4A, 0xAA).abs(0xBD, HP_TABLE).abs(0x8D, TMP)                  # health: the type's nibble
     a.b(0x98, 0x29, 0x01).br(0xD0, "kl_lo").abs(0xAD, TMP).b(0x4A, 0x4A, 0x4A, 0x4A).abs(0x8D, TMP)
     a.label("kl_lo").abs(0xAD, TMP).b(0x29, 0x0F).abs(0x8D, TMP)
     a.abs(0xB9, DMG_TABLE).abs(0x8D, TMP2).b(0x29, 0x0F, 0x0A)                          # damage: whole * 2
@@ -207,6 +214,7 @@ def _routines(a: Asm, g: Gate):
         a.b(*row)
     for col in range(1, 5):
         a.labels[f"gains{col}"] = a.labels["gains"] + col
+    a.label("xpv").b(*[XP_VALUE.get(t, 0) for t in range(0x4B)])
     a.label("cum")
     for c in CUM:
         a.b(c & 0xFF, c >> 8)
