@@ -62,11 +62,14 @@ WPAL_S, WLAST, BOOKF = T + 20, T + 21, T + 22   # (z1rpg.stick: the rod's palett
 SAVY = T + 23                           # (z1rpg.rods: Y kept)
 ROW = T + 24                            # the HUD row DRAW writes next (was stats' byte 12, now QSEL)
 SAVX = T + 25                           # (z1rpg.statmen: X kept)
-SCRATCH_END = T + 26                    # (save RAM free after this)
+LASTRM, LASTLV = T + 26, T + 27         # the room and level DRAW saw last (the MP a room)
+SCRATCH_END = T + 28                    # (save RAM free after this)
 DEFAULTS = {0: 48, 1: 0, 2: 48, 3: 0, 4: 0, 5: 0, 6: 1, 7: 0, 8: 0, 9: 16, 10: 0, 11: 0, 13: 0}   # (13: the weapon tier, 0 the stick)
 MAX_LV = 30
 MAX_HP = 999                            # (owner 2026-12-14: 999 for now)
 CONTAINER = 15                          # (owner 2026-12-14) a heart container: max HP and HP + 15
+MP_A_ROOM = 1                           # (owner 2026-12-14) MP back for every room or screen entered
+WAND_MP = 5                             # (owner 2026-12-14) MP a rod's shot costs (z1rpg.quest's MPCK)
 START_HP = 48
 # (owner 2026-12-14) the XP to reach each level from the one before (XP counts from 0 again at each level); 11-30 for
 # now 100 more each (to be set)
@@ -367,6 +370,13 @@ def _routines(a: Asm, g: Gate):
     quest.draw(a, "dw_qb", "dw_sn", "dw_nb")
     a.label("dw_nb").abs(0xAD, TMP).abs(0x8D, WLAST)
     quest.upkeep(a)                                     # QSEL kept to an owned one; its picture in the letter's entries
+    # (owner 2026-12-14) MP + MP_A_ROOM for every room or screen Link goes to (at most max MP)
+    a.b(0xA5, 0xEB).abs(0xCD, LASTRM).br(0xD0, "dw_rm").b(0xA5, 0x10).abs(0xCD, LASTLV).br(0xF0, "dw_rx")
+    a.label("dw_rm").b(0xA5, 0xEB).abs(0x8D, LASTRM).b(0xA5, 0x10).abs(0x8D, LASTLV)
+    a.abs(0xAD, MP).b(0x18, 0x69, MP_A_ROOM).br(0xB0, "dw_rc").abs(0xCD, MMP).br(0x90, "dw_rw")
+    a.label("dw_rc").abs(0xAD, MMP)
+    a.label("dw_rw").abs(0x8D, MP)
+    a.label("dw_rx")
     # the wand in use: red (palette 2) for the second, else 1
     a.b(0xA9, 0x01).abs(0xAC, WSEL).b(0xC0, 0x02).br(0x90, "dw_p").b(0xA9, 0x02)
     a.label("dw_p").abs(0x8D, WPAL).abs(0x8D, WAND_ATTR)

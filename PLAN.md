@@ -32,7 +32,8 @@ Base game first, randomizer later. Each step is playable on its own and checked 
   the monster it hits (about 4 seconds; no boss - exceptions to come) and turns dungeon water it crosses to ice until
   Link leaves the room (the Gambitomizer's Frozen Wand Tip: z1rpg.rods).
 - Elements: fire and ice; some enemies will take double damage from one (table to come).
-- To decide: where the Fire Rod is found; MP costs; which bosses can be frozen.
+- MP (0.014): a rod's shot costs 5 MP (no MP: the stab only); every room or screen entered gives 1 MP back.
+- To decide: which bosses can be frozen; other MP costs (the candle, the book?).
 
 ## 5b. Stat old men (0.010, z1rpg.statmen)
 - 3-5 of levels 1-8's old men (the seed's; Levels 5 and 6 have two each, both may be chosen) say "YOU RESCUED ME!
@@ -84,5 +85,5 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 | $6412-$6431 | stats, working and saved (z1rpg.stats) |
 | $6432-$6449 | scratch |
 | $6450-$64D8 | save RAM helpers (copied at file load) |
-| $7F00-$7FDB | save RAM helpers 2: the quest slot's, new items' draw and take (copied at file load) |
+| $7F00-$7FF2 | save RAM helpers 2 (nearly full): the quest slot's, new items' draw and take (copied at file load) |
 | $6042-$6091, $600A-$6019 | free (files 2-3's items and names) |

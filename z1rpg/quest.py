@@ -187,6 +187,12 @@ def helpers2() -> Asm:
     a.label("TK").b(0xAA, 0xE0, FIRE_ROD_ITEM).br(0xD0, "tk_1").b(0xA2, 0x10)
     a.label("tk_1").b(0xE0, 0x24).br(0xB0, "tk_s").abs(0xBD, 0x72A4).b(0x60)
     a.label("tk_s").b(0x68, 0x68, 0x60)
+    # MPCK (owner 2026-12-14): a rod's shot (fixed bank $F823: LDA #$04 / STA $0604, its sound - JSR MPCK) costs
+    # WAND_MP; without that much MP no shot (the rod's routine returns: the stab only)
+    from .stats import MP, WAND_MP
+    a.label("MPCK").abs(0xAD, MP).b(0xC9, WAND_MP).br(0x90, "mp_n").b(0xE9, WAND_MP).abs(0x8D, MP)
+    a.b(0xA9, 0x04).abs(0x8D, 0x0604).b(0x60)
+    a.label("mp_n").b(0x68, 0x68, 0x60)
     assert a.org + len(a.final()) <= 0x7FFF, "quest: helpers 2 past $7FFE"
     return a
 
@@ -232,6 +238,9 @@ def apply(rom: bytearray, h: Asm) -> None:
     old = bytes.fromhex("aabdc872c930")
     c = R.find(rom, 7, old, "quest: the item draw by code")
     R.patch(rom, 7, c, old[:4], bytes([0x4C]) + _jsr(h2, "FD")[1:], "quest: the item draw by code")
+    old = bytes.fromhex("a9048d0406a980")
+    c = R.find(rom, 7, old, "quest: the rod's shot")
+    R.patch(rom, 7, c, old[:5], _jsr(h2, "MPCK"), "quest: the rod's shot")
     old = bytes.fromhex("aabda472a8bdc872")
     c = R.find(rom, 1, old, "quest: TakeItem's tables")
     R.patch(rom, 1, c, old[:4], _jsr(h2, "TK") + b"\xEA", "quest: TakeItem's tables")
