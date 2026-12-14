@@ -34,6 +34,12 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - Elements: fire and ice; some enemies will take double damage from one (table to come).
 - To decide: where the Fire Rod is found; MP costs; which bosses can be frozen.
 
+## 5b. Stat old men (0.010, z1rpg.statmen)
+- 3-5 of levels 1-8's old men (the seed's; Levels 5 and 6 have two each, both may be chosen) say "TAKE ANY ONE YOU
+  WANT." over three of HP / MP / ST / IN / DF (items $25-$29, drawn as their names over a plus); one taken, the
+  rest vanish and he is gone. Amounts per seed (placeholders: HP 20-30, MP 8-12, ST / IN / DF 5-7; to be set,
+  about 250% of a level's average gain). Dungeon old men offer no items in Z1RPG.
+
 ## 6. Quests
 - The quest item slot (0.006, z1rpg.quest): the bait's slot holds the quest items - the bait (still thrown, still for
   the hungry Goriya) and the letter (moved from the potion's slot, which now holds only potions). B in the submenu
@@ -65,6 +71,6 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 | $6392-$6411 | grid 4 room memory, saved |
 | $6412-$6431 | stats, working and saved (z1rpg.stats) |
 | $6432-$6449 | scratch |
-| $6450-$6505 | save RAM helpers (copied at file load) |
-| $6042-$6075 | save RAM helpers 2: the quest slot's (copied at file load) |
+| $6450-$64D8 | save RAM helpers (copied at file load) |
+| $7F00-$7FDB | save RAM helpers 2: the quest slot's, new items' draw and take (copied at file load) |
 | $6042-$6091, $600A-$6019 | free (files 2-3's items and names) |

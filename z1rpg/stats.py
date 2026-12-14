@@ -60,7 +60,8 @@ NUML, NUMH, DG, CUR, TMP, TMP2 = T + 10, T + 11, T + 12, T + 17, T + 18, T + 19
 WPAL_S, WLAST, BOOKF = T + 20, T + 21, T + 22   # (z1rpg.stick: the rod's palette now; B's last state; the book's flame)
 SAVY = T + 23                           # (z1rpg.rods: Y kept)
 ROW = T + 24                            # the HUD row DRAW writes next (was stats' byte 12, now QSEL)
-SCRATCH_END = T + 25                    # (save RAM free after this)
+SAVX = T + 25                           # (z1rpg.statmen: X kept)
+SCRATCH_END = T + 26                    # (save RAM free after this)
 DEFAULTS = {0: 48, 1: 0, 2: 48, 3: 0, 4: 0, 5: 0, 6: 1, 7: 0, 8: 0, 9: 16, 10: 0, 11: 0, 13: 0}   # (13: the weapon tier, 0 the stick)
 MAX_LV = 30
 MAX_HP = 999                            # (owner 2026-12-14: 999 for now)
@@ -248,6 +249,7 @@ def _routines(a: Asm, g: Gate):
     a.label("kl_r").abs(0x4C, "sync")
     # GAIN: the new level's gains (the seed's table: HP, STR, MP, INT, DEF for levels 2-30)
     a.label("gain").abs(0xAD, LV).b(0x38, 0xE9, 0x02).abs(0x8D, TMP).b(0x0A, 0x0A, 0x18).abs(0x6D, TMP).b(0xA8)
+    a.label("gainy")                                                            # (Y: the row's first byte)
     a.abs(0xB9, "gains").b(0x18).abs(0x6D, MHL).abs(0x8D, MHL).b(0x90, 0x03).abs(0xEE, MHH)
     a.abs(0x20, "mcap").abs(0xB9, "gains").abs(0x20, "hpadd")
     a.abs(0xB9, "gains2").b(0x18).abs(0x6D, MMP).br(0x90, "gn_m").b(0xA9, 0xFF)
@@ -260,6 +262,9 @@ def _routines(a: Asm, g: Gate):
     a.b(0xA9, 0x08).abs(0x8D, 0x0602).b(0x60)                                   # (the item jingle)
     a.label("gains")
     for row in GAINS:
+        a.b(*row)
+    hp, mp, st, it, df = BOOSTS                                                 # (BOOST's rows)
+    for row in ((hp, 0, 0, 0, 0), (0, 0, mp, 0, 0), (0, st, 0, 0, 0), (0, 0, 0, it, 0), (0, 0, 0, 0, df)):
         a.b(*row)
     for col in range(1, 5):
         a.labels[f"gains{col}"] = a.labels["gains"] + col
@@ -382,18 +387,27 @@ def _routines(a: Asm, g: Gate):
     from . import rods, trade
     rods.routines(a)
     trade.routines(a)
-    for name in ("DMG", "HSTEP", "HEART", "CONT", "START", "TAKE", "SYNC", "KILL", "DRAW", "BOOM", "ICE", "TCAVE"):
+    # ---- BOOST (owner 2026-12-14: z1rpg.statmen): the argument a stat boost's item code ($25 HP, $26 MP, $27 STR,
+    # $28 INT, $29 DEF): the seed's amount, as a level's gain (its own row past the levels')
+    a.label("BOOST").b(0xBA).abs(0xBD, ARG).b(0x38, 0xE9, 0x25).b(0xAA).abs(0xBD, "boosty").b(0xA8)
+    a.abs(0x20, "gainy").abs(0x4C, "sync")
+    a.label("boosty").b(*[5 * (MAX_LV - 1 + k) for k in range(5)])
+    for name in ROUTINES:
         g.fn(name)
 
 
 GAINS = [(16, 4, 6, 4, 4)] * (MAX_LV - 1)    # (the build sets the seed's: levels 2-30, HP / STR / MP / INT / DEF)
+BOOSTS = (25, 10, 6, 6, 6)                    # (the build sets the seed's: z1rpg.statmen - HP, MP, STR, INT, DEF)
+ROUTINES = ("DMG", "HSTEP", "HEART", "CONT", "START", "TAKE", "SYNC", "KILL", "DRAW", "BOOM", "ICE", "TCAVE", "BOOST")
 
 
-def build(rom: bytearray, g: Gate, gains=None) -> Asm:
-    global GAINS
+def build(rom: bytearray, g: Gate, gains=None, boosts=None) -> Asm:
+    global GAINS, BOOSTS
     if gains is not None:
         assert len(gains) == MAX_LV - 1
         GAINS = [tuple(r) for r in gains]
+    if boosts is not None:
+        BOOSTS = tuple(boosts)
     a = Asm(space.next_free(rom, "bank8"))
     _routines(a, g)
     a.final()

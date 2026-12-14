@@ -3,7 +3,7 @@
 The first: the potion shop on screen $64 (G5: a forest cave, open) becomes the letter cave's kind (dest $18: an old man,
 one ware, gone once it is taken - the screen's own taken bit). Entering (InitCave, bank 1 $862F: LDA $03 / ASL /
 ROL / ROL, the cave's flags - LDX #TCAVE / JSR GATE; TCAVE does them): his words are "BRING ME A BROOM AND I'LL
-GIVE YOU THE FIRE ROD." (spare quote $1A - no one says it - its words in bank 1's free run $9EC4) and no ware,
+GIVE YOU THE FIRE ROD." (spare quote $1A - no one says it - its words in bank 1's free run) and no ware,
 or the Fire Rod (its own item, z1rpg.stick's FIRE_ROD_ITEM) once traded.
 B pressed there with the broom in use (stats' DRAW: z1rpg.quest's slot, QSEL 2) takes the broom (QOWN bit 2) and
 marks the trade (QOWN bit 7, saved); the Fire Rod appears in the middle place for Link to grab.
@@ -18,7 +18,6 @@ DEST = 0x18                             # the letter cave's: an old man, one war
 LEVEL_BLOCK_DEST = 0x8480               # bank 6: the overworld screens' cave dest (bits 2-7)
 QUOTE = 0x1A
 QUOTES = 0x8000                         # bank 1: the quotes' pointers
-WORDS_AT = 0x9EC4                       # bank 1's free run
 from .stick import FIRE_ROD_ITEM
 WARE_MID, NONE, ROD_ITEM = 0x0423, 0x3F, FIRE_ROD_ITEM
 BROOM_BIT, TRADED_BIT = 0x04, 0x80
@@ -64,12 +63,10 @@ def apply(rom: bytearray, g) -> None:
     o = R.off(6, LEVEL_BLOCK_DEST + SCREEN)
     assert rom[o] >> 2 == 0x1A, f"trade: screen {SCREEN:#x} is no potion shop"
     rom[o] = (rom[o] & 0x03) | (DEST << 2)
-    t = words(TEXT)
-    w = R.off(1, WORDS_AT)
-    assert all(x == 0xFF for x in rom[w:w + len(t)]), "trade: bank 1's free run"
-    rom[w:w + len(t)] = t
+    from . import space
+    at = space.alloc(rom, "bank1", words(TEXT))
     q = R.off(1, QUOTES + 2 * QUOTE)
-    rom[q:q + 2] = bytes([WORDS_AT & 0xFF, WORDS_AT >> 8])
+    rom[q:q + 2] = bytes([at & 0xFF, at >> 8])
     old = bytes.fromhex("a5030a2a2a0500")
     c = R.find(rom, 1, old, "trade: the cave's flags")
     R.patch(rom, 1, c, old[:5], bytes([0xA2, g.fn("TCAVE"), 0x20, GATE & 0xFF, GATE >> 8]), "trade: the cave's flags")

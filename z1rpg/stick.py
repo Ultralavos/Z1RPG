@@ -112,17 +112,19 @@ def helpers(back: int):
     a.label("h_r").b(0x60)
     a.label("rest").b(0xA9, SWORD_V).abs(0x8D, TILE_TABLE).b(0xA9, SWORD_H).abs(0x8D, TILE_TABLE + 1).b(0x60)
     # TAKE: any sword (items 1-3) is the next weapon (progressive: the tier + 1, at most 5); A kept; the game's two
-    # (owner 2026-12-14) the rods: the game's wand (item $10) the Ice Rod; FIRE_ROD_ITEM the Fire Rod - taken as the
-    # wand from here on (A $10: $065F, the slot), the rod's bit its own
-    a.label("take").b(0x48, 0xC9, FIRE_ROD_ITEM).br(0xD0, "t_w").b(0xA2, 0x02, 0x68, 0xA9, ICE_ROD_ITEM, 0x48)
-    a.br(0xD0, "t_i")
-    a.label("t_w").b(0xC9, ICE_ROD_ITEM).br(0xD0, "t_s").b(0xA2, 0x01)
+    # (owner 2026-12-14) the rods: the game's wand (item $10) the Ice Rod; FIRE_ROD_ITEM the Fire Rod (TakeItem takes
+    # it as the wand: z1rpg.quest's TK), the rod's bit its own
+    a.label("take").b(0x48, 0xC9, FIRE_ROD_ITEM).br(0xD0, "t_w").b(0xA2, 0x02).br(0xD0, "t_i")
+    a.label("t_w").b(0xC9, ICE_ROD_ITEM).br(0xD0, "t_b").b(0xA2, 0x01)
     a.label("t_i").b(0x8A).abs(0x0D, WAND).abs(0x8D, WAND).abs(0xAD, WSEL).br(0xD0, "t_x")      # the rod owned
     a.abs(0x8E, WSEL).br(0xD0, "t_x")                                                    # (in use if none was)
+    # (owner 2026-12-14) a stat boost ($25-$29, z1rpg.statmen): bank 8's BOOST
+    from .stats import ROUTINES
+    from .gate import GATE
+    a.label("t_b").b(0xC9, 0x25).br(0x90, "t_s").b(0xC9, 0x2A).br(0xB0, "t_x")
+    a.b(0xA2, ROUTINES.index("BOOST")).abs(0x20, GATE).abs(0x4C, "t_x")
     a.label("t_s").b(0xC9, 0x04).br(0xB0, "t_x").b(0xC9, 0x01).br(0x90, "t_x")
     a.abs(0xAD, TIER).b(0xC9, len(BASES) - 1).br(0xB0, "t_x").abs(0xEE, TIER)
     a.label("t_x").b(0x68, 0xA2, 0x08).abs(0x8E, 0x0602).b(0x60)
-    from . import quest
-    quest.helpers(a)                                                            # (the quest slot's)
     assert a.org + len(a.final()) <= 0x6512, "stick: the save RAM helpers run past $6511"
     return a

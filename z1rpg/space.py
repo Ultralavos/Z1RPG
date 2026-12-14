@@ -1,6 +1,7 @@
 """The build's one map of the room it uses in the ROM. Every region is $FF in both clean ROMs (checked when first
 used); a region belongs to one purpose, and nothing is placed anywhere else.
 
+  bank 1 $9EC4-$9FFF (316 bytes)   "bank1": bank 1's free run (z1rpg.trade's words, z1rpg.statmen's old men)
   bank 2 $B100-$BF2E (3631 bytes)  "bank2": the file menus' and the save's code (z1rpg.save)
   bank 4 $B480-$BEFF (2688 bytes)  "bank4": code run with bank 4 in (z1rpg.enemies' health at a spawn)
   banks 8-14 $8000-$BF4F           the 256 KB build's new banks (z1rpg.rom; bank 8: the gate's routines)
@@ -8,6 +9,7 @@ used); a region belongs to one purpose, and nothing is placed anywhere else.
 from . import rom as R
 
 REGIONS = {
+    "bank1": (1, 0x9EC4, 0xA000),
     "bank2": (2, 0xB100, 0xBF2F),
     "bank4": (4, 0xB480, 0xBF00),
     **{f"bank{b}": (b, 0x8000, 0xBF50) for b in range(8, 15)},

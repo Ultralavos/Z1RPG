@@ -8,7 +8,7 @@ import argparse
 import random
 import sys
 
-from . import VERSION, rom as R, space, save, levels, stats, gate, stick, enemies, rods, quest, trade
+from . import VERSION, rom as R, space, save, levels, stats, gate, stick, enemies, rods, quest, trade, statmen
 
 
 def roll(seed: int) -> dict:
@@ -20,7 +20,8 @@ def roll(seed: int) -> dict:
             # (owner 2026-12-14) each level's gains, levels 2-30: HP 4-16, STR 1-4, MP 2-6, INT 1-4, DEF 1-4
             "gains": [(rng.randint(4, 16), rng.randint(1, 4), rng.randint(2, 6), rng.randint(1, 4), rng.randint(1, 4))
                       for _ in range(29)],
-            "health": enemies.roll(rng)}
+            "health": enemies.roll(rng),
+            "statmen": statmen.roll(rng)}                # (owner 2026-12-14)
 
 
 def build(src: bytes, layout: dict = None, seed: int = 0) -> bytes:
@@ -29,7 +30,7 @@ def build(src: bytes, layout: dict = None, seed: int = 0) -> bytes:
     out = R.expand(src)
     space.reset(out)
     g = gate.Gate()
-    code = stats.build(out, g, choices["gains"])   # bank 8's routines (registered in g)
+    code = stats.build(out, g, choices["gains"], choices["statmen"]["amounts"])   # bank 8's routines (registered in g)
     sw = R.find(out, 7, bytes.fromhex("a000e00df002a008201579"), "stick: the swing's draw")
     save.apply(out, g, choices, [stick.helpers(sw + 11), quest.helpers2()])
     gate.install(out, g, code)
@@ -38,6 +39,7 @@ def build(src: bytes, layout: dict = None, seed: int = 0) -> bytes:
     rods.apply(out, g)
     quest.apply(out, stick.helpers(0))
     trade.apply(out, g)
+    statmen.apply(out, choices["statmen"])
     enemies.apply(out, choices["health"])
     levels.apply(out, layout)
     return bytes(R.finish(out))

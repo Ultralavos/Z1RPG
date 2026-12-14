@@ -29,11 +29,15 @@ from .stats import QSEL, COMMON_BG, _tile
 
 BAIT_SLOT, LETTER = 6, 0x0F
 QOWN = 0x0677
-FIRE_INV = 0x12                         # an inventory place no item uses (its palette red)
-HELPERS2 = 0x6042                       # (save RAM: files 2-3's items, free with one file; copied at a file's load)
+HELPERS2 = 0x7F00                       # (save RAM $7F00-$7FFE: past the game's copy of bank 1, unused; copied at a
+                                        #  file's load)
 LETTER_TILE_AT, LETTER_PAL_AT = 0x78DC + 0x17, 0x72EC + LETTER     # (WRAM)
 LETTER_TILE, LETTER_PAL = 0x4C, 0x01                               # the game's
 FIRST_TILE = 0x3C
+# (owner 2026-12-14) the items past the game's $23, from $24: (sprite tile byte, palette). The Fire Rod: the wand's
+# picture ($4A) in red; the stat boosts (z1rpg.statmen, $25-$29): their HUD names over a plus, white (z1rpg.statmen
+# draws them into the spare tiles $46-$4F: odd bytes read the background table)
+NEW_ITEMS = [(0x4A, 2)] + [(0x47 + 2 * k, 1) for k in range(5)]
 # (owner 2026-12-14) name, palette (0 Link's: green, orange, brown - a ring's tunic color for green; 1 blue, light
 # blue, white; 2 red, orange, white), picture ('1'-'3' the palette's colors)
 ITEMS = [
@@ -137,7 +141,7 @@ def pictures():
 
 
 def helpers(a: Asm) -> None:
-    """Into z1rpg.stick's save RAM blob."""
+    """Into helpers2's blob."""
     a.label("QX").abs(0xAE, 0x0656).b(0xE0, BAIT_SLOT).br(0xD0, "qx_r").abs(0xAD, QSEL).br(0xF0, "qx_r")
     a.b(0xA2, LETTER)
     a.label("qx_r").b(0xE0, 0x00, 0x60)
@@ -154,6 +158,7 @@ def helpers(a: Asm) -> None:
 
 def helpers2() -> Asm:
     a = Asm(HELPERS2)
+    helpers(a)
     # QD: X the item; Z set: not drawn
     a.label("QD").b(0xE0, BAIT_SLOT).br(0xD0, "qd_l").abs(0xAD, QSEL).b(0x49, 0x00).br(0xF0, "qd_y")
     a.b(0xA9, 0x00, 0x60)
@@ -165,13 +170,24 @@ def helpers2() -> Asm:
     a.br(0x90, "ql_l").b(0xA9, 0x01).br(0xD0, "ql_r")
     a.label("ql_l").abs(0xAD, 0x0666)
     a.label("ql_r").b(0x09, 0x00, 0x60)
-    # FD (owner 2026-12-14): the item draw by code (fixed bank $E71D: TAX / LDA $72C8,X - JMP FD): the Fire Rod's
-    # code past the game's tables: as the wand ($04 1) in the spare inventory place FIRE_INV (its palette red, $72EC
-    # + $12 = 2; its picture the wand's: bank 1's $78B7 + $12 := the wand's)
+    # FD (owner 2026-12-14): the item draw by code (fixed bank $E71D: TAX / LDA $72C8,X - JMP FD): codes past the
+    # game's $23 (NEW_ITEMS: the Fire Rod, the stat boosts) drawn by SD with their own picture and palette
+    a.label("FD").b(0xAA, 0xE0, 0x24).br(0xB0, "fd_n").abs(0xBD, 0x72C8).abs(0x4C, 0xE721)
+    a.label("fd_n").b(0x8A, 0x38, 0xE9, 0x24, 0xAA).abs(0xBD, "x_tile").abs(0x8D, "fdt").abs(0xBD, "x_pal")
+    # SD: $790C's start (WRAM: the item's sprite, A its palette) with the tile FDT, not the item tables'
+    a.abs(0x20, 0x7988).b(0xA9, 0x00, 0x85, 0x0F, 0x85, 0x0C, 0x85, 0x52).abs(0xAC, 0x0341)
+    a.abs(0xB9, 0x77AB).abs(0x8D, 0x0343).abs(0xB9, 0x77AC).abs(0x8D, 0x0344)
+    a.b(0xA2, 0x0F, 0x86, 0x08, 0xA9, 0x01, 0x85, 0x07, 0xA9, 0x08, 0x85, 0x0A).abs(0xAD, "fdt").abs(0x4C, 0x7940)
+    a.label("fdt").b(0x00)
+    a.label("x_tile").b(*[t for t, _ in NEW_ITEMS])
+    a.label("x_pal").b(*[p for _, p in NEW_ITEMS])
+    # TK: TakeItem's table read (WRAM $7391: TAX / LDA $72A4,X): the Fire Rod as the wand ($10: $065F); the stat
+    # boosts nothing more (z1rpg.stick's TAKE has done theirs): TakeItem returns
     from .stick import FIRE_ROD_ITEM
-    a.label("FD").b(0xAA, 0xE0, FIRE_ROD_ITEM).br(0xF0, "fd_f").abs(0xBD, 0x72C8).abs(0x4C, 0xE721)
-    a.label("fd_f").b(0xA9, 0x01, 0x85, 0x04, 0xA2, FIRE_INV, 0xA0, FIRE_INV).abs(0x4C, 0xE73A)
-    assert a.org + len(a.final()) <= 0x6092, "quest: helpers 2 run into file 1's room memory ($6092)"
+    a.label("TK").b(0xAA, 0xE0, FIRE_ROD_ITEM).br(0xD0, "tk_1").b(0xA2, 0x10)
+    a.label("tk_1").b(0xE0, 0x24).br(0xB0, "tk_s").abs(0xBD, 0x72A4).b(0x60)
+    a.label("tk_s").b(0x68, 0x68, 0x60)
+    assert a.org + len(a.final()) <= 0x7FFF, "quest: helpers 2 past $7FFE"
     return a
 
 
@@ -212,13 +228,13 @@ def _jsr(h, name):
 def apply(rom: bytearray, h: Asm) -> None:
     """h: the save RAM helpers (z1rpg.stick.helpers), assembled with these."""
     h2 = helpers2()
-    # the Fire Rod's picture: FIRE_INV's tile index the wand's (bank 1's copy of WRAM $78B7); the draw by code
-    t = R.off(1, 0x78B7 + 0x3870)
-    assert rom[t + 8] == 0x0F and rom[R.off(1, 0x72EC + 0x3870) + FIRE_INV] == 0x02, "quest: the wand's picture"
-    rom[t + FIRE_INV] = rom[t + 8]
+    # the draw by code; TakeItem's table read
     old = bytes.fromhex("aabdc872c930")
     c = R.find(rom, 7, old, "quest: the item draw by code")
     R.patch(rom, 7, c, old[:4], bytes([0x4C]) + _jsr(h2, "FD")[1:], "quest: the item draw by code")
+    old = bytes.fromhex("aabda472a8bdc872")
+    c = R.find(rom, 1, old, "quest: TakeItem's tables")
+    R.patch(rom, 1, c, old[:4], _jsr(h2, "TK") + b"\xEA", "quest: TakeItem's tables")
     # the pictures
     for k, (top, bottom) in enumerate(pictures()):
         for t, data in ((FIRST_TILE + 2 * k, top), (FIRST_TILE + 2 * k + 1, bottom)):
@@ -228,7 +244,7 @@ def apply(rom: bytearray, h: Asm) -> None:
     # the HUD's B box (fixed bank)
     old = bytes.fromhex("ae5606f026bd5706f05ae00fd008ac5e06")
     c = R.find(rom, 7, old, "quest: the B box")
-    R.patch(rom, 7, c, old[:3], _jsr(h, "QX"), "quest: the B box")
+    R.patch(rom, 7, c, old[:3], _jsr(h2, "QX"), "quest: the B box")
     R.patch(rom, 7, c + 5, old[5:8], _jsr(h2, "QL"), "quest: the B box's item owned")
     R.patch(rom, 7, c + 14, old[14:], bytes([0xA0, 0x00]), "quest: the B box's potion")
     c = R.find(rom, 7, bytes.fromhex("e007d0d4ad6606"), "quest: the potion's slot's letter")
@@ -245,7 +261,7 @@ def apply(rom: bytearray, h: Asm) -> None:
     R.patch(rom, 5, c + LETTER, bytes([tab[LETTER]]), bytes([tab[BAIT_SLOT]]), "quest: the letter's place")
     old = bytes.fromhex("ae5606d00e")
     c = R.find(rom, 5, old, "quest: the submenu's B box")
-    R.patch(rom, 5, c, old[:3], _jsr(h, "QX"), "quest: the submenu's B box")
+    R.patch(rom, 5, c, old[:3], _jsr(h2, "QX"), "quest: the submenu's B box")
     old = bytes.fromhex("bd5706f018e00f")
     c = R.find(rom, 5, old, "quest: the submenu's B box owned")
     R.patch(rom, 5, c, old[:3], _jsr(h2, "QL"), "quest: the submenu's B box owned")
@@ -254,18 +270,18 @@ def apply(rom: bytearray, h: Asm) -> None:
     R.patch(rom, 5, c, old[:3], bytes([0xA9, 0x00]), "quest: the submenu's B box's potion")
     old = bytes.fromhex("b95706d009c007f028")
     c = R.find(rom, 5, old, "quest: the cursor's stops")
-    R.patch(rom, 5, c, old[:3], _jsr(h, "QM"), "quest: the cursor's stops")
+    R.patch(rom, 5, c, old[:3], _jsr(h2, "QM"), "quest: the cursor's stops")
     R.patch(rom, 5, c + 5, old[5:7], bytes([0xC0, 0xFF]), "quest: the cursor's potion")
     old = bytes.fromhex("ac5606b95706d003")
     c = R.find(rom, 5, old, "quest: the cursor's choice")
-    R.patch(rom, 5, c + 3, old[3:6], _jsr(h, "QM"), "quest: the cursor's choice")
+    R.patch(rom, 5, c + 3, old[3:6], _jsr(h2, "QM"), "quest: the cursor's choice")
     old = bytes.fromhex("ad5606c90f")
     c = R.find(rom, 5, old, "quest: the item's use")
-    R.patch(rom, 5, c, old[:3], _jsr(h, "QA"), "quest: the item's use")
+    R.patch(rom, 5, c, old[:3], _jsr(h2, "QA"), "quest: the item's use")
     # the old woman (bank 1)
     old = bytes.fromhex("ac5606c00f")
     c = R.find(rom, 1, old, "quest: the old woman's letter")
-    R.patch(rom, 1, c, old[:3], _jsr(h, "QY"), "quest: the old woman's letter")
+    R.patch(rom, 1, c, old[:3], _jsr(h2, "QY"), "quest: the old woman's letter")
     old = bytes.fromhex("a9078d5606")
     c = R.find(rom, 1, old, "quest: the letter shown")
     R.patch(rom, 1, c, old[:2], bytes([0xA9, BAIT_SLOT]), "quest: the letter shown")
