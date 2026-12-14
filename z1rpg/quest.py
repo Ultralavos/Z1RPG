@@ -37,7 +37,7 @@ FIRST_TILE = 0x3C
 # (owner 2026-12-14) the items past the game's $23, from $24: (sprite tile byte, palette). The Fire Rod: the wand's
 # picture ($4A) in red; the stat boosts (z1rpg.statmen, $25-$29): their HUD names over a plus, white (z1rpg.statmen
 # draws them into the spare tiles $46-$4F: odd bytes read the background table)
-NEW_ITEMS = [(0x4A, 2)] + [(0x47 + 2 * k, 1) for k in range(5)] + [(0x51, 1)]   # (+ $2A: z1rpg.drops' mini potion)
+NEW_ITEMS = [(0x4A, 2)] + [(0x47 + 2 * k, 1) for k in range(5)] + [(0x51, 1), (0x53, 2)]   # (+ $2A: z1rpg.drops' mini potion; $2B: z1rpg.redbomb's)
 # (owner 2026-12-14) name, palette (0 Link's: green, orange, brown - a ring's tunic color for green; 1 blue, light
 # blue, white; 2 red, orange, white), picture ('1'-'3' the palette's colors)
 ITEMS = [
@@ -193,6 +193,9 @@ def helpers2() -> Asm:
     a.label("MPCK").abs(0xAD, MP).b(0xC9, WAND_MP).br(0x90, "mp_n").b(0xE9, WAND_MP).abs(0x8D, MP)
     a.b(0xA9, 0x04).abs(0x8D, 0x0604).b(0x60)
     a.label("mp_n").b(0x68, 0x68, 0x60)
+    # BPAL (owner 2026-12-14, z1rpg.redbomb): a bomb lying (fixed bank $F9CF: INY / STY $04 / STY $05, palette 1)
+    # takes the bombs' palette (WRAM $72ED: DRAW's, 2 once red)
+    a.label("BPAL").abs(0xAD, 0x72ED).b(0x85, 0x04, 0x85, 0x05, 0x60)
     assert a.org + len(a.final()) <= 0x7FFF, "quest: helpers 2 past $7FFE"
     return a
 
@@ -241,6 +244,9 @@ def apply(rom: bytearray, h: Asm) -> None:
     old = bytes.fromhex("a9048d0406a980")
     c = R.find(rom, 7, old, "quest: the rod's shot")
     R.patch(rom, 7, c, old[:5], _jsr(h2, "MPCK"), "quest: the rod's shot")
+    old = bytes.fromhex("a000840fc88404840 5a001".replace(" ", ""))
+    c = R.find(rom, 7, old, "quest: a bomb's palette")
+    R.patch(rom, 7, c + 4, old[4:9], _jsr(h2, "BPAL"), "quest: a bomb's palette")
     old = bytes.fromhex("aabda472a8bdc872")
     c = R.find(rom, 1, old, "quest: TakeItem's tables")
     R.patch(rom, 1, c, old[:4], _jsr(h2, "TK") + b"\xEA", "quest: TakeItem's tables")

@@ -378,9 +378,15 @@ def _routines(a: Asm, g: Gate):
     a.label("dw_rc").abs(0xAD, MMP)
     a.label("dw_rw").abs(0x8D, MP)
     a.label("dw_rx")
-    # (owner 2026-12-14) a bomb's damage: BOMB_BASE + INT / 4 (rounded down; WRAM $7CFA, its LDA #$40's operand)
-    a.abs(0xAD, INT).b(0x4A, 0x4A, 0x18, 0x69, BOMB_BASE).br(0x90, "dw_bd").b(0xA9, 0xFF)
+    # (owner 2026-12-14) a bomb's damage: BOMB_BASE + INT / 4 (rounded down; WRAM $7CFA, its LDA #$40's operand);
+    # with the red bomb upgrade (z1rpg.redbomb's RED) RED_BASE + INT / 2, and the bombs red (palette 2, else 1)
+    from .redbomb import RED, RED_BASE, BOMB_PAL
+    a.abs(0xAD, RED).br(0xD0, "dw_rb").abs(0xAD, INT).b(0x4A, 0x4A, 0x18, 0x69, BOMB_BASE).br(0x90, "dw_bd")
+    a.b(0xA9, 0xFF).br(0xD0, "dw_bd")
+    a.label("dw_rb").abs(0xAD, INT).b(0x4A, 0x18, 0x69, RED_BASE).br(0x90, "dw_bd").b(0xA9, 0xFF)
     a.label("dw_bd").abs(0x8D, BOMB_DMG)
+    a.b(0xA9, 0x01).abs(0xAC, RED).br(0xF0, "dw_bp").b(0xA9, 0x02)
+    a.label("dw_bp").abs(0x8D, BOMB_PAL)
     # the wand in use: red (palette 2) for the second, else 1
     a.b(0xA9, 0x01).abs(0xAC, WSEL).b(0xC0, 0x02).br(0x90, "dw_p").b(0xA9, 0x02)
     a.label("dw_p").abs(0x8D, WPAL).abs(0x8D, WAND_ATTR)
@@ -411,13 +417,17 @@ def _routines(a: Asm, g: Gate):
     trade.routines(a)
     # ---- BOOST (owner 2026-12-14: z1rpg.statmen): the argument a stat boost's item code ($25 HP, $26 MP, $27 STR,
     # $28 INT, $29 DEF): the seed's amount, as a level's gain (its own row past the levels')
-    a.label("BOOST").b(0xBA).abs(0xBD, ARG).b(0x38, 0xE9, 0x25).b(0xC9, 0x05).br(0xF0, "bo_mp")
+    a.label("BOOST").b(0xBA).abs(0xBD, ARG).b(0x38, 0xE9, 0x25).b(0xC9, 0x05).br(0xF0, "bo_mp").br(0xB0, "bo_rb")
     a.b(0xAA).abs(0xBD, "boosty").b(0xA8)
     a.abs(0x20, "gainy").abs(0x4C, "sync")
     # (owner 2026-12-14) the mini potion ($2A, z1rpg.drops): MP + MINI_MP, at most max MP
     a.label("bo_mp").abs(0xAD, MP).b(0x18, 0x69, MINI_MP).br(0xB0, "bo_mc").abs(0xCD, MMP).br(0x90, "bo_mw")
     a.label("bo_mc").abs(0xAD, MMP)
     a.label("bo_mw").abs(0x8D, MP).abs(0x4C, "sync")
+    # (owner 2026-12-14) the red bomb upgrade ($2B, z1rpg.redbomb): red bombs; capacity + 4 (at most 255), the bag full
+    from .redbomb import RED, CAPACITY
+    a.label("bo_rb").b(0xA9, 0x01).abs(0x8D, RED).abs(0xAD, 0x067C).b(0x18, 0x69, CAPACITY).br(0x90, "bo_rc").b(0xA9, 0xFF)
+    a.label("bo_rc").abs(0x8D, 0x067C).abs(0x8D, 0x0658).abs(0x4C, "sync")
     a.label("boosty").b(*[5 * (MAX_LV - 1 + k) for k in range(5)])
     for name in ROUTINES:
         g.fn(name)
