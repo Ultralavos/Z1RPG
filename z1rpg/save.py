@@ -57,6 +57,8 @@ def apply(rom: bytearray, gt) -> dict:
         a.b(0xA0, CELLS - 1).label(f"cl{g}").abs(0x99, GRID_SAVED[g]).b(0x88).br(0x10, f"cl{g}")
     for k in range(ST.N_STATS):                                              # the stats' starting values
         a.b(0xA9, ST.DEFAULTS.get(k, 0)).abs(0x8D, ST.SAVED + k)
+    # (owner 2026-12-14) the starting HP and max HP: a roll of 1-16 (the game's random byte, $18)
+    a.b(0xA5, 0x18, 0x29, 0x0F, 0x18, 0x69, 0x01).abs(0x8D, ST.SAVED + 0).abs(0x8D, ST.SAVED + 2)
     a.label("l_cp")
     _copy(a, False)
     a.b(*call(gt.fn("SYNC")))
