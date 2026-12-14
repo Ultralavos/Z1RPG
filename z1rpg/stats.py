@@ -33,7 +33,7 @@ Goriya 5, blue 8; red Darknut 6, blue 12; Zol 3 (killed in one hit: one that spl
 is no kill); Vire 8; Gibdo 11; Pols Voice 10; red Wizzrobe 6; blue Wizzrobe 15;
 Like Like 14; Manhandla 75 (the game counts only its last
 death - the body's, once the heads are gone - as a kill);
-two-headed Gleeok 150 (the same: once every head is off), three-headed 175, four-headed 200 (owner 2026-12-14: 25 a head past two);
+one-headed Gleeok 75, two-headed 150 (the same: once every head is off), three-headed 175, four-headed 200 (owner 2026-12-14: 25 a head past two);
 Digdogger 90, for the last little one ($18) killed;
 red Gohma ($34) 75, blue ($33) 150; Patra ($47, $48) 200, her small eyes ($25, $26) none; Ganon 255; Dodongo 38 (Aquamentus x 0.75); Moldorm 8,
 red Lanmola 19, blue 28 (each for a whole worm: the game counts its last segment's death only);
@@ -89,7 +89,7 @@ for _l in range(11, MAX_LV + 1):
     LEVEL_XP[_l] = LEVEL_XP[_l - 1] + 100
 CUM = [0] + [LEVEL_XP[l + 1] for l in range(1, MAX_LV)] + [0xFFFF]   # CUM[L]: the XP at level L to reach L + 1
 XP_VALUE = {0x07: 1, 0x08: 1, 0x09: 2, 0x0A: 2, 0x10: 3, 0x0F: 5, 0x11: 7, 0x1B: 1, 0x1C: 1, 0x1D: 1,
-            0x14: 1, 0x15: 1, 0x2A: 3, 0x06: 5, 0x27: 3, 0x3D: 50, 0x0E: 1, 0x0D: 2, 0x28: 3, 0x05: 8, 0x0B: 6, 0x0C: 12, 0x13: 3, 0x12: 8, 0x30: 11, 0x16: 10, 0x23: 6, 0x24: 15, 0x17: 14, 0x3C: 75, 0x43: 150, 0x44: 175, 0x45: 200, 0x18: 90, 0x34: 75, 0x33: 150, 0x47: 200, 0x48: 200, 0x3E: 255, 0x31: 38, 0x32: 38, 0x41: 8, 0x3A: 19, 0x3B: 28,
+            0x14: 1, 0x15: 1, 0x2A: 3, 0x06: 5, 0x27: 3, 0x3D: 50, 0x0E: 1, 0x0D: 2, 0x28: 3, 0x05: 8, 0x0B: 6, 0x0C: 12, 0x13: 3, 0x12: 8, 0x30: 11, 0x16: 10, 0x23: 6, 0x24: 15, 0x17: 14, 0x3C: 75, 0x42: 75, 0x43: 150, 0x44: 175, 0x45: 200, 0x18: 90, 0x34: 75, 0x33: 150, 0x47: 200, 0x48: 200, 0x3E: 255, 0x31: 38, 0x32: 38, 0x41: 8, 0x3A: 19, 0x3B: 28,
             0x04: 3, 0x03: 4, 0x02: 9, 0x01: 13, 0x1A: 5, 0x21: 1, 0x22: 1, 0x1E: 1}   # (Octoroks; Leevers; Zora; Keese, Gels; Stalfos; red Goriya)
 DMG_TYPES = 0x60
 # (owner 2026-12-14) enemy damage by area, in halves: the overworld x1, levels 1-9 x1.5, 2, 2.5, 3, 3, 3.5, 4, 4.5, 5
@@ -112,8 +112,8 @@ def mult_code(a) -> None:
     a.label("mt_d").b(*DUNGEON_MULT)
     a.label("mt_w").b(*OVERWORLD_MULT)
 DMG_HP = {0x07: 2, 0x08: 2, 0x09: 2, 0x0A: 2, 0x53: 3, 0x10: 5, 0x0F: 10, 0x11: 6, 0x55: 10, 0x1B: 2, 0x1C: 2, 0x1D: 2,
-          0x14: 2, 0x15: 2, 0x2A: 6, 0x06: 7, 0x5C: 10, 0x27: 6, 0x3D: 15, 0x0E: 3, 0x0D: 6, 0x28: 6, 0x05: 11, 0x0B: 13, 0x0C: 26, 0x13: 6, 0x12: 15, 0x30: 23, 0x16: 23, 0x23: 20, 0x58: 65, 0x24: 40, 0x59: 50, 0x17: 21, 0x3C: 15, 0x43: 15, 0x46: 45, 0x38: 50, 0x39: 50, 0x18: 50, 0x34: 50, 0x33: 75, 0x25: 50, 0x26: 50, 0x47: 65, 0x48: 65, 0x3E: 98, 0x31: 15, 0x32: 15, 0x41: 10, 0x3A: 43, 0x3B: 64,
-          0x04: 7, 0x03: 8, 0x02: 16, 0x01: 23, 0x1A: 3, 0x20: 3, 0x21: 28, 0x22: 28, 0x1E: 7, 0x49: 31, 0x4A: 31}   # (owner 2026-12-14) damage to Link in HP by type (Octorok body 2,
+          0x14: 2, 0x15: 2, 0x2A: 6, 0x06: 7, 0x5C: 10, 0x27: 6, 0x3D: 15, 0x0E: 3, 0x0D: 6, 0x28: 6, 0x05: 11, 0x0B: 13, 0x0C: 26, 0x13: 6, 0x12: 15, 0x30: 23, 0x16: 23, 0x23: 20, 0x58: 65, 0x24: 40, 0x59: 50, 0x17: 21, 0x3C: 15, 0x42: 15, 0x43: 15, 0x44: 15, 0x45: 15, 0x46: 45, 0x38: 50, 0x39: 50, 0x18: 50, 0x34: 50, 0x33: 75, 0x25: 50, 0x26: 50, 0x47: 65, 0x48: 65, 0x3E: 98, 0x31: 15, 0x32: 15, 0x41: 10, 0x3A: 43, 0x3B: 64,
+          0x04: 7, 0x03: 8, 0x02: 16, 0x01: 23, 0x1A: 3, 0x20: 3, 0x21: 28, 0x22: 28, 0x1E: 7, 0x49: 31, 0x4A: 31, 0x3F: 10}   # (owner 2026-12-14) damage to Link in HP by type (Octorok body 2,
                                                         #  the rock 3; red Leever 5, blue 10; Zora 6, its fireball ($55, shared by others) 10; Keese and Gels 2;
                                                         #  Stalfos 6; red Goriya 7, the boomerang ($5C, every Goriya's) 10;
                                                         #  Wallmaster 6; Aquamentus 15, its fireballs AQUA_FIRE;
@@ -134,7 +134,8 @@ DMG_HP = {0x07: 2, 0x08: 2, 0x09: 2, 0x0A: 2, 0x53: 3, 0x10: 5, 0x0F: 10, 0x11: 
                                                         #  red Lanmola 43, blue 64; red Moblin 7, blue 8, their arrows
                                                         #  ($5B) MOBLIN_ARROW; red Lynel 16, blue 23, their swords ($57)
                                                         #  LYNEL_SWORD; Peahat 3, a boulder ($20) 3; Ghini 28; Armos 7; a blade trap
-                                                        #  ($49) 31 - the Gibdo's x 1.35)
+                                                        #  ($49) 31 - the Gibdo's x 1.35; the old men's flames ($3F) 10, the
+                                                        #  Zora's fireball's - their fireballs ($55) the same)
 BLUE_BOOM = 15                          # (owner 2026-12-14) a boomerang while a blue Goriya is in the room (red's 10 x 1.5)
 MANH_FIRE = 25                          # (owner 2026-12-14) a $55/$56 fireball while a Manhandla is in the room (Aquamentus' x 1.25)
 ARROW_BASE, SILVER_BASE = 16, 40         # (owner 2026-12-14) the wood sword's and the magical sword's bases
@@ -144,7 +145,7 @@ LYNEL_SWORD = (29, 50)                  # (owner 2026-12-14) red Lynel's (blue D
 GANON_BODY = 98                         # (owner 2026-12-14) the red Wizzrobe's spell (65) x 1.5
 GANON_FIRE = 25                         # (owner 2026-12-14) a quarter of his body's (24.5, rounded)
 BLUE_GOHMA_FIRE = 38                    # (owner 2026-12-14) a blue Gohma's fireball (the red's - MANH_FIRE - x 1.5)
-GLEE_FIRE = 30                          # (owner 2026-12-14) a $55/$56 fireball while a two-headed Gleeok is in the room (Aquamentus' x 1.5)
+GLEE_FIRE = 30                          # (owner 2026-12-14) a $55/$56 fireball while a Gleeok is in the room (Aquamentus' x 1.5)
 AQUA_FIRE = 20                          # (a $55 fireball while an Aquamentus is in the room; else the Zora's 10); else the game's as HP                  # (owner 2026-12-14) a kill's XP by type; else the formula
 HP_TABLE = 0xFB4E                       # (fixed bank) object health, a nibble each
 DMG_TABLE = 0x7A4A                      # (WRAM) object damage to Link
@@ -226,7 +227,7 @@ def _routines(a: Asm, g: Gate):
     # ---- DMG
     a.label("DMG").b(0xBA).abs(0xBD, ARG).b(0xAA).abs(0xBC, 0x034F)
     # (owner 2026-12-14) a Gleeok's neck or head on its neck (slots 2-6, type 0) touching Link: the two-headed Gleeok's
-    a.br(0xD0, "dm_t").abs(0xAD, 0x0350).b(0xC9, 0x43).br(0xD0, "dm_t").b(0xA8)
+    a.br(0xD0, "dm_t").abs(0xAD, 0x0350).b(0xC9, 0x42).br(0x90, "dm_t").b(0xC9, 0x46).br(0xB0, "dm_t").b(0xA8)
     a.label("dm_t").b(0xC0, DMG_TYPES).br(0x90, "dm_t2").abs(0x4C, "dm_g")
     a.label("dm_t2")
     # (owner 2026-12-14) a fireball ($55) while an Aquamentus ($3D) is in the room: its fireball's damage
@@ -237,9 +238,10 @@ def _routines(a: Asm, g: Gate):
     a.label("dm_55").b(0xC0, 0x55).br(0xF0, "dm_5f").b(0xC0, 0x56).br(0xD0, "dm_v")     # (Manhandla's are $56)
     a.label("dm_5f").b(0xA2, 0x0B)
     # (owner 2026-12-14) a fireball ($55 or $56) while a Manhandla ($3C) is in the room: MANH_FIRE
-    # (owner 2026-12-14) a fireball while the two-headed Gleeok ($43) is in the room: GLEE_FIRE
+    # (owner 2026-12-14) a fireball while a Gleeok ($42-$45) is in the room: GLEE_FIRE
     a.label("dm_aq").abs(0xBD, 0x034F).b(0xC9, 0x3D).br(0xF0, "dm_af").b(0xC9, 0x3C).br(0xF0, "dm_mf")
-    a.b(0xC9, 0x43).br(0xF0, "dm_gf")
+    a.b(0xC9, 0x42).br(0x90, "dm_gn2").b(0xC9, 0x46).br(0x90, "dm_gf")
+    a.label("dm_gn2")
     # (owner 2026-12-14) a fireball while a red Gohma ($34) is in the room: MANH_FIRE; a blue one ($33): BLUE_GOHMA_FIRE
     a.b(0xC9, 0x34).br(0xF0, "dm_mf").b(0xC9, 0x33).br(0xF0, "dm_bg2")
     # (owner 2026-12-14) a fireball while Ganon ($3E) is in the room: GANON_FIRE

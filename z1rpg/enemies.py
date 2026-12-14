@@ -44,6 +44,7 @@ BLUE_LYNEL, RED_LYNEL, BLUE_MOBLIN, RED_MOBLIN = 0x01, 0x02, 0x03, 0x04
 PEAHAT, ARMOS, GHINI, FLYING_GHINI = 0x1A, 0x1E, 0x21, 0x22
 PATRA1, PATRA2, EYES1, EYES2 = 0x47, 0x48, 0x25, 0x26    # (Patra's two kinds and their small eyes)
 GLEEOK2 = 0x43                          # (the two-headed Gleeok)
+GLEEOKS = (0x42, 0x43, 0x44, 0x45)      # (1-4 heads)
 BLUE_TEKTITE, RED_TEKTITE, ROPE = 0x0D, 0x0E, 0x28
 NAMES = {RED_SLOW: "red Octorok (slow)", RED_FAST: "red Octorok (fast)",
          BLUE_SLOW: "blue Octorok (slow)", BLUE_FAST: "blue Octorok (fast)",
@@ -59,7 +60,8 @@ NAMES = {RED_SLOW: "red Octorok (slow)", RED_FAST: "red Octorok (fast)",
          BLUE_LANMOLA: "blue Lanmola (each segment)", RED_MOBLIN: "red Moblin", BLUE_MOBLIN: "blue Moblin",
          RED_LYNEL: "red Lynel", BLUE_LYNEL: "blue Lynel", PEAHAT: "Peahat", ARMOS: "Armos", GHINI: "Ghini",
          FLYING_GHINI: "Ghini (from a grave)",
-         GLEEOK2: "two-headed Gleeok (first head; the second 60%)"}
+         0x42: "one-headed Gleeok", GLEEOK2: "two-headed Gleeok (first head; each after 60%)",
+         0x44: "three-headed Gleeok (first head; each after 60%)", 0x45: "four-headed Gleeok (first head; each after 60%)"}
 
 
 def roll(rng) -> dict:
@@ -110,7 +112,8 @@ def roll(rng) -> dict:
     h[FLYING_GHINI] = rng.randint(66, 86)
     h[ARMOS] = rng.randint(15, 21)                      # (the red Moblin's x 1.4)
     h[GANON] = rng.randint(100, 150)                   # (owner 2026-12-14)
-    h[GLEEOK2] = rng.randint(60, 80)                   # (owner 2026-12-14: the first head Aquamentus' x 2)
+    for t in GLEEOKS:                                   # (owner 2026-12-14: the first head Aquamentus' x 2)
+        h[t] = rng.randint(60, 80)
     return h
 
 
@@ -191,21 +194,25 @@ def apply(rom: bytearray, health: dict) -> None:
     # its health is 0
     a.label("dk").abs(0xBD, 0x0485).br(0xD0, "dk_r").abs(0x20, 0x9952).b(0xA9, 0x0A, 0x85, 0x50, 0x85, 0x51)
     a.label("dk_r").b(0x60)
-    # the two-headed Gleeok's heads (owner 2026-12-14): the seed's, per level as HP would make them (the second head
-    # halved as often as the first)
-    h1 = health.get(GLEEOK2)
+    # the Gleeoks' heads (owner 2026-12-14; types $42-$45, 1-4 heads, each its own roll): the first head the seed's,
+    # each after it 60% of that; per multiplier as HP would make them (the later heads halved as often as the first)
     g1t, g2t = [], []
-    for m in range(max(AREA_MULT) + 1):                 # (by the multiplier, in halves)
-        s1, k = (h1 * m + 1) // 2, 0
-        while s1 > 255:
-            s1, k = s1 >> 1, k + 1
-        g1t.append(s1)
-        g2t.append(min(255, ((round(h1 * 0.6) * m + 1) // 2) >> k))
+    for t in GLEEOKS:
+        h1 = health.get(t, 0xA0 // 16)
+        for m in range(max(AREA_MULT) + 1):             # (by the multiplier, in halves)
+            s1, k = (h1 * m + 1) // 2, 0
+            while s1 > 255:
+                s1, k = s1 >> 1, k + 1
+            g1t.append(s1)
+            g2t.append(min(255, ((round(h1 * 0.6) * m + 1) // 2) >> k))
+    n = max(AREA_MULT) + 1
     for lab, game, sta in (("g1", 0xA0, 0x0486), ("g2", 0x60, 0x0485)):
-        a.label(lab).abs(0xAD, 0x0350).b(0xC9, GLEEOK2).br(0xF0, lab + "y").b(0xA9, game).br(0xD0, lab + "s")
-        a.label(lab + "y").b(0x98, 0x48).abs(0x20, "mult").b(0xA8).abs(0xB9, lab + "t").abs(0x8D, TMP2).b(0x68, 0xA8)
-        a.abs(0xAD, TMP2)
+        a.label(lab).b(0x98, 0x48).abs(0xAD, 0x0350).b(0x38, 0xE9, GLEEOKS[0], 0xC9, len(GLEEOKS)).br(0xB0, lab + "g")
+        a.b(0xA8).abs(0xB9, "goff").b(0x48).abs(0x20, "mult").abs(0x8D, TMP2).b(0x68, 0x18).abs(0x6D, TMP2).b(0xA8)
+        a.abs(0xB9, lab + "t").abs(0x8D, TMP2).b(0x68, 0xA8).abs(0xAD, TMP2).abs(0x4C, lab + "s")
+        a.label(lab + "g").b(0x68, 0xA8, 0xA9, game)
         a.label(lab + "s").abs(0x9D, sta).b(0x60)
+    a.label("goff").b(*[k * n for k in range(len(GLEEOKS))])
     # GR (bank 4 $AF16: Ganon's health again, $F0, each time the sword brings it to 0 - he turns brown): the seed's,
     # as HP makes it (owner 2026-12-14)
     a.label("gr").b(0x98, 0x48, 0xA9, health.get(GANON, 0xF0)).abs(0x20, "mul16").abs(0x20, "shr")

@@ -112,3 +112,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - Moldorm segments 15-20, body 10, XP 8 a worm; red Lanmola segments 19-25, body 43, XP 19; blue 33-44, body 64, XP 28. A segment brought back (the game's $20) gets the type's health (0.040)
 - Overworld: red Moblin 11-15/7/arrow 12/XP 3; blue Moblin 18-24/8/arrow 10/4; red Lynel 27-35/16/sword 29/9; blue Lynel 49-63/23/sword 50/13; Peahat 17-23/3/5; boulder 3; Ghini 66-86/28/1 (grave Ghinis the same, own roll); Armos 15-21/7/1. Arrows and Lynel swords by who is in the room (0.041)
 - Blade traps 31 (the Gibdo's x 1.35) (0.042)
+- Every Gleeok (1-4 heads, own rolls): first head 60-80, each after 60%; touch 15, fireballs 30; one-headed XP 75. Old men's flames 10 (their fireballs, statues' and the Zora's 10 too) (0.043)
