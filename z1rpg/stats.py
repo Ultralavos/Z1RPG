@@ -35,7 +35,7 @@ Like Like 14; Manhandla 75 (the game counts only its last
 death - the body's, once the heads are gone - as a kill);
 two-headed Gleeok 150 (the same: once every head is off), three-headed 175, four-headed 200 (owner 2026-12-14: 25 a head past two);
 Digdogger 90, for the last little one ($18) killed;
-red Gohma ($34) 75, blue ($33) 150; Patra ($47, $48) 200, her small eyes ($25, $26) none; Ganon 255; Wallmaster 3; Aquamentus 50; red Tektite 1, blue 2; Rope 3), times the multiplier (by triforce pieces), else the
+red Gohma ($34) 75, blue ($33) 150; Patra ($47, $48) 200, her small eyes ($25, $26) none; Ganon 255; Dodongo 38 (Aquamentus x 0.75); Wallmaster 3; Aquamentus 50; red Tektite 1, blue 2; Rope 3), times the multiplier (by triforce pieces), else the
 enemy's health (the game's table, 1-15) + its damage in HP / 8, at least 1. The levels: LEVEL_XP, the XP to reach
 each level from the one before (owner 2026-12-14: XP counts from 0 again at each level; 2: 10, 3: 20, 4: 30, 5: 50,
 6: 75, 7: 100, 8: 150, 9: 200, 10: 300; 11-30 for now 100 more each). NX: the XP still needed.
@@ -87,7 +87,7 @@ for _l in range(11, MAX_LV + 1):
     LEVEL_XP[_l] = LEVEL_XP[_l - 1] + 100
 CUM = [0] + [LEVEL_XP[l + 1] for l in range(1, MAX_LV)] + [0xFFFF]   # CUM[L]: the XP at level L to reach L + 1
 XP_VALUE = {0x07: 1, 0x08: 1, 0x09: 2, 0x0A: 2, 0x10: 3, 0x0F: 5, 0x11: 7, 0x1B: 1, 0x1C: 1, 0x1D: 1,
-            0x14: 1, 0x15: 1, 0x2A: 3, 0x06: 5, 0x27: 3, 0x3D: 50, 0x0E: 1, 0x0D: 2, 0x28: 3, 0x05: 8, 0x0B: 6, 0x0C: 12, 0x13: 3, 0x12: 8, 0x30: 11, 0x16: 10, 0x23: 6, 0x24: 15, 0x17: 14, 0x3C: 75, 0x43: 150, 0x44: 175, 0x45: 200, 0x18: 90, 0x34: 75, 0x33: 150, 0x47: 200, 0x48: 200, 0x3E: 255}   # (Octoroks; Leevers; Zora; Keese, Gels; Stalfos; red Goriya)
+            0x14: 1, 0x15: 1, 0x2A: 3, 0x06: 5, 0x27: 3, 0x3D: 50, 0x0E: 1, 0x0D: 2, 0x28: 3, 0x05: 8, 0x0B: 6, 0x0C: 12, 0x13: 3, 0x12: 8, 0x30: 11, 0x16: 10, 0x23: 6, 0x24: 15, 0x17: 14, 0x3C: 75, 0x43: 150, 0x44: 175, 0x45: 200, 0x18: 90, 0x34: 75, 0x33: 150, 0x47: 200, 0x48: 200, 0x3E: 255, 0x31: 38, 0x32: 38}   # (Octoroks; Leevers; Zora; Keese, Gels; Stalfos; red Goriya)
 DMG_TYPES = 0x60
 # (owner 2026-12-14) enemy damage by area, in halves: the overworld x1, levels 1-9 x1.5, 2, 2.5, 3, 3, 3.5, 4, 4.5, 5
 # (shrines x2.5 once there are shrines); before DEF, rounded half up, at most 255
@@ -109,7 +109,7 @@ def mult_code(a) -> None:
     a.label("mt_d").b(*DUNGEON_MULT)
     a.label("mt_w").b(*OVERWORLD_MULT)
 DMG_HP = {0x07: 2, 0x08: 2, 0x09: 2, 0x0A: 2, 0x53: 3, 0x10: 5, 0x0F: 10, 0x11: 6, 0x55: 10, 0x1B: 2, 0x1C: 2, 0x1D: 2,
-          0x14: 2, 0x15: 2, 0x2A: 6, 0x06: 7, 0x5C: 10, 0x27: 6, 0x3D: 15, 0x0E: 3, 0x0D: 6, 0x28: 6, 0x05: 11, 0x0B: 13, 0x0C: 26, 0x13: 6, 0x12: 15, 0x30: 23, 0x16: 23, 0x23: 20, 0x58: 65, 0x24: 40, 0x59: 50, 0x17: 21, 0x3C: 15, 0x43: 15, 0x46: 45, 0x38: 50, 0x39: 50, 0x18: 50, 0x34: 50, 0x33: 75, 0x25: 50, 0x26: 50, 0x47: 65, 0x48: 65, 0x3E: 98}   # (owner 2026-12-14) damage to Link in HP by type (Octorok body 2,
+          0x14: 2, 0x15: 2, 0x2A: 6, 0x06: 7, 0x5C: 10, 0x27: 6, 0x3D: 15, 0x0E: 3, 0x0D: 6, 0x28: 6, 0x05: 11, 0x0B: 13, 0x0C: 26, 0x13: 6, 0x12: 15, 0x30: 23, 0x16: 23, 0x23: 20, 0x58: 65, 0x24: 40, 0x59: 50, 0x17: 21, 0x3C: 15, 0x43: 15, 0x46: 45, 0x38: 50, 0x39: 50, 0x18: 50, 0x34: 50, 0x33: 75, 0x25: 50, 0x26: 50, 0x47: 65, 0x48: 65, 0x3E: 98, 0x31: 15, 0x32: 15}   # (owner 2026-12-14) damage to Link in HP by type (Octorok body 2,
                                                         #  the rock 3; red Leever 5, blue 10; Zora 6, its fireball ($55, shared by others) 10; Keese and Gels 2;
                                                         #  Stalfos 6; red Goriya 7, the boomerang ($5C, every Goriya's) 10;
                                                         #  Wallmaster 6; Aquamentus 15, its fireballs AQUA_FIRE;
@@ -125,7 +125,8 @@ DMG_HP = {0x07: 2, 0x08: 2, 0x09: 2, 0x0A: 2, 0x53: 3, 0x10: 5, 0x0F: 10, 0x11: 
                                                         #  Gleeok's) 45; Digdogger ($38/$39) and the little
                                                         #  ones ($18) 50; red Gohma 50, its fireballs MANH_FIRE;
                                                         #  blue Gohma 75, its fireballs BLUE_GOHMA_FIRE; Patra 65,
-                                                        #  her small eyes 50; Ganon GANON_BODY, his fireballs GANON_FIRE)
+                                                        #  her small eyes 50; Ganon GANON_BODY, his fireballs GANON_FIRE;
+                                                        #  Dodongo 15, a Gleeok head on its neck's)
 BLUE_BOOM = 15                          # (owner 2026-12-14) a boomerang while a blue Goriya is in the room (red's 10 x 1.5)
 MANH_FIRE = 25                          # (owner 2026-12-14) a $55/$56 fireball while a Manhandla is in the room (Aquamentus' x 1.25)
 ARROW_BASE, SILVER_BASE = 16, 40         # (owner 2026-12-14) the wood sword's and the magical sword's bases
