@@ -7,7 +7,7 @@ object type below $4B whose table entry isn't 0, that entry instead; then times 
 The seed's values (z1rpg.build): red Octoroks 3-8 (the slow and the fast each their own roll), blue Octoroks 6-10,
 red Leevers 8-12, blue Leevers 12-20, Zoras 14-25, Keese and Gels 0-5 (one roll for all),
 Stalfos 10-14, red Goriyas 15-20,
-Wallmasters 8-16, Aquamentus 30-40.
+Wallmasters 8-16, Aquamentus 30-40, red Tektites 4-9, blue Tektites 6-12, Ropes 6-15.
 Then every enemy's health (types below $4B; $F0 and up kept) times the area's multiplier (stats.AREA_MULT).
 Every other enemy keeps the original game's health for now.
 """
@@ -23,10 +23,12 @@ KEESE = (0x1B, 0x1C, 0x1D)
 GELS = (0x14, 0x15)
 STALFOS, RED_GORIYA = 0x2A, 0x06
 WALLMASTER, AQUAMENTUS = 0x27, 0x3D
+BLUE_TEKTITE, RED_TEKTITE, ROPE = 0x0D, 0x0E, 0x28
 NAMES = {RED_SLOW: "red Octorok (slow)", RED_FAST: "red Octorok (fast)",
          BLUE_SLOW: "blue Octorok (slow)", BLUE_FAST: "blue Octorok (fast)",
          RED_LEEVER: "red Leever", BLUE_LEEVER: "blue Leever", ZORA: "Zora", 0x1B: "Keese and Gels", STALFOS: "Stalfos", RED_GORIYA: "red Goriya",
-         WALLMASTER: "Wallmaster", AQUAMENTUS: "Aquamentus"}
+         WALLMASTER: "Wallmaster", AQUAMENTUS: "Aquamentus", RED_TEKTITE: "red Tektite", BLUE_TEKTITE: "blue Tektite",
+         ROPE: "Rope"}
 
 
 def roll(rng) -> dict:
@@ -43,11 +45,18 @@ def roll(rng) -> dict:
     h[RED_GORIYA] = rng.randint(15, 20)
     h[WALLMASTER] = rng.randint(8, 16)
     h[AQUAMENTUS] = rng.randint(30, 40)
+    h[RED_TEKTITE] = rng.randint(4, 9)                  # (owner 2026-12-14)
+    h[ROPE] = rng.randint(6, 15)
+    h[BLUE_TEKTITE] = rng.randint(6, 12)
     return h
 
 
 def apply(rom: bytearray, health: dict) -> None:
     from .stats import AREA_MULT, NUML, NUMH
+    # (owner 2026-12-14) the Rope's start set its health again (bank 4 $92C2: LDA #$10 / STA $0485,X; $40 in the
+    # second quest, which Z1RPG has not): it keeps the spawn's
+    c = R.find(rom, 4, bytes.fromhex("a9109d8504a416b92d06"), "enemies: the Rope's health")
+    R.patch(rom, 4, c, bytes.fromhex("a9109d8504"), b"", "enemies: the Rope's health")
     table = [0] * TYPES
     for t, hp in health.items():
         assert 0 < t < TYPES and 0 <= hp <= 255
