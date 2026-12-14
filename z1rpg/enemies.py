@@ -37,6 +37,7 @@ RED_WIZZROBE, BLUE_WIZZROBE, LIKE_LIKE = 0x23, 0x24, 0x17
 WALLMASTER, AQUAMENTUS, MANHANDLA = 0x27, 0x3D, 0x3C
 LITTLE_DIGDOGGER = 0x18                 # (the recorder's split: the Digdogger's real fight)
 RED_GOHMA, BLUE_GOHMA = 0x34, 0x33
+GANON = 0x3E
 PATRA1, PATRA2, EYES1, EYES2 = 0x47, 0x48, 0x25, 0x26    # (Patra's two kinds and their small eyes)
 GLEEOK2 = 0x43                          # (the two-headed Gleeok)
 BLUE_TEKTITE, RED_TEKTITE, ROPE = 0x0D, 0x0E, 0x28
@@ -49,7 +50,7 @@ NAMES = {RED_SLOW: "red Octorok (slow)", RED_FAST: "red Octorok (fast)",
          MANHANDLA: "Manhandla (each head)",
          LITTLE_DIGDOGGER: "little Digdogger (each)", RED_GOHMA: "red Gohma", BLUE_GOHMA: "blue Gohma",
          PATRA1: "Patra ($47)", PATRA2: "Patra ($48)", EYES1: "Patra ($47)'s small eyes (each)",
-         EYES2: "Patra ($48)'s small eyes (each)",
+         EYES2: "Patra ($48)'s small eyes (each)", GANON: "Ganon",
          GLEEOK2: "two-headed Gleeok (first head; the second 60%)"}
 
 
@@ -87,6 +88,7 @@ def roll(rng) -> dict:
         h[t] = rng.randint(30, 40)
     for t in (PATRA1, PATRA2):                          # (owner 2026-12-14: twice that)
         h[t] = rng.randint(60, 80)
+    h[GANON] = rng.randint(100, 150)                   # (owner 2026-12-14)
     h[GLEEOK2] = rng.randint(60, 80)                   # (owner 2026-12-14: the first head Aquamentus' x 2)
     return h
 
@@ -147,6 +149,10 @@ def apply(rom: bytearray, health: dict) -> None:
         a.label(lab + "y").b(0x98, 0x48).abs(0x20, "mult").b(0xA8).abs(0xB9, lab + "t").abs(0x8D, TMP2).b(0x68, 0xA8)
         a.abs(0xAD, TMP2)
         a.label(lab + "s").abs(0x9D, sta).b(0x60)
+    # GR (bank 4 $AF16: Ganon's health again, $F0, each time the sword brings it to 0 - he turns brown): the seed's,
+    # as HP makes it (owner 2026-12-14)
+    a.label("gr").b(0x98, 0x48, 0xA9, health.get(GANON, 0xF0)).abs(0x20, "mul16").abs(0x20, "shr")
+    a.abs(0x9D, 0x0485).b(0x68, 0xA8, 0x60)
     a.label("g1t").b(*g1t)
     a.label("g2t").b(*g2t)
     a.label("tbl").b(*table)
@@ -156,6 +162,8 @@ def apply(rom: bytearray, health: dict) -> None:
     for lab, at, old in (("g1", 0xA0B5, "a9a09d8604"), ("g2", 0xA724, "a9609d8504")):
         R.patch(rom, 4, at, bytes.fromhex(old), bytes([0x20]) + a.labels[lab].to_bytes(2, "little") + b"\xEA\xEA",
                 "enemies: the Gleeok's heads' health")
+    R.patch(rom, 4, 0xAF16, bytes.fromhex("a9f09d8504"), bytes([0x20]) + a.labels["gr"].to_bytes(2, "little"),
+            "enemies: Ganon's health again")
     # a monster hurt (WRAM $7C59, bank 1's copy; run with bank 4 in): JSR DH
     c = R.find(rom, 1, bytes.fromhex("a9028d0406bd8504c5079016"), "enemies: a monster hurt")
     R.patch(rom, 1, c + 5, bytes.fromhex("bd8504c507"), bytes([0x20]) + a.labels["dh"].to_bytes(2, "little"),

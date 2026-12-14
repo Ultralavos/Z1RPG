@@ -107,3 +107,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - Digdogger: each little one ($18) 60-80, body 50 (big and little), XP 90 for the last little one (0.033)
 - Arrows: wood 16 + STR/2, silver 40 + INT. Red Gohma 20-40, fireball 25, body 50, XP 75; blue Gohma 60-120 (own roll; every enemy its own roll, 0.035), fireball 38, body 75, XP 150 (0.034)
 - Patra (both kinds, own rolls): 60-80, body 65, XP 200 on her death; small eyes 30-40, touch 50, no XP (0.036)
+- Ganon: 100-150 (refilled to it each time he turns brown), body 98, fireballs 25, XP 255 on his death (his own death path hooked) (0.037)
