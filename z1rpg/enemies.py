@@ -8,7 +8,11 @@ The seed's values (z1rpg.build): red Octoroks 3-8 (the slow and the fast each th
 red Leevers 8-12, blue Leevers 12-20, Zoras 14-25, Keese and Gels 0-5 (one roll for all),
 Stalfos 10-14, red Goriyas 15-20,
 Wallmasters 8-16, Aquamentus 30-40, red Tektites 4-9, blue Tektites 6-12, Ropes 6-15, blue Goriyas 23-30, red Darknuts 19-25, blue Darknuts 38-50, Zols 10-14, Vires 25-35, Gibdos 34-45,
-Pols Voices 43-56, red Wizzrobes 29-38, blue Wizzrobes 73-95, Like Likes 51-68, Manhandla's heads 38-50.
+Pols Voices 43-56, red Wizzrobes 29-38, blue Wizzrobes 73-95, Like Likes 51-68, Manhandla's heads 38-50,
+the two-headed Gleeok's first head 60-80 and its second 60% of that (rounded).
+The Gleeok's heads share one health, which the game sets itself (bank 4 $A0B5: the first head's 160; $A724, a neck
+died: the next head's 96 - 60%, as the owner's): for the two-headed one ($43) those two take the seed's, times the
+area's multiplier; the other Gleeoks keep the game's.
 Then every enemy's health (types below $4B; $F0 and up kept) times the area's multiplier (stats.AREA_MULT).
 Every other enemy keeps the original game's health for now.
 """
@@ -28,6 +32,7 @@ VIRE, ZOL = 0x12, 0x13
 GIBDO, POLS = 0x30, 0x16
 RED_WIZZROBE, BLUE_WIZZROBE, LIKE_LIKE = 0x23, 0x24, 0x17
 WALLMASTER, AQUAMENTUS, MANHANDLA = 0x27, 0x3D, 0x3C
+GLEEOK2 = 0x43                          # (the two-headed Gleeok)
 BLUE_TEKTITE, RED_TEKTITE, ROPE = 0x0D, 0x0E, 0x28
 NAMES = {RED_SLOW: "red Octorok (slow)", RED_FAST: "red Octorok (fast)",
          BLUE_SLOW: "blue Octorok (slow)", BLUE_FAST: "blue Octorok (fast)",
@@ -35,7 +40,8 @@ NAMES = {RED_SLOW: "red Octorok (slow)", RED_FAST: "red Octorok (fast)",
          WALLMASTER: "Wallmaster", AQUAMENTUS: "Aquamentus", RED_TEKTITE: "red Tektite", BLUE_TEKTITE: "blue Tektite",
          ROPE: "Rope", BLUE_GORIYA: "blue Goriya", RED_DARKNUT: "red Darknut", BLUE_DARKNUT: "blue Darknut", ZOL: "Zol", VIRE: "Vire", GIBDO: "Gibdo", POLS: "Pols Voice",
          RED_WIZZROBE: "red Wizzrobe", BLUE_WIZZROBE: "blue Wizzrobe", LIKE_LIKE: "Like Like",
-         MANHANDLA: "Manhandla (each head)"}
+         MANHANDLA: "Manhandla (each head)",
+         GLEEOK2: "two-headed Gleeok (first head; the second 60%)"}
 
 
 def roll(rng) -> dict:
@@ -66,6 +72,7 @@ def roll(rng) -> dict:
     h[BLUE_WIZZROBE] = rng.randint(73, 95)              # (owner 2026-12-14: the red Wizzrobe's x 2.5)
     h[LIKE_LIKE] = rng.randint(51, 68)                  # (owner 2026-12-14: the Gibdo's x 1.5)
     h[MANHANDLA] = rng.randint(38, 50)                 # (owner 2026-12-14: each head Aquamentus' x 1.25)
+    h[GLEEOK2] = rng.randint(60, 80)                   # (owner 2026-12-14: the first head Aquamentus' x 2)
     return h
 
 
@@ -92,10 +99,20 @@ def apply(rom: bytearray, health: dict) -> None:
     a.label("m1").abs(0x4E, NUMH).abs(0x6E, NUML).abs(0xAD, NUML).abs(0xAC, NUMH).br(0xF0, "m2").b(0xA9, 0xFF)
     a.label("m2").abs(0x8D, TMP2)
     a.label("done").b(0x68, 0xA8, 0x68).abs(0xAD, TMP2).b(0x60)
+    # the two-headed Gleeok's heads (owner 2026-12-14): SCALE: A times the area's multiplier (Y, X kept)
+    h1 = health.get(GLEEOK2)
+    a.label("scale").abs(0x8D, TMP2).b(0x48, 0x98, 0x48).abs(0x4C, "mul")
+    for lab, game, mine, sta in (("g1", 0xA0, h1, 0x0486), ("g2", 0x60, h1 and round(h1 * 0.6), 0x0485)):
+        a.label(lab).abs(0xAD, 0x0350).b(0xC9, GLEEOK2).br(0xF0, lab + "y").b(0xA9, game).br(0xD0, lab + "s")
+        a.label(lab + "y").b(0xA9, mine or game).abs(0x20, "scale")
+        a.label(lab + "s").abs(0x9D, sta).b(0x60)
     a.label("tbl").b(*table)
     a.label("amult").b(*AREA_MULT)
     code = a.final()
     assert space.alloc(rom, "bank4", code) == a.org
+    for lab, at, old in (("g1", 0xA0B5, "a9a09d8604"), ("g2", 0xA724, "a9609d8504")):
+        R.patch(rom, 4, at, bytes.fromhex(old), bytes([0x20]) + a.labels[lab].to_bytes(2, "little") + b"\xEA\xEA",
+                "enemies: the Gleeok's heads' health")
     c = R.find(rom, 7, bytes.fromhex("b94efb2000b09d8504"), "enemies: the spawn's health")
     R.patch(rom, 7, c + 3, bytes.fromhex("2000b0"), bytes([0x20]) + a.labels["hp"].to_bytes(2, "little"),
             "enemies: the spawn's health")
