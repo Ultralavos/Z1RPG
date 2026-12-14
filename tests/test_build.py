@@ -1,0 +1,47 @@
+"""Build checks (no emulator): both clean ROMs build; 256 KB, 16 banks; one file's menus; grids; no second quest.
+
+The clean ROMs come from the environment: Z1RPG_PRG0 / Z1RPG_PRG1 (paths). A missing one is skipped."""
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from z1rpg import build, levels, rom as R, save   # noqa: E402
+
+
+def roms():
+    for v in ("PRG0", "PRG1"):
+        p = os.environ.get(f"Z1RPG_{v}") or os.environ.get(f"GAMBIT_{v}")
+        if p and os.path.exists(p):
+            yield v, open(p, "rb").read()
+
+
+def main():
+    n = 0
+    for v, src in roms():
+        assert R.version(src) == v
+        out = build.build(src)
+        assert len(out) == R.HEADER + 16 * R.BANK_SIZE and out[4] == 16, v
+        assert out[R.off(7, 0xC000):R.off(7, 0xC000) + R.BANK_SIZE] == \
+            out[R.HEADER + 15 * R.BANK_SIZE:R.HEADER + 16 * R.BANK_SIZE], "bank 15 is the fixed bank"
+        assert all(levels.grid_of(out, n_) == levels.FIRST_QUEST[n_] for n_ in range(1, 10))
+        # a level moved to grid 3: its block and its room memory
+        lay = {**levels.FIRST_QUEST, 9: 4, 3: 3}
+        moved = build.build(src, lay)
+        assert levels.grid_of(moved, 9) == 4 and levels.grid_of(moved, 3) == 3
+        info = levels._word(moved, 6, levels.INFO_TABLE + 2 * 9)
+        assert levels._word(moved, 6, info + levels.INFO_MEMORY) == save.GRID_WORK[4]
+        # the save RAM map: grids 3 and 4's copies and the free room don't overlap, inside files 2-3's flags
+        spans = [(a, a + save.CELLS) for a in list(save.GRID_WORK.values()) + list(save.GRID_SAVED.values())]
+        spans.append(save.FREE_SAVE)
+        spans.sort()
+        assert all(a[1] <= b[0] for a, b in zip(spans, spans[1:])) and spans[0][0] >= 0x6212 and spans[-1][1] <= 0x6512
+        # IPS round trip
+        assert R.apply_ips(src, R.make_ips(src, out)) == out
+        n += 1
+        print(f"{v} ok")
+    if not n:
+        print("skipped: no clean ROM (set Z1RPG_PRG0 / Z1RPG_PRG1)")
+
+
+if __name__ == "__main__":
+    main()

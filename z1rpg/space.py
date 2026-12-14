@@ -1,0 +1,41 @@
+"""The build's one map of the room it uses in the ROM. Every region is $FF in both clean ROMs (checked when first
+used); a region belongs to one purpose, and nothing is placed anywhere else.
+
+  bank 2 $B100-$BF2E (3631 bytes)  "bank2": the file menus' and the save's code (z1rpg.save)
+  banks 8-14 $8000-$BF4F           the 256 KB build's new banks (z1rpg.rom): empty for now
+"""
+from . import rom as R
+
+REGIONS = {
+    "bank2": (2, 0xB100, 0xBF2F),
+    **{f"bank{b}": (b, 0x8000, 0xBF50) for b in range(8, 15)},
+}
+_next = {}
+
+
+def reset(rom) -> None:
+    """A new ROM to fill: forget what was allocated in one before at the same address."""
+    for k in [k for k in _next if k[0] == id(rom)]:
+        del _next[k]
+
+
+def next_free(rom, region: str) -> int:
+    return _next.get((id(rom), region), REGIONS[region][1])
+
+
+def alloc(rom: bytearray, region: str, data: bytes) -> int:
+    """Put data in the region's next free bytes (checked $FF); its CPU address."""
+    bank, lo, hi = REGIONS[region]
+    at = next_free(rom, region)
+    if at + len(data) > hi:
+        raise ValueError(f"{region}: no room for {len(data)} bytes ({hi - at} left)")
+    o = R.off(bank, at)
+    if any(x != 0xFF for x in rom[o:o + len(data)]):
+        raise ValueError(f"{region}: {at:#x} is not free")
+    rom[o:o + len(data)] = bytes(data)
+    _next[(id(rom), region)] = at + len(data)
+    return at
+
+
+def left(rom, region: str) -> int:
+    return REGIONS[region][2] - next_free(rom, region)

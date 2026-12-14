@@ -1,0 +1,101 @@
+"""One save file, twice the room (owner 2026-12-14). Ported from Legend of Link's one-file menus (lol_af), which
+were played through; the spots are checked against the clean ROM.
+
+The game keeps three files in save RAM. Z1RPG shows and uses only the first; the other two files' save RAM becomes
+the first file's extra room:
+
+  file 2's world flags  $6212-$6391 (384 bytes) and file 3's $6392-$6511 (384 bytes):
+    $6212-$6291  grid 3's room memory, working copy   (the second quest's old levels 1-6 grid)
+    $6292-$6311  grid 4's room memory, working copy   (the old levels 7-9 grid)
+    $6312-$6391  grid 3's, saved copy
+    $6392-$6411  grid 4's, saved copy
+    $6412-$6511  FREE (256 bytes): kept for stats, XP, quests
+  file 2's / 3's items $6042-$6091 (80 bytes), names $600A-$6019 (16 bytes): FREE (the menus never show them)
+
+Grids 1 and 2 keep the game's own room memory (RAM $06FF / $077F, saved with the file by the game). Grids 3 and 4's
+working copies live in save RAM: a load copies saved -> working (a new file clears both first), a save copies
+working -> saved, so a reset without saving undoes progress there just as it does in grids 1 and 2.
+
+Menus (bank 2):
+  load   $A635 (JMP $EBA1, a file started) -> LOAD: a new file (MARKER not set) clears the saved copies; then
+         saved -> working; JMP $EBA1.
+  save   $A72B (JSR $9D2A, the save) -> SAVE: working -> saved; JMP $9D2A.
+  rows   the file select's 2nd and 3rd rows and Links aren't drawn; the cursor and REGISTER / ELIMINATE skip them;
+         the menu's file check and its erase of unregistered files leave files 2 and 3's save RAM alone.
+  quest  the file always saves the first quest (no second quest: z1rpg.quest).
+"""
+from . import rom as R, space
+from .asm import Asm
+
+SLOT = 0x16                             # the menu's current file
+MARKER, MARKER_VALUE = 0x067B, 0x5A     # (the file's unused item byte) $5A once this file's grid memory is set up
+GRID_WORK = {3: 0x6212, 4: 0x6292}
+GRID_SAVED = {3: 0x6312, 4: 0x6392}
+FREE_SAVE = (0x6412, 0x6512)            # save RAM free for later (stats, XP, quests)
+CELLS = 0x80
+
+
+def _copy(a: Asm, to_saved: bool) -> None:
+    for g in (3, 4):
+        src, dst = (GRID_WORK[g], GRID_SAVED[g]) if to_saved else (GRID_SAVED[g], GRID_WORK[g])
+        lb = f"cp{to_saved}{g}"
+        a.b(0xA0, CELLS - 1).label(lb).abs(0xB9, src).abs(0x99, dst).b(0x88).br(0x10, lb)
+
+
+def apply(rom: bytearray) -> dict:
+    a = Asm(space.next_free(rom, "bank2"))
+    # LOAD: a new file clears its grids' saved memory; saved -> working; the game's tail
+    a.label("load").abs(0xAD, MARKER).b(0xC9, MARKER_VALUE).br(0xF0, "l_cp")
+    a.b(0xA9, MARKER_VALUE).abs(0x8D, MARKER).b(0xA9, 0x00)
+    for g in (3, 4):
+        a.b(0xA0, CELLS - 1).label(f"cl{g}").abs(0x99, GRID_SAVED[g]).b(0x88).br(0x10, f"cl{g}")
+    a.label("l_cp")
+    _copy(a, False)
+    a.abs(0x4C, 0xEBA1)
+    # SAVE: working -> saved; the game's save
+    a.label("save")
+    _copy(a, True)
+    a.abs(0x4C, 0x9D2A)
+    # The cursor's next row: elimination ($12 = $0F) jumps past rows 2 and 3; registering skips them through the
+    # game's own used-file loop ($A24E, reg_used), which keeps the arrow's y in step. Rows 0-3 (3: END).
+    a.label("reg_next").b(0xE6, SLOT, 0xA5, 0x12, 0xC9, 0x0F).br(0xD0, "r_w")
+    a.b(0xA4, SLOT, 0xC0, 0x01).br(0xD0, "r_w").b(0xA9, 0x03, 0x85, SLOT)
+    a.label("r_w").b(0xA4, SLOT, 0xC0, 0x04).br(0xD0, "r_ret").b(0xA0, 0x00, 0x84, SLOT)
+    a.label("r_ret").b(0x60)
+    # files 2 and 3 count as used (register finds no room there); else the file's active flag. Z/A as LDA $0633,Y.
+    a.label("reg_used").b(0xC0, 0x01).br(0xF0, "u_yes").b(0xC0, 0x02).br(0xF0, "u_yes").abs(0xB9, 0x0633).b(0x60)
+    a.label("u_yes").b(0xA9, 0x01, 0x60)
+    # KEEP: the menu's load erases every unregistered file (Y its file): files 2 and 3 are kept (their save RAM is
+    # file 1's room) - set inactive, Z clear. Y kept (the caller loops on it).
+    a.label("keep").b(0xB1, 0x06).abs(0x99, 0x0633).br(0xD0, "k_ret")
+    a.b(0xC0, 0x01).br(0xF0, "k_yes").b(0xC0, 0x02).br(0xF0, "k_yes").b(0xA9, 0x00)
+    a.label("k_ret").b(0x60)
+    a.label("k_yes").b(0xA9, 0x00, 0x91, 0x0A, 0xA9, 0x01, 0x60)
+    # CHK1: the menu's check of every file stops after file 1; files 2 and 3 never active, their names blank
+    a.label("chk1").b(0xA9, 0x00).abs(0x8D, 0x0634).abs(0x8D, 0x0635)
+    a.b(0xA2, 0x0F, 0xA9, 0x24).label("nm").abs(0x9D, 0x0640).b(0xCA).br(0x10, "nm")
+    a.b(0xA5, SLOT, 0xC9, 0x01, 0x60)
+    # a file row not drawn (rows 2 and 3)
+    a.label("row_skip").b(0xE6, SLOT, 0xE6, 0x13, 0x60)
+    code = a.final()
+    assert space.alloc(rom, "bank2", code) == a.org
+    L = a.labels
+    j = lambda op, lab: bytes([op, L[lab] & 0xFF, L[lab] >> 8])
+
+    R.patch(rom, 2, 0xA635, bytes.fromhex("4ca1eb"), j(0x4C, "load"), "save: the file's start")
+    R.patch(rom, 2, 0xA72B, bytes.fromhex("202a9d"), j(0x20, "save"), "save: the save")
+    R.patch(rom, 2, 0xA20F, bytes.fromhex("e616a416c004d004a0008416"), j(0x20, "reg_next") + bytes([0xA4, SLOT]),
+            "save: the cursor's next row")
+    R.patch(rom, 2, 0xA24E, bytes.fromhex("b93306"), j(0x20, "reg_used"), "save: register's used files")
+    R.patch(rom, 2, 0x9EC8, bytes.fromhex("b93306"), j(0x20, "reg_used"), "save: register's first free file")
+    R.patch(rom, 2, 0x9069, bytes.fromhex("b10699330 6".replace(" ", "")), j(0x20, "keep"), "save: unregistered files erased")
+    R.patch(rom, 2, 0xA2FE, bytes.fromhex("a516c903"), j(0x20, "chk1") + b"\xEA", "save: the files' check")
+    R.patch(rom, 2, 0xA69C, bytes.fromhex("c903"), bytes.fromhex("c901"), "save: the files' Links")
+    # the file select's step table: its 2nd and 3rd DrawFileRow ($A4C4) skipped
+    b2 = R.off(2, 0x8000)
+    tbl = bytes(rom).index(bytes.fromhex("c4a4c4a4c4a41ea5"), b2, b2 + 0x4000) + 2
+    rom[tbl:tbl + 4] = bytes([L["row_skip"] & 0xFF, L["row_skip"] >> 8] * 2)
+    # the file always saved as the first quest (LDA QuestNumbers,Y / LDY #0 / STA ($CC),Y -> LDA #0)
+    qs = bytes(rom).index(bytes.fromhex("993306b92d06a00091cc"), b2, b2 + 0x4000) + 3
+    rom[qs:qs + 3] = bytes([0xA9, 0x00, 0xEA])
+    return dict(L)

@@ -1,0 +1,41 @@
+# Z1RPG
+
+The Legend of Zelda rebuilt as an RPG: HP, MP, STR, INT, DEF, levels and XP in place of hearts, bigger dungeons
+across all four of the game's dungeon grids, two entrances per dungeon, shrines, and quests. It is built as a patch
+on the original game (NES, MMC1), with tools taken from the Zelda 1 Gambitomizer and Legend of Link.
+
+A base game comes first; a randomizer comes later.
+
+## Building
+
+You need a clean **The Legend of Zelda (USA)** ROM, PRG0 or PRG1, with its iNES header.
+
+```
+python -m z1rpg.build zelda.nes z1rpg.nes [--ips z1rpg.ips]
+```
+
+Tests: `Z1RPG_PRG1=path/to/zelda.nes python tests/test_build.py`
+
+## What's in it so far (0.001)
+
+- **256 KB ROM.** Banks 8-14 are new and empty; bank 15 is the fixed bank.
+- **One save file, twice the room.** The file select shows a single file. Files 2 and 3's save memory becomes the
+  first file's: room memory for dungeon grids 3 and 4 (a working copy and a saved copy each, so a reset without
+  saving undoes progress there as everywhere else), plus 256 bytes kept free for stats, XP and quests.
+- **No second quest.** The name ZELDA and finishing the game both stay in the first quest; the file always saves it.
+- **Four grids for levels.** Each level's room block and room memory are set per level (`z1rpg.levels.set_grid`), so
+  any level can live in any of the four grids. For now the levels sit where the first quest has them (grids 1 and
+  2); grids 3 and 4 are free to build into.
+
+See [PLAN.md](PLAN.md) for what comes next.
+
+## Layout
+
+| Module | What it does |
+|---|---|
+| `z1rpg/rom.py` | ROM checks, offsets, 256 KB expansion, IPS |
+| `z1rpg/asm.py` | a small 6502 assembler |
+| `z1rpg/space.py` | the map of free ROM space the build uses |
+| `z1rpg/save.py` | the one-file menus and the grids' save memory |
+| `z1rpg/levels.py` | levels to grids; no second quest |
+| `z1rpg/build.py` | the build |
