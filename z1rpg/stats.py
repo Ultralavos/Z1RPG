@@ -12,7 +12,8 @@ memory: load, save, a new file's defaults).
 
 Hearts as a mirror. Link's hearts bytes ($066F: containers - 1 | full hearts, $0670: the last heart's part) follow
 HP and max HP (SYNC, after every change), so the game's own readers keep working: the sword beam at full health, the
-low-health beep, the white and magical swords' heart checks, the file select's hearts. (Exact while max HP <= 256.)
+low-health beep, the white and magical swords' heart checks, the file select's hearts. (Exact up to 255 max HP;
+above, sixteen containers and HP in 256ths of max HP: full only at max HP.)
 
 The game's writers of hearts call bank 8 through the gate instead:
   damage    WRAM $7B5B (after the damage is read: $0D whole hearts, $0E sixteenths) -> DMG: damage = $0D * 16 + $0E / 16,
@@ -26,6 +27,9 @@ The game's writers of hearts call bank 8 through the gate instead:
 
 XP for a kill = the enemy's health (the game's table, 1-15) + its damage in HP / 8, at least 1 (object types below
 $4B). A level L reaches L + 1 at 6 * ((L + 1)^2 - 1) XP in all (level 2: 18, level 10: 594, level 30: 5394).
+Each level up adds the seed's gains for that level (owner 2026-12-14: HP 4-16, STR 1-4, MP 2-6, INT 1-4, DEF 1-4;
+set per level 2-30 by the seed): max HP and HP (max HP at most 999), max MP and MP, STR, INT, DEF (each at most 255),
+and plays the item jingle.
 
 The HUD. The status bar's right part (columns 22-31, rows 2-6) shows, in place of -LIFE- and the hearts:
   [HP] 48/48        (the current value right-aligned in 3 digits: the slash stays put; owner 2026-12-14)
@@ -92,12 +96,22 @@ def icon_tiles():
 
 def _routines(a: Asm, g: Gate):
     # ---- SYNC: the hearts mirror from HP / max HP
-    a.label("sync")
-    a.abs(0xAD, MHH).br(0xD0, "sy_c").abs(0xAD, MHL).b(0x38, 0xE9, 0x01).abs(0x4C, "sy_m")
-    a.label("sy_c").b(0xA9, 0xFF)
-    a.label("sy_m").b(0x29, 0xF0).abs(0x8D, TMP2)                            # containers - 1, high nibble
-    a.abs(0xAD, HPH).br(0xD0, "sy_hc").abs(0xAD, HPL).br(0xF0, "sy_z").b(0x38, 0xE9, 0x01).abs(0x4C, "sy_h")
-    a.label("sy_hc").b(0xA9, 0xFF)
+    a.label("sync").abs(0xAD, MHH).br(0xF0, "sy_s")
+    # max HP over 255: sixteen containers, HP scaled to 256ths of max HP (full only when HP = max HP)
+    a.b(0xA9, 0xF0).abs(0x8D, TMP2).abs(0xAD, HPL).abs(0x0D, HPH).br(0xD0, "sy_nz").abs(0x4C, "sy_z")
+    a.label("sy_nz")
+    a.abs(0xAD, HPL).abs(0xCD, MHL).br(0xD0, "sy_dv").abs(0xAD, HPH).abs(0xCD, MHH).br(0xD0, "sy_dv")
+    a.b(0xA9, 0xFF).abs(0x4C, "sy_h")
+    a.label("sy_dv").abs(0xAD, HPL).abs(0x8D, NUML).abs(0xAD, HPH).abs(0x8D, NUMH).b(0xA9, 0x00).abs(0x8D, TMP)
+    a.b(0xA2, 0x08)
+    a.label("sy_dl").abs(0x0E, NUML).abs(0x2E, NUMH).abs(0x0E, TMP).abs(0xAD, NUML).b(0x38).abs(0xED, MHL).b(0xA8)
+    a.abs(0xAD, NUMH).abs(0xED, MHH).br(0x90, "sy_dn").abs(0x8D, NUMH).abs(0x8C, NUML).abs(0xEE, TMP)
+    a.label("sy_dn").b(0xCA).br(0xD0, "sy_dl")
+    a.abs(0xAD, TMP).br(0xF0, "sy_h").b(0x38, 0xE9, 0x01).abs(0x4C, "sy_h")
+    # max HP up to 255: exact (a container a 16 HP)
+    a.label("sy_s").abs(0xAD, MHL).b(0x38, 0xE9, 0x01)
+    a.b(0x29, 0xF0).abs(0x8D, TMP2)                                          # containers - 1, high nibble
+    a.abs(0xAD, HPL).br(0xF0, "sy_z").b(0x38, 0xE9, 0x01)
     a.label("sy_h").abs(0x8D, TMP).b(0x0A, 0x0A, 0x0A, 0x0A, 0x09, 0x0F).abs(0x8D, 0x0670)
     a.abs(0xAD, TMP).b(0x4A, 0x4A, 0x4A, 0x4A).abs(0x0D, TMP2).abs(0x8D, 0x066F).b(0x60)
     a.label("sy_z").abs(0xAD, TMP2).abs(0x8D, 0x066F).b(0xA9, 0x00).abs(0x8D, 0x0670).b(0x60)
@@ -161,8 +175,25 @@ def _routines(a: Asm, g: Gate):
     a.b(0xA9, 0xFF).abs(0x8D, XPL).abs(0x8D, XPH)
     a.label("kl_up").abs(0xAD, LV).b(0xC9, MAX_LV).br(0xB0, "kl_r").b(0x0A, 0xA8)
     a.abs(0xAD, XPL).abs(0xD9, "cum").abs(0xAD, XPH).abs(0xF9, "cum1").br(0x90, "kl_r")
-    a.abs(0xEE, LV).abs(0x4C, "kl_up")
-    a.label("kl_r").b(0x60)
+    a.abs(0xEE, LV).abs(0x20, "gain").abs(0x4C, "kl_up")
+    a.label("kl_r").abs(0x4C, "sync")
+    # GAIN: the new level's gains (the seed's table: HP, STR, MP, INT, DEF for levels 2-30)
+    a.label("gain").abs(0xAD, LV).b(0x38, 0xE9, 0x02).abs(0x8D, TMP).b(0x0A, 0x0A, 0x18).abs(0x6D, TMP).b(0xA8)
+    a.abs(0xB9, "gains").b(0x18).abs(0x6D, MHL).abs(0x8D, MHL).b(0x90, 0x03).abs(0xEE, MHH)
+    a.abs(0x20, "mcap").abs(0xB9, "gains").abs(0x20, "hpadd")
+    a.abs(0xB9, "gains2").b(0x18).abs(0x6D, MMP).br(0x90, "gn_m").b(0xA9, 0xFF)
+    a.label("gn_m").abs(0x8D, MMP).abs(0xB9, "gains2").b(0x18).abs(0x6D, MP).br(0x90, "gn_p").b(0xA9, 0xFF)
+    a.label("gn_p").abs(0xCD, MMP).br(0x90, "gn_q").abs(0xAD, MMP)
+    a.label("gn_q").abs(0x8D, MP)
+    for k, (col, addr) in enumerate(((1, STR), (3, INT), (4, DEF))):
+        a.abs(0xB9, f"gains{col}").b(0x18).abs(0x6D, addr).br(0x90, f"gn_s{k}").b(0xA9, 0xFF)
+        a.label(f"gn_s{k}").abs(0x8D, addr)
+    a.b(0xA9, 0x08).abs(0x8D, 0x0602).b(0x60)                                   # (the item jingle)
+    a.label("gains")
+    for row in GAINS:
+        a.b(*row)
+    for col in range(1, 5):
+        a.labels[f"gains{col}"] = a.labels["gains"] + col
     a.label("cum")
     for c in CUM:
         a.b(c & 0xFF, c >> 8)
@@ -238,7 +269,14 @@ def _routines(a: Asm, g: Gate):
         g.fn(name)
 
 
-def build(rom: bytearray, g: Gate) -> Asm:
+GAINS = [(16, 4, 6, 4, 4)] * (MAX_LV - 1)    # (the build sets the seed's: levels 2-30, HP / STR / MP / INT / DEF)
+
+
+def build(rom: bytearray, g: Gate, gains=None) -> Asm:
+    global GAINS
+    if gains is not None:
+        assert len(gains) == MAX_LV - 1
+        GAINS = [tuple(r) for r in gains]
     a = Asm(space.next_free(rom, "bank8"))
     _routines(a, g)
     a.final()

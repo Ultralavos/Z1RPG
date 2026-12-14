@@ -16,7 +16,10 @@ def roll(seed: int) -> dict:
     rng = random.Random(seed)
     return {"start_hp": rng.randint(1, 16),             # (owner 2026-12-14)
             "str": rng.randint(1, 5), "int": rng.randint(1, 5), "def": rng.randint(1, 5),
-            "start_mp": rng.randint(1, 16)}
+            "start_mp": rng.randint(1, 16),
+            # (owner 2026-12-14) each level's gains, levels 2-30: HP 4-16, STR 1-4, MP 2-6, INT 1-4, DEF 1-4
+            "gains": [(rng.randint(4, 16), rng.randint(1, 4), rng.randint(2, 6), rng.randint(1, 4), rng.randint(1, 4))
+                      for _ in range(29)]}
 
 
 def build(src: bytes, layout: dict = None, seed: int = 0) -> bytes:
@@ -25,7 +28,7 @@ def build(src: bytes, layout: dict = None, seed: int = 0) -> bytes:
     out = R.expand(src)
     space.reset(out)
     g = gate.Gate()
-    code = stats.build(out, g)              # bank 8's routines (registered in g)
+    code = stats.build(out, g, choices["gains"])   # bank 8's routines (registered in g)
     save.apply(out, g, choices)
     gate.install(out, g, code)
     stats.hooks(out, g)
@@ -46,7 +49,7 @@ def main(argv=None) -> int:
     open(a.out, "wb").write(out)
     if a.ips:
         open(a.ips, "wb").write(R.make_ips(src, out))
-    print(f"Z1RPG {VERSION}: {a.out} ({R.version(src)}), seed {seed}: {roll(seed)}")
+    print(f"Z1RPG {VERSION}: {a.out} ({R.version(src)}), seed {seed}: {dict((k, v) for k, v in roll(seed).items() if k != 'gains')}")
     return 0
 
 
