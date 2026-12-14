@@ -38,6 +38,7 @@ WALLMASTER, AQUAMENTUS, MANHANDLA = 0x27, 0x3D, 0x3C
 LITTLE_DIGDOGGER = 0x18                 # (the recorder's split: the Digdogger's real fight)
 RED_GOHMA, BLUE_GOHMA = 0x34, 0x33
 GANON = 0x3E
+DODONGO1, DODONGO2 = 0x31, 0x32
 PATRA1, PATRA2, EYES1, EYES2 = 0x47, 0x48, 0x25, 0x26    # (Patra's two kinds and their small eyes)
 GLEEOK2 = 0x43                          # (the two-headed Gleeok)
 BLUE_TEKTITE, RED_TEKTITE, ROPE = 0x0D, 0x0E, 0x28
@@ -50,7 +51,7 @@ NAMES = {RED_SLOW: "red Octorok (slow)", RED_FAST: "red Octorok (fast)",
          MANHANDLA: "Manhandla (each head)",
          LITTLE_DIGDOGGER: "little Digdogger (each)", RED_GOHMA: "red Gohma", BLUE_GOHMA: "blue Gohma",
          PATRA1: "Patra ($47)", PATRA2: "Patra ($48)", EYES1: "Patra ($47)'s small eyes (each)",
-         EYES2: "Patra ($48)'s small eyes (each)", GANON: "Ganon",
+         EYES2: "Patra ($48)'s small eyes (each)", GANON: "Ganon", DODONGO1: "Dodongo ($31)", DODONGO2: "Dodongo ($32)",
          GLEEOK2: "two-headed Gleeok (first head; the second 60%)"}
 
 
@@ -88,13 +89,16 @@ def roll(rng) -> dict:
         h[t] = rng.randint(30, 40)
     for t in (PATRA1, PATRA2):                          # (owner 2026-12-14: twice that)
         h[t] = rng.randint(60, 80)
+    for t in (DODONGO1, DODONGO2):                      # (owner 2026-12-14)
+        h[t] = rng.randint(40, 60)
     h[GANON] = rng.randint(100, 150)                   # (owner 2026-12-14)
     h[GLEEOK2] = rng.randint(60, 80)                   # (owner 2026-12-14: the first head Aquamentus' x 2)
     return h
 
 
 def apply(rom: bytearray, health: dict) -> None:
-    from .stats import AREA_MULT, NUML, NUMH, HP_TABLE, mult_code
+    from .stats import AREA_MULT, NUML, NUMH, HP_TABLE, mult_code, BOMB_DMG
+    from .stick import TIER
     # (owner 2026-12-14) the Rope's start set its health again (bank 4 $92C2: LDA #$10 / STA $0485,X; $40 in the
     # second quest, which Z1RPG has not): it keeps the spawn's
     c = R.find(rom, 4, bytes.fromhex("a9109d8504a416b92d06"), "enemies: the Rope's health")
@@ -125,15 +129,47 @@ def apply(rom: bytearray, health: dict) -> None:
     a.label("done").b(0x68, 0xA8, 0x68).abs(0xAD, TMP2).b(0x60)
     # DH (WRAM $7C59, a monster hurt; X its slot, $07 the hit): the hit halved as often as the type's health was
     # (rounded; 0 stays 0), then the game's LDA $0485,X / CMP $07. A Gleeok's parts (type 0) count as slot 1's type.
-    a.label("dh").b(0x98, 0x48).abs(0xBC, 0x034F).br(0xD0, "dt").abs(0xAC, 0x0350)
-    a.label("dt").b(0xC0, TYPES).br(0xB0, "dn").abs(0xB9, "tbl").br(0xD0, "d1")
+    # KFOR (X a slot): A the health its type spawns with here (as HP makes it), Y the halvings; Y 0 / A $FF for a
+    # type HP leaves alone. A Gleeok's parts (type 0) count as slot 1's type.
+    a.label("kfor").abs(0xBC, 0x034F).br(0xD0, "dt").abs(0xAC, 0x0350)
+    a.label("dt").b(0xC0, TYPES).br(0xB0, "kn").abs(0xB9, "tbl").br(0xD0, "d1")
     a.b(0x98, 0x4A, 0xA8).abs(0xB9, HP_TABLE).abs(0x8D, TMP2).abs(0xBD, 0x034F).br(0xD0, "dt2").abs(0xAD, 0x0350)
     a.label("dt2").b(0x29, 0x01).br(0xD0, "dlo").abs(0xAD, TMP2).b(0x4A, 0x4A, 0x4A, 0x4A).abs(0x8D, TMP2)
     a.label("dlo").abs(0xAD, TMP2).b(0x29, 0x0F, 0x0A, 0x0A, 0x0A, 0x0A)
-    a.label("d1").b(0xC9, 0xF0).br(0xB0, "dn").abs(0x20, "mul16").abs(0x20, "shr").b(0xC0, 0x00).br(0xF0, "dn")
+    a.label("d1").b(0xC9, 0xF0).br(0xB0, "kn").abs(0x20, "mul16").abs(0x4C, "shr")
+    a.label("kn").b(0xA0, 0x00, 0xA9, 0xFF, 0x60)
+    # DH (WRAM $7C59, a monster hurt; X its slot, $07 the hit): the hit halved as often as the type's health was
+    # (rounded; 0 stays 0), then the game's LDA $0485,X / CMP $07. A Dodongo's hit is at most its health (owner
+    # 2026-12-14: a deadly stab - it can only be stabbed stunned - sets the bomb drop, $50 / $51 $0A, as the game's
+    # stab death does).
+    a.label("dh").b(0x98, 0x48).abs(0x20, "kfor").b(0xC0, 0x00).br(0xF0, "dn")
     a.label("ds").b(0x46, 0x07).br(0x90, "dc").b(0xE6, 0x07)
     a.label("dc").b(0x88).br(0xD0, "ds")
-    a.label("dn").b(0x68, 0xA8).abs(0xBD, 0x0485).b(0xC5, 0x07, 0x60)
+    a.label("dn").abs(0xBD, 0x034F).b(0xC9, DODONGO1).br(0xF0, "dd").b(0xC9, DODONGO2).br(0xD0, "dn2")
+    a.label("dd").b(0xA5, 0x07).abs(0xDD, 0x0485).br(0x90, "dn2")
+    a.b(0xA9, 0x0A, 0x85, 0x50, 0x85, 0x51)                      # (a deadly stab: the bomb drop, as the game's stab death)
+    a.label("dn2").b(0x68, 0xA8).abs(0xBD, 0x0485).b(0xC5, 0x07, 0x60)
+    # ---- Dodongo (owner 2026-12-14): real health; Link's sword (not the sticks) hurts it only stunned
+    # DEAT (bank 4 $992C, a bomb eaten - the bloat's start): the bomb's damage (WRAM BOMB_DMG, halved as its health
+    # was) off its health; 0: the bloat's bomb count 2 (it dies, the game's second-bomb death), else 0 (it recovers)
+    a.label("deat").b(0x98, 0x48).abs(0x20, "kfor").abs(0xAD, BOMB_DMG).b(0xC0, 0x00).br(0xF0, "de_s")
+    a.label("de_l").b(0x4A, 0x69, 0x00, 0x88).br(0xD0, "de_l")
+    a.label("de_s").abs(0x8D, TMP2).abs(0xBD, 0x0485).b(0x38).abs(0xED, TMP2).br(0x90, "de_d").br(0xF0, "de_d")
+    a.abs(0x9D, 0x0485).b(0xA9, 0x00).br(0xF0, "de_c")
+    a.label("de_d").b(0xA9, 0x00).abs(0x9D, 0x0485).b(0xA9, 0x02)
+    a.label("de_c").abs(0x9D, 0x0437).b(0x68, 0xA8, 0x60)
+    # DSTUN (bank 4 $99F6, a bomb's blast on it: the game's stun, state 2): its health at most a quarter of what it
+    # spawned with (at least 1)
+    a.label("dstun").b(0xA9, 0x02, 0x95, 0xAC, 0x98, 0x48).abs(0x20, "kfor").b(0x4A, 0x4A).br(0xD0, "dsq").b(0xA9, 0x01)
+    a.label("dsq").abs(0xDD, 0x0485).br(0xB0, "dsr").abs(0x9D, 0x0485)
+    a.label("dsr").b(0x68, 0xA8, 0x60)
+    # DSW (bank 4 $99A0, stunned: the sword's hit check): none with a stick (tier 0, 1)
+    a.label("dsw").abs(0xAD, TIER).b(0xC9, 0x02).br(0x90, "dsw_r").b(0xA0, 0x0D).abs(0x4C, 0x7D29)
+    a.label("dsw_r").b(0x60)
+    # DK (bank 4 $9980, struck while stunned): the game's stab death - and its bomb drop ($50 / $51 $0A) - only once
+    # its health is 0
+    a.label("dk").abs(0xBD, 0x0485).br(0xD0, "dk_r").abs(0x20, 0x9952).b(0xA9, 0x0A, 0x85, 0x50, 0x85, 0x51)
+    a.label("dk_r").b(0x60)
     # the two-headed Gleeok's heads (owner 2026-12-14): the seed's, per level as HP would make them (the second head
     # halved as often as the first)
     h1 = health.get(GLEEOK2)
@@ -164,6 +200,11 @@ def apply(rom: bytearray, health: dict) -> None:
                 "enemies: the Gleeok's heads' health")
     R.patch(rom, 4, 0xAF16, bytes.fromhex("a9f09d8504"), bytes([0x20]) + a.labels["gr"].to_bytes(2, "little"),
             "enemies: Ganon's health again")
+    for at, old_, lab in ((0x992C, "bd37041869019d3704", "deat"), (0x99F6, "a90295ac", "dstun"),
+                          (0x99A0, "a00d4c297d", "dsw"), (0x9980, "205299a90a85508551", "dk")):
+        op = 0x4C if lab == "dsw" else 0x20
+        R.patch(rom, 4, at, bytes.fromhex(old_), bytes([op]) + a.labels[lab].to_bytes(2, "little"),
+                f"enemies: the Dodongo's {lab}")
     # a monster hurt (WRAM $7C59, bank 1's copy; run with bank 4 in): JSR DH
     c = R.find(rom, 1, bytes.fromhex("a9028d0406bd8504c5079016"), "enemies: a monster hurt")
     R.patch(rom, 1, c + 5, bytes.fromhex("bd8504c507"), bytes([0x20]) + a.labels["dh"].to_bytes(2, "little"),
