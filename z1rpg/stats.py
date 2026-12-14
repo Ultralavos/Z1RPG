@@ -12,7 +12,8 @@ memory: load, save, a new file's defaults).
 
 Hearts as a mirror. Link's hearts bytes ($066F: containers - 1 | full hearts, $0670: the last heart's part) follow
 HP and max HP (SYNC, after every change), so the game's own readers keep working: the sword beam at full health, the
-low-health beep, the white and magical swords' heart checks, the file select's hearts. (Exact up to 255 max HP;
+low-health beep, the white and magical swords' heart checks, the file select's hearts. (The beam: only from the
+white sword on and at full HP - SYNC keeps the last heart below half otherwise.) (Exact up to 255 max HP;
 above, sixteen containers and HP in 256ths of max HP: full only at max HP.)
 
 The game's writers of hearts call bank 8 through the gate instead:
@@ -114,7 +115,13 @@ def _routines(a: Asm, g: Gate):
     a.abs(0xAD, HPL).br(0xF0, "sy_z").b(0x38, 0xE9, 0x01)
     a.label("sy_h").abs(0x8D, TMP).b(0x0A, 0x0A, 0x0A, 0x0A, 0x09, 0x0F).abs(0x8D, 0x0670)
     a.abs(0xAD, TMP).b(0x4A, 0x4A, 0x4A, 0x4A).abs(0x0D, TMP2).abs(0x8D, 0x066F)
-    a.abs(0x20, "stk").br(0xF0, "sy_r").abs(0xAD, 0x0670).br(0x10, "sy_r").b(0xA9, 0x7F).abs(0x8D, 0x0670)
+    # (owner 2026-12-14) the sword beam: from the white sword on (tier 3+), and only at full HP - else the mirror's
+    # last heart below half (the game's beam wants it at half or more)
+    from .stick import TIER as _T
+    a.abs(0xAD, _T).b(0xC9, 0x03).br(0x90, "sy_nb")
+    a.abs(0xAD, HPL).abs(0xCD, MHL).br(0xD0, "sy_nb").abs(0xAD, HPH).abs(0xCD, MHH).br(0xD0, "sy_nb")
+    a.b(0xA9, 0xFF).abs(0x8D, 0x0670).b(0x60)          # (full HP: the last heart full, whatever max HP's sixteenths)
+    a.label("sy_nb").abs(0xAD, 0x0670).br(0x10, "sy_r").b(0xA9, 0x7F).abs(0x8D, 0x0670)
     a.label("sy_r").b(0x60)
     a.label("sy_z").abs(0xAD, TMP2).abs(0x8D, 0x066F).b(0xA9, 0x00).abs(0x8D, 0x0670).b(0x60)
     # ---- STK: Z clear while a stick is held (the weapon tier 0 or 1)

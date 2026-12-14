@@ -21,8 +21,8 @@ How (nothing new runs in play but a few writes in DRAW, every other frame):
             drawn alone, as the sword's $20) and $1C (horizontal: the sprite table's $1C/$1D, blank in both ROMs; a
             tile below $20 is drawn twice, the second mirrored: a 16-wide straight stick) in the table for that one
             draw, then the sword's back. The cave's wood sword stays a sword.
-  no beam   SYNC keeps the hearts mirror's last heart below half while the stick is held (the beam needs it at
-            half or more).
+  no beam   (owner 2026-12-14) no beam with a stick or the wood sword; from the white sword on, only at full HP:
+            stats' SYNC keeps the hearts mirror's last heart below half otherwise (the beam needs it at half or more).
   the sword TakeItem's start (WRAM $7370: LDX #$08 / STX $0602) becomes JSR TAKE (a helper): a sword raises the
             tier; then the game's two instructions.
 """
