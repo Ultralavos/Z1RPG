@@ -49,7 +49,7 @@ TRADES = (
     (0x68, 0x17, 6, (DONE, 0x02), BROOM_ITEM, "BROOM", None),              # G9, a door repair
     (0x76, 0x16, 3, (DONE, 0x04), PINEAPPLE_ITEM, "PINEAPPLE", OLD_WOMAN), # H7, a money making game
 )
-SWORD_CAVES = ((0x6C, 4), (0x6D, 8))    # (the white and magical sword caves' people, triforce pieces wanted)
+SWORD_CAVES = (0x6C, 0x6D)              # (the white and magical sword caves' people: the seed's triforce pieces wanted)
 ITEM_NAMES = {2: "BROOM", 3: "NECKLACE", 4: "PINEAPPLE", 5: "HIBISCUS", 6: "MAGNIFYING LENS"}
 _quotes = {}
 _orig = {}
@@ -116,7 +116,7 @@ def routines(a) -> None:
     a.label("TCAVE").b(0xA5, 0x10).br(0xF0, "tc_go").abs(0x4C, "tc_x")
     a.label("tc_go")
     # (owner 2026-12-14) the sword caves' people (z1rpg.tweaks: their swords want triforce pieces): their own words
-    for k, (person, _) in enumerate(SWORD_CAVES):
+    for k, person in enumerate(SWORD_CAVES):
         a.abs(0xAD, 0x0350).b(0xC9, person).br(0xD0, f"tc_s{k}").b(0xA9, 2 * _quotes.get(("sword", k), 0))
         a.abs(0x8D, 0x0415).abs(0x4C, "tc_x")
         a.label(f"tc_s{k}")
@@ -160,12 +160,12 @@ def upkeep(a) -> None:
     a.label("tu_x")
 
 
-def quotes_for(rom: bytearray) -> None:
+def quotes_for(rom: bytearray, pieces=(4, 8)) -> None:
     """The trades' words: their quote numbers (before bank 8's routines are built)."""
     from . import quotes
     _orig["frame"] = wram(rom, FRAMES + OLD_MAN + 1)
-    for k, (_, n) in enumerate(SWORD_CAVES):
-        _quotes[("sword", k)] = quotes.add(rom, wrap(f"SHOW ME {n} PIECES OF THE TRIFORCE AND I'LL GIVE YOU A BETTER WEAPON."))
+    for k, n in enumerate(pieces):                      # (owner 2026-12-14)
+        _quotes[("sword", k)] = quotes.add(rom, wrap(f"COME BACK WITH {n} TRIFORCE PIECES."))
     for k, (_, _, want, _, _, reward, _) in enumerate(TRADES):
         _quotes[k] = quotes.add(rom, text(want, phrase(TRADES[k][4], reward)))
 

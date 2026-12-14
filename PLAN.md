@@ -118,3 +118,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - Items moved: A11's trade gives the wood sword (the next tier); Level 2's magical boomerang room a sword (the blue stick); Level 8's boomerang -> magical boomerang; the wood sword cave -> boomerang (0.046)
 - F15's candle shop -> white sword cave (4 triforce pieces), E7's shop -> magical sword cave (8 pieces); the hearts check now counts pieces (0.047)
 - Words name rewards by kind: swords 'A BETTER WEAPON'; candles, rings, boomerangs, arrows 'A CANDLE' etc.; else 'THE <name>'. The sword caves: 'SHOW ME 4 (8) PIECES OF THE TRIFORCE AND I'LL GIVE YOU A BETTER WEAPON.' (0.048)
+- The sword caves want the seed's pieces (white 3-5, magical 6-8) and say 'COME BACK WITH N TRIFORCE PIECES.' (0.049)

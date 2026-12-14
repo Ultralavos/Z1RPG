@@ -9,7 +9,7 @@
              across it, one near the top, one near the bottom - layout $19: the fourth table, $8880, its low 6 bits)
              and the water's blue (its inner palette, the second table's low 2 bits: room $23's).
   sword caves (owner 2026-12-14) the candle shop at F15 and the shop at E7 become the white and magical sword
-             caves; their swords want 4 / 8 triforce pieces, not hearts.
+             caves; their swords want the seed's triforce pieces (3-5 / 6-8), not hearts.
   fast text  a person's words come one letter a frame (bank 1 $881C: LDA #$06 / STA $29, the letters' wait: 0).
 """
 from . import rom as R
@@ -24,13 +24,14 @@ ITEM_SETS = ((GRID1, 0x4F, 0x1E, 0x01), (GRID2, 0x6F, 0x1D, 0x1E))
 SWORD_CAVE_WARE, SWORD, BOOMERANG = 0x8601, 0x01, 0x1D
 # (owner 2026-12-14) the candle shop at F15 ($5E) becomes the white sword cave's kind (dest $12), the shop at E7 ($46)
 # the magical sword cave's ($13); their swords' check (bank 1 $88FC: Y $40 / $B0 against the hearts, $066F) asks
-# for triforce pieces instead (TCHK: 4 for the white sword cave's person $6C, else 8)
+# for triforce pieces instead (TCHK: the seed's - owner 2026-12-14: 3-5 for the white sword cave's person $6C,
+# else 6-8)
 SWORD_SHOPS = ((0x5E, 0x1E, 0x12), (0x46, 0x1F, 0x13))
 LEVEL_BLOCK_DEST = 0x8480
 LAYOUT_ROOM, LAYOUT, WATER_ROOM = (GRID1, 0x45), 0x19, (GRID1, 0x23)   # (layout $19: two moats across)
 
 
-def apply(rom: bytearray) -> None:
+def apply(rom: bytearray, pieces=(4, 8)) -> None:
     t5 = lambda g, room: R.off(6, g + 4 * 0x80 + room)
     for ga, ra, ia, gb, rb, ib in ITEM_SWAPS:
         a, b = t5(ga, ra), t5(gb, rb)
@@ -54,8 +55,8 @@ def apply(rom: bytearray) -> None:
     a.label("tchk").b(0xA0, 0x00).abs(0xAD, 0x0671)
     a.label("tc_l").b(0x0A).br(0x90, "tc_n").b(0xC8)
     a.label("tc_n").b(0xC9, 0x00).br(0xD0, "tc_l").abs(0xAD, 0x0350).b(0xC9, 0x6C).br(0xF0, "tc_4")
-    a.b(0xC0, 0x08, 0x60)
-    a.label("tc_4").b(0xC0, 0x04, 0x60)
+    a.b(0xC0, pieces[1], 0x60)
+    a.label("tc_4").b(0xC0, pieces[0], 0x60)
     code = a.final()
     assert space.alloc(rom, "bank1", code) == a.org
     old = bytes.fromhex("a040ad5003c96cf002a0b0cc6f06f003900160")

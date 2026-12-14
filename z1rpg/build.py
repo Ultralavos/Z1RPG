@@ -21,7 +21,9 @@ def roll(seed: int) -> dict:
             "gains": [(rng.randint(4, 16), rng.randint(1, 4), rng.randint(2, 6), rng.randint(1, 4), rng.randint(1, 4))
                       for _ in range(29)],
             "health": enemies.roll(rng),
-            "statmen": statmen.roll(rng)}                # (owner 2026-12-14)
+            "statmen": statmen.roll(rng),                # (owner 2026-12-14)
+            # (owner 2026-12-14) the triforce pieces the white / magical sword caves want
+            "sword_pieces": (rng.randint(3, 5), rng.randint(6, 8))}
 
 
 def build(src: bytes, layout: dict = None, seed: int = 0) -> bytes:
@@ -30,7 +32,7 @@ def build(src: bytes, layout: dict = None, seed: int = 0) -> bytes:
     out = R.expand(src)
     space.reset(out)
     quotes.reset(out)
-    trade.quotes_for(out)                               # (the trades' quote numbers: TCAVE's, bank 8)
+    trade.quotes_for(out, choices["sword_pieces"])                               # (the trades' quote numbers: TCAVE's, bank 8)
     g = gate.Gate()
     code = stats.build(out, g, choices["gains"], choices["statmen"]["amounts"])   # bank 8's routines (registered in g)
     sw = R.find(out, 7, bytes.fromhex("a000e00df002a008201579"), "stick: the swing's draw")
@@ -43,7 +45,7 @@ def build(src: bytes, layout: dict = None, seed: int = 0) -> bytes:
     trade.apply(out, g)
     statmen.apply(out, choices["statmen"])
     quotes.finish(out)
-    tweaks.apply(out)
+    tweaks.apply(out, choices["sword_pieces"])
     drops.apply(out)
     redbomb.apply(out)
     counter.apply(out)
