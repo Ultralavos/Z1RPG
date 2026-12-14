@@ -113,7 +113,7 @@ def mult_code(a) -> None:
     a.label("mt_w").b(*OVERWORLD_MULT)
 DMG_HP = {0x07: 2, 0x08: 2, 0x09: 2, 0x0A: 2, 0x53: 3, 0x10: 5, 0x0F: 10, 0x11: 6, 0x55: 10, 0x1B: 2, 0x1C: 2, 0x1D: 2,
           0x14: 2, 0x15: 2, 0x2A: 6, 0x06: 7, 0x5C: 10, 0x27: 6, 0x3D: 15, 0x0E: 3, 0x0D: 6, 0x28: 6, 0x05: 11, 0x0B: 13, 0x0C: 26, 0x13: 6, 0x12: 15, 0x30: 23, 0x16: 23, 0x23: 20, 0x58: 65, 0x24: 40, 0x59: 50, 0x17: 21, 0x3C: 15, 0x42: 15, 0x43: 15, 0x44: 15, 0x45: 15, 0x46: 45, 0x38: 50, 0x39: 50, 0x18: 50, 0x34: 50, 0x33: 75, 0x25: 50, 0x26: 50, 0x47: 65, 0x48: 65, 0x3E: 98, 0x31: 15, 0x32: 15, 0x41: 10, 0x3A: 43, 0x3B: 64,
-          0x04: 7, 0x03: 8, 0x02: 16, 0x01: 23, 0x1A: 3, 0x20: 3, 0x21: 28, 0x22: 28, 0x1E: 7, 0x49: 31, 0x4A: 31, 0x3F: 10}   # (owner 2026-12-14) damage to Link in HP by type (Octorok body 2,
+          0x04: 7, 0x03: 8, 0x02: 16, 0x01: 23, 0x1A: 3, 0x20: 3, 0x21: 28, 0x22: 28, 0x1E: 7, 0x49: 31, 0x4A: 31, 0x3F: 10, 0x40: 10}   # (owner 2026-12-14) damage to Link in HP by type (Octorok body 2,
                                                         #  the rock 3; red Leever 5, blue 10; Zora 6, its fireball ($55, shared by others) 10; Keese and Gels 2;
                                                         #  Stalfos 6; red Goriya 7, the boomerang ($5C, every Goriya's) 10;
                                                         #  Wallmaster 6; Aquamentus 15, its fireballs AQUA_FIRE;
@@ -134,7 +134,7 @@ DMG_HP = {0x07: 2, 0x08: 2, 0x09: 2, 0x0A: 2, 0x53: 3, 0x10: 5, 0x0F: 10, 0x11: 
                                                         #  red Lanmola 43, blue 64; red Moblin 7, blue 8, their arrows
                                                         #  ($5B) MOBLIN_ARROW; red Lynel 16, blue 23, their swords ($57)
                                                         #  LYNEL_SWORD; Peahat 3, a boulder ($20) 3; Ghini 28; Armos 7; a blade trap
-                                                        #  ($49) 31 - the Gibdo's x 1.35; the old men's flames ($3F) 10, the
+                                                        #  ($49) 31 - the Gibdo's x 1.35; the old men's flames ($40; $3F too) 10, the
                                                         #  Zora's fireball's - their fireballs ($55) the same)
 BLUE_BOOM = 15                          # (owner 2026-12-14) a boomerang while a blue Goriya is in the room (red's 10 x 1.5)
 MANH_FIRE = 25                          # (owner 2026-12-14) a $55/$56 fireball while a Manhandla is in the room (Aquamentus' x 1.25)
@@ -470,6 +470,7 @@ def _routines(a: Asm, g: Gate):
     quest.draw(a, "dw_qb", "dw_sn", "dw_nb")
     a.label("dw_nb").abs(0xAD, TMP).abs(0x8D, WLAST)
     quest.upkeep(a)                                     # QSEL kept to an owned one; its picture in the letter's entries
+    trade.upkeep(a)                                     # (owner 2026-12-14) a trade person's sprite
     # (owner 2026-12-14) MP + MP_A_ROOM for every room or screen Link goes to (at most max MP)
     a.b(0xA5, 0xEB).abs(0xCD, LASTRM).br(0xD0, "dw_rm").b(0xA5, 0x10).abs(0xCD, LASTLV).br(0xF0, "dw_rx")
     a.label("dw_rm").b(0xA5, 0xEB).abs(0x8D, LASTRM).b(0xA5, 0x10).abs(0x8D, LASTLV)

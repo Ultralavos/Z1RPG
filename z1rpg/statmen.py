@@ -11,7 +11,7 @@ How (as the Gambitomizer's gambit.oldman): InitUnderworldPerson's jump table (ba
 level with a stat old man, to a stub (bank 1's free run): in his room, CHOICE; else the level's own routine. CHOICE
 makes him the take-any old man ($6B), puts his three boosts in cave 1's wares (RAM $6A81, no prices) for InitCave
 ($85D0), then puts cave 1's back. His words (owner 2026-12-14): "YOU RESCUED ME! LET ME MAKE YOU STRONGER!" (spare
-quote $1D - no one says it - its words in bank 1's free run).
+own quote, z1rpg.quotes - owner 2026-12-14: quote $1D was level 6's room $6A old man's, Gohma's hint).
 """
 from . import rom as R, space
 from .asm import Asm
@@ -29,7 +29,6 @@ TABLE = 0x8A07                          # bank 1: InitUnderworldPerson's jump ta
 INIT_CAVE = 0x85D0
 WARES, PRICES = 0x6A81, 0x6ABD          # cave 1's three items and prices (RAM), as InitCave reads them
 TAKE_ANY = 0x6B
-QUOTE, QUOTES = 0x1D, 0x8000
 TEXT = ["YOU RESCUED ME!", "LET ME MAKE YOU", "STRONGER!"]
 
 
@@ -63,9 +62,8 @@ def apply(rom: bytearray, choice: dict) -> None:
     if not men:
         return
     b1 = lambda x: R.off(1, x)
-    from .trade import words
-    at = space.alloc(rom, "bank1", words(TEXT))
-    rom[b1(QUOTES) + 2 * QUOTE:b1(QUOTES) + 2 * QUOTE + 2] = bytes([at & 0xFF, at >> 8])
+    from . import quotes
+    QUOTE = quotes.add(rom, TEXT)
     vanilla = {lv: rom[b1(TABLE) + 2 * lv] | rom[b1(TABLE) + 2 * lv + 1] << 8 for lv, _, _ in men}
 
     def build(org):
