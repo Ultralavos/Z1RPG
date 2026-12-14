@@ -1,0 +1,87 @@
+"""Maps and compasses of their own (owner 2026-12-14): items $2C-$34 the maps of levels 1-9, $35-$3D their compasses.
+Taken anywhere, each marks its own level (stats' BOOST: $0668 / $0667's bit (level - 1); Level 9's $066A / $0669
+bit 0); in its own level TakeItem takes it as the game's map or compass ($17 / $16: the minimap's redraw, the
+compass's sound - TK). Drawn (z1rpg.quest's FD: bank 8's MCG its tile and number; SD) in its own level as the game's
+map or compass; anywhere else with its level's number beside it - the HUD's own digit (white), a second sprite as
+the game's wide items have (the raft's, the ladder's), from one of three spare slots (tiles $56/$57, $58/$59, $5A/$5B: the digit on top, blank
+below - an 8x16 sprite's pair). SLOTD: the level each slot holds ($FF none); stats' DRAW writes one slot's digit
+into CHR RAM every other call (the tile buffer), so a slot is ready within a few frames and a reload of the tiles is
+put right. Used by the item shuffle's flag (maps and compasses with the important items; off by default) once there
+is one.
+
+Also here (save RAM blob 3, $6042: files 2-3's items, free with one file; copied at a file's load): TK (TakeItem's
+table read), moved from z1rpg.quest's $7F00 block for room (MPCK and BPAL went to z1rpg.stick's).
+"""
+from .asm import Asm
+
+FIRST, LAST = 0x2C, 0x3D
+MAP_TILE, COMPASS_TILE, PAL = 0x4C, 0x6A, 0x02          # (the game's map and compass: the sprite table; red)
+SLOT_TILES = (0x56, 0x58, 0x5A)
+HELPERS3 = 0x6042
+SLOTD, NEXT, TOGGLE, RFO, RFC, OVT, MCL, MCK = (HELPERS3 + k for k in (0, 3, 4, 5, 6, 7, 8, 9))   # (data first)
+X_OFF = 8                                               # the number's place: this far right of the picture
+
+
+def helpers3() -> Asm:
+    from .stick import FIRE_ROD_ITEM
+    from .stats import MP, WAND_MP
+    a = Asm(HELPERS3)
+    a.b(0xFF, 0xFF, 0xFF, 0, 0, 0, 0, 0, 0, 0)          # SLOTD, NEXT, TOGGLE, RFO, RFC, OVT, MCL, MCK
+    # TK: TakeItem's table read (WRAM $7391: TAX / LDA $72A4,X): the Fire Rod as the wand ($10: $065F); a map or
+    # compass in its own level as the game's ($17 / $16); every other code past $23 nothing more (z1rpg.stick's
+    # TAKE has done its part): TakeItem returns
+    a.label("TK").b(0xAA, 0xE0, FIRE_ROD_ITEM).br(0xD0, "tk_1").b(0xA2, 0x10)
+    a.label("tk_1").b(0xE0, FIRST).br(0x90, "tk_2").b(0xE0, LAST + 1).br(0xB0, "tk_2")
+    a.b(0x8A, 0x38, 0xE9, FIRST, 0xA0, 0x17, 0xC9, 0x09).br(0x90, "tk_m").b(0xE9, 0x09, 0xA0, 0x16)
+    a.label("tk_m").b(0x18, 0x69, 0x01, 0xC5, 0x10).br(0xD0, "tk_s").b(0x98, 0xAA)
+    a.label("tk_2").b(0xE0, 0x24).br(0xB0, "tk_s").abs(0xBD, 0x72A4).b(0x60)
+    a.label("tk_s").b(0x68, 0x68, 0x60)
+    assert a.org + len(a.final()) <= 0x6092, "mapcomp: helpers 3 run into file 1's room memory ($6092)"
+    return a
+
+
+def routines(a: Asm, sd: int, fdt: int) -> None:
+    """Bank 8, through the gate (X, Y lost). MCG: the argument a map's or compass's code -> the argument its picture's
+    tile byte; away from its level a slot holding its digit (OVT: the slot's tile byte, else 0). z1rpg.quest's SD then
+    draws it in the caller's bank ($7940's path needs it): with a number as the game's wide items are drawn."""
+    from .gate import ARG
+    TMP, TMP2 = MCL, MCK
+    a.label("MCG").b(0xBA).abs(0xBD, ARG).b(0x38, 0xE9, FIRST, 0xA0, 0x00, 0xC9, 0x09).br(0x90, "mg_m")
+    a.b(0xE9, 0x09, 0xC8)
+    a.label("mg_m").abs(0x8D, TMP).abs(0x8C, TMP2).b(0xA9, 0x00).abs(0x8D, OVT).abs(0xAD, TMP)
+    a.b(0x18, 0x69, 0x01, 0xC5, 0x10).br(0xF0, "mg_r")                               # its own level: no number
+    a.b(0xA2, 0x02)                                                                   # a slot holding its level
+    a.label("mg_l").abs(0xBD, SLOTD).abs(0xCD, TMP).br(0xF0, "mg_f").b(0xCA).br(0x10, "mg_l")
+    a.abs(0xAE, NEXT).b(0xE8, 0xE0, 0x03).br(0x90, "mg_n").b(0xA2, 0x00)
+    a.label("mg_n").abs(0x8E, NEXT).abs(0xAD, TMP).abs(0x9D, SLOTD)
+    a.label("mg_f").abs(0xBD, "mg_st").abs(0x8D, OVT)
+    a.label("mg_r").abs(0xAC, TMP2).abs(0xB9, "mg_base").b(0xBA).abs(0x9D, ARG).b(0x60)
+    a.label("mg_base").b(MAP_TILE, COMPASS_TILE)
+    a.label("mg_st").b(*[t + 1 for t in SLOT_TILES])
+
+
+def refresh(a: Asm, buf: int, glyphs) -> None:
+    """In stats' DRAW (after its one row), X the tile buffer's next record, every other call (TOGGLE odd): one
+    slot's digit into CHR RAM
+    (the background table: $1000 + 16 * its tile; 16 bytes, the digit in color 3: white); X past it."""
+    a.abs(0xAD, TOGGLE).b(0x29, 0x01).br(0xF0, "rf_q")                                # (DRAW counts TOGGLE)
+    a.abs(0xAD, TOGGLE).b(0x4A).b(0x29, 0x03).b(0xC9, 0x03).br(0x90, "rf_k").b(0xA9, 0x00)
+    a.label("rf_k").b(0xA8).abs(0xB9, SLOTD).b(0xC9, 0x09).br(0xB0, "rf_q")
+    a.b(0x0A, 0x0A, 0x0A).abs(0x8D, RFO)                                              # (the glyph's offset)
+    a.abs(0xB9, "rf_hi").abs(0x9D, buf).abs(0xB9, "rf_lo").abs(0x9D, buf + 1).b(0xA9, 0x10).abs(0x9D, buf + 2)
+    a.abs(0xAC, RFO).b(0xA9, 0x08).abs(0x8D, RFC)
+    a.label("rf_l").abs(0xB9, "rf_g").abs(0x9D, buf + 3).abs(0x9D, buf + 11).b(0xC8, 0xE8).abs(0xCE, RFC)
+    a.br(0xD0, "rf_l").b(0x8A, 0x18, 0x69, 0x0B, 0xAA)
+    a.label("rf_q").abs(0x4C, "rf_x")
+    a.label("rf_hi").b(*[(0x1000 + 16 * t) >> 8 for t in SLOT_TILES])
+    a.label("rf_lo").b(*[(0x1000 + 16 * t) & 0xFF for t in SLOT_TILES])
+    a.label("rf_g")
+    for g in glyphs:
+        a.b(*g)
+    a.label("rf_x")
+
+
+def glyphs(rom) -> list:
+    """The HUD's digits 1-9 (the background table's tiles $01-$09, their first plane: color 1)."""
+    from .stats import COMMON_BG
+    return [bytes(rom[COMMON_BG + 16 * d:COMMON_BG + 16 * d + 8]) for d in range(1, 10)]

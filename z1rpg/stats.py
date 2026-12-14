@@ -403,8 +403,13 @@ def _routines(a: Asm, g: Gate):
     a.label("bases").b(*BASES)
     a.label("slots").b(*SLOTS)
     a.label("dw_r").abs(0xAD, ROW).b(0xC9, 0x05).br(0x90, "dw_r0").b(0xA9, 0x00).abs(0x8D, ROW)   # (ROW: scratch)
-    a.label("dw_r0").b(0xA2, BUF_AT)
+    # (owner 2026-12-14) the tile buffer must end below $0340 (the game's object index; $0341 the sprites' turn):
+    # a call with a number slot's digit (odd TOGGLE, z1rpg.mapcomp) writes one row, the others two
+    from .mapcomp import TOGGLE
+    a.label("dw_r0").abs(0xEE, TOGGLE).b(0xA2, BUF_AT)
     for k in range(2):
+        if k == 1:
+            a.abs(0xAD, TOGGLE).b(0x29, 0x01).br(0xD0, "dr_one")
         a.b(0x8A, 0x48).abs(0xAD, ROW).abs(0x20, "row")                         # RB := row ROW
         a.b(0x68, 0xAA).abs(0xAC, ROW).b(0xA9, 0x20).abs(0x9D, BUF).abs(0xB9, "ppulo").abs(0x9D, BUF + 1)
         a.b(0xA9, 0x0A).abs(0x9D, BUF + 2).b(0xA0, 0x00)
@@ -412,16 +417,25 @@ def _routines(a: Asm, g: Gate):
         a.b(0xE8, 0xE8, 0xE8)
         a.abs(0xAC, ROW).b(0xC8, 0xC0, 0x05).br(0x90, f"dr_w{k}").b(0xA0, 0x00)
         a.label(f"dr_w{k}").abs(0x8C, ROW)
-    from . import counter
-    counter.draw(a, BUF, TMP, TMP2)                     # (owner 2026-12-14) the item counter's row
+    a.label("dr_one")
+    from . import counter, mapcomp
+    mapcomp.refresh(a, BUF, GLYPHS)                     # (owner 2026-12-14) every other call: a number slot's digit
+    a.abs(0xAD, TOGGLE).b(0x29, 0x01).br(0xF0, "dw_cc").abs(0x4C, "dw_nc")
+    a.label("dw_cc")
+    counter.draw(a, BUF, TMP, TMP2)                     # (owner 2026-12-14) the others: the item counter, the level's name
+    a.label("dw_nc")
     a.b(0xA9, 0xFF).abs(0x9D, BUF).b(0x60)
     a.label("ppulo").b(*[p & 0xFF for p in ROW_PPU])
-    from . import rods, trade
+    from . import rods, trade, mapcomp
+    from .quest import helpers2
+    h2 = helpers2()
+    mapcomp.routines(a, h2.labels["SD"], h2.labels["fdt"])
     rods.routines(a)
     trade.routines(a)
     # ---- BOOST (owner 2026-12-14: z1rpg.statmen): the argument a stat boost's item code ($25 HP, $26 MP, $27 STR,
     # $28 INT, $29 DEF): the seed's amount, as a level's gain (its own row past the levels')
-    a.label("BOOST").b(0xBA).abs(0xBD, ARG).b(0x38, 0xE9, 0x25).b(0xC9, 0x05).br(0xF0, "bo_mp").br(0xB0, "bo_rb")
+    a.label("BOOST").b(0xBA).abs(0xBD, ARG).b(0x38, 0xE9, 0x25).b(0xC9, 0x05).br(0xF0, "bo_mp")
+    a.b(0xC9, 0x06).br(0xF0, "bo_rb").br(0xB0, "bo_mc")
     a.b(0xAA).abs(0xBD, "boosty").b(0xA8)
     a.abs(0x20, "gainy").abs(0x4C, "sync")
     # (owner 2026-12-14) the mini potion ($2A, z1rpg.drops): MP + MINI_MP, at most max MP
@@ -432,6 +446,14 @@ def _routines(a: Asm, g: Gate):
     from .redbomb import RED, CAPACITY
     a.label("bo_rb").b(0xA9, 0x01).abs(0x8D, RED).abs(0xAD, 0x067C).b(0x18, 0x69, CAPACITY).br(0x90, "bo_rc").b(0xA9, 0xFF)
     a.label("bo_rc").abs(0x8D, 0x067C).abs(0x8D, 0x0658).abs(0x4C, "sync")
+    # (owner 2026-12-14) a map ($2C-$34) or compass ($35-$3D, z1rpg.mapcomp): its level's bit
+    a.label("bo_mc").b(0xE9, 0x07, 0xA0, 0x00, 0xC9, 0x09).br(0x90, "bo_m1").b(0xE9, 0x09, 0xC8)   # Y 0 map, 1 compass
+    a.label("bo_m1").b(0xC9, 0x08).br(0xF0, "bo_m9").b(0xAA).abs(0xBD, "bo_bit")
+    a.b(0xC0, 0x00).br(0xD0, "bo_c").abs(0x0D, 0x0668).abs(0x8D, 0x0668).b(0x60)
+    a.label("bo_c").abs(0x0D, 0x0667).abs(0x8D, 0x0667).b(0x60)
+    a.label("bo_m9").b(0xA9, 0x01, 0xC0, 0x00).br(0xD0, "bo_c9").abs(0x0D, 0x066A).abs(0x8D, 0x066A).b(0x60)
+    a.label("bo_c9").abs(0x0D, 0x0669).abs(0x8D, 0x0669).b(0x60)
+    a.label("bo_bit").b(*[1 << k for k in range(8)])
     a.label("boosty").b(*[5 * (MAX_LV - 1 + k) for k in range(5)])
     for name in ROUTINES:
         g.fn(name)
@@ -439,11 +461,16 @@ def _routines(a: Asm, g: Gate):
 
 GAINS = [(16, 4, 6, 4, 4)] * (MAX_LV - 1)    # (the build sets the seed's: levels 2-30, HP / STR / MP / INT / DEF)
 BOOSTS = (25, 10, 6, 6, 6)                    # (the build sets the seed's: z1rpg.statmen - HP, MP, STR, INT, DEF)
-ROUTINES = ("DMG", "HSTEP", "HEART", "CONT", "START", "TAKE", "SYNC", "KILL", "DRAW", "BOOM", "ICE", "TCAVE", "BOOST")
+ROUTINES = ("DMG", "HSTEP", "HEART", "CONT", "START", "TAKE", "SYNC", "KILL", "DRAW", "BOOM", "ICE", "TCAVE", "BOOST", "MCG")
+
+
+GLYPHS = [bytes(8)] * 9                       # (the build sets the HUD's digits 1-9: z1rpg.mapcomp.glyphs)
 
 
 def build(rom: bytearray, g: Gate, gains=None, boosts=None) -> Asm:
-    global GAINS, BOOSTS
+    global GAINS, BOOSTS, GLYPHS
+    from .mapcomp import glyphs
+    GLYPHS = glyphs(rom)
     if gains is not None:
         assert len(gains) == MAX_LV - 1
         GAINS = [tuple(r) for r in gains]

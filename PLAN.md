@@ -67,8 +67,9 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - In a level, once Link has its compass: a chest and found/total of the level's major items (equipment, heart
   containers) between the rupees and the keys. ROOMS is the first quest's for now: redo it with the new dungeons.
 - The level's name over the minimap ("LEVEL-N") stays blank until Link has that level's map.
-- Next: maps and compasses as items of their own (a number on the picture when away from their level), shuffled by
-  a seed flag (off by default).
+- Maps and compasses of their own (0.020, z1rpg.mapcomp): items $2C-$34 maps 1-9, $35-$3D compasses 1-9; in their
+  own level the game's look, elsewhere the level's number beside them (the HUD digit, written into one of three
+  spare sprite slots as needed). Next: the item shuffle - with its flag, maps and compasses join the important items.
 - Room-item extension (0.019, z1rpg.roomext): EXTRA {(level, room): item} puts codes past $1F on dungeon floors.
 
 ## Drops and refills (0.013, z1rpg.drops)
@@ -96,5 +97,6 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 | $6412-$6431 | stats, working and saved (z1rpg.stats) |
 | $6432-$6449 | scratch |
 | $6450-$64D8 | save RAM helpers (copied at file load) |
-| $7F00-$7FFC | save RAM helpers 2 (full): the quest slot's, new items' draw and take (copied at file load) |
+| $7F00-$7FEC | save RAM helpers 2 (nearly full)
+| $6042-$608x | save RAM helpers 3 (z1rpg.mapcomp's data and TK): the quest slot's, new items' draw and take (copied at file load) |
 | $6042-$6091, $600A-$6019 | free (files 2-3's items and names) |

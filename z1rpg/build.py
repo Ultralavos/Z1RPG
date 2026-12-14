@@ -8,7 +8,7 @@ import argparse
 import random
 import sys
 
-from . import VERSION, rom as R, space, save, levels, stats, gate, stick, enemies, rods, quest, trade, statmen, tweaks, drops, redbomb, counter, roomext
+from . import VERSION, rom as R, space, save, levels, stats, gate, stick, enemies, rods, quest, trade, statmen, tweaks, drops, redbomb, counter, roomext, mapcomp
 
 
 def roll(seed: int) -> dict:
@@ -32,7 +32,7 @@ def build(src: bytes, layout: dict = None, seed: int = 0) -> bytes:
     g = gate.Gate()
     code = stats.build(out, g, choices["gains"], choices["statmen"]["amounts"])   # bank 8's routines (registered in g)
     sw = R.find(out, 7, bytes.fromhex("a000e00df002a008201579"), "stick: the swing's draw")
-    save.apply(out, g, choices, [stick.helpers(sw + 11), quest.helpers2()])
+    save.apply(out, g, choices, [stick.helpers(sw + 11), quest.helpers2(), mapcomp.helpers3()])
     gate.install(out, g, code)
     stats.hooks(out, g)
     stick.apply(out, g)

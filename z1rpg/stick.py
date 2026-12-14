@@ -121,10 +121,17 @@ def helpers(back: int):
     # (owner 2026-12-14) a stat boost ($25-$29, z1rpg.statmen): bank 8's BOOST
     from .stats import ROUTINES
     from .gate import GATE
-    a.label("t_b").b(0xC9, 0x25).br(0x90, "t_s").b(0xC9, 0x2C).br(0xB0, "t_x")             # (+ $2A mini potion, $2B red bombs)
+    a.label("t_b").b(0xC9, 0x25).br(0x90, "t_s").b(0xC9, 0x3E).br(0xB0, "t_x")             # (to $3D: z1rpg.mapcomp)
     a.b(0xA2, ROUTINES.index("BOOST")).abs(0x20, GATE).abs(0x4C, "t_x")
     a.label("t_s").b(0xC9, 0x04).br(0xB0, "t_x").b(0xC9, 0x01).br(0x90, "t_x")
     a.abs(0xAD, TIER).b(0xC9, len(BASES) - 1).br(0xB0, "t_x").abs(0xEE, TIER)
     a.label("t_x").b(0x68, 0xA2, 0x08).abs(0x8E, 0x0602).b(0x60)
+    from .stats import MP, WAND_MP
+    # (z1rpg.mapcomp's notes) MPCK: a rod's shot (fixed bank $F823: LDA #$04 / STA $0604, its sound) costs WAND_MP; without it no shot
+    a.label("MPCK").abs(0xAD, MP).b(0xC9, WAND_MP).br(0x90, "mp_n").b(0xE9, WAND_MP).abs(0x8D, MP)
+    a.b(0xA9, 0x04).abs(0x8D, 0x0604).b(0x60)
+    a.label("mp_n").b(0x68, 0x68, 0x60)
+    # BPAL (z1rpg.redbomb): a bomb lying (fixed bank $F9CF: INY / STY $04 / STY $05) takes the bombs' palette
+    a.label("BPAL").abs(0xAD, 0x72ED).b(0x85, 0x04, 0x85, 0x05, 0x60)
     assert a.org + len(a.final()) <= 0x6512, "stick: the save RAM helpers run past $6511"
     return a

@@ -172,30 +172,29 @@ def helpers2() -> Asm:
     a.label("ql_r").b(0x09, 0x00, 0x60)
     # FD (owner 2026-12-14): the item draw by code (fixed bank $E71D: TAX / LDA $72C8,X - JMP FD): codes past the
     # game's $23 (NEW_ITEMS: the Fire Rod, the stat boosts) drawn by SD with their own picture and palette
-    a.label("FD").b(0xAA, 0xE0, 0x24).br(0xB0, "fd_n").abs(0xBD, 0x72C8).abs(0x4C, 0xE721)
-    a.label("fd_n").b(0x8A, 0x38, 0xE9, 0x24, 0xAA).abs(0xBD, "x_tile").abs(0x8D, "fdt").abs(0xBD, "x_pal")
+    from .mapcomp import FIRST
+    from .stats import ROUTINES
+    from .gate import GATE
+    from .mapcomp import LAST
+    a.label("FD").b(0xAA, 0xE0, 0x24).br(0xB0, "fd_n")
+    a.label("fd_v").abs(0xBD, 0x72C8).abs(0x4C, 0xE721)                    # (the game's codes, and any past ours)
+    # (z1rpg.mapcomp) a map or compass: bank 8's MCG its picture's tile (A); drawn here (the caller's bank: $7940's
+    # path needs it); then MCO its number (a second sprite)
+    from .mapcomp import OVT, X_OFF
+    a.label("fd_n").b(0xE0, LAST + 1).br(0xB0, "fd_v").b(0xE0, FIRST).br(0x90, "fd_o").b(0x8A, 0xA2, ROUTINES.index("MCG")).abs(0x20, GATE)
+    a.abs(0x8D, "fdt").b(0xA9, 0x02).br(0xD0, "SD")
+    a.label("fd_o").b(0xA9, 0x00).abs(0x8D, OVT)                            # (no number).b(0x8A, 0x38, 0xE9, 0x24, 0xAA).abs(0xBD, "x_tile").abs(0x8D, "fdt").abs(0xBD, "x_pal")
     # SD: $790C's start (WRAM: the item's sprite, A its palette) with the tile FDT, not the item tables'
-    a.abs(0x20, 0x7988).b(0xA9, 0x00, 0x85, 0x0F, 0x85, 0x0C, 0x85, 0x52).abs(0xAC, 0x0341)
+    a.label("SD").abs(0x20, 0x7988).b(0xA9, 0x00, 0x85, 0x0F, 0x85, 0x0C, 0x85, 0x52).abs(0xAC, 0x0341)
     a.abs(0xB9, 0x77AB).abs(0x8D, 0x0343).abs(0xB9, 0x77AC).abs(0x8D, 0x0344)
-    a.b(0xA2, 0x0F, 0x86, 0x08, 0xA9, 0x01, 0x85, 0x07, 0xA9, 0x08, 0x85, 0x0A).abs(0xAD, "fdt").abs(0x4C, 0x7940)
-    a.label("fdt").b(0x00)
+    a.b(0xA2, 0x0F, 0x86, 0x08, 0xA9, 0x01, 0x85, 0x07).abs(0xAD, OVT).br(0xD0, "sd_2")
+    a.b(0xA9, 0x08, 0x85, 0x0A).abs(0xAD, "fdt").abs(0x4C, 0x7940)
+    # (z1rpg.mapcomp) with a number (OVT, its slot's tile byte): two sprites, as the game's wide items - the picture,
+    # then the number X_OFF to its right ($7868: $02 / $03 the tiles, $04 / $05 their palettes, $0A the step)
+    a.label("sd_2").b(0x85, 0x03, 0xA9, X_OFF, 0x85, 0x0A).abs(0xAD, "fdt").b(0x85, 0x02).abs(0x4C, 0x7868)
+    a.label("fdt").b(0x00)                                                  # (FDT: save RAM, in the blob)
     a.label("x_tile").b(*[t for t, _ in NEW_ITEMS])
     a.label("x_pal").b(*[p for _, p in NEW_ITEMS])
-    # TK: TakeItem's table read (WRAM $7391: TAX / LDA $72A4,X): the Fire Rod as the wand ($10: $065F); the stat
-    # boosts nothing more (z1rpg.stick's TAKE has done theirs): TakeItem returns
-    from .stick import FIRE_ROD_ITEM
-    a.label("TK").b(0xAA, 0xE0, FIRE_ROD_ITEM).br(0xD0, "tk_1").b(0xA2, 0x10)
-    a.label("tk_1").b(0xE0, 0x24).br(0xB0, "tk_s").abs(0xBD, 0x72A4).b(0x60)
-    a.label("tk_s").b(0x68, 0x68, 0x60)
-    # MPCK (owner 2026-12-14): a rod's shot (fixed bank $F823: LDA #$04 / STA $0604, its sound - JSR MPCK) costs
-    # WAND_MP; without that much MP no shot (the rod's routine returns: the stab only)
-    from .stats import MP, WAND_MP
-    a.label("MPCK").abs(0xAD, MP).b(0xC9, WAND_MP).br(0x90, "mp_n").b(0xE9, WAND_MP).abs(0x8D, MP)
-    a.b(0xA9, 0x04).abs(0x8D, 0x0604).b(0x60)
-    a.label("mp_n").b(0x68, 0x68, 0x60)
-    # BPAL (owner 2026-12-14, z1rpg.redbomb): a bomb lying (fixed bank $F9CF: INY / STY $04 / STY $05, palette 1)
-    # takes the bombs' palette (WRAM $72ED: DRAW's, 2 once red)
-    a.label("BPAL").abs(0xAD, 0x72ED).b(0x85, 0x04, 0x85, 0x05, 0x60)
     assert a.org + len(a.final()) <= 0x7FFF, "quest: helpers 2 past $7FFE"
     return a
 
@@ -237,19 +236,21 @@ def _jsr(h, name):
 def apply(rom: bytearray, h: Asm) -> None:
     """h: the save RAM helpers (z1rpg.stick.helpers), assembled with these."""
     h2 = helpers2()
+    from .mapcomp import helpers3
+    h3 = helpers3()
     # the draw by code; TakeItem's table read
     old = bytes.fromhex("aabdc872c930")
     c = R.find(rom, 7, old, "quest: the item draw by code")
     R.patch(rom, 7, c, old[:4], bytes([0x4C]) + _jsr(h2, "FD")[1:], "quest: the item draw by code")
     old = bytes.fromhex("a9048d0406a980")
     c = R.find(rom, 7, old, "quest: the rod's shot")
-    R.patch(rom, 7, c, old[:5], _jsr(h2, "MPCK"), "quest: the rod's shot")
+    R.patch(rom, 7, c, old[:5], _jsr(h, "MPCK"), "quest: the rod's shot")
     old = bytes.fromhex("a000840fc88404840 5a001".replace(" ", ""))
     c = R.find(rom, 7, old, "quest: a bomb's palette")
-    R.patch(rom, 7, c + 4, old[4:9], _jsr(h2, "BPAL"), "quest: a bomb's palette")
+    R.patch(rom, 7, c + 4, old[4:9], _jsr(h, "BPAL"), "quest: a bomb's palette")
     old = bytes.fromhex("aabda472a8bdc872")
     c = R.find(rom, 1, old, "quest: TakeItem's tables")
-    R.patch(rom, 1, c, old[:4], _jsr(h2, "TK") + b"\xEA", "quest: TakeItem's tables")
+    R.patch(rom, 1, c, old[:4], _jsr(h3, "TK") + b"\xEA", "quest: TakeItem's tables")
     # the pictures
     for k, (top, bottom) in enumerate(pictures()):
         for t, data in ((FIRST_TILE + 2 * k, top), (FIRST_TILE + 2 * k + 1, bottom)):
