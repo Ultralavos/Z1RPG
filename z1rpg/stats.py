@@ -2,7 +2,7 @@
 
 Units: 1 HP = 1/16 of a heart; 1 ATK = 1/16 of a wood-sword hit (an enemy's health byte: a red Octorok 16).
 
-  HP / max HP   16 bits each (start 48 / 48: three hearts)      MP / max MP   8 bits (0 / 0: magic comes later)
+  HP / max HP   16 bits each (start 48 / 48: three hearts; max HP at most 999)      MP / max MP   8 bits (0 / 0: magic comes later)
   LV            1-30 (start 1)                                   XP            16 bits
   STR           16 (the wood sword's damage; it drives damage once levels raise it)
   INT 0         DEF 0 (+4 the blue ring, +8 the red: rings no longer halve damage)
@@ -28,8 +28,8 @@ XP for a kill = the enemy's health (the game's table, 1-15) + its damage in HP /
 $4B). A level L reaches L + 1 at 6 * ((L + 1)^2 - 1) XP in all (level 2: 18, level 10: 594, level 30: 5394).
 
 The HUD. The status bar's right part (columns 22-31, rows 2-6) shows, in place of -LIFE- and the hearts:
-  [HP]48/48
-  [MP]0/0
+  [HP] 48/48        (the current value right-aligned in 3 digits: the slash stays put; owner 2026-12-14)
+  [MP]  0/0
   [ST]16 [LV]1
   [DF]0  [XP]0
   [IN]0  [NX]18          (owner 2026-12-14: INT under DEF; LV, XP and NX on the right)
@@ -51,6 +51,7 @@ NUML, NUMH, DG, CUR, TMP, TMP2 = T + 10, T + 11, T + 12, T + 17, T + 18, T + 19
 SCRATCH_END = T + 20                    # (save RAM free after this)
 DEFAULTS = {0: 48, 1: 0, 2: 48, 3: 0, 4: 0, 5: 0, 6: 1, 7: 0, 8: 0, 9: 16, 10: 0, 11: 0}
 MAX_LV = 30
+MAX_HP = 999                            # (owner 2026-12-14: 999 for now)
 START_HP = 48
 CUM = [6 * ((l + 1) ** 2 - 1) for l in range(MAX_LV + 1)]      # CUM[L]: the XP to reach L + 1
 HP_TABLE = 0xFB4E                       # (fixed bank) object health, a nibble each
@@ -128,7 +129,11 @@ def _routines(a: Asm, g: Gate):
     a.label("he_l").b(0xA9, 0x10).abs(0x20, "hpadd").b(0xCA).br(0xD0, "he_l").abs(0x4C, "sync")
     # ---- CONT: a heart container
     a.label("CONT").b(0xA9, 0x10, 0x18).abs(0x6D, MHL).abs(0x8D, MHL).b(0x90, 0x03).abs(0xEE, MHH)
-    a.b(0xA9, 0x10).abs(0x20, "hpadd").abs(0x4C, "sync")
+    a.abs(0x20, "mcap").b(0xA9, 0x10).abs(0x20, "hpadd").abs(0x4C, "sync")
+    # MCAP: max HP at most MAX_HP
+    a.label("mcap").abs(0xAD, MHL).b(0xC9, (MAX_HP + 1) & 0xFF).abs(0xAD, MHH).b(0xE9, (MAX_HP + 1) >> 8)
+    a.br(0x90, "mc_r").b(0xA9, MAX_HP & 0xFF).abs(0x8D, MHL).b(0xA9, MAX_HP >> 8).abs(0x8D, MHH)
+    a.label("mc_r").b(0x60)
     # ---- START: HP = max HP, at most 48
     a.label("START").abs(0xAD, MHH).br(0xD0, "st_48").abs(0xAD, MHL).b(0xC9, START_HP + 1).br(0xB0, "st_48")
     a.abs(0x20, "hpmax").abs(0x4C, "sync")
@@ -175,6 +180,11 @@ def _routines(a: Asm, g: Gate):
     a.label("pn_z").b(0xE0, 0x04).br(0xF0, "pn_w").abs(0xBD, DG).br(0xD0, "pn_w").b(0xE8).br(0xD0, "pn_z")
     a.label("pn_w").abs(0xBD, DG).abs(0x20, "putc").b(0xE8, 0xE0, 0x05).br(0xD0, "pn_w").b(0x60)
     a.label("putc").abs(0xAC, CUR).abs(0x99, RB).abs(0xEE, CUR).b(0x60)
+    # PUTR: the number's last three digits right-aligned (leading zeros blank; at least one digit)
+    a.label("putr").abs(0x20, "dec5").b(0xA2, 0x02)
+    a.label("pr_z").b(0xE0, 0x04).br(0xF0, "pr_w").abs(0xBD, DG).br(0xD0, "pr_w")
+    a.b(0xA9, 0x24).abs(0x20, "putc").b(0xE8).br(0xD0, "pr_z")
+    a.label("pr_w").abs(0xBD, DG).abs(0x20, "putc").b(0xE8, 0xE0, 0x05).br(0xD0, "pr_w").b(0x60)
 
     def num8(addr):                      # NUM = an 8-bit stat
         a.abs(0xAD, addr).abs(0x8D, NUML).b(0xA9, 0x00).abs(0x8D, NUMH).abs(0x20, "putn")
@@ -193,9 +203,11 @@ def _routines(a: Asm, g: Gate):
     a.label("rw_b").abs(0x9D, RB).b(0xCA).br(0x10, "rw_b")
     at(0)
     a.b(0x98).br(0xD0, "rw_1")
-    icon(0); num16(HPL, HPH); a.b(0xA9, SLASH).abs(0x20, "putc"); num16(MHL, MHH); a.b(0x60)
+    icon(0); a.abs(0xAD, HPL).abs(0x8D, NUML).abs(0xAD, HPH).abs(0x8D, NUMH).abs(0x20, "putr")
+    a.b(0xA9, SLASH).abs(0x20, "putc"); num16(MHL, MHH); a.b(0x60)
     a.label("rw_1").b(0xC0, 0x01).br(0xD0, "rw_2")
-    icon(1); num8(MP); a.b(0xA9, SLASH).abs(0x20, "putc"); num8(MMP); a.b(0x60)
+    icon(1); a.abs(0xAD, MP).abs(0x8D, NUML).b(0xA9, 0x00).abs(0x8D, NUMH).abs(0x20, "putr")
+    a.b(0xA9, SLASH).abs(0x20, "putc"); num8(MMP); a.b(0x60)
     a.label("rw_2").b(0xC0, 0x02).br(0xD0, "rw_3")
     icon(4); num8(STR); at(4); icon(2); num8(LV); a.b(0x60)
     a.label("rw_3").b(0xC0, 0x03).br(0xD0, "rw_4")
