@@ -261,13 +261,15 @@ def _routines(a: Asm, g: Gate):
     a.abs(0xB9, "cum1").abs(0xED, XPH).abs(0x8D, NUMH).abs(0x4C, "putn")
     # ---- DRAW: two rows after the counts' records; $FF ends the buffer
     a.label("DRAW")
-    from .stick import TIER, DMG_TABLE as SWD, BASES
+    from .stick import TIER, DMG_TABLE as SWD, BASES, SLOTS
     # the melee damage: the tier's base + STR (at most 255), in the game's table at the sword slot's level
     a.abs(0xAC, TIER).b(0xC0, len(BASES)).br(0x90, "dw_t").b(0xA0, len(BASES) - 1)
-    a.label("dw_t").abs(0xB9, "bases").b(0x18).abs(0x6D, STR).br(0x90, "dw_c").b(0xA9, 0xFF)
+    a.label("dw_t").abs(0xB9, "slots").abs(0x8D, 0x0657)                   # the sword slot follows the tier
+    a.abs(0xB9, "bases").b(0x18).abs(0x6D, STR).br(0x90, "dw_c").b(0xA9, 0xFF)
     a.label("dw_c").abs(0xAC, 0x0657).br(0xF0, "dw_r").b(0xC0, 0x04).br(0xB0, "dw_r").abs(0x99, SWD)
     a.abs(0x4C, "dw_r")
     a.label("bases").b(*BASES)
+    a.label("slots").b(*SLOTS)
     a.label("dw_r").b(0xA2, BUF_AT)
     for k in range(2):
         a.b(0x8A, 0x48).abs(0xAD, ROW).abs(0x20, "row")                         # RB := row ROW
