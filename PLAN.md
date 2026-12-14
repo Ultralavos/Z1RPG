@@ -26,7 +26,12 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - Stats grow with levels (HP, STR, DEF, later MP / INT); STR drives sword damage (+ the sword's bonus).
 
 ## 5. Magic
-- MP and INT: magic items cost MP (to decide: the wand, the candle, the book, others), INT scales magic damage.
+- The rods (0.004): the Ice Rod (blue, the game's wand) and the Fire Rod (red) share the wand's slot; B in the
+  submenu switches between them once both are owned. Not progressive: both shots deal base 20 + INT.
+- The book: the Fire Rod's shot leaves the book's flame; Link's own flames never burn him. The Ice Rod's book bonus
+  (freeze enemies, freeze water tiles in levels) is next.
+- Elements: fire and ice; some enemies will take double damage from one (table to come).
+- To decide: where the Fire Rod is found; MP costs; the rods' base damage.
 
 ## 6. Quests
 - To design.

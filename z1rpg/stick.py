@@ -3,12 +3,13 @@ picture in the A box and its own swings, vertical and horizontal; no beam.
 
 Weapon tiers (owner 2026-12-14; stats' byte 13, saved): 0 the stick (1 + STR), 1 a blue stick (8 + STR), 2 the wood
 sword (16 + STR), 3 the white (25 + STR), 4 the magical (40 + STR), 5 the magical sword recolored (75 + STR). A new
-file starts at tier 0. The wand is progressive too (owner 2026-12-14): taking a wand (item $10) is the next wand
-(stats' byte 14: 1 the wand, 2 the second); its magic shot does WAND_BASES[wand - 1] + INT (DRAW writes it into the
-shot's damage, WRAM $7CB1). Both wands share the wand's slot (owner 2026-12-14): the newest taken is in use; B in the submenu with the wand
-chosen switches between them (WSEL). The second wand is red (owner 2026-12-14): its swing's palette (the weapon draw's
-ORA #$01 for a non-sword, fixed bank $F7E6, becomes ORA WPAL) and the B box's (WRAM $72F4) are 2. (The world has
-one wand.) Sword beams (owner 2026-12-14): the sword's base + INT (DRAW writes the beam's damage, WRAM $7CBA/C3/C9).
+file starts at tier 0. The rods (owner 2026-12-14, not progressive): the Ice Rod (blue; the game's wand, item $10) and
+the Fire Rod (red; its item comes with the item placing) share the wand's slot; their shots do the same, base + INT
+(WAND_BASES; DRAW writes it into the shot's damage, WRAM $7CB1). B in the submenu with the rod chosen switches the rod
+in use once both are owned (WSEL); its palette follows (the weapon draw's ORA #$01 for a non-sword, fixed bank $F7E6,
+reads WPAL; the B box's, WRAM $72F4). The book: the Fire Rod's shot makes the book's flame (the shot's end, fixed
+bank $F3D9: LDA $0661 reads BOOKF, set by DRAW: the book and the Fire Rod in use); the Ice Rod's book bonus (freezing
+enemies and water) is to come. Sword beams (owner 2026-12-14): the sword's base + INT (WRAM $7CBA/C3/C9).
 Weapons are progressive (owner 2026-12-14): any sword taken (items 1-3) is the next tier, in
 order; the sword slot ($0657, the game's sword level: its pictures, beams, checks) follows the tier: stick, blue
 stick and wood sword 1, white 2, magical and its recolor 3 (stats' DRAW sets it). (Not yet: the blue stick's and
@@ -39,11 +40,12 @@ from .stats import COMMON_BG, STATS, _tile
 TIER = STATS + 13                       # the weapon tier (saved): 0 stick, 1 blue stick, 2 wood sword, 3 white, 4 magical, 5 the magical sword recolored
 BASES = (1, 8, 16, 25, 40, 75)          # (owner 2026-12-14) melee damage = BASES[tier] + STR
 SLOTS = (1, 1, 1, 2, 3, 3)              # the game's sword level for each tier
-WAND = STATS + 14                       # (owner 2026-12-14) the wand tier (saved): 0 none, 1 the wand, 2 the second wand
-WAND_BASES = (20, 40)                   # its magic shot's damage = base + INT (to be set by the owner)
+WAND = STATS + 14                       # (owner 2026-12-14) the rods owned (saved): bit 0 the Ice Rod, bit 1 the Fire Rod
+WAND_BASES = (20, 20)                   # the shot's damage = base + INT: the same for both rods (owner; the base to be set)
+ICE_ROD_ITEM = 0x10                     # the game's wand item is the Ice Rod; the Fire Rod's item comes with the item placing
 WAND_SHOT = 0x7CB1                      # (WRAM) the shot's damage: LDY #$20's operand in the beam's hit check
 BEAM_DMG = (0x7CBA, 0x7CC3, 0x7CC9)     # (WRAM) the sword beam's damage operands (magical / white / wood; LDY #$40 / #$20 / #$10)
-WSEL = STATS + 15                       # (owner 2026-12-14) the wand in use (saved): 1 the wand, 2 the second (B in the submenu)
+WSEL = STATS + 15                       # (owner 2026-12-14) the rod in use (saved): 1 the Ice Rod, 2 the Fire Rod (B in the submenu)
 from .stats import WPAL_S as WPAL       # the wand's palette for its swing now (1 blue, 2 red: the second wand)
 WAND_ATTR = 0x72EC + 8                  # (WRAM) the inventory's palette for the wand's slot (the B box)
 SPRITE_PATTERNS = 32911                 # (file) Link's and the items' sprite patterns, tile 0
@@ -79,6 +81,14 @@ def apply(rom: bytearray, g) -> None:
     new = bytes([0xE0, 0x0D, 0xF0, 0x05, 0x0D, WPAL & 0xFF, WPAL >> 8, 0xD0, (c + 16) - (c + 9),
                  0x18, 0x6D, 0x57, 0x06, 0x38, 0xE9, 0x01])
     R.patch(rom, 7, c, bytes.fromhex("e00df00509014cf2f7186d570638e901"), new, "stick: the weapon's palette")
+    # the book's flame at the shot's end: only with the Fire Rod in use (BOOKF, set by DRAW)
+    from .stats import BOOKF
+    c = R.find(rom, 7, bytes.fromhex("b5ac0a903dad6106f035"), "stick: the book's flame")
+    R.patch(rom, 7, c + 5, bytes.fromhex("ad6106"), bytes([0xAD, BOOKF & 0xFF, BOOKF >> 8]), "stick: the book's flame")
+    # (owner 2026-12-14) Link's own flames never burn him: the flame's touch on Link (fixed bank $F8D9: LDA $04F0 /
+    # BNE - the touch) returns at once
+    c = R.find(rom, 7, bytes.fromhex("adf004d03f8600"), "stick: the flame's touch on Link")
+    R.patch(rom, 7, c, bytes.fromhex("adf004d03f"), b"\x60", "stick: the flame's touch on Link")
     # the swing's and the A box's draws: JMP to the helpers (save RAM, copied there by every file's load)
     sw = R.find(rom, 7, bytes.fromhex("a000e00df002a008201579"), "stick: the swing's draw")
     h = helpers(sw + 11)
@@ -105,9 +115,9 @@ def helpers(back: int):
     a.label("h_r").b(0x60)
     a.label("rest").b(0xA9, SWORD_V).abs(0x8D, TILE_TABLE).b(0xA9, SWORD_H).abs(0x8D, TILE_TABLE + 1).b(0x60)
     # TAKE: any sword (items 1-3) is the next weapon (progressive: the tier + 1, at most 5); A kept; the game's two
-    a.label("take").b(0x48, 0xC9, 0x10).br(0xD0, "t_s")                       # the wand: the next wand
-    a.abs(0xAD, WAND).b(0xC9, len(WAND_BASES)).br(0xB0, "t_x").abs(0xEE, WAND).abs(0xAD, WAND).abs(0x8D, WSEL)
-    a.br(0xD0, "t_x")                                                           # (the new wand in use)
+    a.label("take").b(0x48, 0xC9, ICE_ROD_ITEM).br(0xD0, "t_s")             # the game's wand: the Ice Rod
+    a.abs(0xAD, WAND).b(0x09, 0x01).abs(0x8D, WAND).abs(0xAD, WSEL).br(0xD0, "t_x")       # the Ice Rod owned
+    a.b(0xA9, 0x01).abs(0x8D, WSEL).br(0xD0, "t_x")                                      # (in use if none was)
     a.label("t_s").b(0xC9, 0x04).br(0xB0, "t_x").b(0xC9, 0x01).br(0x90, "t_x")
     a.abs(0xAD, TIER).b(0xC9, len(BASES) - 1).br(0xB0, "t_x").abs(0xEE, TIER)
     a.label("t_x").b(0x68, 0xA2, 0x08).abs(0x8E, 0x0602).b(0x60)

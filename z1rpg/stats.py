@@ -57,8 +57,8 @@ T = 0x6432                              # scratch
 HPL, HPH, MHL, MHH, MP, MMP, LV, XPL, XPH, STR, INT, DEF, ROW = (STATS + k for k in range(13))
 RB = T                                  # the row's 10 tiles
 NUML, NUMH, DG, CUR, TMP, TMP2 = T + 10, T + 11, T + 12, T + 17, T + 18, T + 19
-WPAL_S, WLAST = T + 20, T + 21         # (z1rpg.stick: the wand's palette now; the B button's last state)
-SCRATCH_END = T + 22                    # (save RAM free after this)
+WPAL_S, WLAST, BOOKF = T + 20, T + 21, T + 22   # (z1rpg.stick: the rod's palette now; B's last state; the book's flame)
+SCRATCH_END = T + 23                    # (save RAM free after this)
 DEFAULTS = {0: 48, 1: 0, 2: 48, 3: 0, 4: 0, 5: 0, 6: 1, 7: 0, 8: 0, 9: 16, 10: 0, 11: 0, 13: 0}   # (13: the weapon tier, 0 the stick)
 MAX_LV = 30
 MAX_HP = 999                            # (owner 2026-12-14: 999 for now)
@@ -337,16 +337,19 @@ def _routines(a: Asm, g: Gate):
     a.label("dw_bc")
     for o_ in BEAM_DMG:
         a.abs(0x8D, o_)
-    # (owner 2026-12-14) both wands in one slot: B pressed in the open submenu ($E1 7) with the wand chosen ($0656 8)
-    # switches the wand in use (WSEL 1 <-> 2) once both are owned; the cursor's sound
+    # (owner 2026-12-14) both rods in one slot: B pressed in the open submenu ($E1 7) with the rod chosen ($0656 8)
+    # switches the rod in use (WSEL 1 Ice <-> 2 Fire) once both are owned (WAND 3); the cursor's sound
     a.abs(0xAD, 0x00FA).b(0x29, 0x40).abs(0x8D, TMP).abs(0x4D, WLAST).abs(0x2D, TMP).br(0xF0, "dw_nb")   # B now, not before
     a.b(0xA5, 0xE1, 0xC9, 0x07).br(0xD0, "dw_nb").abs(0xAD, 0x0656).b(0xC9, 0x08).br(0xD0, "dw_nb")
-    a.abs(0xAD, WAND).b(0xC9, 0x02).br(0x90, "dw_nb").abs(0xAD, WSEL).b(0x49, 0x03).abs(0x8D, WSEL)
+    a.abs(0xAD, WAND).b(0xC9, 0x03).br(0xD0, "dw_nb").abs(0xAD, WSEL).b(0x49, 0x03).abs(0x8D, WSEL)
     a.b(0xA9, 0x01).abs(0x8D, 0x0602)
     a.label("dw_nb").abs(0xAD, TMP).abs(0x8D, WLAST)
     # the wand in use: red (palette 2) for the second, else 1
     a.b(0xA9, 0x01).abs(0xAC, WSEL).b(0xC0, 0x02).br(0x90, "dw_p").b(0xA9, 0x02)
     a.label("dw_p").abs(0x8D, WPAL).abs(0x8D, WAND_ATTR)
+    # the book's flame: the book and the Fire Rod in use
+    a.b(0xA9, 0x00).abs(0xAC, 0x0661).br(0xF0, "dw_bf").abs(0xAC, WSEL).b(0xC0, 0x02).br(0xD0, "dw_bf").b(0xA9, 0x01)
+    a.label("dw_bf").abs(0x8D, BOOKF)
     # the wand's shot: the wand in use's base + INT
     a.label("dw_w2").abs(0xAC, WSEL).br(0xF0, "dw_r").b(0xC0, len(WAND_BASES) + 1).br(0xB0, "dw_r")
     a.abs(0xB9, "wbases").b(0x18).abs(0x6D, INT).br(0x90, "dw_wc").b(0xA9, 0xFF)
