@@ -5,7 +5,8 @@ the nibble times 16) / STA $0485,X). The JSR goes to HP (bank 4, in at that mome
 object type below $4B whose table entry isn't 0, that entry instead; then times the multiplier (by triforce pieces). Y kept.
 
 The seed's values (z1rpg.build): red Octoroks 3-8 (the slow and the fast each their own roll), blue Octoroks 6-10,
-red Leevers 8-12, blue Leevers 12-20, Zoras 14-25, Keese and Gels 0-5 (one roll for all),
+red Leevers 8-12, blue Leevers 12-20, Zoras 14-25, Keese and Gels 0-5 (owner 2026-12-14: every enemy
+its own roll),
 Stalfos 10-14, red Goriyas 15-20,
 Wallmasters 8-16, Aquamentus 30-40, red Tektites 4-9, blue Tektites 6-12, Ropes 6-15, blue Goriyas 23-30, red Darknuts 19-25, blue Darknuts 38-50, Zols 10-14, Vires 25-35, Gibdos 34-45,
 Pols Voices 43-56, red Wizzrobes 29-38, blue Wizzrobes 73-95, Like Likes 51-68, Manhandla's heads 38-50,
@@ -40,7 +41,7 @@ GLEEOK2 = 0x43                          # (the two-headed Gleeok)
 BLUE_TEKTITE, RED_TEKTITE, ROPE = 0x0D, 0x0E, 0x28
 NAMES = {RED_SLOW: "red Octorok (slow)", RED_FAST: "red Octorok (fast)",
          BLUE_SLOW: "blue Octorok (slow)", BLUE_FAST: "blue Octorok (fast)",
-         RED_LEEVER: "red Leever", BLUE_LEEVER: "blue Leever", ZORA: "Zora", 0x1B: "Keese and Gels", STALFOS: "Stalfos", RED_GORIYA: "red Goriya",
+         RED_LEEVER: "red Leever", BLUE_LEEVER: "blue Leever", ZORA: "Zora", 0x1B: "Keese ($1B)", 0x1C: "Keese ($1C)", 0x1D: "Keese ($1D)", 0x14: "Gel ($14)", 0x15: "Gel ($15)", STALFOS: "Stalfos", RED_GORIYA: "red Goriya",
          WALLMASTER: "Wallmaster", AQUAMENTUS: "Aquamentus", RED_TEKTITE: "red Tektite", BLUE_TEKTITE: "blue Tektite",
          ROPE: "Rope", BLUE_GORIYA: "blue Goriya", RED_DARKNUT: "red Darknut", BLUE_DARKNUT: "blue Darknut", ZOL: "Zol", VIRE: "Vire", GIBDO: "Gibdo", POLS: "Pols Voice",
          RED_WIZZROBE: "red Wizzrobe", BLUE_WIZZROBE: "blue Wizzrobe", LIKE_LIKE: "Like Like",
@@ -56,9 +57,8 @@ def roll(rng) -> dict:
     h[RED_LEEVER] = rng.randint(8, 12)                  # (owner 2026-12-14)
     h[BLUE_LEEVER] = rng.randint(12, 20)
     h[ZORA] = rng.randint(14, 25)
-    k = rng.randint(0, 5)                               # (one roll for every Keese)
-    for t in KEESE + GELS:                              # (owner 2026-12-14: Gels as the Keese)
-        h[t] = k
+    for t in KEESE + GELS:                              # (owner 2026-12-14: Gels as the Keese; each its own roll)
+        h[t] = rng.randint(0, 5)
     h[STALFOS] = rng.randint(10, 14)
     h[RED_GORIYA] = rng.randint(15, 20)
     h[WALLMASTER] = rng.randint(8, 16)
@@ -79,7 +79,7 @@ def roll(rng) -> dict:
     h[MANHANDLA] = rng.randint(38, 50)                 # (owner 2026-12-14: each head Aquamentus' x 1.25)
     h[LITTLE_DIGDOGGER] = rng.randint(60, 80)          # (owner 2026-12-14: Aquamentus' x 2)
     h[RED_GOHMA] = rng.randint(20, 40)                  # (owner 2026-12-14)
-    h[BLUE_GOHMA] = h[RED_GOHMA] * 3                    # (owner 2026-12-14: the red's x 3)
+    h[BLUE_GOHMA] = rng.randint(60, 120)                # (owner 2026-12-14: the red's x 3, its own roll)
     h[GLEEOK2] = rng.randint(60, 80)                   # (owner 2026-12-14: the first head Aquamentus' x 2)
     return h
 
