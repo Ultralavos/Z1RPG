@@ -68,7 +68,8 @@ Base game first, randomizer later. Each step is playable on its own and checked 
   containers) between the rupees and the keys. ROOMS is the first quest's for now: redo it with the new dungeons.
 - The level's name over the minimap ("LEVEL-N") stays blank until Link has that level's map.
 - Next: maps and compasses as items of their own (a number on the picture when away from their level), shuffled by
-  a seed flag (off by default); a room-item extension for codes past $1F on dungeon floors.
+  a seed flag (off by default).
+- Room-item extension (0.019, z1rpg.roomext): EXTRA {(level, room): item} puts codes past $1F on dungeon floors.
 
 ## Drops and refills (0.013, z1rpg.drops)
 - Mini potion (item $2A, a small blue potion): MP + 5. Group A's drop table (red Octoroks...) has two of its single

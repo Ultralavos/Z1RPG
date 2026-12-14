@@ -8,7 +8,7 @@ import argparse
 import random
 import sys
 
-from . import VERSION, rom as R, space, save, levels, stats, gate, stick, enemies, rods, quest, trade, statmen, tweaks, drops, redbomb, counter
+from . import VERSION, rom as R, space, save, levels, stats, gate, stick, enemies, rods, quest, trade, statmen, tweaks, drops, redbomb, counter, roomext
 
 
 def roll(seed: int) -> dict:
@@ -44,6 +44,7 @@ def build(src: bytes, layout: dict = None, seed: int = 0) -> bytes:
     drops.apply(out)
     redbomb.apply(out)
     counter.apply(out)
+    roomext.apply(out)
     enemies.apply(out, choices["health"])
     levels.apply(out, layout)
     return bytes(R.finish(out))
