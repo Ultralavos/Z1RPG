@@ -58,7 +58,8 @@ HPL, HPH, MHL, MHH, MP, MMP, LV, XPL, XPH, STR, INT, DEF, ROW = (STATS + k for k
 RB = T                                  # the row's 10 tiles
 NUML, NUMH, DG, CUR, TMP, TMP2 = T + 10, T + 11, T + 12, T + 17, T + 18, T + 19
 WPAL_S, WLAST, BOOKF = T + 20, T + 21, T + 22   # (z1rpg.stick: the rod's palette now; B's last state; the book's flame)
-SCRATCH_END = T + 23                    # (save RAM free after this)
+SAVY = T + 23                           # (z1rpg.rods: Y kept)
+SCRATCH_END = T + 24                    # (save RAM free after this)
 DEFAULTS = {0: 48, 1: 0, 2: 48, 3: 0, 4: 0, 5: 0, 6: 1, 7: 0, 8: 0, 9: 16, 10: 0, 11: 0, 13: 0}   # (13: the weapon tier, 0 the stick)
 MAX_LV = 30
 MAX_HP = 999                            # (owner 2026-12-14: 999 for now)
@@ -368,7 +369,9 @@ def _routines(a: Asm, g: Gate):
         a.label(f"dr_w{k}").abs(0x8C, ROW)
     a.b(0xA9, 0xFF).abs(0x9D, BUF).b(0x60)
     a.label("ppulo").b(*[p & 0xFF for p in ROW_PPU])
-    for name in ("DMG", "HSTEP", "HEART", "CONT", "START", "TAKE", "SYNC", "KILL", "DRAW"):
+    from . import rods
+    rods.routines(a)
+    for name in ("DMG", "HSTEP", "HEART", "CONT", "START", "TAKE", "SYNC", "KILL", "DRAW", "BOOM", "ICE"):
         g.fn(name)
 
 

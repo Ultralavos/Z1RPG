@@ -1,0 +1,94 @@
+"""The rods' book bonuses (owner 2026-12-14), ported from the Gambitomizer's Frozen Wand Tip (gambit.relics' BOOM and
+ICE).
+
+The shot's end (fixed bank $F3D9: LDA $0661 / BEQ - the book's flame) becomes LDX #BOOM / JSR GATE. BOOM:
+  - the Ice Rod in use with the book: the monster the shot hit (the WRAM hit check's JSR, its return $7CD8 on the
+    stack under the gate's frame, its PHA'd slot at $0109 + S) is frozen - its stun $3D := FROST_T (about 4 seconds),
+    if it can be hurt (its mask's $10 bit clear), still alive, and of FREEZE_TYPES (no boss: owner, exceptions later).
+  - the Fire Rod in use with the book (stats' BOOKF): the game's flame (returns into $F3DE as the game's would);
+    else the shot ends without one (the return becomes $F411: LDX #$0E / JMP $F855).
+
+The shot's flight ($F379: LDA $0394,X / BNE +0 - dead bytes) becomes LDX #ICE / JSR GATE. ICE: the Ice Rod in use
+with the book, in a level, the wand's shot ($AC + $0E bit 7): the square under its middle, water ($F4), becomes ice -
+PlayAreaTiles' ($6530) four $68 (sand's tile: walkable) and the same through the tile buffer, its attribute quadrant
+palette 0 (white, grey, blue). The room's next layout (Link leaving) brings the water back. X back to the shot's $0E.
+"""
+from . import rom as R
+from .asm import Asm
+from .gate import GATE
+from .stats import BOOKF, SAVY
+from .stick import WSEL
+
+FROST_T = 0x18                  # the stun counts down once in 10 frames: about 4 seconds (the Gambitomizer's)
+ICE_TILE, WATER_TILE = 0x68, 0xF4
+PLAY = 0x6530                   # PlayAreaTiles
+SHOT_DONE = 0xF411              # LDX #$0E / JMP $F855: the shot's end without the flame
+# the monsters a shot can freeze: Lynels to Like Likes, Peahats, Keese, Armos, Ghini, Wizzrobes, Wallmasters, Ropes,
+# Stalfos, Gibdos (the Gambitomizer's DOOM_TYPES: no boss)
+FREEZE_TYPES = (tuple(range(0x01, 0x18)) + (0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x21, 0x22, 0x23, 0x24, 0x27, 0x28, 0x2A,
+                0x30))
+BOOM_BYTES = bytes.fromhex("ad6106f035")
+ICE_BYTES = bytes.fromhex("bd9403d000")
+
+
+def _ice_rod_book(a: Asm, skip: str) -> None:
+    """Falls through with the Ice Rod in use and the book owned; else to skip."""
+    a.abs(0xAD, 0x0661).br(0xF0, skip).abs(0xAD, WSEL).b(0xC9, 0x01).br(0xD0, skip)
+
+
+def routines(a: Asm) -> None:
+    # ---- BOOM: the wand's shot blocked (a wall or a monster)
+    a.label("BOOM").abs(0x8C, SAVY)
+    _ice_rod_book(a, "bo_nf")
+    a.b(0xBA).abs(0xBD, 0x0108).b(0xC9, 0x7C).br(0xD0, "bo_nf").abs(0xBD, 0x0107).b(0xC9, 0xD8).br(0xD0, "bo_nf")
+    a.abs(0xBC, 0x0109).abs(0xB9, 0x04B2).b(0x29, 0x10).br(0xD0, "bo_nf").abs(0xB9, 0x0485).br(0xF0, "bo_nf")
+    a.abs(0xB9, 0x034F).b(0xA2, len(FREEZE_TYPES) - 1)
+    a.label("bo_ft").abs(0xDD, "bo_tab").br(0xF0, "bo_fz").b(0xCA).br(0x10, "bo_ft").br(0x30, "bo_nf")
+    a.label("bo_tab").b(*FREEZE_TYPES)
+    a.label("bo_fz").b(0xA9, FROST_T).abs(0x99, 0x003D)
+    a.label("bo_nf").abs(0xAD, BOOKF).br(0xD0, "bo_f")                          # the Fire Rod's flame: the game's
+    a.b(0xBA, 0xA9, (SHOT_DONE - 1) & 0xFF).abs(0x9D, 0x0105).b(0xA9, (SHOT_DONE - 1) >> 8).abs(0x9D, 0x0106)
+    a.label("bo_f").abs(0xAC, SAVY).b(0x60)
+    # ---- ICE: the shot's flight, each frame (Y kept; X back to $0E)
+    a.label("ic_x").abs(0xAC, SAVY).b(0xA2, 0x0E, 0x60)
+    a.label("ICE").abs(0x8C, SAVY)
+    _ice_rod_book(a, "ic_x")
+    a.b(0xA5, 0x10).br(0xF0, "ic_x").b(0xA5, 0xAC + 0x0E).br(0x10, "ic_x")
+    a.abs(0xAD, 0x0301).b(0xC9, 0x20).br(0xB0, "ic_x")                          # (the tile buffer long already)
+    a.b(0xA5, 0x84 + 0x0E, 0x18, 0x69, 0x08, 0x38, 0xE9, 0x3D).br(0x90, "ic_x")
+    a.b(0x4A, 0x4A, 0x4A, 0x4A, 0xC9, 0x0B).br(0xB0, "ic_x").b(0x85, 0x02)       # $02: the square's row
+    a.b(0xA5, 0x70 + 0x0E, 0x18, 0x69, 0x08, 0x4A, 0x4A, 0x4A, 0x4A, 0x85, 0x03)   # $03: its column
+    a.abs(0x20, "ic_sq").b(0xA0, 0x00, 0xB1, 0x00, 0xC9, WATER_TILE).br(0xD0, "ic_x")
+    a.b(0xA9, ICE_TILE, 0x91, 0x00, 0xC8, 0x91, 0x00, 0xA0, 0x16, 0x91, 0x00, 0xC8, 0x91, 0x00)
+    a.abs(0xAE, 0x0301)                                                         # the tiles: two rows of two
+    a.b(0xA5, 0x02, 0x4A, 0x4A, 0x18, 0x69, 0x21).abs(0x9D, 0x0302).abs(0x9D, 0x0307)
+    a.b(0xA5, 0x02, 0x0A, 0x0A, 0x0A, 0x0A, 0x0A, 0x0A, 0x85, 0x04, 0xA5, 0x03, 0x0A, 0x05, 0x04)
+    a.abs(0x9D, 0x0303).b(0x09, 0x20).abs(0x9D, 0x0308)
+    a.b(0xA9, 0x02).abs(0x9D, 0x0304).abs(0x9D, 0x0309)
+    a.b(0xA9, ICE_TILE).abs(0x9D, 0x0305).abs(0x9D, 0x0306).abs(0x9D, 0x030A).abs(0x9D, 0x030B)
+    a.b(0xA9, 0x23).abs(0x9D, 0x030C).b(0xA9, 0x01).abs(0x9D, 0x030E)        # its attribute byte
+    a.b(0xA5, 0x02, 0x4A, 0x18, 0x69, 0x02, 0x0A, 0x0A, 0x0A, 0x85, 0x04, 0xA5, 0x03, 0x4A, 0x05, 0x04)
+    a.b(0x18, 0x69, 0xC0).abs(0x9D, 0x030D)
+    a.b(0xA5, 0x02, 0x29, 0xFE, 0x85, 0x02, 0xA5, 0x03, 0x29, 0xFE, 0x85, 0x03, 0xA9, 0x00, 0x85, 0x04)
+    a.b(0xE6, 0x02, 0xE6, 0x03).abs(0x20, "ic_q").b(0xC6, 0x03).abs(0x20, "ic_q")      # BR, BL
+    a.b(0xC6, 0x02, 0xE6, 0x03).abs(0x20, "ic_q").b(0xC6, 0x03).abs(0x20, "ic_q")      # TR, TL
+    a.b(0xA5, 0x04).abs(0x9D, 0x030F).b(0xA9, 0xFF).abs(0x9D, 0x0310)
+    a.b(0x8A, 0x18, 0x69, 0x0E).abs(0x8D, 0x0301).abs(0x4C, "ic_x")
+    # ic_q: the square ($02 row, $03 column) into $04's next 2 bits: 0 ice, 2 else
+    a.label("ic_q").abs(0x20, "ic_sq").b(0x06, 0x04, 0x06, 0x04, 0xA0, 0x00, 0xB1, 0x00, 0xC9, ICE_TILE)
+    a.br(0xF0, "ic_qr").b(0xA5, 0x04, 0x09, 0x02, 0x85, 0x04)
+    a.label("ic_qr").b(0x60)
+    # ic_sq: ($00) = PlayAreaTiles + 44 * column + 2 * row (Y lost)
+    a.label("ic_sq").b(0xA9, PLAY & 0xFF, 0x85, 0x00, 0xA9, PLAY >> 8, 0x85, 0x01)
+    a.b(0xA5, 0x02, 0x0A, 0x18, 0x65, 0x00, 0x85, 0x00).br(0x90, "ic_s1").b(0xE6, 0x01)
+    a.label("ic_s1").b(0xA4, 0x03).br(0xF0, "ic_sr")
+    a.label("ic_sl").b(0xA5, 0x00, 0x18, 0x69, 44, 0x85, 0x00).br(0x90, "ic_s2").b(0xE6, 0x01)
+    a.label("ic_s2").b(0x88).br(0xD0, "ic_sl")
+    a.label("ic_sr").b(0x60)
+
+
+def apply(rom: bytearray, g) -> None:
+    c = R.find(rom, 7, bytes.fromhex("b5ac0a903d") + BOOM_BYTES, "rods: the shot's end")
+    R.patch(rom, 7, c + 5, BOOM_BYTES, bytes([0xA2, g.fn("BOOM"), 0x20, GATE & 0xFF, GATE >> 8]), "rods: the shot's end")
+    c = R.find(rom, 7, ICE_BYTES + bytes.fromhex("b598"), "rods: the shot's flight")
+    R.patch(rom, 7, c, ICE_BYTES, bytes([0xA2, g.fn("ICE"), 0x20, GATE & 0xFF, GATE >> 8]), "rods: the shot's flight")

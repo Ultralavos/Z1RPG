@@ -7,9 +7,8 @@ file starts at tier 0. The rods (owner 2026-12-14, not progressive): the Ice Rod
 the Fire Rod (red; its item comes with the item placing) share the wand's slot; their shots do the same, base + INT
 (WAND_BASES; DRAW writes it into the shot's damage, WRAM $7CB1). B in the submenu with the rod chosen switches the rod
 in use once both are owned (WSEL); its palette follows (the weapon draw's ORA #$01 for a non-sword, fixed bank $F7E6,
-reads WPAL; the B box's, WRAM $72F4). The book: the Fire Rod's shot makes the book's flame (the shot's end, fixed
-bank $F3D9: LDA $0661 reads BOOKF, set by DRAW: the book and the Fire Rod in use); the Ice Rod's book bonus (freezing
-enemies and water) is to come. Sword beams (owner 2026-12-14): the sword's base + INT (WRAM $7CBA/C3/C9).
+reads WPAL; the B box's, WRAM $72F4). The book (z1rpg.rods): the Fire Rod's shot makes the book's flame; the Ice Rod's
+freezes the monster it hits and dungeon water it crosses. Link's own flames never burn him. Sword beams (owner 2026-12-14): the sword's base + INT (WRAM $7CBA/C3/C9).
 Weapons are progressive (owner 2026-12-14): any sword taken (items 1-3) is the next tier, in
 order; the sword slot ($0657, the game's sword level: its pictures, beams, checks) follows the tier: stick, blue
 stick and wood sword 1, white 2, magical and its recolor 3 (stats' DRAW sets it). (Not yet: the blue stick's and
@@ -41,7 +40,7 @@ TIER = STATS + 13                       # the weapon tier (saved): 0 stick, 1 bl
 BASES = (1, 8, 16, 25, 40, 75)          # (owner 2026-12-14) melee damage = BASES[tier] + STR
 SLOTS = (1, 1, 1, 2, 3, 3)              # the game's sword level for each tier
 WAND = STATS + 14                       # (owner 2026-12-14) the rods owned (saved): bit 0 the Ice Rod, bit 1 the Fire Rod
-WAND_BASES = (20, 20)                   # the shot's damage = base + INT: the same for both rods (owner; the base to be set)
+WAND_BASES = (25, 25)                   # the shot's damage = base + INT: the same for both rods (owner: the white sword's base)
 ICE_ROD_ITEM = 0x10                     # the game's wand item is the Ice Rod; the Fire Rod's item comes with the item placing
 WAND_SHOT = 0x7CB1                      # (WRAM) the shot's damage: LDY #$20's operand in the beam's hit check
 BEAM_DMG = (0x7CBA, 0x7CC3, 0x7CC9)     # (WRAM) the sword beam's damage operands (magical / white / wood; LDY #$40 / #$20 / #$10)
@@ -81,10 +80,6 @@ def apply(rom: bytearray, g) -> None:
     new = bytes([0xE0, 0x0D, 0xF0, 0x05, 0x0D, WPAL & 0xFF, WPAL >> 8, 0xD0, (c + 16) - (c + 9),
                  0x18, 0x6D, 0x57, 0x06, 0x38, 0xE9, 0x01])
     R.patch(rom, 7, c, bytes.fromhex("e00df00509014cf2f7186d570638e901"), new, "stick: the weapon's palette")
-    # the book's flame at the shot's end: only with the Fire Rod in use (BOOKF, set by DRAW)
-    from .stats import BOOKF
-    c = R.find(rom, 7, bytes.fromhex("b5ac0a903dad6106f035"), "stick: the book's flame")
-    R.patch(rom, 7, c + 5, bytes.fromhex("ad6106"), bytes([0xAD, BOOKF & 0xFF, BOOKF >> 8]), "stick: the book's flame")
     # (owner 2026-12-14) Link's own flames never burn him: the flame's touch on Link (fixed bank $F8D9: LDA $04F0 /
     # BNE - the touch) returns at once
     c = R.find(rom, 7, bytes.fromhex("adf004d03f8600"), "stick: the flame's touch on Link")

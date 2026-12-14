@@ -26,12 +26,13 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - Stats grow with levels (HP, STR, DEF, later MP / INT); STR drives sword damage (+ the sword's bonus).
 
 ## 5. Magic
-- The rods (0.004): the Ice Rod (blue, the game's wand) and the Fire Rod (red) share the wand's slot; B in the
-  submenu switches between them once both are owned. Not progressive: both shots deal base 20 + INT.
-- The book: the Fire Rod's shot leaves the book's flame; Link's own flames never burn him. The Ice Rod's book bonus
-  (freeze enemies, freeze water tiles in levels) is next.
+- The rods (0.004-0.005): the Ice Rod (blue, the game's wand) and the Fire Rod (red) share the wand's slot; B in the
+  submenu switches between them once both are owned. Not progressive: both shots deal the white sword's base, 25 + INT.
+- The book: the Fire Rod's shot leaves the book's flame (Link's own flames never burn him); the Ice Rod's shot freezes
+  the monster it hits (about 4 seconds; no boss - exceptions to come) and turns dungeon water it crosses to ice until
+  Link leaves the room (the Gambitomizer's Frozen Wand Tip: z1rpg.rods).
 - Elements: fire and ice; some enemies will take double damage from one (table to come).
-- To decide: where the Fire Rod is found; MP costs; the rods' base damage.
+- To decide: where the Fire Rod is found; MP costs; which bosses can be frozen.
 
 ## 6. Quests
 - To design.
