@@ -1,0 +1,32 @@
+"""Small changes to the game's own data (owner 2026-12-14).
+
+  items      Level 1's bow (grid 1's cellar $7F) and Level 6's wand - the Ice Rod (cellar $75) trade places; so do
+             Level 1's boomerang (the Goriyas' room $44) and Level 8's book (grid 2's cellar $6F). The level blocks'
+             fifth table (bank 6 $8900: grid 1, $8C00: grid 2): a room's item, its low 5 bits.
+  room       Level 1's Wallmaster room south of Aquamentus ($45) takes the double moat's layout (room $23's: the
+             fourth table, $8880, its low 6 bits) and inner palette (the second table's low 2 bits: water blue).
+  fast text  a person's words come one letter a frame (bank 1 $881C: LDA #$06 / STA $29, the letters' wait: 0).
+"""
+from . import rom as R
+
+GRID1, GRID2 = 0x8700, 0x8A00           # bank 6: the first quest's level blocks (six 128-byte tables each)
+ITEM_SWAPS = ((GRID1, 0x7F, 0x0A, GRID1, 0x75, 0x10),       # Level 1's bow <-> Level 6's wand (the Ice Rod)
+              (GRID1, 0x44, 0x1D, GRID2, 0x6F, 0x11))       # Level 1's boomerang <-> Level 8's book
+LAYOUT_ROOM, LAYOUT_FROM = (GRID1, 0x45), (GRID1, 0x23)
+
+
+def apply(rom: bytearray) -> None:
+    t5 = lambda g, room: R.off(6, g + 4 * 0x80 + room)
+    for ga, ra, ia, gb, rb, ib in ITEM_SWAPS:
+        a, b = t5(ga, ra), t5(gb, rb)
+        assert rom[a] & 0x1F == ia and rom[b] & 0x1F == ib, "tweaks: the items' rooms"
+        rom[a] = (rom[a] & 0xE0) | ib
+        rom[b] = (rom[b] & 0xE0) | ia
+    t4 = lambda g, room: R.off(6, g + 3 * 0x80 + room)
+    to, frm = t4(*LAYOUT_ROOM), t4(*LAYOUT_FROM)
+    rom[to] = (rom[to] & 0xC0) | (rom[frm] & 0x3F)
+    t2 = lambda g, room: R.off(6, g + 0x80 + room)                      # (its inner palette: the water's blue)
+    to, frm = t2(*LAYOUT_ROOM), t2(*LAYOUT_FROM)
+    rom[to] = (rom[to] & 0xFC) | (rom[frm] & 0x03)
+    c = R.find(rom, 1, bytes.fromhex("a529d05da9068529"), "tweaks: the words' letters")
+    R.patch(rom, 1, c + 4, bytes.fromhex("a906"), bytes([0xA9, 0x00]), "tweaks: the words' letters")

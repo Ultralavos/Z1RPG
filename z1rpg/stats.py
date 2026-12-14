@@ -65,6 +65,7 @@ SCRATCH_END = T + 26                    # (save RAM free after this)
 DEFAULTS = {0: 48, 1: 0, 2: 48, 3: 0, 4: 0, 5: 0, 6: 1, 7: 0, 8: 0, 9: 16, 10: 0, 11: 0, 13: 0}   # (13: the weapon tier, 0 the stick)
 MAX_LV = 30
 MAX_HP = 999                            # (owner 2026-12-14: 999 for now)
+CONTAINER = 15                          # (owner 2026-12-14) a heart container: max HP and HP + 15
 START_HP = 48
 # (owner 2026-12-14) the XP to reach each level from the one before (XP counts from 0 again at each level); 11-30 for
 # now 100 more each (to be set)
@@ -196,9 +197,9 @@ def _routines(a: Asm, g: Gate):
     # ---- HEART: (the argument + 1) hearts
     a.label("HEART").b(0xBA).abs(0xBD, ARG).b(0xAA, 0xE8)
     a.label("he_l").b(0xA9, 0x10).abs(0x20, "hpadd").b(0xCA).br(0xD0, "he_l").abs(0x4C, "sync")
-    # ---- CONT: a heart container
-    a.label("CONT").b(0xA9, 0x10, 0x18).abs(0x6D, MHL).abs(0x8D, MHL).b(0x90, 0x03).abs(0xEE, MHH)
-    a.abs(0x20, "mcap").b(0xA9, 0x10).abs(0x20, "hpadd").abs(0x4C, "sync")
+    # ---- CONT: a heart container: max HP + CONTAINER, HP too
+    a.label("CONT").b(0xA9, CONTAINER, 0x18).abs(0x6D, MHL).abs(0x8D, MHL).b(0x90, 0x03).abs(0xEE, MHH)
+    a.abs(0x20, "mcap").b(0xA9, CONTAINER).abs(0x20, "hpadd").abs(0x4C, "sync")
     # MCAP: max HP at most MAX_HP
     a.label("mcap").abs(0xAD, MHL).b(0xC9, (MAX_HP + 1) & 0xFF).abs(0xAD, MHH).b(0xE9, (MAX_HP + 1) >> 8)
     a.br(0x90, "mc_r").b(0xA9, MAX_HP & 0xFF).abs(0x8D, MHL).b(0xA9, MAX_HP >> 8).abs(0x8D, MHH)

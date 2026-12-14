@@ -53,6 +53,11 @@ Base game first, randomizer later. Each step is playable on its own and checked 
   wherever it lies. Any cave, shop or trade can hold either. A level room's floor item has 5 bits ($00-$1F): the
   randomizer will need a way to put codes past $1F there.
 
+## Small changes (0.011, z1rpg.tweaks)
+- Level 1's bow and Level 6's wand (the Ice Rod) trade places; so do Level 1's boomerang and Level 8's book.
+- Level 1's Wallmaster room south of Aquamentus is a double moat room (room $23's layout and its blue water).
+- Fast text: a person's words come one letter a frame. Heart containers: max HP and HP + 15.
+
 ## The web page
 - The game is built (and randomized) by a web page like the Gambitomizer's: the player's ROM, a seed and options in,
   the patched game out. The Python build runs there as it does here; the seed decides every random part (so far:
