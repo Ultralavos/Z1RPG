@@ -5,7 +5,8 @@ the nibble times 16) / STA $0485,X). The JSR goes to HP (bank 4, in at that mome
 object type below $4B whose table entry isn't 0, that entry instead; then times the area's multiplier. Y kept.
 
 The seed's values (z1rpg.build): red Octoroks 3-8 (the slow and the fast each their own roll), blue Octoroks 6-10,
-red Leevers 8-12, blue Leevers 12-20, Zoras 14-25, Keese 0-5 (one roll for all).
+red Leevers 8-12, blue Leevers 12-20, Zoras 14-25, Keese and Gels 0-5 (one roll for all),
+Stalfos 10-14, red Goriyas 15-20.
 Then every enemy's health (types below $4B; $F0 and up kept) times the area's multiplier (stats.AREA_MULT).
 Every other enemy keeps the original game's health for now.
 """
@@ -18,9 +19,11 @@ RED_SLOW, RED_FAST, BLUE_SLOW, BLUE_FAST = 0x07, 0x08, 0x09, 0x0A
 BLUE_LEEVER, RED_LEEVER = 0x0F, 0x10
 ZORA = 0x11
 KEESE = (0x1B, 0x1C, 0x1D)
+GELS = (0x14, 0x15)
+STALFOS, RED_GORIYA = 0x2A, 0x06
 NAMES = {RED_SLOW: "red Octorok (slow)", RED_FAST: "red Octorok (fast)",
          BLUE_SLOW: "blue Octorok (slow)", BLUE_FAST: "blue Octorok (fast)",
-         RED_LEEVER: "red Leever", BLUE_LEEVER: "blue Leever", ZORA: "Zora", 0x1B: "Keese"}
+         RED_LEEVER: "red Leever", BLUE_LEEVER: "blue Leever", ZORA: "Zora", 0x1B: "Keese and Gels", STALFOS: "Stalfos", RED_GORIYA: "red Goriya"}
 
 
 def roll(rng) -> dict:
@@ -31,8 +34,10 @@ def roll(rng) -> dict:
     h[BLUE_LEEVER] = rng.randint(12, 20)
     h[ZORA] = rng.randint(14, 25)
     k = rng.randint(0, 5)                               # (one roll for every Keese)
-    for t in KEESE:
+    for t in KEESE + GELS:                              # (owner 2026-12-14: Gels as the Keese)
         h[t] = k
+    h[STALFOS] = rng.randint(10, 14)
+    h[RED_GORIYA] = rng.randint(15, 20)
     return h
 
 
