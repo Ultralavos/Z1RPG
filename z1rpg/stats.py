@@ -17,8 +17,9 @@ white sword on and at full HP - SYNC keeps the last heart below half otherwise.)
 above, sixteen containers and HP in 256ths of max HP: full only at max HP.)
 
 The game's writers of hearts call bank 8 through the gate instead:
-  damage    WRAM $7B5B (after the damage is read: $0D whole hearts, $0E sixteenths) -> DMG: damage = $0D * 16 + $0E / 16,
-            minus DEF (at least 1), from HP; HP 0: the game's death.
+  damage    WRAM $7B5B (after the damage is read: $0D whole hearts, $0E sixteenths) -> DMG (the argument: the hitting
+            object's slot): damage = DMG_HP's for its type where set, else $0D * 16 + $0E / 16; minus DEF (at least 1),
+            from HP; HP 0: the game's death.
   refill    bank 5 $B1EF (a fairy, a potion, the triforce: a step a frame) -> HSTEP: HP + 1 a frame; done when full.
   heart     WRAM $744E (a heart picked up: $0A + 1 hearts) -> HEART: HP + 16 a heart.
   container WRAM $7404 -> CONT: max HP + 16, HP + 16.
@@ -64,7 +65,10 @@ LEVEL_XP = {2: 10, 3: 20, 4: 30, 5: 50, 6: 75, 7: 100, 8: 150, 9: 200, 10: 300}
 for _l in range(11, MAX_LV + 1):
     LEVEL_XP[_l] = LEVEL_XP[_l - 1] + 100
 CUM = [0] + [LEVEL_XP[l + 1] for l in range(1, MAX_LV)] + [0xFFFF]   # CUM[L]: the XP to reach L + 1
-XP_VALUE = {0x07: 1, 0x08: 1, 0x09: 2, 0x0A: 2}                  # (owner 2026-12-14) a kill's XP by type; else the formula
+XP_VALUE = {0x07: 1, 0x08: 1, 0x09: 2, 0x0A: 2}
+DMG_TYPES = 0x60
+DMG_HP = {0x07: 1, 0x08: 1, 0x09: 1, 0x0A: 1, 0x53: 2}   # (owner 2026-12-14) damage to Link in HP by type (Octorok body 1,
+                                                        #  the rock 2); else the game's table (hearts) as HP                  # (owner 2026-12-14) a kill's XP by type; else the formula
 HP_TABLE = 0xFB4E                       # (fixed bank) object health, a nibble each
 DMG_TABLE = 0x7A4A                      # (WRAM) object damage to Link
 ROW_PPU = (0x2056, 0x2076, 0x2096, 0x20B6, 0x20D6)
@@ -142,8 +146,11 @@ def _routines(a: Asm, g: Gate):
     a.label("hpmax").abs(0xAD, MHL).abs(0x8D, HPL).abs(0xAD, MHH).abs(0x8D, HPH)
     a.label("hc_r").b(0x60)
     # ---- DMG
-    a.label("DMG").b(0xA5, 0x0E, 0x4A, 0x4A, 0x4A, 0x4A).abs(0x8D, TMP)
+    a.label("DMG").b(0xBA).abs(0xBD, ARG).b(0xAA).abs(0xBC, 0x034F).b(0xC0, DMG_TYPES).br(0xB0, "dm_g")
+    a.abs(0xB9, "dmgv").br(0xF0, "dm_g").abs(0x8D, TMP).abs(0x4C, "dm_d0")                   # a set damage
+    a.label("dm_g").b(0xA5, 0x0E, 0x4A, 0x4A, 0x4A, 0x4A).abs(0x8D, TMP)
     a.b(0xA5, 0x0D, 0x0A, 0x0A, 0x0A, 0x0A, 0x18).abs(0x6D, TMP).abs(0x8D, TMP)
+    a.label("dm_d0")
     a.abs(0x20, "deft").abs(0x8D, TMP2).abs(0xAD, TMP).b(0x38).abs(0xED, TMP2).br(0x90, "dm_1").br(0xD0, "dm_s")
     a.label("dm_1").b(0xA9, 0x01)
     a.label("dm_s").abs(0x8D, TMP).b(0xA9, 0x00).abs(0x8D, 0x0627).b(0x85, 0x50, 0x85, 0x51)
@@ -214,6 +221,7 @@ def _routines(a: Asm, g: Gate):
         a.b(*row)
     for col in range(1, 5):
         a.labels[f"gains{col}"] = a.labels["gains"] + col
+    a.label("dmgv").b(*[DMG_HP.get(t, 0) for t in range(DMG_TYPES)])
     a.label("xpv").b(*[XP_VALUE.get(t, 0) for t in range(0x4B)])
     a.label("cum")
     for c in CUM:
@@ -327,7 +335,7 @@ def hooks(rom: bytearray, g: Gate) -> None:
         return R.find(rom, bank, old, what), old
 
     c, old = at(1, "ac6206f007460d660e88d0f9", "stats: damage")
-    R.patch(rom, 1, c, old, bytes([0x8A, 0x48]) + call(f("DMG")) + bytes([0x68, 0xAA, 0x60]), "stats: damage")
+    R.patch(rom, 1, c, old, bytes([0x8A, 0x48, 0x8A]) + call(f("DMG")) + bytes([0x68, 0xAA, 0x60]), "stats: damage")
     c, old = at(5, "a910 8d0406 ad7006 c9f8 b007 186906", "stats: refill")
     c += 5                                          # (the refill step after its sound)
     old = old[5:]
