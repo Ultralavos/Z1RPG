@@ -33,6 +33,7 @@ Base game first, randomizer later. Each step is playable on its own and checked 
   Link leaves the room (the Gambitomizer's Frozen Wand Tip: z1rpg.rods).
 - Elements: fire and ice; some enemies will take double damage from one (table to come).
 - MP (0.014): a rod's shot costs 5 MP (no MP: the stab only); every room or screen entered gives 1 MP back.
+- Bombs (0.015): 3 + INT / 10 damage (rounded down).
 - To decide: which bosses can be frozen; other MP costs (the candle, the book?).
 
 ## 5b. Stat old men (0.010, z1rpg.statmen)
