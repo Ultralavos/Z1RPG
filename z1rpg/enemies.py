@@ -2,7 +2,7 @@
 
 The game sets an enemy's health as it spawns (fixed bank $FD61: LDA $FB4E,Y (a nibble a type) / JSR $B000 (bank 4:
 the nibble times 16) / STA $0485,X). The JSR goes to HP (bank 4, in at that moment): the game's value, then, for an
-object type below $4B whose table entry isn't 0, that entry instead; then times the area's multiplier. Y kept.
+object type below $4B whose table entry isn't 0, that entry instead; then times the multiplier (by triforce pieces). Y kept.
 
 The seed's values (z1rpg.build): red Octoroks 3-8 (the slow and the fast each their own roll), blue Octoroks 6-10,
 red Leevers 8-12, blue Leevers 12-20, Zoras 14-25, Keese and Gels 0-5 (one roll for all),
@@ -13,7 +13,9 @@ the two-headed Gleeok's first head 60-80 and its second 60% of that (rounded).
 The Gleeok's heads share one health, which the game sets itself (bank 4 $A0B5: the first head's 160; $A724, a neck
 died: the next head's 96 - 60%, as the owner's): for the two-headed one ($43) those two take the seed's, times the
 area's multiplier; the other Gleeoks keep the game's.
-Then every enemy's health (types below $4B; $F0 and up kept) times the area's multiplier (stats.AREA_MULT).
+Then every enemy's health (types below $4B; $F0 and up kept) times the multiplier (owner 2026-12-14: by Link's
+triforce pieces - stats.DUNGEON_MULT, OVERWORLD_MULT), halved till it fits a byte (at most 255); Link's hits on that
+enemy are halved as often (rounded), so its health counts in full (WRAM $7C59, run with bank 4 in: DH).
 Every other enemy keeps the original game's health for now.
 """
 from . import rom as R, space
@@ -77,7 +79,7 @@ def roll(rng) -> dict:
 
 
 def apply(rom: bytearray, health: dict) -> None:
-    from .stats import AREA_MULT, NUML, NUMH
+    from .stats import AREA_MULT, NUML, NUMH, HP_TABLE, mult_code
     # (owner 2026-12-14) the Rope's start set its health again (bank 4 $92C2: LDA #$10 / STA $0485,X; $40 in the
     # second quest, which Z1RPG has not): it keeps the spawn's
     c = R.find(rom, 4, bytes.fromhex("a9109d8504a416b92d06"), "enemies: the Rope's health")
@@ -87,32 +89,64 @@ def apply(rom: bytearray, health: dict) -> None:
         assert 0 < t < TYPES and 0 <= hp <= 255
         table[t] = hp                   # (0: the game's value - the Keese's is 0 too)
     a = Asm(space.next_free(rom, "bank4"))
-    a.label("hp").abs(0x20, 0xB000).abs(0x8D, TMP2).b(0x48, 0x98, 0x48, 0xA4, 0x00, 0xC0, TYPES).br(0xB0, "done")
-    a.abs(0xB9, "tbl").br(0xF0, "mul").abs(0x8D, TMP2)
-    # (owner 2026-12-14) the area's multiplier: health * AREA_MULT[level] / 2, rounded, at most 255 ($F0+ kept)
-    a.label("mul").abs(0xAD, TMP2).b(0xC9, 0xF0).br(0xB0, "done").b(0xA4, 0x10, 0xC0, len(AREA_MULT)).br(0xB0, "done")
-    a.abs(0xB9, "amult").abs(0x8D, NUMH).b(0xA9, 0x00).abs(0x8D, NUML).b(0xA0, 0x08)       # NUMH: m; A:NUML product
+    # MUL16 (A: a health, at most 255): NUMH:NUML = A * the multiplier (MULT) / 2, rounded (owner 2026-12-14); Y lost
+    a.label("mul16").abs(0x8D, TMP2).abs(0x20, "mult")
+    a.abs(0x8D, NUMH).b(0xA9, 0x00).abs(0x8D, NUML).b(0xA0, 0x08)          # NUMH: m; A:NUML product
     a.label("ml").abs(0x0E, NUML).b(0x2A).abs(0x0E, NUMH).br(0x90, "mn")
     a.b(0x48).abs(0xAD, NUML).b(0x18).abs(0x6D, TMP2).abs(0x8D, NUML).b(0x68, 0x69, 0x00)
     a.label("mn").b(0x88).br(0xD0, "ml")
-    a.abs(0x8D, NUMH).abs(0xAD, NUML).b(0x18, 0x69, 0x01).abs(0x8D, NUML).br(0x90, "m1").abs(0xEE, NUMH)
-    a.label("m1").abs(0x4E, NUMH).abs(0x6E, NUML).abs(0xAD, NUML).abs(0xAC, NUMH).br(0xF0, "m2").b(0xA9, 0xFF)
-    a.label("m2").abs(0x8D, TMP2)
+    a.abs(0x8D, NUMH).abs(0xEE, NUML).br(0xD0, "m1").abs(0xEE, NUMH)
+    a.label("m1").abs(0x4E, NUMH).abs(0x6E, NUML).b(0x60)
+    # SHR: NUMH:NUML halved till it fits a byte (owner 2026-12-14: the rest of the health is taken off Link's hits);
+    # A the byte, Y the halvings
+    a.label("shr").b(0xA0, 0x00)
+    a.label("sl").abs(0xAD, NUMH).br(0xF0, "sd").abs(0x4E, NUMH).abs(0x6E, NUML).b(0xC8).br(0xD0, "sl")
+    a.label("sd").abs(0xAD, NUML).b(0x60)
+    # HP (a spawn): the type's health (the seed's, else the game's) times the multiplier (by triforce pieces), halved till it fits
+    # ($F0+ kept; types $4B+ the game's)
+    a.label("hp").abs(0x20, 0xB000).abs(0x8D, TMP2).b(0x48, 0x98, 0x48, 0xA4, 0x00, 0xC0, TYPES).br(0xB0, "done")
+    a.abs(0xB9, "tbl").br(0xD0, "b1").abs(0xAD, TMP2)
+    a.label("b1").abs(0x8D, TMP2).b(0xC9, 0xF0).br(0xB0, "done").abs(0x20, "mul16").abs(0x20, "shr").abs(0x8D, TMP2)
     a.label("done").b(0x68, 0xA8, 0x68).abs(0xAD, TMP2).b(0x60)
-    # the two-headed Gleeok's heads (owner 2026-12-14): SCALE: A times the area's multiplier (Y, X kept)
+    # DH (WRAM $7C59, a monster hurt; X its slot, $07 the hit): the hit halved as often as the type's health was
+    # (rounded; 0 stays 0), then the game's LDA $0485,X / CMP $07. A Gleeok's parts (type 0) count as slot 1's type.
+    a.label("dh").b(0x98, 0x48).abs(0xBC, 0x034F).br(0xD0, "dt").abs(0xAC, 0x0350)
+    a.label("dt").b(0xC0, TYPES).br(0xB0, "dn").abs(0xB9, "tbl").br(0xD0, "d1")
+    a.b(0x98, 0x4A, 0xA8).abs(0xB9, HP_TABLE).abs(0x8D, TMP2).abs(0xBD, 0x034F).br(0xD0, "dt2").abs(0xAD, 0x0350)
+    a.label("dt2").b(0x29, 0x01).br(0xD0, "dlo").abs(0xAD, TMP2).b(0x4A, 0x4A, 0x4A, 0x4A).abs(0x8D, TMP2)
+    a.label("dlo").abs(0xAD, TMP2).b(0x29, 0x0F, 0x0A, 0x0A, 0x0A, 0x0A)
+    a.label("d1").b(0xC9, 0xF0).br(0xB0, "dn").abs(0x20, "mul16").abs(0x20, "shr").b(0xC0, 0x00).br(0xF0, "dn")
+    a.label("ds").b(0x46, 0x07).br(0x90, "dc").b(0xE6, 0x07)
+    a.label("dc").b(0x88).br(0xD0, "ds")
+    a.label("dn").b(0x68, 0xA8).abs(0xBD, 0x0485).b(0xC5, 0x07, 0x60)
+    # the two-headed Gleeok's heads (owner 2026-12-14): the seed's, per level as HP would make them (the second head
+    # halved as often as the first)
     h1 = health.get(GLEEOK2)
-    a.label("scale").abs(0x8D, TMP2).b(0x48, 0x98, 0x48).abs(0x4C, "mul")
-    for lab, game, mine, sta in (("g1", 0xA0, h1, 0x0486), ("g2", 0x60, h1 and round(h1 * 0.6), 0x0485)):
+    g1t, g2t = [], []
+    for m in range(max(AREA_MULT) + 1):                 # (by the multiplier, in halves)
+        s1, k = (h1 * m + 1) // 2, 0
+        while s1 > 255:
+            s1, k = s1 >> 1, k + 1
+        g1t.append(s1)
+        g2t.append(min(255, ((round(h1 * 0.6) * m + 1) // 2) >> k))
+    for lab, game, sta in (("g1", 0xA0, 0x0486), ("g2", 0x60, 0x0485)):
         a.label(lab).abs(0xAD, 0x0350).b(0xC9, GLEEOK2).br(0xF0, lab + "y").b(0xA9, game).br(0xD0, lab + "s")
-        a.label(lab + "y").b(0xA9, mine or game).abs(0x20, "scale")
+        a.label(lab + "y").b(0x98, 0x48).abs(0x20, "mult").b(0xA8).abs(0xB9, lab + "t").abs(0x8D, TMP2).b(0x68, 0xA8)
+        a.abs(0xAD, TMP2)
         a.label(lab + "s").abs(0x9D, sta).b(0x60)
+    a.label("g1t").b(*g1t)
+    a.label("g2t").b(*g2t)
     a.label("tbl").b(*table)
-    a.label("amult").b(*AREA_MULT)
+    mult_code(a)
     code = a.final()
     assert space.alloc(rom, "bank4", code) == a.org
     for lab, at, old in (("g1", 0xA0B5, "a9a09d8604"), ("g2", 0xA724, "a9609d8504")):
         R.patch(rom, 4, at, bytes.fromhex(old), bytes([0x20]) + a.labels[lab].to_bytes(2, "little") + b"\xEA\xEA",
                 "enemies: the Gleeok's heads' health")
+    # a monster hurt (WRAM $7C59, bank 1's copy; run with bank 4 in): JSR DH
+    c = R.find(rom, 1, bytes.fromhex("a9028d0406bd8504c5079016"), "enemies: a monster hurt")
+    R.patch(rom, 1, c + 5, bytes.fromhex("bd8504c507"), bytes([0x20]) + a.labels["dh"].to_bytes(2, "little"),
+            "enemies: a monster hurt")
     c = R.find(rom, 7, bytes.fromhex("b94efb2000b09d8504"), "enemies: the spawn's health")
     R.patch(rom, 7, c + 3, bytes.fromhex("2000b0"), bytes([0x20]) + a.labels["hp"].to_bytes(2, "little"),
             "enemies: the spawn's health")

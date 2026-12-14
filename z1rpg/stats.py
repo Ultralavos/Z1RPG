@@ -33,7 +33,7 @@ Goriya 5, blue 8; red Darknut 6, blue 12; Zol 3 (killed in one hit: one that spl
 is no kill); Vire 8; Gibdo 11; Pols Voice 10; red Wizzrobe 6; blue Wizzrobe 15;
 Like Like 14; Manhandla 75 (the game counts only its last
 death - the body's, once the heads are gone - as a kill);
-two-headed Gleeok 150 (the same: once every head is off), three-headed 175, four-headed 200 (owner 2026-12-14: 25 a head past two); Wallmaster 3; Aquamentus 50; red Tektite 1, blue 2; Rope 3), times the area's multiplier, else the
+two-headed Gleeok 150 (the same: once every head is off), three-headed 175, four-headed 200 (owner 2026-12-14: 25 a head past two); Wallmaster 3; Aquamentus 50; red Tektite 1, blue 2; Rope 3), times the multiplier (by triforce pieces), else the
 enemy's health (the game's table, 1-15) + its damage in HP / 8, at least 1. The levels: LEVEL_XP, the XP to reach
 each level from the one before (owner 2026-12-14: XP counts from 0 again at each level; 2: 10, 3: 20, 4: 30, 5: 50,
 6: 75, 7: 100, 8: 150, 9: 200, 10: 300; 11-30 for now 100 more each). NX: the XP still needed.
@@ -90,6 +90,22 @@ DMG_TYPES = 0x60
 # (owner 2026-12-14) enemy damage by area, in halves: the overworld x1, levels 1-9 x1.5, 2, 2.5, 3, 3, 3.5, 4, 4.5, 5
 # (shrines x2.5 once there are shrines); before DEF, rounded half up, at most 255
 AREA_MULT = (2, 3, 4, 5, 6, 6, 7, 8, 9, 10)
+# (owner 2026-12-14) the multiplier goes by the triforce pieces Link has ($0671's bits), not the area: in a dungeon
+# n pieces are what level n + 1 was (0: level 1's x1.5 ... 8: level 9's x5); the overworld x1, then level 4's x3 at
+# 3 pieces, level 7's x4 at 6, level 9's x5 at 8
+DUNGEON_MULT = tuple(AREA_MULT[n + 1] for n in range(9))
+OVERWORLD_MULT = tuple(AREA_MULT[0 if n < 3 else 4 if n < 6 else 7 if n < 8 else 9] for n in range(9))
+
+
+def mult_code(a) -> None:
+    """MULT: A = the multiplier in halves (Y lost). Emitted in each bank that needs it."""
+    a.label("mult").b(0xA0, 0x00).abs(0xAD, 0x0671)
+    a.label("mt_l").b(0x0A).br(0x90, "mt_n").b(0xC8)
+    a.label("mt_n").b(0xC9, 0x00).br(0xD0, "mt_l").b(0xA5, 0x10).br(0xF0, "mt_o")
+    a.abs(0xB9, "mt_d").b(0x60)
+    a.label("mt_o").abs(0xB9, "mt_w").b(0x60)
+    a.label("mt_d").b(*DUNGEON_MULT)
+    a.label("mt_w").b(*OVERWORLD_MULT)
 DMG_HP = {0x07: 2, 0x08: 2, 0x09: 2, 0x0A: 2, 0x53: 3, 0x10: 5, 0x0F: 10, 0x11: 6, 0x55: 10, 0x1B: 2, 0x1C: 2, 0x1D: 2,
           0x14: 2, 0x15: 2, 0x2A: 6, 0x06: 7, 0x5C: 10, 0x27: 6, 0x3D: 15, 0x0E: 3, 0x0D: 6, 0x28: 6, 0x05: 11, 0x0B: 13, 0x0C: 26, 0x13: 6, 0x12: 15, 0x30: 23, 0x16: 23, 0x23: 20, 0x58: 65, 0x24: 40, 0x59: 50, 0x17: 21, 0x3C: 15, 0x43: 15, 0x46: 45}   # (owner 2026-12-14) damage to Link in HP by type (Octorok body 2,
                                                         #  the rock 3; red Leever 5, blue 10; Zora 6, its fireball ($55, shared by others) 10; Keese and Gels 2;
@@ -210,20 +226,22 @@ def _routines(a: Asm, g: Gate):
     a.label("dm_g").b(0xA5, 0x0E, 0x4A, 0x4A, 0x4A, 0x4A).abs(0x8D, TMP)
     a.b(0xA5, 0x0D, 0x0A, 0x0A, 0x0A, 0x0A, 0x18).abs(0x6D, TMP).abs(0x8D, TMP)
     a.label("dm_d0")
-    # the area's multiplier (owner 2026-12-14): AREA_MULT[level] halves; TMP := TMP * it / 2, rounded, at most 255
-    a.b(0xA4, 0x10, 0xC0, len(AREA_MULT)).br(0xB0, "dm_m").abs(0xB9, "amult").abs(0x8D, TMP2)
+    # the area's multiplier (owner 2026-12-14): the multiplier (MULT) halves; NUM := TMP * it / 2, rounded - 16 bits
+    # (owner 2026-12-14: no cap at 255; DEF and HP taken off in 16 bits)
+    a.abs(0xAD, TMP).abs(0x8D, NUML).b(0xA9, 0x00).abs(0x8D, NUMH)
+    a.abs(0x20, "mult").abs(0x8D, TMP2)
     a.b(0xA9, 0x00).abs(0x8D, NUML).abs(0x8D, NUMH).b(0xA2, 0x08)
     a.label("dm_ml").abs(0x0E, NUML).abs(0x2E, NUMH).abs(0x0E, TMP2).br(0x90, "dm_mn")
     a.abs(0xAD, NUML).b(0x18).abs(0x6D, TMP).abs(0x8D, NUML).br(0x90, "dm_mn").abs(0xEE, NUMH)
     a.label("dm_mn").b(0xCA).br(0xD0, "dm_ml")
     a.abs(0xAD, NUML).b(0x18, 0x69, 0x01).abs(0x8D, NUML).br(0x90, "dm_m1").abs(0xEE, NUMH)
-    a.label("dm_m1").abs(0x4E, NUMH).abs(0x6E, NUML).abs(0xAD, NUMH).br(0xF0, "dm_m2").b(0xA9, 0xFF).abs(0x8D, NUML)
-    a.label("dm_m2").abs(0xAD, NUML).abs(0x8D, TMP)
+    a.label("dm_m1").abs(0x4E, NUMH).abs(0x6E, NUML)
     a.label("dm_m")
-    a.abs(0x20, "deft").abs(0x8D, TMP2).abs(0xAD, TMP).b(0x38).abs(0xED, TMP2).br(0x90, "dm_1").br(0xD0, "dm_s")
-    a.label("dm_1").b(0xA9, 0x01)
-    a.label("dm_s").abs(0x8D, TMP).b(0xA9, 0x00).abs(0x8D, 0x0627).b(0x85, 0x50, 0x85, 0x51)
-    a.abs(0xAD, HPL).b(0x38).abs(0xED, TMP).abs(0x8D, HPL).abs(0xAD, HPH).b(0xE9, 0x00).abs(0x8D, HPH)
+    a.abs(0x20, "deft").abs(0x8D, TMP2).abs(0xAD, NUML).b(0x38).abs(0xED, TMP2).abs(0x8D, NUML)
+    a.abs(0xAD, NUMH).b(0xE9, 0x00).abs(0x8D, NUMH).br(0x90, "dm_1").abs(0x0D, NUML).br(0xD0, "dm_s")
+    a.label("dm_1").b(0xA9, 0x01).abs(0x8D, NUML).b(0xA9, 0x00).abs(0x8D, NUMH)
+    a.label("dm_s").b(0xA9, 0x00).abs(0x8D, 0x0627).b(0x85, 0x50, 0x85, 0x51)
+    a.abs(0xAD, HPL).b(0x38).abs(0xED, NUML).abs(0x8D, HPL).abs(0xAD, HPH).abs(0xED, NUMH).abs(0x8D, HPH)
     a.br(0x90, "dm_d").abs(0x0D, HPL).br(0xF0, "dm_d").abs(0x4C, "sync")
     a.label("dm_d").b(0xA9, 0x00).abs(0x8D, HPL).abs(0x8D, HPH).abs(0x20, "sync")
     a.abs(0x20, 0xEBA3).abs(0x8D, 0x0670).b(0x85, 0xAC, 0xA9, 0x11, 0x85, 0x12, 0xA9, 0x04, 0x85, 0x98, 0x60)
@@ -271,8 +289,8 @@ def _routines(a: Asm, g: Gate):
     a.abs(0x8D, NUML).abs(0xAD, TMP2).b(0x0A, 0xA9, 0x00, 0x2A).b(0x18).abs(0x6D, NUML)  # + sixteenths / 8
     a.b(0x18).abs(0x6D, TMP)                                                             # (= HP / 8) + health
     a.br(0xD0, "kl_a").b(0xA9, 0x01)
-    # (owner 2026-12-14) times the area's multiplier: NUM = value * AREA_MULT[level], rounded half up / 2
-    a.label("kl_a").abs(0x8D, TMP).b(0xA4, 0x10, 0xC0, len(AREA_MULT)).br(0xB0, "kl_ax").abs(0xB9, "amult").abs(0x8D, TMP2)
+    # (owner 2026-12-14) times the multiplier (by triforce pieces): NUM = value * the multiplier (MULT), rounded half up / 2
+    a.label("kl_a").abs(0x8D, TMP).abs(0x20, "mult").abs(0x8D, TMP2)
     a.b(0xA9, 0x00).abs(0x8D, NUML).abs(0x8D, NUMH).b(0xA2, 0x08)
     a.label("kl_ml").abs(0x0E, NUML).abs(0x2E, NUMH).abs(0x0E, TMP2).br(0x90, "kl_mn")
     a.abs(0xAD, NUML).b(0x18).abs(0x6D, TMP).abs(0x8D, NUML).br(0x90, "kl_mn").abs(0xEE, NUMH)
@@ -312,7 +330,7 @@ def _routines(a: Asm, g: Gate):
         a.b(*row)
     for col in range(1, 5):
         a.labels[f"gains{col}"] = a.labels["gains"] + col
-    a.label("amult").b(*AREA_MULT)
+    mult_code(a)
     a.label("dmgv").b(*[DMG_HP.get(t, 0) for t in range(DMG_TYPES)])
     a.label("xpv").b(*[XP_VALUE.get(t, 0) for t in range(0x4B)])
     a.label("cum")

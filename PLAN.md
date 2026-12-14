@@ -103,3 +103,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - Red Wizzrobe: health 29-38, body 20, spell 65, XP 6. Blue Wizzrobe: health 73-95, body 40, spell 50, XP 15. Like Like: health 51-68, body 21, XP 14. (0.026)
 - Manhandla: each head 38-50, body 15, fireballs 25, XP 75 on the body's death only (0.029)
 - Two-headed Gleeok: first head 60-80, second 60% of it; attached head 15, fireballs 30, flying head 45; XP 150 when all is dead (0.030); 3-headed 175 XP, 4-headed 200 (0.031). 3/4-headed: to decide
+- Multiplier by triforce pieces (dungeon: n pieces = level n+1's; overworld x1, x3 at 3, x4 at 6, x5 at 8). Damage to Link 16-bit (no 255 cap). Enemy health over 255 halved to fit, Link's hits on it halved as often (0.032)
