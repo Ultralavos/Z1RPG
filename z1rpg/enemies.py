@@ -40,6 +40,8 @@ RED_GOHMA, BLUE_GOHMA = 0x34, 0x33
 GANON = 0x3E
 DODONGO1, DODONGO2 = 0x31, 0x32
 MOLDORM, RED_LANMOLA, BLUE_LANMOLA = 0x41, 0x3A, 0x3B
+BLUE_LYNEL, RED_LYNEL, BLUE_MOBLIN, RED_MOBLIN = 0x01, 0x02, 0x03, 0x04
+PEAHAT, ARMOS, GHINI, FLYING_GHINI = 0x1A, 0x1E, 0x21, 0x22
 PATRA1, PATRA2, EYES1, EYES2 = 0x47, 0x48, 0x25, 0x26    # (Patra's two kinds and their small eyes)
 GLEEOK2 = 0x43                          # (the two-headed Gleeok)
 BLUE_TEKTITE, RED_TEKTITE, ROPE = 0x0D, 0x0E, 0x28
@@ -54,7 +56,9 @@ NAMES = {RED_SLOW: "red Octorok (slow)", RED_FAST: "red Octorok (fast)",
          PATRA1: "Patra ($47)", PATRA2: "Patra ($48)", EYES1: "Patra ($47)'s small eyes (each)",
          EYES2: "Patra ($48)'s small eyes (each)", GANON: "Ganon", DODONGO1: "Dodongo ($31)", DODONGO2: "Dodongo ($32)",
          MOLDORM: "Moldorm (each segment)", RED_LANMOLA: "red Lanmola (each segment)",
-         BLUE_LANMOLA: "blue Lanmola (each segment)",
+         BLUE_LANMOLA: "blue Lanmola (each segment)", RED_MOBLIN: "red Moblin", BLUE_MOBLIN: "blue Moblin",
+         RED_LYNEL: "red Lynel", BLUE_LYNEL: "blue Lynel", PEAHAT: "Peahat", ARMOS: "Armos", GHINI: "Ghini",
+         FLYING_GHINI: "Ghini (from a grave)",
          GLEEOK2: "two-headed Gleeok (first head; the second 60%)"}
 
 
@@ -97,6 +101,14 @@ def roll(rng) -> dict:
     h[MOLDORM] = rng.randint(15, 20)                   # (owner 2026-12-14: the red Goriya's)
     h[RED_LANMOLA] = rng.randint(19, 25)               # (owner 2026-12-14: Moldorm's x 1.25)
     h[BLUE_LANMOLA] = rng.randint(33, 44)              # (owner 2026-12-14: the red Lanmola's x 1.75)
+    h[RED_MOBLIN] = rng.randint(11, 15)                 # (owner 2026-12-14: the red Darknut's x 0.6)
+    h[BLUE_MOBLIN] = rng.randint(18, 24)                # (the blue Goriya's x 0.8)
+    h[RED_LYNEL] = rng.randint(27, 35)                  # (the red Darknut's x 1.4)
+    h[BLUE_LYNEL] = rng.randint(49, 63)                 # (the red Lynel's x 1.8)
+    h[PEAHAT] = rng.randint(17, 23)                     # (the red Moblin's x 1.5)
+    h[GHINI] = rng.randint(66, 86)                      # (the blue Wizzrobe's x 0.9)
+    h[FLYING_GHINI] = rng.randint(66, 86)
+    h[ARMOS] = rng.randint(15, 21)                      # (the red Moblin's x 1.4)
     h[GANON] = rng.randint(100, 150)                   # (owner 2026-12-14)
     h[GLEEOK2] = rng.randint(60, 80)                   # (owner 2026-12-14: the first head Aquamentus' x 2)
     return h
