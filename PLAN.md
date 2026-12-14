@@ -27,13 +27,13 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 
 ## 5. Magic
 - The rods (0.004-0.005): the Ice Rod (blue, the game's wand) and the Fire Rod (red) share the wand's slot; B in the
-  submenu switches between them once both are owned. Not progressive: both shots deal the white sword's base, 25 + INT.
+  submenu switches between them once both are owned. Not progressive: both shots deal 16 + INT.
 - The book: the Fire Rod's shot leaves the book's flame (Link's own flames never burn him); the Ice Rod's shot freezes
   the monster it hits (about 4 seconds; no boss - exceptions to come) and turns dungeon water it crosses to ice until
   Link leaves the room (the Gambitomizer's Frozen Wand Tip: z1rpg.rods).
 - Elements: fire and ice; some enemies will take double damage from one (table to come).
 - MP (0.014): a rod's shot costs 5 MP (no MP: the stab only); every room or screen entered gives 1 MP back.
-- Bombs (0.015): 3 + INT / 10 damage (rounded down).
+- Bombs (0.015): 25 + INT / 4 damage (rounded down).
 - To decide: which bosses can be frozen; other MP costs (the candle, the book?).
 
 ## 5b. Stat old men (0.010, z1rpg.statmen)

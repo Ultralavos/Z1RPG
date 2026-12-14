@@ -40,7 +40,7 @@ TIER = STATS + 13                       # the weapon tier (saved): 0 stick, 1 bl
 BASES = (1, 8, 16, 25, 40, 75)          # (owner 2026-12-14) melee damage = BASES[tier] + STR
 SLOTS = (1, 1, 1, 2, 3, 3)              # the game's sword level for each tier
 WAND = STATS + 14                       # (owner 2026-12-14) the rods owned (saved): bit 0 the Ice Rod, bit 1 the Fire Rod
-WAND_BASES = (25, 25)                   # the shot's damage = base + INT: the same for both rods (owner: the white sword's base)
+WAND_BASES = (16, 16)                   # the shot's damage = base + INT: the same for both rods (owner 2026-12-14: 16)
 ICE_ROD_ITEM = 0x10                     # the game's wand item is the Ice Rod
 FIRE_ROD_ITEM = 0x24                    # (owner 2026-12-14) the Fire Rod: an item code of its own past the game's $23
 #   (drawn as the wand in red: z1rpg.quest's FD; any cave or shop can hold it - a level room's item has 5 bits: later)

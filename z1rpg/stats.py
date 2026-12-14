@@ -70,7 +70,7 @@ MAX_HP = 999                            # (owner 2026-12-14: 999 for now)
 CONTAINER = 15                          # (owner 2026-12-14) a heart container: max HP and HP + 15
 MP_A_ROOM = 1                           # (owner 2026-12-14) MP back for every room or screen entered
 WAND_MP = 5                             # (owner 2026-12-14) MP a rod's shot costs (z1rpg.quest's MPCK)
-BOMB_BASE, BOMB_DMG = 3, 0x7CFA         # (owner 2026-12-14) a bomb's damage 3 + INT / 10 (WRAM: the game's $40)
+BOMB_BASE, BOMB_DMG = 25, 0x7CFA        # (owner 2026-12-14) a bomb's damage 25 + INT / 4 (WRAM: the game's $40)
 START_HP = 48
 # (owner 2026-12-14) the XP to reach each level from the one before (XP counts from 0 again at each level); 11-30 for
 # now 100 more each (to be set)
@@ -378,10 +378,9 @@ def _routines(a: Asm, g: Gate):
     a.label("dw_rc").abs(0xAD, MMP)
     a.label("dw_rw").abs(0x8D, MP)
     a.label("dw_rx")
-    # (owner 2026-12-14) a bomb's damage: BOMB_BASE + INT / 10 (rounded down; WRAM $7CFA, its LDA #$40's operand)
-    a.b(0xA2, BOMB_BASE).abs(0xAD, INT)
-    a.label("dw_bl").b(0xC9, 10).br(0x90, "dw_bd").b(0xE9, 10, 0xE8).br(0xD0, "dw_bl")
-    a.label("dw_bd").abs(0x8E, BOMB_DMG)
+    # (owner 2026-12-14) a bomb's damage: BOMB_BASE + INT / 4 (rounded down; WRAM $7CFA, its LDA #$40's operand)
+    a.abs(0xAD, INT).b(0x4A, 0x4A, 0x18, 0x69, BOMB_BASE).br(0x90, "dw_bd").b(0xA9, 0xFF)
+    a.label("dw_bd").abs(0x8D, BOMB_DMG)
     # the wand in use: red (palette 2) for the second, else 1
     a.b(0xA9, 0x01).abs(0xAC, WSEL).b(0xC0, 0x02).br(0x90, "dw_p").b(0xA9, 0x02)
     a.label("dw_p").abs(0x8D, WPAL).abs(0x8D, WAND_ATTR)
