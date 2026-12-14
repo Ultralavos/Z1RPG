@@ -3,7 +3,10 @@ picture in the A box and its own swings, vertical and horizontal; no beam.
 
 Weapon tiers (owner 2026-12-14; stats' byte 13, saved): 0 the stick (1 + STR), 1 a blue stick (8 + STR), 2 the wood
 sword (16 + STR), 3 the white (25 + STR), 4 the magical (40 + STR), 5 the magical sword recolored (75 + STR). A new
-file starts at tier 0. Weapons are progressive (owner 2026-12-14): any sword taken (items 1-3) is the next tier, in
+file starts at tier 0. The wand is progressive too (owner 2026-12-14): taking a wand (item $10) is the next wand
+(stats' byte 14: 1 the wand, 2 the second); its magic shot does WAND_BASES[wand - 1] + INT (DRAW writes it into the
+shot's damage, WRAM $7CB1). (Not yet: the second wand's colors; the world has one wand.)
+Weapons are progressive (owner 2026-12-14): any sword taken (items 1-3) is the next tier, in
 order; the sword slot ($0657, the game's sword level: its pictures, beams, checks) follows the tier: stick, blue
 stick and wood sword 1, white 2, magical and its recolor 3 (stats' DRAW sets it). (Not yet: the blue stick's and
 tier 5's colors; the world has three swords for five upgrades.)
@@ -33,6 +36,9 @@ from .stats import COMMON_BG, STATS, _tile
 TIER = STATS + 13                       # the weapon tier (saved): 0 stick, 1 blue stick, 2 wood sword, 3 white, 4 magical, 5 the magical sword recolored
 BASES = (1, 8, 16, 25, 40, 75)          # (owner 2026-12-14) melee damage = BASES[tier] + STR
 SLOTS = (1, 1, 1, 2, 3, 3)              # the game's sword level for each tier
+WAND = STATS + 14                       # (owner 2026-12-14) the wand tier (saved): 0 none, 1 the wand, 2 the second wand
+WAND_BASES = (20, 40)                   # its magic shot's damage = base + INT (to be set by the owner)
+WAND_SHOT = 0x7CB2 - 1                  # (WRAM) the shot's damage: LDY #$20's operand ($7CB1) in the beam's hit check
 SPRITE_PATTERNS = 32911                 # (file) Link's and the items' sprite patterns, tile 0
 V_TILE, H_TILE = 0x3B, 0x1C             # the vertical picture (background table $3A/$3B), the horizontal (sprites $1C/$1D)
 SWORD_V, SWORD_H = 0x20, 0x82
@@ -87,7 +93,9 @@ def helpers(back: int):
     a.label("h_r").b(0x60)
     a.label("rest").b(0xA9, SWORD_V).abs(0x8D, TILE_TABLE).b(0xA9, SWORD_H).abs(0x8D, TILE_TABLE + 1).b(0x60)
     # TAKE: any sword (items 1-3) is the next weapon (progressive: the tier + 1, at most 5); A kept; the game's two
-    a.label("take").b(0x48, 0xC9, 0x04).br(0xB0, "t_x").b(0xC9, 0x01).br(0x90, "t_x")
+    a.label("take").b(0x48, 0xC9, 0x10).br(0xD0, "t_s")                       # the wand: the next wand
+    a.abs(0xAD, WAND).b(0xC9, len(WAND_BASES)).br(0xB0, "t_x").abs(0xEE, WAND).br(0xD0, "t_x")
+    a.label("t_s").b(0xC9, 0x04).br(0xB0, "t_x").b(0xC9, 0x01).br(0x90, "t_x")
     a.abs(0xAD, TIER).b(0xC9, len(BASES) - 1).br(0xB0, "t_x").abs(0xEE, TIER)
     a.label("t_x").b(0x68, 0xA2, 0x08).abs(0x8E, 0x0602).b(0x60)
     a.final()
