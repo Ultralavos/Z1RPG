@@ -44,6 +44,10 @@ def main():
             assert out_s == build.build(src, seed=sd)
             assert bytes([0xA9, hp, 0x8D, 0x22, 0x64]) in out_s
             assert bytes([0xA9, c["def"], 0x8D, 0x22 + 11, 0x64]) in out_s
+        # the seed's Octorok health: red 3-8, blue 6-10, in the spawn's table
+        for sd in (1, 2, 3):
+            h = build.roll(sd)["health"]
+            assert all(3 <= h[t] <= 8 for t in (7, 8)) and all(6 <= h[t] <= 10 for t in (9, 10))
         # IPS round trip
         assert R.apply_ips(src, R.make_ips(src, out)) == out
         n += 1

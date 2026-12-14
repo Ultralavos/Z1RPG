@@ -8,7 +8,7 @@ import argparse
 import random
 import sys
 
-from . import VERSION, rom as R, space, save, levels, stats, gate, stick
+from . import VERSION, rom as R, space, save, levels, stats, gate, stick, enemies
 
 
 def roll(seed: int) -> dict:
@@ -19,7 +19,8 @@ def roll(seed: int) -> dict:
             "start_mp": rng.randint(1, 16),
             # (owner 2026-12-14) each level's gains, levels 2-30: HP 4-16, STR 1-4, MP 2-6, INT 1-4, DEF 1-4
             "gains": [(rng.randint(4, 16), rng.randint(1, 4), rng.randint(2, 6), rng.randint(1, 4), rng.randint(1, 4))
-                      for _ in range(29)]}
+                      for _ in range(29)],
+            "health": enemies.roll(rng)}
 
 
 def build(src: bytes, layout: dict = None, seed: int = 0) -> bytes:
@@ -34,6 +35,7 @@ def build(src: bytes, layout: dict = None, seed: int = 0) -> bytes:
     gate.install(out, g, code)
     stats.hooks(out, g)
     stick.apply(out, g)
+    enemies.apply(out, choices["health"])
     levels.apply(out, layout)
     return bytes(R.finish(out))
 
@@ -51,7 +53,9 @@ def main(argv=None) -> int:
     open(a.out, "wb").write(out)
     if a.ips:
         open(a.ips, "wb").write(R.make_ips(src, out))
-    print(f"Z1RPG {VERSION}: {a.out} ({R.version(src)}), seed {seed}: {dict((k, v) for k, v in roll(seed).items() if k != 'gains')}")
+    print(f"Z1RPG {VERSION}: {a.out} ({R.version(src)}), seed {seed}: {dict((k, v) for k, v in roll(seed).items() if k not in ('gains', 'health'))}")
+    for t, hp in roll(seed)["health"].items():
+        print(f"  {enemies.NAMES.get(t, hex(t))}: {hp} HP")
     return 0
 
 

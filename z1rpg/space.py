@@ -2,12 +2,14 @@
 used); a region belongs to one purpose, and nothing is placed anywhere else.
 
   bank 2 $B100-$BF2E (3631 bytes)  "bank2": the file menus' and the save's code (z1rpg.save)
+  bank 4 $B480-$BEFF (2688 bytes)  "bank4": code run with bank 4 in (z1rpg.enemies' health at a spawn)
   banks 8-14 $8000-$BF4F           the 256 KB build's new banks (z1rpg.rom; bank 8: the gate's routines)
 """
 from . import rom as R
 
 REGIONS = {
     "bank2": (2, 0xB100, 0xBF2F),
+    "bank4": (4, 0xB480, 0xBF00),
     **{f"bank{b}": (b, 0x8000, 0xBF50) for b in range(8, 15)},
 }
 _next = {}
