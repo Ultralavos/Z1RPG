@@ -29,8 +29,9 @@ The game's writers of hearts call bank 8 through the gate instead:
 
 XP for a kill (object types below $4B): XP_VALUE's where set (owner 2026-12-14: red Octoroks 1, blue 2; red Leevers 3, blue 5; Zora 7; Keese, Gels 1; Stalfos 3; red
 Goriya 5; Wallmaster 3; Aquamentus 50), times the area's multiplier, else the
-enemy's health (the game's table, 1-15) + its damage in HP / 8, at least 1. The levels: LEVEL_XP, the XP in all
-(owner 2026-12-14: 2: 10, 3: 20, 4: 30, 5: 50, 6: 75, 7: 100, 8: 150, 9: 200, 10: 300; 11-30 for now 100 more each).
+enemy's health (the game's table, 1-15) + its damage in HP / 8, at least 1. The levels: LEVEL_XP, the XP to reach
+each level from the one before (owner 2026-12-14: XP counts from 0 again at each level; 2: 10, 3: 20, 4: 30, 5: 50,
+6: 75, 7: 100, 8: 150, 9: 200, 10: 300; 11-30 for now 100 more each). NX: the XP still needed.
 Each level up adds the seed's gains for that level (owner 2026-12-14: HP 4-16, STR 1-4, MP 2-6, INT 1-4, DEF 1-4;
 set per level 2-30 by the seed): max HP and HP (max HP at most 999), max MP and MP, STR, INT, DEF (each at most 255),
 and plays the item jingle.
@@ -61,11 +62,12 @@ DEFAULTS = {0: 48, 1: 0, 2: 48, 3: 0, 4: 0, 5: 0, 6: 1, 7: 0, 8: 0, 9: 16, 10: 0
 MAX_LV = 30
 MAX_HP = 999                            # (owner 2026-12-14: 999 for now)
 START_HP = 48
-# (owner 2026-12-14) the XP (in all) to reach levels 2-10; 11-30 for now 100 more each (to be set)
+# (owner 2026-12-14) the XP to reach each level from the one before (XP counts from 0 again at each level); 11-30 for
+# now 100 more each (to be set)
 LEVEL_XP = {2: 10, 3: 20, 4: 30, 5: 50, 6: 75, 7: 100, 8: 150, 9: 200, 10: 300}
 for _l in range(11, MAX_LV + 1):
     LEVEL_XP[_l] = LEVEL_XP[_l - 1] + 100
-CUM = [0] + [LEVEL_XP[l + 1] for l in range(1, MAX_LV)] + [0xFFFF]   # CUM[L]: the XP to reach L + 1
+CUM = [0] + [LEVEL_XP[l + 1] for l in range(1, MAX_LV)] + [0xFFFF]   # CUM[L]: the XP at level L to reach L + 1
 XP_VALUE = {0x07: 1, 0x08: 1, 0x09: 2, 0x0A: 2, 0x10: 3, 0x0F: 5, 0x11: 7, 0x1B: 1, 0x1C: 1, 0x1D: 1,
             0x14: 1, 0x15: 1, 0x2A: 3, 0x06: 5, 0x27: 3, 0x3D: 50}   # (Octoroks; Leevers; Zora; Keese, Gels; Stalfos; red Goriya)
 DMG_TYPES = 0x60
@@ -236,7 +238,9 @@ def _routines(a: Asm, g: Gate):
     a.label("kl_cap")
     a.b(0xA9, 0xFF).abs(0x8D, XPL).abs(0x8D, XPH)
     a.label("kl_up").abs(0xAD, LV).b(0xC9, MAX_LV).br(0xB0, "kl_r").b(0x0A, 0xA8)
-    a.abs(0xAD, XPL).abs(0xD9, "cum").abs(0xAD, XPH).abs(0xF9, "cum1").br(0x90, "kl_r")
+    # (owner 2026-12-14) XP counts from 0 again at each level: the level's need taken off
+    a.abs(0xAD, XPL).b(0x38).abs(0xF9, "cum").abs(0x8D, TMP).abs(0xAD, XPH).abs(0xF9, "cum1").br(0x90, "kl_r")
+    a.abs(0x8D, XPH).abs(0xAD, TMP).abs(0x8D, XPL)
     a.abs(0xEE, LV).abs(0x20, "gain").abs(0x4C, "kl_up")
     a.label("kl_r").abs(0x4C, "sync")
     # GAIN: the new level's gains (the seed's table: HP, STR, MP, INT, DEF for levels 2-30)
