@@ -101,3 +101,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 | $6042-$608x | save RAM helpers 3 (z1rpg.mapcomp's data and TK): the quest slot's, new items' draw and take (copied at file load) |
 | $6042-$6091, $600A-$6019 | free (files 2-3's items and names) |
 - Red Wizzrobe: health 29-38, body 20, spell 65, XP 6. Blue Wizzrobe: health 73-95, body 40, spell 50, XP 15. Like Like: health 51-68, body 21, XP 14. (0.026)
+- Manhandla: each head 38-50, body 15, fireballs 25, XP 75 on the body's death only (0.029)
