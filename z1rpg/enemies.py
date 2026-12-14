@@ -8,7 +8,7 @@ The seed's values (z1rpg.build): red Octoroks 3-8 (the slow and the fast each th
 red Leevers 8-12, blue Leevers 12-20, Zoras 14-25, Keese and Gels 0-5 (one roll for all),
 Stalfos 10-14, red Goriyas 15-20,
 Wallmasters 8-16, Aquamentus 30-40, red Tektites 4-9, blue Tektites 6-12, Ropes 6-15, blue Goriyas 23-30, red Darknuts 19-25, blue Darknuts 38-50, Zols 10-14, Vires 25-35, Gibdos 34-45,
-Pols Voices 43-56.
+Pols Voices 43-56, red Wizzrobes 29-38, blue Wizzrobes 73-95, Like Likes 51-68.
 Then every enemy's health (types below $4B; $F0 and up kept) times the area's multiplier (stats.AREA_MULT).
 Every other enemy keeps the original game's health for now.
 """
@@ -26,13 +26,15 @@ STALFOS, RED_GORIYA, BLUE_GORIYA = 0x2A, 0x06, 0x05
 RED_DARKNUT, BLUE_DARKNUT = 0x0B, 0x0C
 VIRE, ZOL = 0x12, 0x13
 GIBDO, POLS = 0x30, 0x16
+RED_WIZZROBE, BLUE_WIZZROBE, LIKE_LIKE = 0x23, 0x24, 0x17
 WALLMASTER, AQUAMENTUS = 0x27, 0x3D
 BLUE_TEKTITE, RED_TEKTITE, ROPE = 0x0D, 0x0E, 0x28
 NAMES = {RED_SLOW: "red Octorok (slow)", RED_FAST: "red Octorok (fast)",
          BLUE_SLOW: "blue Octorok (slow)", BLUE_FAST: "blue Octorok (fast)",
          RED_LEEVER: "red Leever", BLUE_LEEVER: "blue Leever", ZORA: "Zora", 0x1B: "Keese and Gels", STALFOS: "Stalfos", RED_GORIYA: "red Goriya",
          WALLMASTER: "Wallmaster", AQUAMENTUS: "Aquamentus", RED_TEKTITE: "red Tektite", BLUE_TEKTITE: "blue Tektite",
-         ROPE: "Rope", BLUE_GORIYA: "blue Goriya", RED_DARKNUT: "red Darknut", BLUE_DARKNUT: "blue Darknut", ZOL: "Zol", VIRE: "Vire", GIBDO: "Gibdo", POLS: "Pols Voice"}
+         ROPE: "Rope", BLUE_GORIYA: "blue Goriya", RED_DARKNUT: "red Darknut", BLUE_DARKNUT: "blue Darknut", ZOL: "Zol", VIRE: "Vire", GIBDO: "Gibdo", POLS: "Pols Voice",
+         RED_WIZZROBE: "red Wizzrobe", BLUE_WIZZROBE: "blue Wizzrobe", LIKE_LIKE: "Like Like"}
 
 
 def roll(rng) -> dict:
@@ -59,6 +61,9 @@ def roll(rng) -> dict:
     h[VIRE] = rng.randint(25, 35)                       # (owner 2026-12-14: the Stalfos' x 2.5)
     h[GIBDO] = rng.randint(34, 45)                      # (owner 2026-12-14: the blue Darknut's x 0.9)
     h[POLS] = rng.randint(43, 56)                       # (owner 2026-12-14: the Gibdo's x 1.25)
+    h[RED_WIZZROBE] = rng.randint(29, 38)               # (owner 2026-12-14: the red Darknut's x 1.5)
+    h[BLUE_WIZZROBE] = rng.randint(73, 95)              # (owner 2026-12-14: the red Wizzrobe's x 2.5)
+    h[LIKE_LIKE] = rng.randint(51, 68)                  # (owner 2026-12-14: the Gibdo's x 1.5)
     return h
 
 
