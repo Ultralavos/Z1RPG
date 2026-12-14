@@ -21,7 +21,7 @@ HEAD = 0x2042                           # the level's name over the minimap
 ROOM_FLAGS, TAKEN = 0x06FF, 0x10
 # level: rooms holding a major item (Z1RPG 0.016: the first quest's levels with z1rpg.tweaks' swaps)
 ROOMS = {1: (0x35, 0x44, 0x7F),         # heart container, book (was the boomerang), Ice Rod (cellar; was the bow)
-         2: (0x0E, 0x4F),               # heart container, magical boomerang
+         2: (0x0E, 0x4F, 0x15),         # heart container, a sword (was the magical boomerang), the necklace (cellar)
          3: (0x4D, 0x0F),               # heart container, raft (cellar)
          4: (0x13, 0x60),               # heart container, ladder (cellar)
          5: (0x24, 0x04),               # heart container, recorder (cellar)

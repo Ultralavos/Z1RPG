@@ -18,7 +18,7 @@ from .asm import Asm
 from .stats import FONT, _tile, SAVX
 
 # (level, room) of every old man in levels 1-8 (the hungry Goriya, Level 7's $48, is no old man)
-CANDIDATES = ((1, 0x41), (2, 0x1F), (3, 0x2B), (4, 0x00), (5, 0x15), (5, 0x67), (6, 0x0B), (6, 0x6A), (7, 0x5B),
+CANDIDATES = ((1, 0x41), (2, 0x1F), (3, 0x2B), (4, 0x00), (5, 0x67), (6, 0x0B), (6, 0x6A), (7, 0x5B),
               (8, 0x3D))
 COUNT = (3, 5)
 NAMES = ("HP", "MP", "ST", "IN", "DF")          # items $25-$29

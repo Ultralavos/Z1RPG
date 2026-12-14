@@ -28,6 +28,14 @@ SWORD_CAVE_WARE, SWORD, BOOMERANG = 0x8601, 0x01, 0x1D
 # else 6-8)
 SWORD_SHOPS = ((0x5E, 0x1E, 0x12), (0x46, 0x1F, 0x13))
 LEVEL_BLOCK_DEST = 0x8480
+# (owner 2026-12-14) Level 5's hidden old man (grid 1's $15, behind a bomb wall north of $25, off the map) is gone:
+# $25's north wall solid; his room's slot becomes Level 2's item cellar holding the necklace (z1rpg.roomext's EXTRA:
+# the quest reward code, z1rpg.trade's tq tables naming it), reached by a push block in Level 2's $5E (the five
+# pairs room: its block - the left of the middle pair, pushed up - on, its trigger the block's stairs, the
+# ringleader's gone; the stairs show in the top right corner, where Link comes back out: x 13, y 5). Level 2's stairway list gets the cellar.
+CELLAR, CELLAR_FROM, CELLAR_EXIT, CELLAR_LEVEL = 0x15, 0x5E, 0xD5, 2
+BOMB_WALL_ROOM = 0x25
+LEVEL_INFO = 0x9300                     # bank 6: each level's information, $FC bytes (stairways at + $34)
 LAYOUT_ROOM, LAYOUT, WATER_ROOM = (GRID1, 0x45), 0x19, (GRID1, 0x23)   # (layout $19: two moats across)
 
 
@@ -45,6 +53,18 @@ def apply(rom: bytearray, pieces=(4, 8)) -> None:
     o = R.off(6, SWORD_CAVE_WARE)
     assert rom[o] & 0x3F == SWORD, "tweaks: the wood sword cave"
     rom[o] = (rom[o] & 0xC0) | BOOMERANG
+    tb = lambda t, room: R.off(6, GRID1 + t * 0x80 + room)
+    assert rom[tb(0, BOMB_WALL_ROOM)] >> 5 == 4, "tweaks: Level 5's bomb wall"
+    rom[tb(0, BOMB_WALL_ROOM)] = (1 << 5) | (rom[tb(0, BOMB_WALL_ROOM)] & 0x1F)
+    assert rom[tb(3, CELLAR_FROM)] & 0x7F == 0x1F, "tweaks: Level 2's five pairs room"
+    rom[tb(3, CELLAR_FROM)] |= 0x40                                            # (the block)
+    rom[tb(5, CELLAR_FROM)] = (rom[tb(5, CELLAR_FROM)] & 0xF8) | 5             # (BLOCK_STAIRS)
+    assert rom[tb(2, CELLAR)] & 0x3F == 0x0D, "tweaks: Level 5's hidden old man"
+    for t, v in enumerate((CELLAR_FROM, CELLAR_FROM, CELLAR_EXIT, 0x3F, 0x1D, 0x00)):   # (item: a placeholder)
+        rom[tb(t, CELLAR)] = v
+    o = R.off(6, LEVEL_INFO + CELLAR_LEVEL * 0xFC + 0x34)
+    k = bytes(rom[o:o + 10]).index(0xFF)
+    rom[o + k] = CELLAR
     for screen, was, now in SWORD_SHOPS:
         o = R.off(6, LEVEL_BLOCK_DEST + screen)
         assert rom[o] >> 2 == was, f"tweaks: screen {screen:#x}'s shop"

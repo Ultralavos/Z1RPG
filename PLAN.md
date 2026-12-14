@@ -119,3 +119,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - F15's candle shop -> white sword cave (4 triforce pieces), E7's shop -> magical sword cave (8 pieces); the hearts check now counts pieces (0.047)
 - Words name rewards by kind: swords 'A BETTER WEAPON'; candles, rings, boomerangs, arrows 'A CANDLE' etc.; else 'THE <name>'. The sword caves: 'SHOW ME 4 (8) PIECES OF THE TRIFORCE AND I'LL GIVE YOU A BETTER WEAPON.' (0.048)
 - The sword caves want the seed's pieces (white 3-5, magical 6-8) and say 'COME BACK WITH N TRIFORCE PIECES.' (0.049)
+- Level 5's hidden old man ($15) and the bomb wall to him gone; his room slot is Level 2's item cellar with the necklace, down stairs under a push block in $5E (the ringleader rule gone there). Counter: Level 2 has 3 major items (0.050)

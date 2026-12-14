@@ -50,6 +50,9 @@ TRADES = (
     (0x76, 0x16, 3, (DONE, 0x04), PINEAPPLE_ITEM, "PINEAPPLE", OLD_WOMAN), # H7, a money making game
 )
 SWORD_CAVES = (0x6C, 0x6D)              # (the white and magical sword caves' people: the seed's triforce pieces wanted)
+# quest items on a dungeon floor (z1rpg.roomext's EXTRA, code QREWARD): (room, quest item) - owner 2026-12-14:
+# Level 2's cellar $15, the necklace
+FLOOR_QUEST = [(0x15, 3)]
 ITEM_NAMES = {2: "BROOM", 3: "NECKLACE", 4: "PINEAPPLE", 5: "HIBISCUS", 6: "MAGNIFYING LENS"}
 _quotes = {}
 _orig = {}
@@ -106,7 +109,7 @@ def code(item) -> int:
 
 def reward_tables(a) -> None:
     """Bank 8: the trades whose reward is a quest item - tq_scr their screens, tq_num the quest item (MCG, BOOST)."""
-    q = [(screen, item[1]) for screen, _, _, _, item, _, _ in TRADES if isinstance(item, tuple)]
+    q = [(screen, item[1]) for screen, _, _, _, item, _, _ in TRADES if isinstance(item, tuple)] + FLOOR_QUEST
     a.label("tq_scr").b(*[sc for sc, _ in q], 0xFF)
     a.label("tq_num").b(*[n for _, n in q], 0)
 
