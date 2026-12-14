@@ -59,6 +59,12 @@ Base game first, randomizer later. Each step is playable on its own and checked 
   near the top and near the bottom: layout $19, blue water).
 - Fast text: a person's words come one letter a frame. Heart containers: max HP and HP + 15.
 
+## Drops and refills (0.013, z1rpg.drops)
+- Mini potion (item $2A, a small blue potion): MP + 5. Group A's drop table (red Octoroks...) has two of its single
+  rupees changed to it, group B's (the money group: Wallmasters...) one single heart, group D's (blue Darknuts...)
+  one single heart.
+- A small heart HP + 10; a fairy HP + 50; a fairy fountain fills HP and MP.
+
 ## The web page
 - The game is built (and randomized) by a web page like the Gambitomizer's: the player's ROM, a seed and options in,
   the patched game out. The Python build runs there as it does here; the seed decides every random part (so far:

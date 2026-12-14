@@ -37,7 +37,7 @@ FIRST_TILE = 0x3C
 # (owner 2026-12-14) the items past the game's $23, from $24: (sprite tile byte, palette). The Fire Rod: the wand's
 # picture ($4A) in red; the stat boosts (z1rpg.statmen, $25-$29): their HUD names over a plus, white (z1rpg.statmen
 # draws them into the spare tiles $46-$4F: odd bytes read the background table)
-NEW_ITEMS = [(0x4A, 2)] + [(0x47 + 2 * k, 1) for k in range(5)]
+NEW_ITEMS = [(0x4A, 2)] + [(0x47 + 2 * k, 1) for k in range(5)] + [(0x51, 1)]   # (+ $2A: z1rpg.drops' mini potion)
 # (owner 2026-12-14) name, palette (0 Link's: green, orange, brown - a ring's tunic color for green; 1 blue, light
 # blue, white; 2 red, orange, white), picture ('1'-'3' the palette's colors)
 ITEMS = [

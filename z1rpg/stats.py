@@ -21,8 +21,9 @@ The game's writers of hearts call bank 8 through the gate instead:
             object's slot): damage = DMG_HP's for its type where set, else $0D * 16 + $0E / 16; times the area's
             (AREA_MULT: the overworld 1, levels 1-9 1.5-5); minus DEF (at least 1), from HP; HP 0: the game's death.
   refill    bank 5 $B1EF (a fairy, a potion, the triforce: a step a frame) -> HSTEP: HP + 1 a frame; done when full.
-  heart     WRAM $744E (a heart picked up: $0A + 1 hearts) -> HEART: HP + 16 a heart.
-  container WRAM $7404 -> CONT: max HP + 16, HP + 16.
+  heart     WRAM $744E (a heart picked up: $0A + 1 hearts) -> HEART: a small heart HP + 10, a fairy HP + 50
+            (owner 2026-12-14; z1rpg.drops). A fairy fountain's refill fills MP at once (HSTEP).
+  container WRAM $7404 -> CONT: max HP + 15, HP + 15 (owner 2026-12-14).
   start     bank 5 $8B77 (a file started or continued: three hearts) -> START: HP = max HP, at most 48.
   old man   bank 1 $8C1F (pay with a heart container) -> TAKE: max HP - 16 (above 48; HP - 16, at least 1), else HP 1.
   kill      bank 7 $FCBD (the death routine's kill count, bank 4 in) -> KILL: the game's count, XP, levels.
@@ -123,6 +124,7 @@ def icon_tiles():
 
 
 def _routines(a: Asm, g: Gate):
+    from .drops import MINI_MP, SMALL_HEART_HP, FAIRY_HP
     # ---- SYNC: the hearts mirror from HP / max HP
     a.label("sync").abs(0xAD, MHH).br(0xF0, "sy_s")
     # max HP over 255: sixteen containers, HP scaled to 256ths of max HP (full only when HP = max HP)
@@ -190,14 +192,18 @@ def _routines(a: Asm, g: Gate):
     a.label("dm_d").b(0xA9, 0x00).abs(0x8D, HPL).abs(0x8D, HPH).abs(0x20, "sync")
     a.abs(0x20, 0xEBA3).abs(0x8D, 0x0670).b(0x85, 0xAC, 0xA9, 0x11, 0x85, 0x12, 0xA9, 0x04, 0x85, 0x98, 0x60)
     # ---- HSTEP: one HP of a refill; the result 0 once full
-    a.label("HSTEP").b(0xA9, 0x01).abs(0x20, "hpadd").abs(0x20, "sync")
+    # (owner 2026-12-14) a fairy fountain's refill ($63 $40) fills MP too
+    a.label("HSTEP").b(0xA5, 0x63, 0xC9, 0x40).br(0xD0, "hs_h").abs(0xAD, MMP).abs(0x8D, MP)
+    a.label("hs_h").b(0xA9, 0x01).abs(0x20, "hpadd").abs(0x20, "sync")
     a.abs(0xAD, HPL).abs(0xCD, MHL).br(0xD0, "hs_n").abs(0xAD, HPH).abs(0xCD, MHH).br(0xD0, "hs_n")
     a.b(0xA9, 0x00).br(0xF0, "hs_r")
     a.label("hs_n").b(0xA9, 0x01)
     a.label("hs_r").b(0xBA).abs(0x9D, ARG).b(0x60)
     # ---- HEART: (the argument + 1) hearts
-    a.label("HEART").b(0xBA).abs(0xBD, ARG).b(0xAA, 0xE8)
-    a.label("he_l").b(0xA9, 0x10).abs(0x20, "hpadd").b(0xCA).br(0xD0, "he_l").abs(0x4C, "sync")
+    # (owner 2026-12-14) a small heart (the argument 0) HP + SMALL_HEART_HP; a fairy (2) HP + FAIRY_HP
+    a.label("HEART").b(0xBA).abs(0xBD, ARG).br(0xF0, "he_s").b(0xA9, FAIRY_HP).br(0xD0, "he_a")
+    a.label("he_s").b(0xA9, SMALL_HEART_HP)
+    a.label("he_a").abs(0x20, "hpadd").abs(0x4C, "sync")
     # ---- CONT: a heart container: max HP + CONTAINER, HP too
     a.label("CONT").b(0xA9, CONTAINER, 0x18).abs(0x6D, MHL).abs(0x8D, MHL).b(0x90, 0x03).abs(0xEE, MHH)
     a.abs(0x20, "mcap").b(0xA9, CONTAINER).abs(0x20, "hpadd").abs(0x4C, "sync")
@@ -391,8 +397,13 @@ def _routines(a: Asm, g: Gate):
     trade.routines(a)
     # ---- BOOST (owner 2026-12-14: z1rpg.statmen): the argument a stat boost's item code ($25 HP, $26 MP, $27 STR,
     # $28 INT, $29 DEF): the seed's amount, as a level's gain (its own row past the levels')
-    a.label("BOOST").b(0xBA).abs(0xBD, ARG).b(0x38, 0xE9, 0x25).b(0xAA).abs(0xBD, "boosty").b(0xA8)
+    a.label("BOOST").b(0xBA).abs(0xBD, ARG).b(0x38, 0xE9, 0x25).b(0xC9, 0x05).br(0xF0, "bo_mp")
+    a.b(0xAA).abs(0xBD, "boosty").b(0xA8)
     a.abs(0x20, "gainy").abs(0x4C, "sync")
+    # (owner 2026-12-14) the mini potion ($2A, z1rpg.drops): MP + MINI_MP, at most max MP
+    a.label("bo_mp").abs(0xAD, MP).b(0x18, 0x69, MINI_MP).br(0xB0, "bo_mc").abs(0xCD, MMP).br(0x90, "bo_mw")
+    a.label("bo_mc").abs(0xAD, MMP)
+    a.label("bo_mw").abs(0x8D, MP).abs(0x4C, "sync")
     a.label("boosty").b(*[5 * (MAX_LV - 1 + k) for k in range(5)])
     for name in ROUTINES:
         g.fn(name)
