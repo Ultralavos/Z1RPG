@@ -28,7 +28,7 @@ The game's writers of hearts call bank 8 through the gate instead:
   kill      bank 7 $FCBD (the death routine's kill count, bank 4 in) -> KILL: the game's count, XP, levels.
 
 XP for a kill (object types below $4B): XP_VALUE's where set (owner 2026-12-14: red Octoroks 1, blue 2; red Leevers 3, blue 5; Zora 7; Keese, Gels 1; Stalfos 3; red
-Goriya 5; Wallmaster 3), times the area's multiplier, else the
+Goriya 5; Wallmaster 3; Aquamentus 50), times the area's multiplier, else the
 enemy's health (the game's table, 1-15) + its damage in HP / 8, at least 1. The levels: LEVEL_XP, the XP in all
 (owner 2026-12-14: 2: 10, 3: 20, 4: 30, 5: 50, 6: 75, 7: 100, 8: 150, 9: 200, 10: 300; 11-30 for now 100 more each).
 Each level up adds the seed's gains for that level (owner 2026-12-14: HP 4-16, STR 1-4, MP 2-6, INT 1-4, DEF 1-4;
@@ -67,7 +67,7 @@ for _l in range(11, MAX_LV + 1):
     LEVEL_XP[_l] = LEVEL_XP[_l - 1] + 100
 CUM = [0] + [LEVEL_XP[l + 1] for l in range(1, MAX_LV)] + [0xFFFF]   # CUM[L]: the XP to reach L + 1
 XP_VALUE = {0x07: 1, 0x08: 1, 0x09: 2, 0x0A: 2, 0x10: 3, 0x0F: 5, 0x11: 7, 0x1B: 1, 0x1C: 1, 0x1D: 1,
-            0x14: 1, 0x15: 1, 0x2A: 3, 0x06: 5, 0x27: 3}   # (Octoroks; Leevers; Zora; Keese, Gels; Stalfos; red Goriya)
+            0x14: 1, 0x15: 1, 0x2A: 3, 0x06: 5, 0x27: 3, 0x3D: 50}   # (Octoroks; Leevers; Zora; Keese, Gels; Stalfos; red Goriya)
 DMG_TYPES = 0x60
 # (owner 2026-12-14) enemy damage by area, in halves: the overworld x1, levels 1-9 x1.5, 2, 2.5, 3, 3, 3.5, 4, 4.5, 5
 # (shrines x2.5 once there are shrines); before DEF, rounded half up, at most 255
