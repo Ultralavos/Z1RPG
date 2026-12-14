@@ -3,8 +3,8 @@ Taken anywhere, each marks its own level (stats' BOOST: $0668 / $0667's bit (lev
 bit 0); in its own level TakeItem takes it as the game's map or compass ($17 / $16: the minimap's redraw, the
 compass's sound - TK). Drawn (z1rpg.quest's FD: bank 8's MCG its tile and number; SD) in its own level as the game's
 map or compass; anywhere else with its level's number beside it - the HUD's own digit (white), a second sprite as
-the game's wide items have (the raft's, the ladder's), from one of three spare slots (tiles $56/$57, $58/$59, $5A/$5B: the digit on top, blank
-below - an 8x16 sprite's pair). SLOTD: the level each slot holds ($FF none); stats' DRAW writes one slot's digit
+the game's wide items have (the raft's, the ladder's), from one of three spare slots (tiles $56/$57, $58/$59, $5A/$5B: blank on top, the digit
+below - an 8x16 sprite's pair: the number at the item's bottom right; owner 2026-12-14). SLOTD: the level each slot holds ($FF none); stats' DRAW writes one slot's digit
 into CHR RAM every other call (the tile buffer), so a slot is ready within a few frames and a reload of the tiles is
 put right. Used by the item shuffle's flag (maps and compasses with the important items; off by default) once there
 is one.
@@ -73,8 +73,8 @@ def refresh(a: Asm, buf: int, glyphs) -> None:
     a.label("rf_l").abs(0xB9, "rf_g").abs(0x9D, buf + 3).abs(0x9D, buf + 11).b(0xC8, 0xE8).abs(0xCE, RFC)
     a.br(0xD0, "rf_l").b(0x8A, 0x18, 0x69, 0x0B, 0xAA)
     a.label("rf_q").abs(0x4C, "rf_x")
-    a.label("rf_hi").b(*[(0x1000 + 16 * t) >> 8 for t in SLOT_TILES])
-    a.label("rf_lo").b(*[(0x1000 + 16 * t) & 0xFF for t in SLOT_TILES])
+    a.label("rf_hi").b(*[(0x1000 + 16 * (t + 1)) >> 8 for t in SLOT_TILES])        # (the pair's lower tile)
+    a.label("rf_lo").b(*[(0x1000 + 16 * (t + 1)) & 0xFF for t in SLOT_TILES])
     a.label("rf_g")
     for g in glyphs:
         a.b(*g)
