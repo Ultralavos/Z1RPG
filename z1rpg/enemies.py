@@ -2,10 +2,11 @@
 
 The game sets an enemy's health as it spawns (fixed bank $FD61: LDA $FB4E,Y (a nibble a type) / JSR $B000 (bank 4:
 the nibble times 16) / STA $0485,X). The JSR goes to HP (bank 4, in at that moment): the game's value, then, for an
-object type below $4B whose HEALTH entry isn't 0, that entry instead. Y kept.
+object type below $4B whose table entry isn't 0, that entry instead; then times the area's multiplier. Y kept.
 
 The seed's values (z1rpg.build): red Octoroks 3-8 (the slow and the fast each their own roll), blue Octoroks 6-10,
-red Leevers 8-12, blue Leevers 12-20, Zoras 14-25.
+red Leevers 8-12, blue Leevers 12-20, Zoras 14-25, Keese 0-5 (one roll for all).
+Then every enemy's health (types below $4B; $F0 and up kept) times the area's multiplier (stats.AREA_MULT).
 Every other enemy keeps the original game's health for now.
 """
 from . import rom as R, space
@@ -16,9 +17,10 @@ TYPES = 0x4B
 RED_SLOW, RED_FAST, BLUE_SLOW, BLUE_FAST = 0x07, 0x08, 0x09, 0x0A
 BLUE_LEEVER, RED_LEEVER = 0x0F, 0x10
 ZORA = 0x11
+KEESE = (0x1B, 0x1C, 0x1D)
 NAMES = {RED_SLOW: "red Octorok (slow)", RED_FAST: "red Octorok (fast)",
          BLUE_SLOW: "blue Octorok (slow)", BLUE_FAST: "blue Octorok (fast)",
-         RED_LEEVER: "red Leever", BLUE_LEEVER: "blue Leever", ZORA: "Zora"}
+         RED_LEEVER: "red Leever", BLUE_LEEVER: "blue Leever", ZORA: "Zora", 0x1B: "Keese"}
 
 
 def roll(rng) -> dict:
@@ -28,19 +30,33 @@ def roll(rng) -> dict:
     h[RED_LEEVER] = rng.randint(8, 12)                  # (owner 2026-12-14)
     h[BLUE_LEEVER] = rng.randint(12, 20)
     h[ZORA] = rng.randint(14, 25)
+    k = rng.randint(0, 5)                               # (one roll for every Keese)
+    for t in KEESE:
+        h[t] = k
     return h
 
 
 def apply(rom: bytearray, health: dict) -> None:
+    from .stats import AREA_MULT, NUML, NUMH
     table = [0] * TYPES
     for t, hp in health.items():
-        assert 0 < t < TYPES and 1 <= hp <= 255
-        table[t] = hp
+        assert 0 < t < TYPES and 0 <= hp <= 255
+        table[t] = hp                   # (0: the game's value - the Keese's is 0 too)
     a = Asm(space.next_free(rom, "bank4"))
-    a.label("hp").abs(0x20, 0xB000).b(0x48, 0x98, 0x48, 0xA4, 0x00, 0xC0, TYPES).br(0xB0, "keep")
-    a.abs(0xB9, "tbl").br(0xF0, "keep").abs(0x8D, TMP2).b(0x68, 0xA8, 0x68).abs(0xAD, TMP2).b(0x60)
-    a.label("keep").b(0x68, 0xA8, 0x68, 0x60)
+    a.label("hp").abs(0x20, 0xB000).abs(0x8D, TMP2).b(0x48, 0x98, 0x48, 0xA4, 0x00, 0xC0, TYPES).br(0xB0, "done")
+    a.abs(0xB9, "tbl").br(0xF0, "mul").abs(0x8D, TMP2)
+    # (owner 2026-12-14) the area's multiplier: health * AREA_MULT[level] / 2, rounded, at most 255 ($F0+ kept)
+    a.label("mul").abs(0xAD, TMP2).b(0xC9, 0xF0).br(0xB0, "done").b(0xA4, 0x10, 0xC0, len(AREA_MULT)).br(0xB0, "done")
+    a.abs(0xB9, "amult").abs(0x8D, NUMH).b(0xA9, 0x00).abs(0x8D, NUML).b(0xA0, 0x08)       # NUMH: m; A:NUML product
+    a.label("ml").abs(0x0E, NUML).b(0x2A).abs(0x0E, NUMH).br(0x90, "mn")
+    a.b(0x48).abs(0xAD, NUML).b(0x18).abs(0x6D, TMP2).abs(0x8D, NUML).b(0x68, 0x69, 0x00)
+    a.label("mn").b(0x88).br(0xD0, "ml")
+    a.abs(0x8D, NUMH).abs(0xAD, NUML).b(0x18, 0x69, 0x01).abs(0x8D, NUML).br(0x90, "m1").abs(0xEE, NUMH)
+    a.label("m1").abs(0x4E, NUMH).abs(0x6E, NUML).abs(0xAD, NUML).abs(0xAC, NUMH).br(0xF0, "m2").b(0xA9, 0xFF)
+    a.label("m2").abs(0x8D, TMP2)
+    a.label("done").b(0x68, 0xA8, 0x68).abs(0xAD, TMP2).b(0x60)
     a.label("tbl").b(*table)
+    a.label("amult").b(*AREA_MULT)
     code = a.final()
     assert space.alloc(rom, "bank4", code) == a.org
     c = R.find(rom, 7, bytes.fromhex("b94efb2000b09d8504"), "enemies: the spawn's health")

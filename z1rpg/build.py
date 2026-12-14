@@ -55,7 +55,8 @@ def main(argv=None) -> int:
         open(a.ips, "wb").write(R.make_ips(src, out))
     print(f"Z1RPG {VERSION}: {a.out} ({R.version(src)}), seed {seed}: {dict((k, v) for k, v in roll(seed).items() if k not in ('gains', 'health'))}")
     for t, hp in roll(seed)["health"].items():
-        print(f"  {enemies.NAMES.get(t, hex(t))}: {hp} HP")
+        if t in enemies.NAMES:
+            print(f"  {enemies.NAMES[t]}: {hp} HP")
     return 0
 
 
