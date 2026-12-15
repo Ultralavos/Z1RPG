@@ -5,7 +5,8 @@ Units: 1 HP = 1/16 of a heart; 1 ATK = 1/16 of a wood-sword hit (an enemy's heal
   HP / max HP   16 bits each (a new file: the seed's roll of 1-16 for both, owner 2026-12-14; max HP at most 999)      MP / max MP   8 bits (a new file: the seed's roll of 1-16 for both, owner 2026-12-14; magic later)
   LV            1-30 (start 1)                                   XP            16 bits
   STR, INT, DEF a new file: the seed's roll of 1-5 each (owner 2026-12-14). STR isn't in the sword's damage yet.
-                DEF: +5 the blue ring, +10 the red (rings no longer halve damage)
+                DEF: +15 the blue ring, +30 the red, +5 the magic shield (owner 2026-12-15; rings no longer halve
+                damage)
 
 The file's stats: STATS (save RAM, working) and SAVED (its saved copy; z1rpg.save copies them with the grids' room
 memory: load, save, a new file's defaults).
@@ -19,7 +20,8 @@ above, sixteen containers and HP in 256ths of max HP: full only at max HP.)
 The game's writers of hearts call bank 8 through the gate instead:
   damage    WRAM $7B5B (after the damage is read: $0D whole hearts, $0E sixteenths) -> DMG (the argument: the hitting
             object's slot): damage = DMG_HP's for its type where set, else $0D * 16 + $0E / 16; times the area's
-            (AREA_MULT: the overworld 1, levels 1-9 1.5-5); minus DEF (at least 1), from HP; HP 0: the game's death.
+            (AREA_MULT: the overworld 1, levels 1-9 1.5-5); minus DEF - at least a tenth of the hit before DEF
+            (rounded up, at least 1; owner 2026-12-15) - from HP; HP 0: the game's death.
   refill    bank 5 $B1EF (a fairy, a potion, the triforce: a step a frame) -> HSTEP: HP + 1 a frame; done when full.
   heart     WRAM $744E (a heart picked up: $0A + 1 hearts) -> HEART: a small heart HP + 10, a fairy HP + 50
             (owner 2026-12-14; z1rpg.drops). A fairy fountain's refill fills MP at once (HSTEP).
@@ -79,6 +81,7 @@ DEFAULTS = {0: 48, 1: 0, 2: 48, 3: 0, 4: 0, 5: 0, 6: 1, 7: 0, 8: 0, 9: 16, 10: 0
 MAX_LV = 30
 MAX_HP = 999                            # (owner 2026-12-14: 999 for now)
 CONTAINER = 15                          # (owner 2026-12-14) a heart container: max HP and HP + 15
+SHIELD_DEF = 5                          # (owner 2026-12-15) the magic shield's DEF
 MP_A_ROOM = 1                           # (owner 2026-12-14) MP back for every room or screen entered
 WAND_MP = 5                             # (owner 2026-12-14) MP a rod's shot costs (z1rpg.quest's MPCK)
 BOMB_BASE, BOMB_DMG = 25, 0x7CFA        # (owner 2026-12-14) a bomb's damage 25 + INT / 4 (WRAM: the game's $40)
@@ -244,8 +247,12 @@ def _routines(a: Asm, g: Gate):
     # ---- DEFT: A = DEF + the ring's (owner 2026-12-14: blue 5, red 10 - the ring's level x 5)
     # (owner 2026-12-14: z1rpg.abilities' necklace) doubled for the room while NECK is set (at most 255)
     from .abilities import NECK as _NECK
-    a.label("deft").abs(0xAD, 0x0662).b(0x0A, 0x0A, 0x18).abs(0x6D, 0x0662).abs(0x6D, DEF).abs(0xAC, _NECK).br(0xF0, "df_r")
-    a.b(0x0A).br(0x90, "df_r").b(0xA9, 0xFF)
+    # (owner 2026-12-15) the rings +15 each (blue 15, red 30), the magic shield ($0676) +5; at most 255
+    a.label("deft").abs(0xAD, 0x0662).b(0x0A, 0x0A, 0x0A, 0x0A, 0x38).abs(0xED, 0x0662).b(0x18).abs(0x6D, DEF)
+    a.br(0xB0, "df_c").abs(0xAC, 0x0676).br(0xF0, "df_n").b(0x69, SHIELD_DEF).br(0xB0, "df_c")
+    a.label("df_n").abs(0xAC, _NECK).br(0xF0, "df_r")
+    a.b(0x0A).br(0x90, "df_r")
+    a.label("df_c").b(0xA9, 0xFF)
     a.label("df_r").b(0x60)
     # ---- add16: HP += A (cap max HP); HPMAX: HP = max HP
     a.label("hpadd").b(0x18).abs(0x6D, HPL).abs(0x8D, HPL).b(0x90, 0x03).abs(0xEE, HPH)
@@ -307,9 +314,19 @@ def _routines(a: Asm, g: Gate):
     a.abs(0xAD, NUML).b(0x18, 0x69, 0x01).abs(0x8D, NUML).br(0x90, "dm_m1").abs(0xEE, NUMH)
     a.label("dm_m1").abs(0x4E, NUMH).abs(0x6E, NUML)
     a.label("dm_m")
+    # (owner 2026-12-15) the least a hit does: a tenth of it before DEF (rounded up, at least 1) - DG + 2/3 (the
+    # HUD's digits: scratch here)
+    a.abs(0xAD, NUML).abs(0x8D, DG).abs(0xAD, NUMH).abs(0x8D, DG + 1).b(0xA9, 0x00).abs(0x8D, DG + 2).abs(0x8D, DG + 3)
+    a.label("dm_tl").abs(0xAD, DG).b(0x38, 0xE9, 0x0A, 0xAA).abs(0xAD, DG + 1).b(0xE9, 0x00).br(0x90, "dm_te")
+    a.abs(0x8D, DG + 1).abs(0x8E, DG).abs(0xEE, DG + 2).br(0xD0, "dm_tl").abs(0xEE, DG + 3).abs(0x4C, "dm_tl")
+    a.label("dm_te").abs(0xAD, DG).br(0xF0, "dm_tz")                        # (a remainder: rounded up)
+    a.abs(0xEE, DG + 2).br(0xD0, "dm_tz").abs(0xEE, DG + 3)
+    a.label("dm_tz").abs(0xAD, DG + 2).abs(0x0D, DG + 3).br(0xD0, "dm_tk").abs(0xEE, DG + 2)
+    a.label("dm_tk")
     a.abs(0x20, "deft").abs(0x8D, TMP2).abs(0xAD, NUML).b(0x38).abs(0xED, TMP2).abs(0x8D, NUML)
-    a.abs(0xAD, NUMH).b(0xE9, 0x00).abs(0x8D, NUMH).br(0x90, "dm_1").abs(0x0D, NUML).br(0xD0, "dm_s")
-    a.label("dm_1").b(0xA9, 0x01).abs(0x8D, NUML).b(0xA9, 0x00).abs(0x8D, NUMH)
+    a.abs(0xAD, NUMH).b(0xE9, 0x00).abs(0x8D, NUMH).br(0x90, "dm_1")
+    a.abs(0xAD, NUML).abs(0xCD, DG + 2).abs(0xAD, NUMH).abs(0xED, DG + 3).br(0xB0, "dm_s")
+    a.label("dm_1").abs(0xAD, DG + 2).abs(0x8D, NUML).abs(0xAD, DG + 3).abs(0x8D, NUMH)
     a.label("dm_s").b(0xA9, 0x00).abs(0x8D, 0x0627).b(0x85, 0x50, 0x85, 0x51)
     a.abs(0xAD, HPL).b(0x38).abs(0xED, NUML).abs(0x8D, HPL).abs(0xAD, HPH).abs(0xED, NUMH).abs(0x8D, HPH)
     a.br(0x90, "dm_d").abs(0x0D, HPL).br(0xF0, "dm_d").abs(0x4C, "sync")
