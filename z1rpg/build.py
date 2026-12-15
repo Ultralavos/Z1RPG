@@ -11,7 +11,7 @@ import argparse
 import random
 import sys
 
-from . import VERSION, rom as R, space, save, levels, stats, gate, stick, enemies, rods, quest, trade, quotes, abilities, statmen, tweaks, drops, redbomb, counter, roomext, mapcomp, rando
+from . import VERSION, rom as R, space, save, levels, stats, gate, stick, enemies, rods, quest, trade, quotes, abilities, statmen, tweaks, drops, redbomb, counter, roomext, mapcomp, rando, banksafe
 
 
 def roll(seed: int) -> dict:
@@ -73,6 +73,7 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None) ->
     roomext.apply(out)
     abilities.apply(out)
     enemies.apply(out, choices["health"])
+    banksafe.apply(out, abilities.STUBS, enemies.STUBS)
     levels.apply(out, layout)
     if plan is not None:
         rando.write(out, plan)

@@ -50,6 +50,7 @@ WSEL = STATS + 15                       # (owner 2026-12-14) the rod in use (sav
 from .stats import WPAL_S as WPAL       # the wand's palette for its swing now (1 blue, 2 red: the second wand)
 WAND_ATTR = 0x72EC + 8                  # (WRAM) the inventory's palette for the wand's slot (the B box)
 SPRITE_PATTERNS = 32911                 # (file) Link's and the items' sprite patterns, tile 0
+MASK_TILE = 0x5F                        # (an 8x16 sprite's odd tile: the background table's $5E/$5F (common to every area))
 V_TILE, H_TILE = 0x3B, 0x1C             # the vertical picture (background table $3A/$3B), the horizontal (sprites $1C/$1D)
 SWORD_V, SWORD_H = 0x20, 0x82
 TILE_TABLE = 0x78DC                     # (WRAM) the item draw's tiles: [0] vertical sword, [1] horizontal
@@ -73,6 +74,14 @@ def apply(rom: bytearray, g) -> None:
         o = base + 16 * t
         assert all(x == 0 for x in rom[o:o + 16]), f"stick: tile {t:#x} not blank"
         rom[o:o + 16] = data
+    # (owner 2026-12-14: a stray sprite in a cellar) the game's sixteen hiding sprites (WRAM $750A's template: y $3D /
+    # $DD, tile $1C - blank in the game, the stick's horizontal picture now - behind the background, x 0) take
+    # MASK_TILE: the background table's $5E/$5F (common to every area), blank and unused
+    o = COMMON_BG + 16 * (MASK_TILE - 1)
+    assert all(x == 0 for x in rom[o:o + 32]), "stick: the hiding sprites' tiles not blank"
+    c = R.find(rom, 1, bytes.fromhex("3d1c2000dd1c2000"), "stick: the hiding sprites")
+    R.patch(rom, 1, c, bytes.fromhex("3d1c2000dd1c2000"), bytes([0x3D, MASK_TILE, 0x20, 0x00, 0xDD, MASK_TILE, 0x20, 0x00]),
+            "stick: the hiding sprites")
     c = R.find(rom, 1, bytes.fromhex("a2088e0206c90e"), "stick: TakeItem")
     h = helpers(0)
     R.patch(rom, 1, c, bytes.fromhex("a2088e0206"), bytes([0x20]) + h.labels["take"].to_bytes(2, "little"),

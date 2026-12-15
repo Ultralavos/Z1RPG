@@ -117,6 +117,9 @@ def roll(rng) -> dict:
     return h
 
 
+STUBS = {}                              # (z1rpg.banksafe)
+
+
 def apply(rom: bytearray, health: dict) -> None:
     from .stats import AREA_MULT, NUML, NUMH, HP_TABLE, mult_code, BOMB_DMG
     from .stick import TIER
@@ -238,6 +241,7 @@ def apply(rom: bytearray, health: dict) -> None:
                 f"enemies: the Dodongo's {lab}")
     # a monster hurt (WRAM $7C59, bank 1's copy; run with bank 4 in): JSR DH
     c = R.find(rom, 1, bytes.fromhex("a9028d0406bd8504c5079016"), "enemies: a monster hurt")
+    STUBS["dh"] = a.labels["dh"]
     R.patch(rom, 1, c + 5, bytes.fromhex("bd8504c507"), bytes([0x20]) + a.labels["dh"].to_bytes(2, "little"),
             "enemies: a monster hurt")
     c = R.find(rom, 7, bytes.fromhex("b94efb2000b09d8504"), "enemies: the spawn's health")

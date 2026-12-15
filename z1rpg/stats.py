@@ -40,7 +40,7 @@ red Lanmola 19, blue 28 (each for a whole worm: the game counts its last segment
 red Moblin 3, blue 4; red Lynel 9, blue 13; Peahat 5; Ghini 1; Armos 1; Wallmaster 3; Aquamentus 50; red Tektite 1, blue 2; Rope 3), times the multiplier (by triforce pieces), else the
 enemy's health (the game's table, 1-15) + its damage in HP / 8, at least 1. The levels: LEVEL_XP, the XP to reach
 each level from the one before (owner 2026-12-14: XP counts from 0 again at each level; 2: 10, 3: 20, 4: 30, 5: 50,
-6: 75, 7: 100, 8: 150, 9: 200, 10: 300; 11-30 for now 100 more each). NX: the XP still needed.
+6: 75, 7: 100, 8: 150, 9: 200, 10: 300; 11-30 for now 100 more each - then all doubled, owner 2026-12-14). NX: the XP still needed.
 Each level up adds the seed's gains for that level (owner 2026-12-14: HP 4-16, STR 1-4, MP 2-6, INT 1-4, DEF 1-4;
 set per level 2-30 by the seed): max HP and HP (max HP at most 999), max MP and MP, STR, INT, DEF (each at most 255),
 and plays the item jingle.
@@ -87,6 +87,7 @@ START_HP = 48
 LEVEL_XP = {2: 10, 3: 20, 4: 30, 5: 50, 6: 75, 7: 100, 8: 150, 9: 200, 10: 300}
 for _l in range(11, MAX_LV + 1):
     LEVEL_XP[_l] = LEVEL_XP[_l - 1] + 100
+LEVEL_XP = {_l: 2 * _x for _l, _x in LEVEL_XP.items()}     # (owner 2026-12-14: twice the XP for every level)
 CUM = [0] + [LEVEL_XP[l + 1] for l in range(1, MAX_LV)] + [0xFFFF]   # CUM[L]: the XP at level L to reach L + 1
 XP_VALUE = {0x07: 1, 0x08: 1, 0x09: 2, 0x0A: 2, 0x10: 3, 0x0F: 5, 0x11: 7, 0x1B: 1, 0x1C: 1, 0x1D: 1,
             0x14: 1, 0x15: 1, 0x2A: 3, 0x06: 5, 0x27: 3, 0x3D: 50, 0x0E: 1, 0x0D: 2, 0x28: 3, 0x05: 8, 0x0B: 6, 0x0C: 12, 0x13: 3, 0x12: 8, 0x30: 11, 0x16: 10, 0x23: 6, 0x24: 15, 0x17: 14, 0x3C: 75, 0x42: 75, 0x43: 150, 0x44: 175, 0x45: 200, 0x18: 90, 0x34: 75, 0x33: 150, 0x47: 200, 0x48: 200, 0x3E: 255, 0x31: 38, 0x32: 38, 0x41: 8, 0x3A: 19, 0x3B: 28,

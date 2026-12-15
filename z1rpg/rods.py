@@ -30,7 +30,7 @@ OW_FREEZE = {0x17: [(4, c) for c in range(6, 16)] + [(r, 6) for r in range(5, 11
              0x27: [(r, 6) for r in range(7)] + [(6, 7)],                              # C8
              0x5F: [(5, 9), (5, 11)],                                                 # F16, the coast
              0x75: [(r, c) for r in range(11) for c in (5, 6)]}                       # H6
-OW_ICE = 0x5E
+OW_ICE = 0x60
 OW_ICE_ART = ["33333233", "33332333", "23323333", "32233332", "33333323", "33332233", "32223333", "33333333"]
 FROST_T = 0x18                  # the stun counts down once in 10 frames: about 4 seconds (the Gambitomizer's)
 ICE_TILE, WATER_TILE = 0x68, 0xF4

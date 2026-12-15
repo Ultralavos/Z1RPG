@@ -119,6 +119,7 @@ MAGIC_BOOM_DIV = 10                     # (owner 2026-12-14) its hit: INT / 10 (
 # 255); twice that on FIRE_WEAK (Stalfos, Gibdos, Ghinis, Peahats, Pols Voices); Pols Voices now take fire (their
 # mask, bank 4 $9C31: LDA #$FE - its fire bit $20 off)
 CANDLE_MP = {1: 5, 2: 3}
+STUBS = {}                              # (z1rpg.banksafe: the hit routines' bank-4 addresses, their JSRs made safe)
 CANDLE_BASE = {1: 1, 2: 5}
 FIRE_WEAK = (0x2A, 0x30, 0x21, 0x22, 0x1A, 0x16)
 
@@ -151,6 +152,7 @@ def apply(rom: bytearray) -> None:
     code = a.final()
     assert space.alloc(rom, "bank4", code) == a.org
     c = R.find(rom, 1, bytes.fromhex("a92085 09a9108507".replace(" ", "")), "abilities: a flame's hit") + 4
+    STUBS["cdmg"] = a.labels["cdmg"]
     R.patch(rom, 1, c, bytes.fromhex("a9108507"), bytes([0x20]) + a.labels["cdmg"].to_bytes(2, "little"),
             "abilities: a flame's hit")
     c = R.find(rom, 4, bytes.fromhex("bde40320db77a9fe9db204"), "abilities: the Pols Voice's mask") + 6
@@ -159,6 +161,7 @@ def apply(rom: bytearray) -> None:
     R.patch(rom, 4, c, bytes.fromhex("a900953d"), bytes([0x20]) + a.labels["dkf"].to_bytes(2, "little"),
             "abilities: the Darknuts' stun")
     c = R.find(rom, 1, bytes.fromhex("a9008507a910953d"), "abilities: a boomerang's hit")
+    STUBS["bdmg"] = a.labels["bdmg"]
     R.patch(rom, 1, c, bytes.fromhex("a9008507"), bytes([0x20]) + a.labels["bdmg"].to_bytes(2, "little"),
             "abilities: a boomerang's hit")
     from .stats import MP
