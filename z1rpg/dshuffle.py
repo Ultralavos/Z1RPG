@@ -3,7 +3,9 @@
   dungeons  off / within: each level's rooms are taken out and dealt again over the level's own cells (its shape on
             the map stays). Everything moves with its room: the layout, the monsters and their count, the item and
             whether it stands or drops, the room's trigger (a push block and what it does), its palettes, darkness
-            and boss sound. (Full: rules later.)
+            and boss sound.
+            full: the rooms are pooled between the levels and their items dealt again in each level (full_deal),
+            then each level's rooms dealt over its cells as within.
   pushq     no / yes (2Q push block rooms): as the rooms are dealt, every room whose push block opens shutters takes
             one of PUSH_LAYOUTS (the second quest's push block rooms), and every stair room - open stairs or a push
             block's - one of PUSH_LAYOUTS + STAIR_LAYOUTS. A room whose stairs a push block now shows stops dropping
@@ -35,7 +37,8 @@ stat old men).
 """
 from . import rom as R
 
-MODES = ("off", "within")
+MODES = ("off", "within", "full")
+DRAW_ORDER = (7, 6, 4, 8, 3, 1, 2, 5, 9)     # (owner 2026-12-15) the full shuffle's draws; 9 takes what's left
 OPTIONS = {"dungeons": "off", "pushq": False}
 TRIES = 60
 
@@ -78,8 +81,9 @@ FIELDS = ("enemy_info", "layout_info", "item_info", "secret_info", "palette_0", 
 
 
 class Card:
-    def __init__(self, room, old):
-        self.old = old
+    def __init__(self, room, old, lv=0, entrance=False):
+        self.old, self.lv, self.entrance = old, lv, entrance
+        self.had_item, self.token = False, None
         for f in FIELDS:
             setattr(self, f, getattr(room, f))
 
@@ -109,7 +113,11 @@ class Card:
 def _barred(card) -> bool:
     from zora.generate.shapes.enemies import monster_barred
     from zora.generate.shapes.bosses import boss_barred
+    from zora.generate.shapes.tables import LANMOLA_BAD_LAYOUTS
+    from zora.model.enums import Enemy
     rt = int(card.room_type)
+    if card.enemy_info.enemy in (Enemy.RED_LANMOLA, Enemy.BLUE_LANMOLA) and card.room_type in LANMOLA_BAD_LAYOUTS:
+        return True                             # (owner 2026-12-15: the rooms Lanmolas crash the game in)
     return monster_barred(card.enemy_info.monster_value, rt) or \
         boss_barred(rt, card.layout_info.movable_block, card.enemy_info.enemy.value)
 
@@ -144,27 +152,35 @@ def _pushq(card, rng, D) -> None:
 
 
 # ---- one level ------------------------------------------------------------------------------------------------------
-def _deal(level, rng, pushq: bool, D):
+def _cards(level, rng, pushq: bool, D) -> list:
+    """The level's rooms as cards (the 2Q push block rooms rolled)."""
+    cells = sorted(level.room_nums)
+    rooms = {r.room_num: r for r in level.rooms if r.room_num in cells}
+    cards = [Card(rooms[c], c, level.level_num, c == level.entrance_room) for c in cells]
+    if pushq:
+        for card in cards:
+            _pushq(card, rng, D)
+    return cards
+
+
+def _deal(level, cards, rng):
     """The cards over the level's cells: {cell: card}."""
     from zora.model.enums import RoomType as T, Side
     from zora.model.room_grid import neighbor
     N, E, S, W = Side.NORTH, Side.EAST, Side.SOUTH, Side.WEST
     cells = sorted(level.room_nums)
-    rooms = {r.room_num: r for r in level.rooms if r.room_num in cells}
-    cards = {c: Card(rooms[c], c) for c in cells}
-    if pushq:
-        for c in cells:
-            _pushq(cards[c], rng, D)
+    rooms = set(cells)
+    cards = {k: card for k, card in enumerate(cards)}
     left = dict(cards)
     deal = {}
-    zelda = next((c for c in cells if cards[c].room_type == T.ZELDA_ROOM), None)
-    ganon = next((c for c in cells if cards[c].room_type == T.GANON_ROOM), None)
+    zelda = next((k for k in cards if cards[k].room_type == T.ZELDA_ROOM), None)
+    ganon = next((k for k in cards if cards[k].room_type == T.GANON_ROOM), None)
     if zelda is not None and ganon is not None:
         z = rng.choice([c for c in cells if neighbor(c, S) in rooms])
         deal[z], deal[neighbor(z, S)] = left.pop(zelda), left.pop(ganon)
     ents = [c for c in cells if c not in deal and neighbor(c, S) not in rooms]
     e = rng.choice(ents)
-    deal[e] = left.pop(level.entrance_room)
+    deal[e] = left.pop(next(k for k in cards if cards[k].entrance))
     rest = list(left.values())
     for c in cells:                              # the top row first, left to right
         if c not in deal:
@@ -352,11 +368,15 @@ def _doors(level, deal, e, links, rng, D):
     return walls
 
 
-def shuffle_level(level, rng, pushq: bool, D) -> dict:
-    """One level dealt (the model changed in place). Returns {old cell: new cell}."""
+def shuffle_level(level, rng, pushq: bool, D, cards=None, qty=None) -> dict:
+    """One level dealt (the model changed in place): its own cards, or the cards given (full: some from other
+    levels; qty: each level's monster counts). Returns {card: new cell}."""
     from zora.model.enums import Side
+    from dataclasses import replace
+    if cards is None:
+        cards = _cards(level, rng, pushq, D)
     for attempt in range(200):
-        deal, e = _deal(level, rng, pushq, D)
+        deal, e = _deal(level, cards, rng)
         saved = [(s, s.return_dest, s.return_dest_b, s.left_exit, s.right_exit) for s in level.staircase_rooms]
         _stairs(level, deal, rng, D)
         links = {}
@@ -379,15 +399,207 @@ def shuffle_level(level, rng, pushq: bool, D) -> dict:
             r = rooms[c]
             for f in FIELDS:
                 setattr(r, f, getattr(card, f))
+            if qty is not None and card.lv != level.level_num:      # its monster count, as near as this level has
+                n = qty[card.lv][card.enemy_info.count_index]
+                k = min(range(4), key=lambda i: (abs(qty[level.level_num][i] - n), i))
+                r.enemy_info = replace(r.enemy_info, count_index=k)
             for sd in Side:
                 r.walls[sd] = walls[c][sd]
-            where[card.old] = c
+            where[card] = c
         level.entrance_room = e
-        if level.boss_room in where:
-            level.boss_room = where[level.boss_room]
+        own = {card.old: c for card, c in where.items() if card.lv == level.level_num}
+        if level.boss_room in own and deal[own[level.boss_room]].lv == level.level_num:
+            level.boss_room = own[level.boss_room]
+        else:                                   # (the boss's roar: a boss room this level has, if any)
+            bosses = [c for c, card in deal.items() if getattr(card.enemy_info.enemy, "is_boss", False)]
+            if bosses:
+                level.boss_room = bosses[0]
         level.triforce_room_ptr = None
         return where
     raise RuntimeError(f"dshuffle: level {level.level_num}: no deal")
+
+
+# ---- the full shuffle -----------------------------------------------------------------------------------------------
+class Retry(Exception):
+    pass
+
+
+def _feasible(pool, caps, compat) -> bool:
+    """Can every card left go to a level with room for it (each to one its monsters can be drawn in)?"""
+    groups = {}
+    for card in pool:
+        groups[compat[id(card)]] = groups.get(compat[id(card)], 0) + 1
+    levels = [n for n, c in caps.items() if c > 0]
+    # max flow: groups -> levels (Edmonds-Karp on a small graph)
+    gs = list(groups)
+    src, snk = "s", "t"
+    cap = {}
+    def add(a, b, c):
+        cap[(a, b)] = cap.get((a, b), 0) + c
+        cap.setdefault((b, a), 0)
+    for g in gs:
+        add(src, ("g", g), groups[g])
+        for n in g:
+            if caps.get(n, 0) > 0:
+                add(("g", g), ("l", n), groups[g])
+    for n in levels:
+        add(("l", n), snk, caps[n])
+    adj = {}
+    for (a, b) in cap:
+        adj.setdefault(a, []).append(b)
+    flow, need = 0, len(pool)
+    while True:
+        prev, q = {src: None}, [src]
+        while q and snk not in prev:
+            a = q.pop(0)
+            for b in adj.get(a, ()):
+                if b not in prev and cap[(a, b)] > 0:
+                    prev[b] = a
+                    q.append(b)
+        if snk not in prev:
+            break
+        f, b = need, snk
+        while prev[b] is not None:
+            f = min(f, cap[(prev[b], b)])
+            b = prev[b]
+        b = snk
+        while prev[b] is not None:
+            cap[(prev[b], b)] -= f
+            cap[(b, prev[b])] += f
+            b = prev[b]
+        flow += f
+    return flow == need
+
+
+def _item_kind(code, extra, quest, nothing):
+    """major / heart / triforce / map / compass / minor (None: no item)."""
+    from .rando import MAJOR, HEART, TRIFORCE, MAP, COMPASS
+    if code == nothing:
+        return None
+    if extra is not None or quest or code in MAJOR:
+        return "major"
+    return {HEART: "heart", TRIFORCE: "triforce", MAP: "map", COMPASS: "compass"}.get(code, "minor")
+
+
+def full_deal(world, rng, pushq: bool, D):
+    """(owner 2026-12-15) Full dungeon shuffle. Each level's rooms come out as cards; all but its stair rooms, its
+    way in, its people (old men, the bomb upgrade man), the hungry Goriya's room and Zelda's and Ganon's go in one
+    pool. Levels 7, 6, 4, 8, 3, 1, 2, 5 draw as many as they put in (at random, only rooms whose monsters - and boss -
+    the level can draw: a monster can go to a level of a family it is found in, levels 1/2/7, 3/5/8 and 4/6/9 being
+    the families, a boss to one with its boss pictures too), 9 takes what is left. Every room's item comes out into
+    its level's item pool; then each level's items are dealt over the rooms it now has that held an item: the floor
+    majors and heart containers first, then the triforce, the map, the compass, the minor items; minor items left
+    over go to the levels short of them. A level with fewer item rooms than majors, heart containers, triforce, map
+    and compass trades a room without an item for one with, from a level with one to spare.
+    Returns ({level: cards}, {(level, old room): None}) (the items' new cells filled in by the deal)."""
+    from dataclasses import replace
+    from zora.model.enums import RoomType as T, Enemy, Item
+    from . import roomext, trade
+    lvls = {lv.level_num: lv for lv in world.levels}
+    nothing = getattr(world.dungeon_nothing_code, "value", world.dungeon_nothing_code)
+    seen_e, seen_b = {}, {}
+    for n, lv in lvls.items():
+        for r in lv.rooms:
+            if r.room_num in lv.room_nums:
+                e = r.enemy_info.enemy
+                seen_e.setdefault(e, set()).add(lv.enemy_sprite_set)
+                if e.is_boss:
+                    seen_b.setdefault(e, set()).add(lv.boss_sprite_set)
+
+    def can(card, n):
+        e = card.enemy_info.enemy
+        if e == Enemy.NOTHING:
+            return True
+        lv = lvls[n]
+        return lv.enemy_sprite_set in seen_e.get(e, ()) and (not e.is_boss or lv.boss_sprite_set in seen_b.get(e, ()))
+
+    quests = {(lv, rm) for lv, rm, n in trade.FLOOR_QUEST}
+    tokens, own, pool, compat = {}, {}, [], {}
+    for n, lv in lvls.items():
+        tokens[n] = []
+        own[n] = []
+        for card in _cards(lv, rng, pushq, D):
+            special = card.room_type in (T.ZELDA_ROOM, T.GANON_ROOM)
+            code = int(card.item_info.item)
+            if not special and code != nothing:
+                kind = _item_kind(code, roomext.EXTRA.get((n, card.old)), (n, card.old) in quests, nothing)
+                tokens[n].append((kind, (n, card.old), code))
+                card.had_item = True
+                card.item_info = replace(card.item_info, item=Item(nothing))
+            keep = (D.has_stairs(card) or card.entrance or card.enemy_info.is_person or special
+                    or card.enemy_info.enemy == Enemy.HUNGRY_GORIYA)
+            (own[n] if keep else pool).append(card)
+            if not keep:
+                compat[id(card)] = frozenset(m for m in lvls if can(card, m))
+    caps = {n: len(lv.room_nums) - len(own[n]) for n, lv in lvls.items()}
+    if not _feasible(pool, caps, compat):
+        raise Retry
+    sets = {n: list(own[n]) for n in lvls}
+    drawn = {n: [] for n in lvls}
+    for n in DRAW_ORDER:
+        for _ in range(caps[n]):
+            cands = [c for c in pool if n in compat[id(c)]]
+            rng.shuffle(cands)
+            for card in cands:
+                pool.remove(card)
+                caps[n] -= 1
+                if _feasible(pool, caps, compat):
+                    drawn[n].append(card)
+                    break
+                pool.append(card)
+                caps[n] += 1
+            else:
+                raise Retry
+    assert not pool
+    # enough item rooms for each level's majors, heart containers, triforce, map and compass
+    need = {n: sum(k != "minor" for k, _, _ in tokens[n]) for n in lvls}
+    spots = lambda n: sum(c.had_item for c in own[n] + drawn[n])
+    for n in lvls:
+        while spots(n) < need[n]:
+            done = False
+            for m in rng.sample(list(lvls), len(lvls)):
+                if m == n or spots(m) <= need[m]:
+                    continue
+                xs = [x for x in drawn[m] if x.had_item and n in compat[id(x)]]
+                ys = [y for y in drawn[n] if not y.had_item and m in compat[id(y)]]
+                if xs and ys:
+                    x, y = rng.choice(xs), rng.choice(ys)
+                    drawn[m][drawn[m].index(x)], drawn[n][drawn[n].index(y)] = y, x
+                    done = True
+                    break
+            if not done:
+                raise Retry
+    # the items
+    spare, short = [], {}
+    order = {"major": 0, "heart": 0, "triforce": 1, "map": 2, "compass": 3, "minor": 4}
+    items = {}
+    for n in lvls:
+        sets[n] = own[n] + drawn[n]
+        free = [c for c in sets[n] if c.had_item]
+        rng.shuffle(free)
+        toks = list(tokens[n])
+        rng.shuffle(toks)
+        toks.sort(key=lambda t: order[t[0]])
+        for t in toks:
+            if free:
+                card = free.pop()
+                card.token = t
+                card.item_info = replace(card.item_info, item=Item(t[2]))
+                items[t[1]] = None
+            else:
+                assert t[0] == "minor", t
+                spare.append(t)
+        short[n] = free
+    rng.shuffle(spare)
+    for n in rng.sample(list(lvls), len(lvls)):
+        for card in short[n]:
+            if not spare:
+                break
+            t = spare.pop()
+            card.token = t
+            card.item_info = replace(card.item_info, item=Item(t[2]))
+    assert not spare, "dshuffle: items left over"
+    return sets, items
 
 
 # ---- the seed's plan ------------------------------------------------------------------------------------------------
@@ -405,10 +617,22 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
     from zora.rom.serialize.levels import encode_level_block, _serialize_level_info
     for attempt in range(TRIES):
         world = D.parse(rando.hybrid(src, out))
-        where, ways, stairs = {}, {}, {}
+        where, ways, stairs, items, foreign = {}, {}, {}, None, {}
+        if o["dungeons"] == "full":
+            try:
+                sets, items = full_deal(world, rng, o["pushq"], D)
+            except Retry:
+                continue
         for level in world.levels:
-            w = shuffle_level(level, rng, o["pushq"], D)
-            where.update({(level.level_num, a): b for a, b in w.items()})
+            n = level.level_num
+            qty = {lv.level_num: lv.qty_table for lv in world.levels}
+            w = shuffle_level(level, rng, o["pushq"], D, sets[n] if items is not None else None, qty)
+            where.update({(n, card.old): c for card, c in w.items() if card.lv == n})
+            foreign[n] = sum(card.lv != n for card in w)
+            if items is not None:
+                for card, c in w.items():
+                    if card.token is not None and card.token[1][0] == n:
+                        items[card.token[1]] = c
             ways[level.level_num] = level.entrance_room
             stairs[level.level_num] = [(s.room_type.name, s.return_dest, s.left_exit, s.right_exit)
                                        for s in level.staircase_rooms]
@@ -427,7 +651,8 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             _serialize_level_info(lv, blk)
             h[at:at + LEVEL_INFO_SIZE] = blk
         p = {"bank6": [(a, bytes(h[R.off(6, a):R.off(6, a) + n])) for a, n in REGIONS], "where": where,
-             "options": o, "ways": ways, "stairs": stairs}
+             "options": o, "ways": ways, "stairs": stairs,
+             "items": {k: v for k, v in (items or {}).items() if v is not None}, "foreign": foreign}
         # beatable with the seed's own items (z1rpg.rando's logic)
         trial = bytearray(out)
         install(trial, p)
@@ -453,12 +678,15 @@ def _zelda(logic, game, pieces) -> bool:
 def spoiler(p: dict) -> list:
     """The dealt levels: each way in, its item stairs and transport pairs (rooms as column, row)."""
     at = lambda c: f"${c:02X} ({chr(ord('A') + (c >> 4))}{(c & 15) + 1})"
-    lines = ["Dungeon rooms (within each level" + (", 2Q push block rooms" if p["options"]["pushq"] else "") + "):"]
+    full = p["options"]["dungeons"] == "full"
+    lines = [("Dungeon rooms (full shuffle" if full else "Dungeon rooms (within each level")
+             + (", 2Q push block rooms" if p["options"]["pushq"] else "") + "):"]
     for lv in sorted(p["ways"]):
         items = [at(r) for t, r, a, b in p["stairs"][lv] if t == "ITEM_STAIRCASE"]
         trans = [f"{at(a)} <-> {at(b)}" for t, r, a, b in p["stairs"][lv] if t == "TRANSPORT_STAIRCASE"]
         lines.append(f"  Level {lv}: way in {at(p['ways'][lv])}; item stairs {', '.join(items) or '-'}"
-                     + (f"; transports {', '.join(trans)}" if trans else ""))
+                     + (f"; transports {', '.join(trans)}" if trans else "")
+                     + (f"; {p['foreign'][lv]} rooms from other levels" if full else ""))
     return lines
 
 
@@ -472,15 +700,22 @@ def move(p: dict, lv: int, room: int) -> int:
     return p["where"].get((lv, room), room)
 
 
+def move_item(p: dict, lv: int, room: int) -> int:
+    """Where the item that was in the room is now (full: items are dealt apart from their rooms)."""
+    if p.get("items"):
+        return p["items"].get((lv, room), room)
+    return move(p, lv, room)
+
+
 def setup(p: dict) -> dict:
     """The room-keyed tables to the rooms' new cells. Returns what to restore."""
     from . import trade, roomext, counter
     saved = {"FLOOR_QUEST": list(trade.FLOOR_QUEST), "EXTRA": dict(roomext.EXTRA), "ROOMS": dict(counter.ROOMS)}
-    trade.FLOOR_QUEST[:] = [(lv, move(p, lv, rm), n) for lv, rm, n in saved["FLOOR_QUEST"]]
+    trade.FLOOR_QUEST[:] = [(lv, move_item(p, lv, rm), n) for lv, rm, n in saved["FLOOR_QUEST"]]
     roomext.EXTRA.clear()
-    roomext.EXTRA.update({(lv, move(p, lv, rm)): c for (lv, rm), c in saved["EXTRA"].items()})
+    roomext.EXTRA.update({(lv, move_item(p, lv, rm)): c for (lv, rm), c in saved["EXTRA"].items()})
     counter.ROOMS.clear()
-    counter.ROOMS.update({lv: tuple(move(p, lv, rm) for rm in rms) for lv, rms in saved["ROOMS"].items()})
+    counter.ROOMS.update({lv: tuple(move_item(p, lv, rm) for rm in rms) for lv, rms in saved["ROOMS"].items()})
     return saved
 
 

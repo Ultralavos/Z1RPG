@@ -112,7 +112,7 @@ def main(argv=None) -> int:
     p.add_argument("--majors", action="store_true", help="shuffle the major items")
     p.add_argument("--mapcomp", choices=rando.MODES, default="no", help="maps and compasses: no, yes (in the pool), inside (their level)")
     p.add_argument("--hearts", choices=rando.MODES, default="no", help="the levels' heart containers: no, yes, inside")
-    p.add_argument("--dungeons", choices=dshuffle.MODES, default="off", help="dungeon room shuffle: off, within (each level's rooms over its own cells)")
+    p.add_argument("--dungeons", choices=dshuffle.MODES, default="off", help="dungeon room shuffle: off, within (each level's rooms over its own cells), full (rooms pooled between the levels)")
     p.add_argument("--pushq", action="store_true", help="2Q push block rooms: push block and stair rooms roll the second quest's layouts")
     p.add_argument("--spoiler", action="store_true", help="print where everything went")
     p.add_argument("--player", default="", help="player options, comma-separated: noflash, ctrl1, selectswap, "

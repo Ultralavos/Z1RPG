@@ -99,10 +99,11 @@
           <option value="yes">Yes</option>
           <option value="inside">Inside their level</option>
         </select></label>
-      <label data-tip="Within: each level's rooms are dealt again over its own shape - layouts, monsters, items and push blocks move with their rooms; the way in, the stairs and the doors are dealt again.">Dungeon rooms
+      <label data-tip="Within: each level's rooms are dealt again over its own shape - layouts, monsters, items and push blocks move with their rooms; the way in, the stairs and the doors are dealt again. Full: the rooms (all but stair rooms, the way in, old men, the hungry Goriya and Ganon/Zelda) are pooled and drawn by the levels, each only rooms whose monsters it can show; each level's items are dealt again over its rooms that hold one.">Dungeon rooms
         <select id="dungeons" data-option>
           <option value="off" selected>Off</option>
           <option value="within">Within each dungeon</option>
+          <option value="full">Full dungeon shuffle</option>
         </select></label>
       <label data-tip="With the dungeon room shuffle: push block rooms and stair rooms take the second quest's push block layouts (single block, double block, reverse C, five pairs, Gohma, spike trap, maze, grid, three rows; stair rooms also the diamond, corridor and spiral stair rooms).">2Q push block rooms
         <select id="pushq" data-option>

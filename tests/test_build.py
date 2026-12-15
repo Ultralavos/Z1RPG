@@ -86,6 +86,10 @@ def main():
             olds = sorted(a for (l, a) in w if l == lv)
             assert sorted(b for (l, a), b in w.items() if l == lv) == olds
         build.build(src, seed=5, options=dict(dopts, overworld=True, majors=True, mapcomp="yes", hearts="yes"))
+        finfo = {}
+        f1 = build.build(src, seed=6, options={"dungeons": "full", "pushq": True}, info=finfo)
+        assert f1 == build.build(src, seed=6, options={"dungeons": "full", "pushq": True})
+        assert sum(finfo["dungeons"]["foreign"].values()) > 0
         # IPS round trip
         assert R.apply_ips(src, R.make_ips(src, out)) == out
         n += 1
