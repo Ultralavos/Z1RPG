@@ -90,6 +90,12 @@ def main():
         f1 = build.build(src, seed=6, options={"dungeons": "full", "pushq": True}, info=finfo)
         assert f1 == build.build(src, seed=6, options={"dungeons": "full", "pushq": True})
         assert sum(finfo["dungeons"]["foreign"].values()) > 0
+        sinfo = {}
+        s1 = build.build(src, seed=7, options={"dungeons": "shapes", "pushq": True}, info=sinfo)
+        assert s1 == build.build(src, seed=7, options={"dungeons": "shapes", "pushq": True})
+        assert sorted(sinfo["dungeons"]["layout"]) == list(range(1, 10))
+        build.build(src, seed=7, options={"dungeons": "shapes", "overworld": True, "majors": True,
+                                          "mapcomp": "yes", "hearts": "yes"})
         # IPS round trip
         assert R.apply_ips(src, R.make_ips(src, out)) == out
         n += 1

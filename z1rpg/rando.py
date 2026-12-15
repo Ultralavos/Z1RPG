@@ -85,7 +85,13 @@ def price(item) -> int:
 
 
 # ---- the game as built ----------------------------------------------------------------------------------------------
+LAYOUT = {}                             # (z1rpg.dshuffle's random shapes: level -> grid 1-4)
+
+
 def grid(level: int) -> int:
+    if level in LAYOUT:
+        from .levels import BLOCKS
+        return BLOCKS[LAYOUT[level]]
     return GRID1 if level <= 6 else GRID2
 
 
@@ -97,7 +103,7 @@ def hybrid(src: bytes, out: bytes) -> bytes:
     """The clean ROM with the built game's overworld and level tables (bank 6): what ZORA and the Gambitomizer read
     (the built game's code they can't)."""
     h = bytearray(src)
-    for a, n in ((0x8400, 0x300), (0x8700, 0x600), (0x9300, 0xFC * 10)):
+    for a, n in ((0x8000, 0x14), (0x8400, 0x300), (0x8700, 0xC00), (0x9300, 0xFC * 10)):
         h[R.off(6, a):R.off(6, a) + n] = out[R.off(6, a):R.off(6, a) + n]
     return bytes(h)
 
@@ -127,7 +133,7 @@ class Game:
         self.O = O
         self.src, self.out = src, out
         self.h = hybrid(src, out)
-        self.world = D.parse(self.h)
+        self.world = dshuffle.parse_world(self.h, src)
         extra = dict(roomext.EXTRA)
         quest = {(lv, rm): n for lv, rm, n in trade.FLOOR_QUEST}
 

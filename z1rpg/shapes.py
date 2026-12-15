@@ -1,0 +1,631 @@
+"""Random dungeon shapes (owner 2026-12-15): the build's --dungeons shapes (z1rpg.dshuffle's third choice).
+
+Nine shapes across the four grids (z1rpg.levels: any level in any grid):
+  each shape: a random grid and starting square (its way in) and a size class rolled 1-4 from those left -
+  1: 15-30 rooms, 2: 25-40, 3: 35-50, 4: 40-64 (4 once, 3 twice, 1 and 2 three times each: nine in all).
+  It grows from the way in: the way in rolls 1-x (x: its empty neighbors, its south never - the way out), every
+  other room 0-x, in the order they were placed, until the shape has its rooms; a shape that runs out of rooms to
+  grow from starts a new segment on an empty square of the grid on the other side of it, within the 8 columns the
+  level's map shows (each segment joined to the last by a transport stairway). Squares left over - the holes in
+  and around the shapes first - hold the grid's cellars.
+  The three biggest shapes are levels 7, 8, 9 at random; the next two 5, 6; then 3, 4; the smallest two 1, 2.
+
+The rooms: each level's people (old men, the bomb upgrade men) where they can be entered from the south, east or
+west; the hungry Goriya (7) with a room above him and one east, west or south; a transport stair room in each
+segment (open stairs or a push block's, 1Q or 2Q); Zelda (9) with Ganon below her; the stair rooms (1-4: 1, 5-7: 3,
+8: 4, 9: 14) - 1-4's to their item cellars, one of 5-7's three, two of 8's and 9's; the rest joined in pairs by
+transports. Then every other room of the first quest (not stairs, a way in, a person, the hungry Goriya, Ganon or
+Zelda) in one pool, dealt to levels 7, 5, 9, 6, 4, 8, 1, 2, 3 at random; past the pool, random layouts (never a
+turnstile, Ganon's or Zelda's; no stairs).
+The doors, level by level, room by room from the top left: each wall to another of the level's rooms rolls 1-4 -
+open (a shutter half the time where the room allows one), locked, bomb wall, solid (a bomb wall once the level has
+as many solid walls as its first quest self); locked, bomb and solid walls the same on the other side, an open
+door or shutter the other side open or a shutter (half and half, where allowed). The corridor stair room's east,
+an old man's north and Zelda's north, east and west are solid; the hungry Goriya's north is open or locked;
+Ganon's open and locked doors are shutters, his north (to Zelda) a shutter. A room left out of the level gets an
+open door through a solid wall.
+The monsters: bosses first - levels 1-3 one more at 50%, 4 up to 2 more, 5-7 and 9 up to 3 more, 8 one to three
+more - each a boss of the level's family (the families of monsters: z1rpg.dshuffle's full shuffle), in rooms that
+can hold it; then the level's first quest monster groups, one by one, each in a random empty room that can hold it.
+A shutter in a room left without monsters becomes an open door.
+The items: each level's floor majors, heart container, map, compass and triforce in random rooms (an item a push
+block's stairs room holds stands; else it drops when the room is cleared 80% of the time); then every level's minor
+items (keys, bombs, rupees) in one pool, dealt room by room from the top left - an empty room that can hold one
+takes one 75% of the time - level after level, round again until the pool is empty. The cellars keep their items.
+"""
+import copy
+
+GRIDS = (1, 2, 3, 4)
+CLASSES = {1: (15, 30, 3), 2: (25, 40, 3), 3: (35, 50, 2), 4: (40, 64, 1)}    # (fewest, most, times)
+WIDTH = 8                                   # (the level map's window)
+MAX_SEGMENTS = 3                            # (a level's stairways: at most 10)
+STAIRS = {1: 1, 2: 1, 3: 1, 4: 1, 5: 3, 6: 3, 7: 3, 8: 4, 9: 14}
+DEAL_ORDER = (7, 5, 9, 6, 4, 8, 1, 2, 3)
+EXTRA_BOSSES = {1: (0, 1), 2: (0, 1), 3: (0, 1), 4: (0, 2), 5: (0, 3), 6: (0, 3), 7: (0, 3), 8: (1, 3), 9: (0, 3)}
+
+
+class Retry(Exception):
+    pass
+
+
+def _nb(c):
+    r, k = c >> 4, c & 15
+    out = {}
+    if r > 0:
+        out["N"] = c - 16
+    if r < 7:
+        out["S"] = c + 16
+    if k > 0:
+        out["W"] = c - 1
+    if k < 15:
+        out["E"] = c + 1
+    return out
+
+
+def _span_ok(cols, c):
+    cs = cols | {c & 15}
+    return max(cs) - min(cs) < WIDTH
+
+
+def grow(n, taken, rng):
+    """One shape on a grid (taken: its squares in use): [segments: [cells]], its way in first."""
+    free = [c for c in range(128) if c not in taken]
+    start = rng.choice(free)
+    placed, cols = [start], {start & 15}
+    out = {start + 16}                          # (the way in's south: the way out, never a room)
+    seg = [[start]]
+    order, i, seeds = [start], 0, {start}
+    while len(placed) < n:
+        if i < len(order):
+            c = order[i]
+            i += 1
+            e = [q for sd, q in _nb(c).items() if q not in taken and q not in placed and _span_ok(cols, q)
+                 and q not in out]
+            if not e:
+                continue
+            k = rng.randint(1 if c in seeds else 0, len(e))
+            k = min(k, n - len(placed))
+            for q in rng.sample(e, k):
+                placed.append(q)
+                cols.add(q & 15)
+                order.append(q)
+                seg[-1].append(q)
+            continue
+        if len(seg) >= MAX_SEGMENTS:
+            raise Retry
+        lo, hi = min(cols), max(cols)
+        mid = (lo + hi) / 2
+        near = lambda q: any(x in placed for x in _nb(q).values())
+        cand = [q for q in range(128) if q not in taken and q not in placed and not near(q) and _span_ok(cols, q)
+                and q not in out]
+        # (the other side of the shape: past its middle from where it has grown most)
+        far = [q for q in cand if ((q & 15) - mid) * (1 if (start & 15) <= mid else -1) > 0]
+        cand = far or cand
+        if not cand:
+            raise Retry
+        q = rng.choice(cand)
+        placed.append(q)
+        cols.add(q & 15)
+        order.append(q)
+        seeds.add(q)
+        seg.append([q])
+    return seg
+
+
+def geometry(rng):
+    """The nine shapes: {level: (grid, [segments])}."""
+    for attempt in range(400):
+        try:
+            taken = {g: set() for g in GRIDS}
+            left = {k: v[2] for k, v in CLASSES.items()}
+            shapes = []
+            for _ in range(9):
+                cls = rng.choice([k for k in left if left[k]])
+                left[cls] -= 1
+                lo, hi, _t = CLASSES[cls]
+                n = rng.randint(lo, hi)
+                for _try in range(30):
+                    g = rng.choice(GRIDS)
+                    if 128 - len(taken[g]) < n + 20:
+                        continue
+                    try:
+                        seg = grow(n, taken[g], rng)
+                    except Retry:
+                        continue
+                    break
+                else:
+                    raise Retry
+                for s in seg:
+                    taken[g] |= set(s)
+                shapes.append((n, rng.random(), g, seg))
+            shapes.sort(key=lambda t: (-t[0], t[1]))
+            levels = []
+            for group in ((7, 8, 9), (5, 6), (3, 4), (1, 2)):
+                levels += rng.sample(group, len(group))
+            out = {lv: (g, seg) for lv, (n, _r, g, seg) in zip(levels, shapes)}
+            # room for the cellars: 9's segments are at most 3 (10 stairways)
+            for g in GRIDS:
+                need = sum(len(seg) - 1 + (STAIRS[lv] + 1) // 2 + (1 if lv in (8, 9) else 0)
+                           for lv, (gg, seg) in out.items() if gg == g) + 2
+                if 128 - len(taken[g]) < need:
+                    raise Retry
+            return out, taken
+        except Retry:
+            continue
+    raise RuntimeError("shapes: no geometry")
+
+
+def _holes_first(g, taken, rng):
+    """The grid's free squares, the holes (pockets of fewer than 3 free squares, or squares against the map's edge
+    beside a level) first."""
+    free = {c for c in range(128) if c not in taken}
+    seen, holes, rest = set(), [], []
+    for c in sorted(free):
+        if c in seen:
+            continue
+        piece, todo = set(), [c]
+        while todo:
+            q = todo.pop()
+            if q in piece or q not in free:
+                continue
+            piece.add(q)
+            todo += list(_nb(q).values())
+        seen |= piece
+        edge = [q for q in piece if (q >> 4) in (0, 7) or (q & 15) in (0, 15)]
+        (holes if len(piece) < 3 else rest).extend(sorted(piece))
+    rng.shuffle(holes)
+    rng.shuffle(rest)
+    edge = [q for q in rest if ((q >> 4) in (0, 7) or (q & 15) in (0, 15))
+            and any(x in taken for x in _nb(q).values())]
+    rest = [q for q in rest if q not in edge]
+    return holes + edge + rest
+
+
+# ---- the plan ---------------------------------------------------------------------------------------------------
+def make(world, rng, pushq: bool, D, base_tables):
+    """Build the nine levels into world (four new blocks). base_tables: (EXTRA, FLOOR_QUEST rooms).
+    Returns (layout {level: grid}, where {(level, old room): new room} for people, items {(level, old room): new
+    cell} for tagged items and cellars)."""
+    from dataclasses import replace
+    from zora.model.enums import RoomType as T, RoomAction as A, Enemy, Item, WallType as WT, Side, ItemPosition
+    from zora.model.levels import LevelBlock
+    from zora.model.rooms import Room, WallSet, SecretInfo, ItemInfo, LayoutInfo, EnemyInfo
+    from zora.generate.shapes.minimap import command_block, synthesize_minimap
+    from gambit.items import BARRED_TYPES
+    from .dshuffle import _consts, _barred, Card
+    from .rando import MAJOR, HEART, TRIFORCE, MAP, COMPASS
+    extra, quests = base_tables
+    push, open_stairs = _consts()
+    stair_types = [(t, False) for t in (T.NARROW_STAIR_ROOM, T.SPIRAL_STAIR_ROOM)] + \
+        [(T.DIAMOND_STAIR_ROOM, True)] + [(t, True) for t in push]
+    lvls = {lv.level_num: lv for lv in world.levels}
+    nothing = getattr(world.dungeon_nothing_code, "value", world.dungeon_nothing_code)
+    SIDES = {"N": Side.NORTH, "E": Side.EAST, "S": Side.SOUTH, "W": Side.WEST}
+
+    # ---- what the first quest has, level by level
+    base = {}
+    seen_e, seen_b, boss_tpl = {}, {}, {}
+    pool = []
+    minors = []
+    for n, lv in lvls.items():
+        rooms = {r.room_num: r for r in lv.rooms if r.room_num in lv.room_nums}
+        info = dict(people=[], goriya=None, zelda=None, ganon=None, entrance=copy.deepcopy(rooms[lv.entrance_room]),
+                    groups=[], majors=[], solids=0, cellars=[copy.deepcopy(s) for s in lv.staircase_rooms],
+                    qty=lv.qty_table, table=list(lv.item_position_table))
+        for c, r in rooms.items():
+            e = r.enemy_info.enemy
+            seen_e.setdefault(e, set()).add(lv.enemy_sprite_set)
+            if e.is_boss:
+                seen_b.setdefault(e, set()).add(lv.boss_sprite_set)
+                boss_tpl.setdefault(e, (r, n))
+            for sd in (Side.EAST, Side.SOUTH):
+                q = c + (1 if sd == Side.EAST else 16)
+                if q in rooms and (sd != Side.EAST or (c & 15) < 15) and r.walls[sd] == WT.SOLID_WALL:
+                    info["solids"] += 1
+            code = int(r.item_info.item)
+            special = r.room_type in (T.ZELDA_ROOM, T.GANON_ROOM)
+            if code != nothing and not special:
+                tag = (n, c)
+                if extra.get(tag) is not None or tag in quests or code in MAJOR:
+                    info["majors"].append(("major", tag, code))
+                elif code in (HEART, TRIFORCE, MAP, COMPASS):
+                    info["majors"].append(({HEART: "heart", TRIFORCE: "triforce", MAP: "map", COMPASS: "compass"}[code],
+                                           tag, code))
+                else:
+                    minors.append(code)
+            if r.is_person:
+                info["people"].append((c, copy.deepcopy(r)))
+            elif e == Enemy.HUNGRY_GORIYA:
+                info["goriya"] = (c, copy.deepcopy(r))
+            elif r.room_type == T.ZELDA_ROOM:
+                info["zelda"] = (c, copy.deepcopy(r))
+            elif r.room_type == T.GANON_ROOM:
+                info["ganon"] = (c, copy.deepcopy(r))
+            elif c != lv.entrance_room and not D.has_stairs(r):
+                card = Card(r, c, n)
+                card.item_info = replace(r.item_info, item=Item(nothing), boss_sound=r.item_info.boss_sound.__class__(0))
+                act = A.BLOCK_DOOR if r.room_action == A.BLOCK_DOOR else A.NONE
+                card.secret_info = replace(r.secret_info, trigger=act)
+                card.enemy_info = EnemyInfo(Enemy.NOTHING)
+                if pushq and act == A.BLOCK_DOOR:
+                    from .dshuffle import _pushq
+                    _pushq(card, rng, D)
+                pool.append(card)
+            if e != Enemy.NOTHING and (not e.is_boss or e == Enemy.RUPEE_BOSS) and not r.is_person \
+                    and e != Enemy.HUNGRY_GORIYA \
+                    and r.room_type not in (T.ZELDA_ROOM, T.GANON_ROOM):
+                info["groups"].append(r.enemy_info)
+        base[n] = info
+    palettes = [(c.palette_0, c.palette_1) for c in pool]
+
+    geo, taken = geometry(rng)
+    layout = {n: geo[n][0] for n in lvls}
+    blocks = {g: LevelBlock([Room.blank(i) for i in range(128)]) for g in GRIDS}
+    for b in blocks.values():                   # (an unused square holds no item)
+        for i in range(128):
+            b[i].item_info = ItemInfo(Item(nothing))
+    for b in world.blocks:
+        b.levels.clear()
+    where, items = {}, {}
+    rooms_of = {}                               # level -> {cell: Room}
+    # ---- the special rooms and the stairs, level by level
+    stairs_of, links = {}, {}
+    for n in sorted(lvls):
+        g, segs = geo[n]
+        cells = [c for s in segs for c in s]
+        cellset = set(cells)
+        ent = segs[0][0]
+        rs = {}
+        fixed = {ent}
+        rs[ent] = base[n]["entrance"]
+        rs[ent].room_num = ent
+
+        def free_cells(pred=lambda c: True):
+            return [c for c in cells if c not in rs and pred(c)]
+        nb = lambda c: {k: q for k, q in _nb(c).items() if q in cellset}
+        for old, r in base[n]["people"]:
+            ok = free_cells(lambda c: any(k in nb(c) for k in "EWS"))
+            if not ok:
+                raise Retry
+            c = rng.choice(ok)
+            r.room_num = c
+            rs[c] = r
+            where[(n, old)] = c
+        if base[n]["goriya"]:
+            old, r = base[n]["goriya"]
+            ok = free_cells(lambda c: "N" in nb(c) and any(k in nb(c) for k in "EWS"))
+            if not ok:
+                raise Retry
+            c = rng.choice(ok)
+            r.room_num = c
+            rs[c] = r
+            where[(n, old)] = c
+        # the segments' transports: segment i to segment i + 1
+        seg_ends = []
+        for a, b in zip(segs, segs[1:]):
+            ea = [c for c in a if c not in rs]
+            eb = [c for c in b if c not in rs]
+            if not ea or not eb:
+                raise Retry
+            pair = [rng.choice(ea), rng.choice(eb)]
+            for c in pair:
+                t, blk = rng.choice(stair_types)
+                rs[c] = _plain(c, t, blk, rng.choice(palettes), Room, WallSet, SecretInfo, ItemInfo, LayoutInfo,
+                               EnemyInfo, A, Enemy, Item, nothing, WT)
+            seg_ends.append(pair)
+        if base[n]["zelda"] and base[n]["ganon"]:
+            ok = free_cells(lambda c: "S" in nb(c) and nb(c)["S"] not in rs and nb(c)["S"] != ent)
+            if not ok:
+                raise Retry
+            z = rng.choice(ok)
+            (oz, zr), (og, gr) = base[n]["zelda"], base[n]["ganon"]
+            zr.room_num, gr.room_num = z, z + 16
+            rs[z], rs[z + 16] = zr, gr
+        st = []
+        for _ in range(STAIRS[n]):
+            ok = free_cells()
+            if not ok:
+                raise Retry
+            c = rng.choice(ok)
+            t, blk = rng.choice(stair_types)
+            rs[c] = _plain(c, t, blk, rng.choice(palettes), Room, WallSet, SecretInfo, ItemInfo, LayoutInfo,
+                           EnemyInfo, A, Enemy, Item, nothing, WT)
+            st.append(c)
+        stairs_of[n] = (st, seg_ends)
+        rooms_of[n] = rs
+    # ---- the pool
+    rng.shuffle(pool)
+    for n in DEAL_ORDER:
+        g, segs = geo[n]
+        rs = rooms_of[n]
+        for c in [c for s in segs for c in s]:
+            if c in rs:
+                continue
+            if pool:
+                card = pool.pop()
+                r = Room(room_num=c, walls=WallSet(north=WT.SOLID_WALL, east=WT.SOLID_WALL, south=WT.SOLID_WALL,
+                                                   west=WT.SOLID_WALL),
+                         enemy_info=card.enemy_info, layout_info=card.layout_info, item_info=card.item_info,
+                         secret_info=card.secret_info, palette_0=card.palette_0, palette_1=card.palette_1)
+            else:
+                ok = [t for t in T if t not in (T.TURNSTILE_ROOM, T.GANON_ROOM, T.ZELDA_ROOM, T.ENTRANCE_ROOM,
+                                                 T.DIAMOND_STAIR_ROOM, T.NARROW_STAIR_ROOM, T.SPIRAL_STAIR_ROOM)
+                      and int(t) < 0x2A]
+                r = _plain(c, rng.choice(ok), False, rng.choice(palettes), Room, WallSet, SecretInfo, ItemInfo,
+                           LayoutInfo, EnemyInfo, A, Enemy, Item, nothing, WT)
+            rs[c] = r
+    # ---- the cellars
+    for n in sorted(lvls):
+        g, segs = geo[n]
+        st, seg_ends = stairs_of[n]
+        cells = set(c for s in segs for c in s)
+        cel = base[n]["cellars"]
+        item_c = [s for s in cel if s.room_type == T.ITEM_STAIRCASE]
+        trans_c = [s for s in cel if s.room_type == T.TRANSPORT_STAIRCASE]
+        tpl = trans_c[0] if trans_c else next(s for lv in lvls.values() for s in lv.staircase_rooms
+                                              if s.room_type == T.TRANSPORT_STAIRCASE)
+        order = list(st)
+        rng.shuffle(order)
+        out = []
+        for s in item_c:
+            c = order.pop()
+            ns = copy.deepcopy(s)
+            ns.return_dest = c
+            if ns.return_dest_b is not None:
+                ns.return_dest_b = c
+            out.append(ns)
+        pairs = []
+        while len(order) >= 2:
+            pairs.append((order.pop(), order.pop()))
+        assert not order, (n, order)
+        pairs += [tuple(p) for p in seg_ends]
+        for a, b in pairs:
+            ns = copy.deepcopy(tpl)
+            ns.left_exit, ns.right_exit = a, b
+            out.append(ns)
+            links.setdefault(n, []).append((a, b))
+        if len(out) > 10:
+            raise Retry
+        stairs_of[n] = out
+    # cellar squares on each grid
+    for g in GRIDS:
+        used = set().union(*[set(c for s in geo[n][1] for c in s) for n in lvls if geo[n][0] == g] or [set()])
+        spots = _holes_first(g, used, rng)
+        for n in sorted(lvls):
+            if geo[n][0] != g:
+                continue
+            for ns in stairs_of[n]:
+                if not spots:
+                    raise Retry
+                old = ns.room_num
+                ns.room_num = spots.pop(0)
+                if ns.room_type == T.ITEM_STAIRCASE:
+                    items[(n, old)] = ns.room_num
+    # ---- the doors
+    for n in sorted(lvls):
+        _doors(n, geo[n][1], rooms_of[n], links.get(n, []), base[n]["solids"], rng, D, A, T, WT, Side, Enemy)
+    # ---- the monsters
+    for n in sorted(lvls):
+        _monsters(n, lvls[n], rooms_of[n], geo[n][1][0][0], base, seen_e, seen_b, boss_tpl, lvls, rng, A, T, WT,
+                  Side, Enemy, replace)
+    # ---- the items
+    elig = lambda c, r, n: (r.item_info.item == Item(nothing) and c != geo[n][1][0][0] and not r.is_person
+                            and r.room_type not in BARRED_TYPES and r.room_type not in (T.ZELDA_ROOM, T.GANON_ROOM)
+                            and r.enemy_info.enemy != Enemy.HUNGRY_GORIYA and r.room_action != A.MONEY_OR_LIFE)
+
+    def put(r, code):
+        r.item_info = replace(r.item_info, item=Item(code))
+        if r.room_action == A.BLOCK_STAIRS or r.room_action == A.BLOCK_DOOR:
+            return
+        if rng.random() < 0.8 and r.enemy_info.enemy != Enemy.NOTHING:   # (no monsters: nothing to clear)
+            r.secret_info = replace(r.secret_info, trigger=A.ALL_DEAD_ITEM)
+    for n in sorted(lvls):
+        rs = rooms_of[n]
+        order_k = {"major": 0, "heart": 1, "map": 2, "compass": 3, "triforce": 4}
+        for kind, tag, code in sorted(base[n]["majors"], key=lambda t: order_k[t[0]]):
+            ok = [c for c, r in rs.items() if elig(c, r, n)]
+            if not ok:
+                raise Retry
+            c = rng.choice(ok)
+            put(rs[c], code)
+            items[tag] = c
+    rng.shuffle(minors)
+    for _round in range(200):
+        if not minors:
+            break
+        for n in sorted(lvls):
+            for c in sorted(rooms_of[n]):
+                if not minors:
+                    break
+                r = rooms_of[n][c]
+                if elig(c, r, n) and rng.random() < 0.75:
+                    put(r, minors.pop())
+    if minors:
+        raise Retry
+    # ---- into the blocks and the levels
+    for n, lv in lvls.items():
+        g, segs = geo[n]
+        blk = blocks[g]
+        for c, r in rooms_of[n].items():
+            r.room_num = c
+            blk[c] = r
+        for ns in stairs_of[n]:
+            blk[ns.room_num] = ns
+        lv.block = blk
+        blk.levels.append(lv)
+        cells = sorted(c for s in segs for c in s)
+        lv.room_nums = cells
+        sts = [ns.room_num for ns in stairs_of[n]]
+        lv.staircase_nums = sorted(sts)
+        lv.staircase_room_pool = list(sts)
+        lv.stairway_data_raw = bytes(sts) + b"\xFF" * (10 - len(sts))
+        lv.entrance_room = segs[0][0]
+        bosses = [c for c, r in rooms_of[n].items() if r.enemy_info.enemy.is_boss
+                  and r.enemy_info.enemy != Enemy.HUNGRY_GORIYA]
+        lv.boss_room = bosses[0] if bosses else lv.entrance_room
+        md, cmds, ms, mc = synthesize_minimap(set(cells))
+        lv.map_data, lv.map_start, lv.map_cursor_offset = md, ms, mc
+        lv.map_ppu_commands = command_block(cmds, lv.map_ppu_commands)
+        lv.triforce_room_ptr = None
+    world.blocks = [blocks[g] for g in GRIDS]
+    return layout, where, items, geo
+
+
+def _plain(c, t, blk, pal, Room, WallSet, SecretInfo, ItemInfo, LayoutInfo, EnemyInfo, A, Enemy, Item, nothing, WT):
+    """A new room of layout t (blk: its push block; a push block layout that isn't an open stair room's shows
+    stairs)."""
+    from .dshuffle import _consts
+    push, _s = _consts()
+    act = A.BLOCK_STAIRS if (blk and t in push) else A.NONE
+    return Room(room_num=c, walls=WallSet(north=WT.SOLID_WALL, east=WT.SOLID_WALL, south=WT.SOLID_WALL,
+                                          west=WT.SOLID_WALL),
+                enemy_info=EnemyInfo(Enemy.NOTHING), layout_info=LayoutInfo(t, blk), item_info=ItemInfo(Item(nothing)),
+                secret_info=SecretInfo(act), palette_0=pal[0], palette_1=pal[1])
+
+
+def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy):
+    OPEN, SHUT, LOCK, BOMB, SOLID = WT.OPEN_DOOR, WT.SHUTTER_DOOR, WT.LOCKED_DOOR_1, WT.BOMB_HOLE, WT.SOLID_WALL
+    S2 = {"N": Side.NORTH, "E": Side.EAST, "S": Side.SOUTH, "W": Side.WEST}
+    cells = set(rs)
+    ent = segs[0][0]
+    walls = {c: {sd: None for sd in Side} for c in cells}
+
+    def nbr(c, k):
+        q = _nb(c).get(k)
+        return q if q in cells else None
+
+    def shut_ok(c):
+        r = rs[c]
+        return (c != ent and r.room_action != A.BLOCK_STAIRS and not r.is_person
+                and r.enemy_info.enemy != Enemy.HUNGRY_GORIYA)
+
+    def put(c, k, a, b):
+        q = nbr(c, k)
+        walls[c][S2[k]] = a
+        walls[q][S2[k].opposite] = b
+    opp = {"N": "S", "S": "N", "E": "W", "W": "E"}
+    for c in cells:
+        for k, sd in S2.items():
+            if nbr(c, k) is None:
+                walls[c][sd] = SOLID
+    walls[ent][Side.SOUTH] = OPEN
+    # the fixed walls
+    for c in sorted(cells):
+        r = rs[c]
+        fixed = []
+        if r.room_type == T.NARROW_STAIR_ROOM:
+            fixed.append(("E", SOLID, SOLID))
+        if r.is_person:
+            fixed.append(("N", SOLID, SOLID))
+        if r.room_type == T.ZELDA_ROOM:
+            fixed += [("N", SOLID, SOLID), ("E", SOLID, SOLID), ("W", SOLID, SOLID), ("S", OPEN, SHUT)]
+        if r.enemy_info.enemy == Enemy.HUNGRY_GORIYA:
+            t = rng.choice((OPEN, LOCK))
+            fixed.append(("N", t, t if t == LOCK else OPEN))
+        for k, a, b in fixed:
+            if nbr(c, k) is not None:
+                put(c, k, a, b)
+    solids = 0
+    for c in sorted(cells):                     # (top left: rows, then columns - the room numbers' order)
+        for k in ("N", "E", "S", "W"):
+            if nbr(c, k) is None or walls[c][S2[k]] is not None:
+                continue
+            q = nbr(c, k)
+            roll = rng.randint(1, 4)
+            if roll == 4 and solids >= vanilla_solids:
+                roll = 3
+            if roll == 1:
+                a = SHUT if shut_ok(c) and rng.random() < 0.5 else OPEN
+                b = SHUT if shut_ok(q) and rng.random() < 0.5 else OPEN
+            else:
+                a = b = {2: LOCK, 3: BOMB, 4: SOLID}[roll]
+                solids += roll == 4
+            put(c, k, a, b)
+    # Ganon: open and locked doors are shutters
+    for c in cells:
+        if rs[c].room_type == T.GANON_ROOM:
+            for sd in Side:
+                if walls[c][sd] in (OPEN, LOCK):
+                    walls[c][sd] = SHUT
+    # a room left out: an open door through a solid wall
+    link = {}
+    for a, b in links:
+        link.setdefault(a, []).append(b)
+        link.setdefault(b, []).append(a)
+    for _ in range(len(cells)):
+        seen, todo = set(), [ent]
+        while todo:
+            c = todo.pop()
+            if c in seen:
+                continue
+            seen.add(c)
+            for k, sd in S2.items():
+                q = nbr(c, k)
+                if q is not None and walls[c][sd] != SOLID and walls[q][sd.opposite] != SOLID:
+                    todo.append(q)
+            todo += link.get(c, [])
+        if seen == cells:
+            break
+        cand = [(c, k) for c in sorted(seen) for k in S2 if nbr(c, k) is not None and nbr(c, k) not in seen
+                and not (rs[c].room_type == T.ZELDA_ROOM) and not (rs[nbr(c, k)].room_type == T.ZELDA_ROOM)]
+        if not cand:
+            raise Retry
+        c, k = rng.choice(cand)
+        put(c, k, OPEN, OPEN)
+    for c, r in rs.items():
+        for sd in Side:
+            r.walls[sd] = walls[c][sd]
+
+
+def _monsters(n, lv, rs, ent, base, seen_e, seen_b, boss_tpl, lvls, rng, A, T, WT, Side, Enemy, replace):
+    from .dshuffle import _barred, Card
+    from zora.model.enums import BossSound
+    free = lambda: [c for c, r in rs.items() if c != ent and r.enemy_info.enemy == Enemy.NOTHING
+                    and not r.is_person and r.room_type not in (T.ZELDA_ROOM, T.GANON_ROOM)]
+
+    def fits(r, ei):
+        was = r.enemy_info
+        r.enemy_info = ei
+        bad = _barred(r)
+        r.enemy_info = was
+        return not bad
+    can = lambda e: (lv.enemy_sprite_set in seen_e.get(e, ()) and lv.boss_sprite_set in seen_b.get(e, ()))
+    bosses = [e for e in boss_tpl if can(e) and e not in (Enemy.HUNGRY_GORIYA, Enemy.THE_BEAST, Enemy.THE_KIDNAPPED,
+                                                         Enemy.RUPEE_BOSS)]   # (the rupee stash: with the groups)
+    lo, hi = EXTRA_BOSSES[n]
+    want = 1 + rng.randint(lo, hi)
+    for _ in range(want if bosses else 0):
+        e = rng.choice(bosses)
+        tpl, src = boss_tpl[e]
+        qty = base[src]["qty"][tpl.enemy_info.count_index]
+        k = min(range(4), key=lambda i: (abs(base[n]["qty"][i] - qty), i))
+        ei = replace(tpl.enemy_info, count_index=k)
+        ok = [c for c in free() if fits(rs[c], ei)]
+        if not ok:
+            continue
+        c = rng.choice(ok)
+        r = rs[c]
+        r.enemy_info = ei
+        r.item_info = replace(r.item_info, boss_sound=tpl.item_info.boss_sound)
+        if r.room_action == A.NONE:
+            r.secret_info = replace(r.secret_info, trigger=A.ALL_DEAD)
+    groups = list(base[n]["groups"])
+    rng.shuffle(groups)
+    for ei in groups:
+        ok = [c for c in free() if fits(rs[c], ei)]
+        if not ok:
+            continue
+        c = rng.choice(ok)
+        rs[c].enemy_info = ei
+    # shutters: an empty room's are open doors; a room with monsters and shutters opens them as they die
+    from zora.model.room_grid import neighbor
+    for c, r in rs.items():
+        shut = [sd for sd in Side if r.walls[sd] == WT.SHUTTER_DOOR]
+        if not shut:
+            continue
+        if r.enemy_info.enemy == Enemy.NOTHING and r.room_action != A.BLOCK_DOOR \
+                and r.room_type != T.GANON_ROOM:
+            for sd in shut:
+                r.walls[sd] = WT.OPEN_DOOR
+        elif r.room_action == A.NONE:
+            r.secret_info = replace(r.secret_info, trigger=A.ALL_DEAD)

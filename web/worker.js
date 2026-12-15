@@ -1,6 +1,6 @@
 // The Z1RPG build, run in the browser (Pyodide in a web worker).
 // In:  {type: "build", rom: ArrayBuffer (a clean PRG0 or PRG1 ROM), seed: number, overworld, majors ("no" / "yes"),
-//       mapcomp, hearts ("no" / "yes" / "inside"), dungeons ("off" / "within" / "full"), pushq ("no" / "yes"), spoiler ("off" / "on"), player: [names]}
+//       mapcomp, hearts ("no" / "yes" / "inside"), dungeons ("off" / "within" / "full" / "shapes"), pushq ("no" / "yes"), spoiler ("off" / "on"), player: [names]}
 // Out: {type: "status", text} while loading; {type: "ready", version}; {type: "result", rom, ips, log, spoiler}
 //      or {type: "error", text}
 "use strict";

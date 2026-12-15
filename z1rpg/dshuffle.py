@@ -37,7 +37,7 @@ stat old men).
 """
 from . import rom as R
 
-MODES = ("off", "within", "full")
+MODES = ("off", "within", "full", "shapes")
 DRAW_ORDER = (7, 6, 4, 8, 3, 1, 2, 5, 9)     # (owner 2026-12-15) the full shuffle's draws; 9 takes what's left
 OPTIONS = {"dungeons": "off", "pushq": False}
 TRIES = 60
@@ -51,6 +51,37 @@ def _z():
     return D
 
 
+def parse_world(h: bytes, src: bytes = None):
+    """ZORA's reading of the game, each level from the grid it lives in (z1rpg.levels: bank 6 $8000's pointers;
+    ZORA itself reads levels 1-6 from one block and 7-9 from another)."""
+    from . import levels as LV
+    D = _z()
+    grids = {n: LV.grid_of(h, n) for n in range(1, 10)}
+    if all(grids[n] == LV.FIRST_QUEST[n] for n in grids):
+        return D.parse(h)
+    plain = bytearray(h)                        # (ZORA's own read first: the clean ROM's levels; then each level
+    if src is not None:                         #  read again from its own grid)
+        for a, n in ((LV.BLOCK_TABLE, 0x14), (0x8700, 0xC00), (0x9300, 0xFC * 10)):
+            plain[R.off(6, a):R.off(6, a) + n] = src[R.off(6, a):R.off(6, a) + n]
+    world = D.parse(bytes(plain))
+    from zora.rom.revision import finished_in_prg0_layout
+    from zora.rom.parse.bin_files import load_bin_files_from_rom
+    from zora.rom.parse.enemies import _parse_mixed_enemy_groups
+    from zora.rom.parse.levels import _parse_block, _parse_level
+    from zora.rom.layout import LEVEL_1_6_DATA_ADDRESS
+    image = finished_in_prg0_layout(h)
+    bins = load_bin_files_from_rom(image)
+    mixed = _parse_mixed_enemy_groups(bins)
+    code = getattr(world.dungeon_nothing_code, "value", world.dungeon_nothing_code)
+    data = {g: bytes(image[LEVEL_1_6_DATA_ADDRESS + 0x300 * (g - 1):LEVEL_1_6_DATA_ADDRESS + 0x300 * g])
+            for g in (1, 2, 3, 4)}
+    blocks = {g: _parse_block(data[g], mixed, code) for g in data}
+    world.levels = [_parse_level(n, data[grids[n]], blocks[grids[n]], bins, level_info=bins.level_info)
+                    for n in range(1, 10)]
+    world.blocks = [blocks[g] for g in (1, 2, 3, 4)]
+    return world
+
+
 def parse_exits() -> None:
     """ZORA's reading of a level's rooms (a flood fill from its way in) stops at the room below the way in: south
     out of the way in leaves the level (exit_hook; the clean game's ways in are on the bottom row, with none below)."""
@@ -62,8 +93,7 @@ def parse_exits() -> None:
     orig = PL._exit_room
 
     def exit_room(info):
-        r = orig(info)
-        return r if r is not None else neighbor(info[0x2F], Side.SOUTH)
+        return neighbor(info[0x2F], Side.SOUTH)     # (z1rpg has no exit room byte: its exit_hook instead)
     exit_room.z1rpg = True
     PL._exit_room = exit_room
 
@@ -774,12 +804,22 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
     for attempt in range(TRIES):
         world = D.parse(rando.hybrid(src, out))
         where, ways, stairs, items, foreign = {}, {}, {}, None, {}
-        if o["dungeons"] == "full":
+        layout = None
+        if o["dungeons"] == "shapes":
+            from . import shapes, roomext, trade
+            try:
+                layout, where_s, items, geo = shapes.make(
+                    world, rng, o["pushq"], D,
+                    (dict(roomext.EXTRA), {(lv, rm) for lv, rm, _n in trade.FLOOR_QUEST}))
+            except shapes.Retry:
+                continue
+            where = {k: v for k, v in where_s.items()}
+        elif o["dungeons"] == "full":
             try:
                 sets, items = full_deal(world, rng, o["pushq"], D)
             except Retry:
                 continue
-        for level in world.levels:
+        for level in (world.levels if layout is None else []):
             n = level.level_num
             qty = {lv.level_num: lv.qty_table for lv in world.levels}
             w = shuffle_level(level, rng, o["pushq"], D, sets[n] if items is not None else None, qty)
@@ -789,6 +829,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
                 for card, c in w.items():
                     if card.token is not None and card.token[1][0] == n:
                         items[card.token[1]] = c
+        for level in world.levels:
             ways[level.level_num] = level.entrance_room
             stairs[level.level_num] = [(s.room_type.name, s.return_dest, s.left_exit, s.right_exit)
                                        for s in level.staircase_rooms]
@@ -799,7 +840,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             continue
         h = bytearray(rando.hybrid(src, out))
         code = getattr(world.dungeon_nothing_code, "value", world.dungeon_nothing_code)
-        for slot, block in zip((0, 1), world.blocks):
+        for slot, block in enumerate(world.blocks):
             enc = encode_level_block(block, code)
             at = LEVEL_1_6_DATA_ADDRESS + 0x300 * slot
             h[at:at + len(enc)] = enc
@@ -808,12 +849,18 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             blk = bytearray(h[at:at + LEVEL_INFO_SIZE])
             _serialize_level_info(lv, blk)
             h[at:at + LEVEL_INFO_SIZE] = blk
-        p = {"bank6": [(a, bytes(h[R.off(6, a):R.off(6, a) + n])) for a, n in REGIONS], "where": where,
-             "options": o, "ways": ways, "stairs": stairs,
+        regions = REGIONS if layout is None else ((0x8700, 0xC00),) + REGIONS[1:]
+        p = {"bank6": [(a, bytes(h[R.off(6, a):R.off(6, a) + n])) for a, n in regions], "where": where,
+             "options": o, "ways": ways, "stairs": stairs, "layout": layout,
+             "sizes": {lv.level_num: len(lv.room_nums) for lv in world.levels},
              "items": {k: v for k, v in (items or {}).items() if v is not None}, "foreign": foreign}
         # beatable with the seed's own items (z1rpg.rando's logic)
         trial = bytearray(out)
         install(trial, p)
+        if layout is not None:
+            from . import levels as LV
+            for n, g in layout.items():
+                LV.set_grid(trial, n, g)
         saved = setup(p)
         try:
             game = rando.Game(src, bytes(trial))
@@ -837,6 +884,14 @@ def spoiler(p: dict) -> list:
     """The dealt levels: each way in, its item stairs and transport pairs (rooms as column, row)."""
     at = lambda c: f"${c:02X} ({chr(ord('A') + (c >> 4))}{(c & 15) + 1})"
     full = p["options"]["dungeons"] == "full"
+    if p.get("layout"):
+        lines = ["Dungeon rooms (random shapes" + (", 2Q push block rooms" if p["options"]["pushq"] else "") + "):"]
+        for lv in sorted(p["ways"]):
+            items = [at(r) for t, r, a, b in p["stairs"][lv] if t == "ITEM_STAIRCASE"]
+            trans = [f"{at(a)} <-> {at(b)}" for t, r, a, b in p["stairs"][lv] if t == "TRANSPORT_STAIRCASE"]
+            lines.append(f"  Level {lv}: grid {p['layout'][lv]}, {p['sizes'][lv]} rooms; way in {at(p['ways'][lv])}; "
+                         f"item stairs {', '.join(items) or '-'}" + (f"; transports {', '.join(trans)}" if trans else ""))
+        return lines
     lines = [("Dungeon rooms (full shuffle" if full else "Dungeon rooms (within each level")
              + (", 2Q push block rooms" if p["options"]["pushq"] else "") + "):"]
     for lv in sorted(p["ways"]):
@@ -868,7 +923,10 @@ def move_item(p: dict, lv: int, room: int) -> int:
 def setup(p: dict) -> dict:
     """The room-keyed tables to the rooms' new cells. Returns what to restore."""
     from . import trade, roomext, counter
-    saved = {"FLOOR_QUEST": list(trade.FLOOR_QUEST), "EXTRA": dict(roomext.EXTRA), "ROOMS": dict(counter.ROOMS)}
+    from . import rando
+    saved = {"FLOOR_QUEST": list(trade.FLOOR_QUEST), "EXTRA": dict(roomext.EXTRA), "ROOMS": dict(counter.ROOMS),
+             "LAYOUT": dict(rando.LAYOUT)}
+    rando.LAYOUT.update(p.get("layout") or {})
     trade.FLOOR_QUEST[:] = [(lv, move_item(p, lv, rm), n) for lv, rm, n in saved["FLOOR_QUEST"]]
     roomext.EXTRA.clear()
     roomext.EXTRA.update({(lv, move_item(p, lv, rm)): c for (lv, rm), c in saved["EXTRA"].items()})
@@ -878,7 +936,9 @@ def setup(p: dict) -> dict:
 
 
 def restore(saved: dict) -> None:
-    from . import trade, roomext, counter
+    from . import trade, roomext, counter, rando
+    rando.LAYOUT.clear()
+    rando.LAYOUT.update(saved.get("LAYOUT", {}))
     trade.FLOOR_QUEST[:] = saved["FLOOR_QUEST"]
     roomext.EXTRA.clear()
     roomext.EXTRA.update(saved["EXTRA"])
