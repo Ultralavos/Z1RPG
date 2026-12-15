@@ -5,7 +5,7 @@
              in (a bomb wall, a bush to burn, a rock, a lake ...); what is behind it moves. The trades, the take-any
              caves and the pool shops follow theirs (z1rpg.trade's WHERE).
   majors     yes / no: every major item changes places with another (POOL_ITEMS' spots: the levels' items, the
-             caves', the trades' rewards, the Armos', the pool shop slots).
+             caves', the trades' rewards, the Armos', the coast's heart container, the pool shop slots).
   mapcomp    no / yes / inside: yes, the 18 maps and compasses join the major items; inside, after the major
              items are dealt each level's map, then its compass, 50/50 changes places with one of the level's
              other major items.
@@ -17,7 +17,7 @@ The logic (every seed beatable): from the start, Link walks the overworld (the l
 north from a dock); a screen's way in needs what its secret needs (a bush a candle, a rock the power bracelet, a
 lake the recorder; bomb walls bombs, which are always to be had); a level's rooms as ZORA's walk reaches them with
 what Link holds (Gohma the bow and arrows, Digdogger the recorder, a hungry Goriya the bait, moats the ladder,
-Ganon the bow and silver arrows); Level 9 needs the 8 triforces; the white and magical sword caves their triforce
+Ganon the bow and silver arrows; the Ice Rod with the book crosses a level's water as the ladder does); Level 9 needs the 8 triforces; the white and magical sword caves their triforce
 pieces (the seed's); a trade its quest item; a pool shop slot any shop of its kind. Spots Link can't reach: their
 item changes places with another spot's, at random, and the check runs again (a fresh deal after FIX_TRIES).
 
@@ -97,6 +97,14 @@ def hybrid(src: bytes, out: bytes) -> bytes:
     return bytes(h)
 
 
+COAST_SCREEN = 0x5F                     # (owner 2026-12-14) the coast's heart container joins the major items
+
+
+def coast_hook(rom) -> int:
+    """The coast's item (bank 5: LDA #$1A / STA $AB - a heart container): its operand."""
+    return R.find(rom, 5, bytes.fromhex("a91a85ab"), "rando: the coast's item") + 1
+
+
 def armos_hook(rom) -> int:
     """The Armos' item (bank 4: LDA #$14 / STA $AB - the power bracelet): its operand."""
     return R.find(rom, 4, bytes.fromhex("a91485ab"), "rando: the Armos' item") + 1
@@ -164,6 +172,9 @@ class Game:
         sp = ("armos",)
         self.majors.append(sp)
         self.items[sp] = out[R.off(4, armos_hook(out))]
+        sp = ("coast",)
+        self.majors.append(sp)
+        self.items[sp] = out[R.off(5, coast_hook(out))]
         for d, slot in trade.POOL_SLOTS:
             sp = ("shop", d, slot)
             self.majors.append(sp)
@@ -227,6 +238,8 @@ class Logic:
         h = {int(x) for x in held}
         if I.WOOD_ARROWS not in held and I.SILVER_ARROWS not in held:
             h.discard(int(I.BOW))                       # (a bow shoots nothing without arrows)
+        if I.WAND in held and I.BOOK in held:           # (owner 2026-12-14) the Ice Rod with the book freezes a
+            h.add(int(I.LADDER))                        #  level's water (z1rpg.rods' ICE): the ladder's way across
         return frozenset(h)
 
     def _full(self) -> dict:
@@ -296,6 +309,8 @@ class Logic:
                 elif kind == "trade":
                     from .trade import TRADES
                     ok = ("trade", sp[1]) in open_dests and TRADES[sp[1]][2] in quest
+                elif kind == "coast":
+                    ok = I.LADDER in held and any(nd[0] == COAST_SCREEN for nd in reached)
                 elif kind == "armos":
                     s = self.g.armos_screen
                     gr = self.ow.graphs[I.LADDER in held]
@@ -329,6 +344,8 @@ def _screens_of(entrances, ldests, armos, sp) -> list:
         return [s for s in entrances if ldests[s] == sp]
     if kind == "armos":
         return [armos]
+    if kind == "coast":
+        return [COAST_SCREEN]
     return []
 
 
@@ -444,7 +461,7 @@ def setup(p: dict) -> dict:
                 extra[(sp[1], sp[2])] = c
             if c == trade.QREWARD:
                 floor.append((sp[1], sp[2], it[1]))
-        elif sp[0] in ("cave", "shop", "armos") and isinstance(it, tuple) and it[0] not in ("map", "compass"):
+        elif sp[0] in ("cave", "shop", "armos", "coast") and isinstance(it, tuple) and it[0] not in ("map", "compass"):
             for s in _screens_of(p["entrances"], p["ldests"], p["armos"], sp):
                 screen.append((s, it[1]))
     trade.FLOOR_QUEST[:] = floor
@@ -489,6 +506,8 @@ def write(rom: bytearray, p: dict) -> None:
             rom[o + 0x3C] = price(it)
         elif sp[0] == "armos":
             rom[R.off(4, armos_hook(rom))] = c
+        elif sp[0] == "coast":
+            rom[R.off(5, coast_hook(rom))] = c
     for s, d in p["dests"].items():
         o = R.off(6, LEVEL_BLOCK_DEST + s)
         rom[o] = (rom[o] & 0x03) | (d << 2)
@@ -507,7 +526,7 @@ def spot_name(sp) -> str:
         return f"trade {O.name(TRADES[sp[1]][0])}"
     if sp[0] == "shop":
         return f"shop {'ABCD'[sp[1] - 0x1D]} slot {sp[2] + 1}"
-    return "Armos"
+    return "Armos" if sp[0] == "armos" else "coast"
 
 
 def spoiler(p: dict) -> list:

@@ -82,13 +82,13 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - Options (build: --overworld, --majors, --mapcomp no|yes|inside, --hearts no|yes|inside, --spoiler):
   - Overworld: every entrance shuffled but the Armos' at C5, D5, E15, D14, B13 and the any roads; a screen keeps
     its way in, what's behind it moves (trades, take-any caves, shops follow: trade.WHERE).
-  - Major items: 31 spots - the levels' items (16), the wood sword, white sword, magical sword and letter caves,
-    the 5 trades' rewards, the Armos', the 5 pool shop slots (sold once, gone from every shop of the kind: POOL
+  - Major items: 32 spots - the levels' items (16), the wood sword, white sword, magical sword and letter caves,
+    the 5 trades' rewards, the Armos', the coast's heart container (0.061), the 5 pool shop slots (sold once, gone from every shop of the kind: POOL
     $0679). Swords are progressive (any sword = the next tier).
   - Maps and compasses: yes joins the pool; inside: after the deal each level's map then compass 50/50 swaps
     with one of its major items. Heart containers (levels 1-8): yes / inside the same, after the maps.
 - Logic: the Gambitomizer's overworld walk and ZORA's level walk on the built game's tables; Z1RPG's needs - any
-  candle burns bushes; the bow needs arrows; bait for the hungry Goriya; the sword caves their triforce pieces; a
+  candle burns bushes; the bow needs arrows; in a level the Ice Rod with the book crosses water as the ladder does (0.061); bait for the hungry Goriya; the sword caves their triforce pieces; a
   trade its quest item; Level 9 the 8 triforces; Ganon the bow and silver arrows. Every seed beatable.
 - Quest items anywhere: TQ (bank 8) finds a QREWARD's quest item by level and screen/room; one quest item a screen.
 - Not the owner's: a heart container sells for 100, a map or compass for 30 when one lands in a shop.
@@ -170,3 +170,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - Take-any caves: the empty middle holds the MP up (a red potion with a plus): max MP and MP + 15. Mini potion 10 MP (0.058)
 - Shops' pool slots sold once (POOL $0679); quest item lookup by level and screen (0.059)
 - The randomizer: overworld, major items, maps/compasses, heart containers (0.060)
+- Randomizer: the coast's heart container joins the major items; the Ice Rod + book count as the ladder in levels (0.061)
