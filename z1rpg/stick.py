@@ -56,6 +56,8 @@ WAND_SHOT = 0x7CB1                      # (WRAM) the shot's damage: LDY #$20's o
 BEAM_DMG = (0x7CBA, 0x7CC3, 0x7CC9)     # (WRAM) the sword beam's damage operands (magical / white / wood; LDY #$40 / #$20 / #$10)
 WSEL = STATS + 15                       # (owner 2026-12-14) the rod in use (saved): 1 the Ice Rod, 2 the Fire Rod (B in the submenu)
 from .stats import WPAL_S as WPAL       # the wand's palette for its swing now (1 blue, 2 red: the second wand)
+LEECHF, LASTSW = 0x6017, 0x6018         # (save RAM, free) the blood sword's swing armed; the sword's state last seen
+LEECHD = 0x6019                         # (save RAM, free) a hit's damage in full (z1rpg.enemies' DH)
 SWPAL = 0x6016                          # (save RAM: file 2's name, free) the sword's palette now (DRAW's, by tier)
 SW_PALS = (0, 1, 0, 1, 2, 3)            # (owner 2026-12-15) stick brown, blue stick blue, wood, white, magical; tier 5
                                         #  the monsters' palette

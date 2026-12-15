@@ -172,13 +172,21 @@ def apply(rom: bytearray, health: dict) -> None:
     # (rounded; 0 stays 0), then the game's LDA $0485,X / CMP $07. A Dodongo's hit is at most its health (owner
     # 2026-12-14: a deadly stab - it can only be stabbed stunned - sets the bomb drop, $50 / $51 $0A, as the game's
     # stab death does).
-    a.label("dh").b(0x98, 0x48).abs(0x20, "elem").abs(0x20, "kfor").b(0xC0, 0x00).br(0xF0, "dn")
+    from .stick import LEECHF, LEECHD
+    a.label("dh").b(0x98, 0x48).abs(0x20, "elem").b(0xA5, 0x07).abs(0x8D, LEECHD)
+    a.abs(0x20, "kfor").b(0xC0, 0x00).br(0xF0, "dn")
     a.label("ds").b(0x46, 0x07).br(0x90, "dc").b(0xE6, 0x07)
     a.label("dc").b(0x88).br(0xD0, "ds")
     a.label("dn").abs(0xBD, 0x034F).b(0xC9, DODONGO1).br(0xF0, "dd").b(0xC9, DODONGO2).br(0xD0, "dn2")
     a.label("dd").b(0xA5, 0x07).abs(0xDD, 0x0485).br(0x90, "dn2")
     a.b(0xA9, 0x0A, 0x85, 0x50, 0x85, 0x51)                      # (a deadly stab: the bomb drop, as the game's stab death)
-    a.label("dn2").b(0x68, 0xA8).abs(0xBD, 0x0485).b(0xC5, 0x07, 0x60)
+    # (owner 2026-12-15) a sword's hit (the weapon's slot $0D) with the blood sword's swing armed: LEECH heals
+    a.label("dn2").b(0x68, 0xA8, 0xC0, 0x0D).br(0xD0, "dn3").abs(0xAD, LEECHF).br(0xF0, "dn3")
+    from .gate import GATE
+    from .stats import ROUTINES
+    a.b(0x98, 0x48, 0x8A, 0x48).abs(0xAD, LEECHD).b(0xA2, ROUTINES.index("LEECH")).abs(0x20, GATE)
+    a.b(0x68, 0xAA, 0x68, 0xA8)
+    a.label("dn3").abs(0xBD, 0x0485).b(0xC5, 0x07, 0x60)
     # ELEM (owner 2026-12-15; DH's start: X the monster, Y the weapon's slot, $09 its kind - $10 a rod's shot, $20 a
     # flame, $08 a bomb, $04 an arrow, $01 a sword's or a rod's stab - slot $12 the rod's): the rods' elements on $07
     #   Fire Rod shot  x2 on FIRE_WEAK and Manhandla (FIRE_SHOT)       Ice Rod shot  0 on FIRE_WEAK; x2 on ICE_WEAK

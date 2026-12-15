@@ -82,6 +82,8 @@ MAX_LV = 30
 MAX_HP = 999                            # (owner 2026-12-14: 999 for now)
 CONTAINER = 15                          # (owner 2026-12-14) a heart container: max HP and HP + 15
 BRACELET_STR, BOOK_INT, BOOK_MP = 5, 10, 15   # (owner 2026-12-15) the power bracelet's STR; the book's INT, max MP
+MAGIC_SWORD_MP = 2                      # (owner 2026-12-15) the magical sword: MP more a room or screen
+LEECH_MP, LEECH_DIV = 2, 10             # (owner 2026-12-15) the blood sword: MP a swing; heals the hit / 10
 SHIELD_DEF = 5                          # (owner 2026-12-15) the magic shield's DEF
 MP_A_ROOM = 1                           # (owner 2026-12-14) MP back for every room or screen entered
 WAND_MP = 5                             # (owner 2026-12-14) MP a rod's shot costs (z1rpg.quest's MPCK)
@@ -208,6 +210,11 @@ def _progressive(a: Asm) -> None:
     a.label("pg_b").b(0xC9, 0x1D).br(0xF0, "pg_m").b(0xC9, 0x1E).br(0xD0, "pg_x")
     a.label("pg_m").abs(0xAD, 0x0674).b(0xC9, 0x01, 0xA9, 0x1D, 0x69, 0x00)
     a.label("pg_x").b(0x60)
+    # LEECH (owner 2026-12-15; z1rpg.enemies' DH, a blood sword's armed hit): HP + the argument (the hit, in full) /
+    # LEECH_DIV, rounded down (at most max HP)
+    a.label("LEECH").b(0xBA).abs(0xBD, ARG).b(0xA0, 0xFF, 0x38)
+    a.label("le_l").b(0xC8, 0xE9, LEECH_DIV).br(0xB0, "le_l").b(0x98).br(0xF0, "le_r").abs(0x20, "hpadd").abs(0x4C, "sync")
+    a.label("le_r").b(0x60)
     # PGS (owner 2026-12-15; A the item taken, kept): the power bracelet ($14) STR + 5, the book ($11) INT + 10 and
     # max MP and MP + 15 - each the first time (not owned yet: $0665, $0661); at most 255 (MP at most max MP)
     def add(addr, n, label):
@@ -574,7 +581,9 @@ def _routines(a: Asm, g: Gate):
     a.label("dw_rm").b(0xA5, 0xEB).abs(0x8D, LASTRM).b(0xA5, 0x10).abs(0x8D, LASTLV)
     from .abilities import LIFTF as _LF
     a.b(0xA9, 0x00).abs(0x8D, _NK).abs(0x8D, _LS).abs(0x8D, _DK).abs(0x8D, _BK).abs(0x8D, _LF)   # (BOOKING: never left set; owner 2026-12-14: the necklace's, the lens', the broom's room ends)
-    a.abs(0xAD, MP).b(0x18, 0x69, MP_A_ROOM).br(0xB0, "dw_rc").abs(0xCD, MMP).br(0x90, "dw_rw")
+    # (owner 2026-12-15) with the magical sword (tier 4) MAGIC_SWORD_MP more
+    a.b(0xA9, MP_A_ROOM).abs(0xAC, TIER).b(0xC0, 0x04).br(0xD0, "dw_ra").b(0xA9, MP_A_ROOM + MAGIC_SWORD_MP)
+    a.label("dw_ra").b(0x18).abs(0x6D, MP).br(0xB0, "dw_rc").abs(0xCD, MMP).br(0x90, "dw_rw")
     a.label("dw_rc").abs(0xAD, MMP)
     a.label("dw_rw").abs(0x8D, MP)
     a.label("dw_rx")
@@ -595,6 +604,14 @@ def _routines(a: Asm, g: Gate):
     # the wand in use: red (palette 2) for the second, else 1
     a.b(0xA9, 0x01).abs(0xAC, WSEL).b(0xC0, 0x02).br(0x90, "dw_p").b(0xA9, 0x02)
     a.label("dw_p").abs(0x8D, WPAL).abs(0x8D, WAND_ATTR)
+    # (owner 2026-12-15) the blood sword (tier 5): a swing starting (the sword's state $AC + $0D becoming 1) costs
+    # LEECH_MP and arms its heal for that swing (LEECHF; z1rpg.enemies' DH heals through LEECH); under LEECH_MP: free,
+    # no heal
+    from .stick import LEECHF, LASTSW
+    a.b(0xA5, 0xAC + 0x0D, 0xC9, 0x01).br(0xD0, "lw_s").abs(0xCD, LASTSW).br(0xF0, "lw_s")
+    a.b(0xA9, 0x00).abs(0x8D, LEECHF).abs(0xAD, TIER).b(0xC9, 0x05).br(0xD0, "lw_s")
+    a.abs(0xAD, MP).b(0xC9, LEECH_MP).br(0x90, "lw_s").b(0xE9, LEECH_MP).abs(0x8D, MP).b(0xA9, 0x01).abs(0x8D, LEECHF)
+    a.label("lw_s").b(0xA5, 0xAC + 0x0D).abs(0x8D, LASTSW)
     # (owner 2026-12-15) the top weapon (tier 5, the magical sword's upgrade) in the monsters' palette (3): its swing
     # (SWPAL by tier: z1rpg.stick's weapon palette), the A box and a sword lying anywhere (their palette: the sword
     # slot's base, WRAM $72EC, $FF, + the level - the A box's $0657, a lying item's by its code, WRAM $72C8): at
@@ -688,7 +705,7 @@ def _routines(a: Asm, g: Gate):
 GAINS = [(16, 4, 6, 4, 4)] * (MAX_LV - 1)    # (the build sets the seed's: levels 2-30, HP / STR / MP / INT / DEF)
 BOOSTS = (25, 10, 6, 6, 6)                    # (the build sets the seed's: z1rpg.statmen - HP, MP, STR, INT, DEF)
 ROUTINES = ("DMG", "HSTEP", "HEART", "CONT", "START", "TAKE", "SYNC", "KILL", "DRAW", "BOOM", "ICE", "TCAVE", "BOOST", "MCG",
-            "PV", "PG")
+            "PV", "PG", "LEECH")
 
 
 GLYPHS = [bytes(8)] * 9                       # (the build sets the HUD's digits 1-9: z1rpg.mapcomp.glyphs)
