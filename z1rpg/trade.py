@@ -65,6 +65,8 @@ PERSON0 = 0x6A                          # (a cave's person: $6A + its dest - $10
 ITEM_NAMES = {2: "BROOM", 3: "NECKLACE", 4: "PINEAPPLE", 5: "HIBISCUS", 6: "MAGNIFYING LENS"}
 _quotes = {}
 _orig = {}
+HINT = []                               # (z1rpg.dshuffle's extra dungeon entrances) the Lost Hills old man's new words
+LOST_HILLS = 0x15                       # (his cave's dest: B13)
 
 
 def words(rows) -> bytes:
@@ -157,6 +159,10 @@ def routines(a) -> None:
     """Bank 8: TCAVE (the cave's start). The quote numbers: quotes_for's, set before bank 8 is built."""
     a.label("TCAVE").b(0xA5, 0x10).br(0xF0, "tc_go").abs(0x4C, "tc_x")
     a.label("tc_go")
+    if "hint" in _quotes:                               # (owner 2026-12-15) the Lost Hills old man: the levels with
+        a.abs(0xAD, 0x0350).b(0xC9, PERSON0 + LOST_HILLS - 0x10).br(0xD0, "tc_h")    # more than one way in
+        a.b(0xA9, 2 * _quotes["hint"]).abs(0x8D, 0x0415).abs(0x4C, "tc_x")
+        a.label("tc_h")
     # (owner 2026-12-14) the sword caves' people (z1rpg.tweaks: their swords want triforce pieces): their own words
     for k, person in enumerate(SWORD_CAVES):
         a.abs(0xAD, 0x0350).b(0xC9, person).br(0xD0, f"tc_s{k}").b(0xA9, 2 * _quotes.get(("sword", k), 0))
@@ -211,6 +217,9 @@ def quotes_for(rom: bytearray, pieces=(4, 8)) -> None:
         _quotes[("sword", k)] = quotes.add(rom, wrap(f"COME BACK WITH {n} TRIFORCE PIECES."))
     for k, (_, _, want, _, _, reward, _) in enumerate(TRADES):
         _quotes[k] = quotes.add(rom, text(want, phrase(TRADES[k][4], reward)))
+    _quotes.pop("hint", None)
+    if HINT:
+        _quotes["hint"] = quotes.add(rom, wrap(HINT[0]))
 
 
 def wram(rom, addr) -> int:

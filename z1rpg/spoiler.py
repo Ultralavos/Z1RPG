@@ -15,7 +15,7 @@ TWO_WAY_ACROSS, TWO_WAY_DOWN = "-", "|"
 ONE_WAY = {"east": ">", "west": "<", "south": "v", "north": "^"}
 OPPOSITE = {"north": "south", "south": "north", "east": "west", "west": "east"}
 MAP_LEGEND = ("[ ] a room; - and | a passage open both ways; > < v ^ a passage open one way, the way the "
-              "arrow points; the arrow off the map is the way out; rooms with the same capital letter are the "
+              "arrow points; a v below a room with no room under it is a way in and out; rooms with the same capital letter are the "
               "two ends of one staircase; [a] a room whose stairs go down to an item cellar, and (a) that "
               "cellar's own square on the grid.")
 ITEM = {0x00: "Bombs", 0x01: "Sword", 0x02: "Sword", 0x03: "Sword", 0x04: "Bait", 0x05: "Recorder",
@@ -79,12 +79,13 @@ def text(src, out, seed, version, options=None, start=None):
     door = {}
     for s in g.entrances:
         if 1 <= g.dests[s] <= 9:
-            door.setdefault(g.dests[s], s)
+            door.setdefault(g.dests[s], []).append(s)
     major = lambda it: isinstance(it, tuple) and it[0] not in ("map", "compass") or it in MAJOR or it == HEART
     # ---- item places
     lines += heading("Item places")
     for lv in range(1, 10):
-        where = f"entrance {screen_name(door[lv])}" if lv in door else "no entrance"
+        where = (("entrance " if len(door[lv]) == 1 else "entrances ") + ", ".join(screen_name(s) for s in door[lv])
+                 if lv in door else "no entrance")
         for sp in sorted((sp for sp in g.items if sp[0] in ("room", "cellar") and sp[1] == lv),
                          key=lambda sp: (sp[2] >> 4, sp[2] & 15, sp[0])):
             if major(g.items[sp]):
@@ -164,7 +165,7 @@ def level_map(level):
         if out:
             return ONE_WAY[side]
         return ONE_WAY[OPPOSITE[side]] if back else " "
-    ent = level.entrance_room
+    ents = {level.entrance_room, *getattr(level, "extra_entrances", ())}
     lines = [f"Level {level.level_num}",
              "     " + "".join(f" {c}  " for c in range(1, size + 1)).rstrip()]
     for row in range(1, MAP_SIZE + 1):
@@ -182,7 +183,7 @@ def level_map(level):
         below = [" "]
         for col in range(1, size + 1):
             c = grid.get((col, row))
-            if c is not None and c == ent:
+            if c is not None and c in ents:
                 link = "v"
             elif row < MAP_SIZE:
                 link = mark(c, grid.get((col, row + 1)), "south", TWO_WAY_DOWN)

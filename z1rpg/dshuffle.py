@@ -32,6 +32,13 @@ monsters' deaths open it (as ZORA's walk reads the triggers) - never in a push
 block room, the hungry Goriya's or a person's. A pile out of a kind: an open door (or the kind asked for).
 Then the whole game must still be beatable (z1rpg.rando's logic, with the seed's items); else deal again.
 
+Extra dungeon entrances (owner 2026-12-15; random shapes only): a section of a level cut off from its way in gets
+a way in of its own (z1rpg.shapes) instead of an opened wall - up to one more for levels 1-6, two more for 7-9, the
+sections apart from each other - each at a Door Repair cave's screen (it is that level's entrance now; the overworld
+shuffle moves it as any other). Going in there starts Link in that section's way in (entrances: $6012 holds it while Link is in the level, $FF for the level's own); the
+recorder
+takes Link to the way in the level's triforce is reached from; the Lost Hills old man (B13) names the levels.
+
 Room-keyed tables follow their rooms (z1rpg.roomext's EXTRA, z1rpg.trade's FLOOR_QUEST, z1rpg.counter's ROOMS, the
 stat old men).
 """
@@ -39,7 +46,9 @@ from . import rom as R
 
 MODES = ("off", "within", "full", "shapes")
 DRAW_ORDER = (7, 6, 4, 8, 3, 1, 2, 5, 9)     # (owner 2026-12-15) the full shuffle's draws; 9 takes what's left
-OPTIONS = {"dungeons": "off", "pushq": False}
+OPTIONS = {"dungeons": "off", "pushq": False, "extra": False}
+DOOR_REPAIR = 0x17                      # (the extra dungeon entrances' screens: these caves')
+EXTRA_STARTS = {}                       # level -> its extra ways in (set while a plan is in place: setup)
 TRIES = 60
 
 
@@ -57,7 +66,7 @@ def parse_world(h: bytes, src: bytes = None):
     from . import levels as LV
     D = _z()
     grids = {n: LV.grid_of(h, n) for n in range(1, 10)}
-    if all(grids[n] == LV.FIRST_QUEST[n] for n in grids):
+    if all(grids[n] == LV.FIRST_QUEST[n] for n in grids) and not EXTRA_STARTS:
         return D.parse(h)
     plain = bytearray(h)                        # (ZORA's own read first: the clean ROM's levels; then each level
     if src is not None:                         #  read again from its own grid)
@@ -76,10 +85,36 @@ def parse_world(h: bytes, src: bytes = None):
     data = {g: bytes(image[LEVEL_1_6_DATA_ADDRESS + 0x300 * (g - 1):LEVEL_1_6_DATA_ADDRESS + 0x300 * g])
             for g in (1, 2, 3, 4)}
     blocks = {g: _parse_block(data[g], mixed, code) for g in data}
-    world.levels = [_parse_level(n, data[grids[n]], blocks[grids[n]], bins, level_info=bins.level_info)
+    world.levels = [_parse_extra(n, lambda n=n: _parse_level(n, data[grids[n]], blocks[grids[n]], bins,
+                                                             level_info=bins.level_info))
                     for n in range(1, 10)]
     world.blocks = [blocks[g] for g in (1, 2, 3, 4)]
     return world
+
+
+def _parse_extra(n, parse):
+    """A level read with its extra ways in (EXTRA_STARTS): ZORA's flood fill from each of them too (each way in's
+    room below is the way out, as the first's)."""
+    more = EXTRA_STARTS.get(n, [])
+    if not more:
+        return parse()
+    from zora.rom.parse import levels as PL
+    from zora.model.enums import Side
+    from zora.model.room_grid import neighbor
+    orig = PL._flood_fill_level_rooms
+
+    def flood(entrance_room, staircase_slots, t, exit_room=None):
+        out = orig(entrance_room, staircase_slots, t, exit_room)
+        for r in more:
+            out |= orig(r, staircase_slots, t, neighbor(r, Side.SOUTH))
+        return out
+    PL._flood_fill_level_rooms = flood
+    try:
+        lv = parse()
+    finally:
+        PL._flood_fill_level_rooms = orig
+    lv.extra_entrances = list(more)
+    return lv
 
 
 def parse_exits() -> None:
@@ -798,6 +833,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
     o = dict(OPTIONS, **(options or {}))
     D = _z()
     game0 = rando.Game(src, out)
+    doors = [s_ for s_ in game0.entrances if game0.dests[s_] == DOOR_REPAIR]
     left0 = set(rando.Logic(game0).check(dict(game0.items), dict(game0.dests), pieces)[0])
     from zora.rom.layout import LEVEL_INFO_ADDRESS, LEVEL_INFO_SIZE, LEVEL_1_6_DATA_ADDRESS
     from zora.rom.serialize.levels import encode_level_block, _serialize_level_info
@@ -805,12 +841,14 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         world = D.parse(rando.hybrid(src, out))
         where, ways, stairs, items, foreign = {}, {}, {}, None, {}
         layout = None
+        starts = {}
         if o["dungeons"] == "shapes":
             from . import shapes, roomext, trade
             try:
-                layout, where_s, items, geo = shapes.make(
+                layout, where_s, items, geo, starts = shapes.make(
                     world, rng, o["pushq"], D,
-                    (dict(roomext.EXTRA), {(lv, rm) for lv, rm, _n in trade.FLOOR_QUEST}))
+                    (dict(roomext.EXTRA), {(lv, rm) for lv, rm, _n in trade.FLOOR_QUEST}),
+                    len(doors) if o["extra"] else 0)
             except shapes.Retry:
                 continue
             where = {k: v for k, v in where_s.items()}
@@ -850,7 +888,13 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             _serialize_level_info(lv, blk)
             h[at:at + LEVEL_INFO_SIZE] = blk
         regions = REGIONS if layout is None else ((0x8700, 0xC00),) + REGIONS[1:]
-        p = {"bank6": [(a, bytes(h[R.off(6, a):R.off(6, a) + n])) for a, n in regions], "where": where,
+        # (owner 2026-12-15) the extra ways in: each at a Door Repair cave's screen, now its level's
+        more = [(n, r) for n in sorted(starts) for r in starts[n]["more"]]
+        extras = [(s_, n, r) for s_, (n, r) in zip(rng.sample(doors, len(more)), more)]
+        dest_bytes = [(rando.LEVEL_BLOCK_DEST + s_, bytes([(out[R.off(6, rando.LEVEL_BLOCK_DEST + s_)] & 3) | (n << 2)]))
+                      for s_, n, r in extras]
+        p = {"bank6": [(a, bytes(h[R.off(6, a):R.off(6, a) + n])) for a, n in regions] + dest_bytes,
+             "extras": extras, "tri": {n: v["tri"] for n, v in starts.items()}, "where": where,
              "options": o, "ways": ways, "stairs": stairs, "layout": layout,
              "sizes": {lv.level_num: len(lv.room_nums) for lv in world.levels},
              "items": {k: v for k, v in (items or {}).items() if v is not None}, "foreign": foreign}
@@ -925,8 +969,14 @@ def setup(p: dict) -> dict:
     from . import trade, roomext, counter
     from . import rando
     saved = {"FLOOR_QUEST": list(trade.FLOOR_QUEST), "EXTRA": dict(roomext.EXTRA), "ROOMS": dict(counter.ROOMS),
-             "LAYOUT": dict(rando.LAYOUT)}
+             "LAYOUT": dict(rando.LAYOUT), "STARTS": dict(rando.STARTS), "EXTRA_STARTS": dict(EXTRA_STARTS),
+             "HINT": trade.HINT[:]}
     rando.LAYOUT.update(p.get("layout") or {})
+    for s_, n, r in p.get("extras", ()):
+        rando.STARTS[s_] = r
+        EXTRA_STARTS.setdefault(n, []).append(r)
+    if p["options"].get("extra") and p.get("layout"):
+        trade.HINT[:] = [hint(p)]
     trade.FLOOR_QUEST[:] = [(lv, move_item(p, lv, rm), n) for lv, rm, n in saved["FLOOR_QUEST"]]
     roomext.EXTRA.clear()
     roomext.EXTRA.update({(lv, move_item(p, lv, rm)): c for (lv, rm), c in saved["EXTRA"].items()})
@@ -939,6 +989,11 @@ def restore(saved: dict) -> None:
     from . import trade, roomext, counter, rando
     rando.LAYOUT.clear()
     rando.LAYOUT.update(saved.get("LAYOUT", {}))
+    rando.STARTS.clear()
+    rando.STARTS.update(saved.get("STARTS", {}))
+    EXTRA_STARTS.clear()
+    EXTRA_STARTS.update(saved.get("EXTRA_STARTS", {}))
+    trade.HINT[:] = saved.get("HINT", [])
     trade.FLOOR_QUEST[:] = saved["FLOOR_QUEST"]
     roomext.EXTRA.clear()
     roomext.EXTRA.update(saved["EXTRA"])
@@ -955,7 +1010,7 @@ RETURN_BYTES = bytes.fromhex("a510d007ad2605c9ffd003adad6b85ebcd2605d005a9ff8d26
 RETURN_NEW = bytes.fromhex("a510d010ad2605c9fff00985eba9ff8d2605d006adad6b85ebea")
 
 
-def exit_hook(rom: bytearray) -> None:
+def exit_hook(rom: bytearray, more: bool = False) -> None:
     """(the Gambitomizer's gambit.dungeons) South out of a level's way in leaves the level wherever on the map it
     is (the game leaves only south off the bottom row); and only the overworld's load takes the way back (a way in
     numbered as the overworld screen Link came from put him at the start screen)."""
@@ -963,9 +1018,78 @@ def exit_hook(rom: bytearray) -> None:
     from .asm import Asm
     a = Asm(space.next_free(rom, "bank5"))
     a.b(0xA5, 0x10).br(0xF0, "van").b(0xE0, 0x01).br(0xD0, "van")             # a level, going south (X 1)
-    a.b(0xA5, 0xEB).abs(0xCD, START_ROOM).br(0xD0, "van").abs(0x4C, 0xB547)    # from the way in: leave
+    a.b(0xA5, 0xEB).abs(0xCD, START_ROOM).br(0xF0, "out")                     # from the way in: leave
+    if more:                                                                    # (or this visit's: entrances)
+        a.abs(0xCD, WAY_IN).br(0xF0, "out")
+    a.abs(0x4C, "van")
+    a.label("out").abs(0x4C, 0xB547)
     a.label("van").b(0xA5, 0xEC).br(0x10, "ret").abs(0x4C, 0xB547)
     a.label("ret").abs(0x4C, 0xB559)
     assert space.alloc(rom, "bank5", a.bytes()) == a.org
     R.patch(rom, 5, EXIT_HOOK, EXIT_BYTES, bytes([0x4C, a.org & 0xFF, a.org >> 8, 0xEA]), "dshuffle: the level exit")
     R.patch(rom, 7, RETURN_AT, RETURN_BYTES, RETURN_NEW, "dshuffle: the way back")
+
+
+# ---- the extra dungeon entrances (owner 2026-12-15) -------------------------------------------------------------------
+ENTER_AT = 0xB4A3                       # bank 5: going into a level, "LDA $EB / STA $0526" (the screen to come back to)
+ENTER_BYTES = bytes.fromhex("a5eb8d2605")
+WAY_IN = 0x6012                         # (save RAM: file 2's name, free) this visit's way in ($FF: the level's own)
+
+
+def hint(p: dict) -> str:
+    """The Lost Hills old man's words: the levels with more than one way in."""
+    lv = sorted({n for _s, n, _r in p.get("extras", ())})
+    if not lv:
+        return "NO DUNGEON HAS MORE THAN ONE ENTRANCE."
+    names = ",".join(str(n) for n in lv)
+    return f"DUNGEON {names} HAS MORE THAN ONE ENTRANCE." if len(lv) == 1 else \
+        f"DUNGEONS {names} HAVE MORE THAN ONE ENTRANCE."
+
+
+def entrances(rom: bytearray, p: dict, plan: dict = None) -> None:
+    """After the build (and z1rpg.rando's write): going in at an extra way in's screen starts Link at its room (it
+    stands in for the level's way in, $6BAD, while he is in the level: the way out is there too); the recorder's
+    warp for a level with more than one way in goes to the one its triforce is reached from."""
+    extras = p.get("extras") or []
+    if not extras:
+        return
+    from . import space, rando
+    from .asm import Asm
+    final = [((plan or {}).get("where", {}).get(s, s), n, r) for s, n, r in extras]
+    a = Asm(space.next_free(rom, "bank5"))
+    a.b(0xA5, 0xEB).abs(0x8D, 0x0526).b(0x8A, 0x48).b(0xA2, len(final) - 1)
+    a.label("ei_l").b(0xA5, 0xEB).abs(0xDD, "ei_s").br(0xF0, "ei_f").b(0xCA).br(0x10, "ei_l")
+    a.b(0xA9, 0xFF).br(0xD0, "ei_w")
+    a.label("ei_f").abs(0xBD, "ei_r")
+    a.label("ei_w").abs(0x8D, WAY_IN).b(0x68, 0xAA, 0x60)
+    a.label("ei_s").b(*[s for s, n, r in final])
+    a.label("ei_r").b(*[r for s, n, r in final])
+    assert space.alloc(rom, "bank5", a.bytes()) == a.org
+    R.patch(rom, 5, ENTER_AT, ENTER_BYTES, bytes([0x20, a.org & 0xFF, a.org >> 8, 0xEA, 0xEA]),
+            "dshuffle: going into a level")
+    b = Asm(space.next_free(rom, "fixed2"))
+    b.abs(0xAD, WAY_IN).br(0x10, "ws").abs(0xAD, START_ROOM).label("ws").b(0x60)
+    assert space.alloc(rom, "fixed2", b.bytes()) == b.org
+    # the load (RETURN_NEW's 26 bytes again): a level starts at this visit's way in, the overworld as before
+    c = Asm(RETURN_AT)
+    c.b(0xA5, 0x10).br(0xD0, "lvl").abs(0xAD, 0x0526).br(0x30, "ow")
+    c.b(0xA0, 0xFF).abs(0x8C, 0x0526).br(0xD0, "st")
+    c.label("ow").abs(0xAD, START_ROOM).br(0x10, "st")
+    c.label("lvl").abs(0x20, b.org)
+    c.label("st").b(0x85, 0xEB)
+    new = c.bytes()
+    assert len(new) == len(RETURN_NEW), new.hex()
+    R.patch(rom, 7, RETURN_AT, RETURN_NEW, new, "dshuffle: a level's way in")
+    # the recorder
+    dests = {s: rom[R.off(6, rando.LEVEL_BLOCK_DEST + s)] >> 2 for s in range(128)}
+    more = {s: r for s, n, r in final}
+    for lvl in range(1, 9):
+        screens = [s for s, d in dests.items() if d == lvl]
+        if len(screens) < 2:
+            continue
+        want = p["tri"].get(lvl)
+        main = [s for s in screens if s not in more]
+        pick = next((s for s in screens if more.get(s) == want), main[0] if main else screens[0])
+        prev, y = rando.recorder_bytes(pick)
+        rom[R.off(1, rando.RECORDER_ROOMS + lvl - 1)] = prev
+        rom[R.off(1, rando.RECORDER_YS_AT + lvl - 1)] = y

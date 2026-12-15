@@ -117,6 +117,10 @@ try {
   const saved = JSON.parse(localStorage.getItem(OPTIONS_KEY) || "{}");
   optionBoxes.forEach((s) => { if ([...s.options].some((o) => o.value === saved[s.id])) s.value = saved[s.id]; });
 } catch (e) { /* no storage: the defaults */ }
+// extra dungeon entrances: random shapes only
+const extraOk = () => { $("extra").disabled = $("dungeons").value !== "shapes"; };
+$("dungeons").addEventListener("change", extraOk);
+extraOk();
 optionBoxes.forEach((s) => s.addEventListener("change", () => {
   try { localStorage.setItem(OPTIONS_KEY, JSON.stringify(Object.fromEntries(optionBoxes.map((b) => [b.id, b.value])))); }
   catch (e) { /* not remembered */ }
@@ -187,7 +191,7 @@ $("build").addEventListener("click", () => {
   status("Building...");
   worker.postMessage({ type: "build", rom: rom.slice().buffer, seed: Number(seed),
                        overworld: $("overworld").value, majors: $("majors").value, mapcomp: $("mapcomp").value,
-                       hearts: $("hearts").value, dungeons: $("dungeons").value, pushq: $("pushq").value, spoiler: $("spoiler").value, player: player() });
+                       hearts: $("hearts").value, dungeons: $("dungeons").value, pushq: $("pushq").value, extra: $("extra").value, spoiler: $("spoiler").value, player: player() });
 });
 
 worker.onmessage = (ev) => {

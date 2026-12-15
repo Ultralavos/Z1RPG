@@ -48,7 +48,8 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
                 src, out, seed, VERSION,
                 options={"overworld shuffle": yn(o["overworld"]), "major items": yn(o["majors"]),
                          "maps and compasses": o["mapcomp"], "heart containers": o["hearts"],
-                         "dungeon rooms": d["dungeons"], "2Q push block rooms": yn(d["pushq"])},
+                         "dungeon rooms": d["dungeons"], "2Q push block rooms": yn(d["pushq"]),
+                         **({"extra dungeon entrances": "yes"} if d["extra"] and d["dungeons"] == "shapes" else {})},
                 start={"HP": ch["start_hp"], "MP": ch["start_mp"], "STR": ch["str"], "INT": ch["int"],
                        "DEF": ch["def"]})
         return out
@@ -105,7 +106,7 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     tweaks.apply(out, choices["sword_pieces"])
     if dungeons is not None:
         dshuffle.install(out, dungeons)
-        dshuffle.exit_hook(out)
+        dshuffle.exit_hook(out, bool(dungeons.get("extras")))
     drops.apply(out)
     redbomb.apply(out)
     counter.apply(out)
@@ -116,6 +117,8 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     levels.apply(out, layout)
     if plan is not None:
         rando.write(out, plan)
+    if dungeons is not None:
+        dshuffle.entrances(out, dungeons, plan)
     P.apply(out, player)
     return bytes(R.finish(out))
 
@@ -132,6 +135,8 @@ def main(argv=None) -> int:
     p.add_argument("--hearts", choices=rando.MODES, default="no", help="the levels' heart containers: no, yes, inside")
     p.add_argument("--dungeons", choices=dshuffle.MODES, default="off", help="dungeon room shuffle: off, within (each level's rooms over its own cells), full (rooms pooled between the levels), shapes (random dungeon shapes)")
     p.add_argument("--pushq", action="store_true", help="2Q push block rooms: push block and stair rooms roll the second quest's layouts")
+    p.add_argument("--extra-entrances", action="store_true", help="random shapes only: a cut-off section of a level "
+                   "gets its own entrance (at a Door Repair cave's screen) instead of an opened wall")
     p.add_argument("--spoiler", action="store_true", help="print where everything went")
     p.add_argument("--player", default="", help="player options, comma-separated: noflash, ctrl1, selectswap, "
                    "tunic=AA/BB/CC (Link's colors: no ring / blue ring / red ring)")
@@ -141,7 +146,7 @@ def main(argv=None) -> int:
     info = {"want_spoiler": a.spoiler}
     out = build(src, seed=seed, options={"overworld": a.overworld, "majors": a.majors, "mapcomp": a.mapcomp,
                                          "hearts": a.hearts, "dungeons": a.dungeons,
-                                         "pushq": a.pushq}, info=info,
+                                         "pushq": a.pushq, "extra": a.extra_entrances}, info=info,
                 player=[o.replace("/", ",") for o in a.player.split(",") if o])
     open(a.out, "wb").write(out)
     if a.ips:

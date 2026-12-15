@@ -86,6 +86,7 @@ def price(item) -> int:
 
 # ---- the game as built ----------------------------------------------------------------------------------------------
 LAYOUT = {}                             # (z1rpg.dshuffle's random shapes: level -> grid 1-4)
+STARTS = {}                             # (z1rpg.dshuffle's extra dungeon entrances: overworld screen -> its way in room)
 
 
 def grid(level: int) -> int:
@@ -232,7 +233,30 @@ class Logic:
         from zora.generate.dungeon_walk import walk_level, is_family_blocked, LOGIC_WALK
         from zora.model.enums import Item, Enemy
         self.walk_level, self.blocked, self.rules, self.I, self.E = walk_level, is_family_blocked, LOGIC_WALK, Item, Enemy
+        self.starts = dict(STARTS)      # (the extra dungeon entrances: screen -> way in room; rando.plan moves them)
         self.full = self._full()
+
+    def walk(self, lvo, rooms, held, **kw):
+        """ZORA's walk from each of the level's ways in that Link came in by (rooms), as one."""
+        from zora.generate.dungeon_walk import Walk
+        rooms = sorted(rooms)
+        if rooms == [lvo.entrance_room]:
+            return self.walk_level(lvo, held, **kw)
+        out, keep = Walk(), lvo.entrance_room
+        try:
+            for r in rooms:
+                lvo.entrance_room = r
+                wk = self.walk_level(lvo, held, **kw)
+                for c, sides in wk.reached.items():
+                    out.reached.setdefault(c, set()).update(sides)
+                out.cellars |= wk.cellars
+                out.ladder_moats = wk.ladder_moats
+        finally:
+            lvo.entrance_room = keep
+        return out
+
+    def ways(self, lvo) -> list:
+        return [lvo.entrance_room] + list(getattr(lvo, "extra_entrances", ()))
 
     def _ok(self, s, held) -> bool:
         I = self.I
@@ -278,7 +302,7 @@ class Logic:
         held = frozenset(int(x) for x in I if int(x) < 0x20)
         out = {}
         for lv in self.g.world.levels:
-            wk = self.walk_level(lv, held, is_last_boss_open=False, uses_families=True, walk_rules=self.rules)
+            wk = self.walk(lv, self.ways(lv), held, is_last_boss_open=False, uses_families=True, walk_rules=self.rules)
             cells = set(wk.reached) | set(wk.cellars)
             out[lv.level_num] = {"cells": cells}
         return out
@@ -306,8 +330,9 @@ class Logic:
                 n = lvo.level_num
                 if n not in open_dests or (n == 9 and len(triforces) < 8):
                     continue
-                wk = self.walk_level(lvo, wh, is_last_boss_open=False, uses_families=True, walk_rules=self.rules,
-                                     goriya_hungry=I.BAIT not in held)
+                rooms = {self.starts.get(s, lvo.entrance_room) for s in entered if dests[s] == n}
+                wk = self.walk(lvo, rooms, wh, is_last_boss_open=False, uses_families=True, walk_rules=self.rules,
+                               goriya_hungry=I.BAIT not in held)
                 walks[n] = wk
                 for c in wk.reached:
                     if c in lvo.room_nums:
@@ -413,6 +438,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             for s_old, s_new in zip(mv, order):
                 dests[s_new] = game.dests[s_old]
                 game.where[s_old] = s_new
+        logic.starts = {game.where.get(s, s): r for s, r in STARTS.items()}     # (they move with their screens)
         # the logic's dests: a trade's screen (dest $18, as the letter cave's) is ("trade", k)
         ldests = dict(dests)
         for k, t in enumerate(TRADES):
@@ -562,7 +588,9 @@ def recorder(rom: bytearray, dests: dict) -> None:
     dests: the first quest's entrances' (a second quest screen shares the dest table)."""
     for lvl in range(1, 9):
         screens = sorted(s for s, d in dests.items() if d == lvl)
-        assert len(screens) == 1, (lvl, screens)
+        assert len(screens) >= 1, (lvl, screens)
+        if len(screens) > 1:                    # (the extra dungeon entrances: z1rpg.dshuffle.entrances' choice)
+            continue
         prev, y = recorder_bytes(screens[0])
         rom[R.off(1, RECORDER_ROOMS + lvl - 1)] = prev
         rom[R.off(1, RECORDER_YS_AT + lvl - 1)] = y

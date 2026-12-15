@@ -191,3 +191,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - The spoiler log redone as ZORA's Basic one (z1rpg.spoiler): seed, level 9, start screen, item places by level and entrance, caves by screen, shops with prices, level maps; read from the built game, every option (0.079)
 - Spoiler log: trades named by the item they ask for (Hibiscus trade, ...) (0.080)
 - 0.081: spoiler level maps mark each item cellar: [a] the room with its stairs, (a) the cellar's own square on the grid.
+- 0.082: extra dungeon entrances (random shapes only, --extra-entrances): a cut-off section of two rooms or more gets its own way in (levels 1-6 one more, 7-9 two more) at a Door Repair screen; Link starts in that section ($6012), leaves by it; the recorder goes to the way in the triforce is reached from; the B13 old man names the levels; the logic walks from the ways in Link can reach; the spoiler lists every entrance.

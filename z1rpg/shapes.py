@@ -201,10 +201,12 @@ def _holes_first(g, taken, rng):
 
 
 # ---- the plan ---------------------------------------------------------------------------------------------------
-def make(world, rng, pushq: bool, D, base_tables):
+def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0):
     """Build the nine levels into world (four new blocks). base_tables: (EXTRA, FLOOR_QUEST rooms).
+    more_ways: how many more ways in the levels may have in all (0: none - the extra dungeon entrances option off).
     Returns (layout {level: grid}, where {(level, old room): new room} for people, items {(level, old room): new
-    cell} for tagged items and cellars)."""
+    cell} for tagged items and cellars, geo, starts {level: {"more": [ways in past the first], "tri": the way in
+    the triforce is reached from}})."""
     from dataclasses import replace
     from zora.model.enums import RoomType as T, RoomAction as A, Enemy, Item, WallType as WT, Side, ItemPosition
     from zora.model.levels import LevelBlock
@@ -292,6 +294,7 @@ def make(world, rng, pushq: bool, D, base_tables):
     rooms_of = {}                               # level -> {cell: Room}
     # ---- the special rooms and the stairs, level by level
     stairs_of, links = {}, {}
+    special = {}                                # level -> its cells dealt before the pool (people, stairs ...)
     for n in sorted(lvls):
         g, segs = geo[n]
         cells = [c for s in segs for c in s]
@@ -355,6 +358,7 @@ def make(world, rng, pushq: bool, D, base_tables):
             st.append(c)
         stairs_of[n] = (st, seg_ends)
         rooms_of[n] = rs
+        special[n] = set(rs)
     # ---- the pool
     rng.shuffle(pool)
     for n in DEAL_ORDER:
@@ -424,14 +428,18 @@ def make(world, rng, pushq: bool, D, base_tables):
                 if ns.room_type == T.ITEM_STAIRCASE:
                     items[(n, old)] = ns.room_num
     # ---- the doors
+    budget = [more_ways] if more_ways else None
+    sections = {}
     for n in sorted(lvls):
-        _doors(n, geo[n][1], rooms_of[n], links.get(n, []), base[n]["solids"], rng, D, A, T, WT, Side, Enemy)
+        sections[n] = _doors(n, geo[n][1], rooms_of[n], links.get(n, []), base[n]["solids"], rng, D, A, T, WT, Side,
+                             Enemy, budget, special[n], lambda c, n=n: _way_in(base[n]["entrance"], c))
+    ways = {n: set(sections[n]) for n in lvls}
     # ---- the monsters
     for n in sorted(lvls):
-        _monsters(n, lvls[n], rooms_of[n], geo[n][1][0][0], base, seen_e, seen_b, boss_tpl, lvls, rng, A, T, WT,
+        _monsters(n, lvls[n], rooms_of[n], ways[n], base, seen_e, seen_b, boss_tpl, lvls, rng, A, T, WT,
                   Side, Enemy, replace)
     # ---- the items
-    elig = lambda c, r, n: (r.item_info.item == Item(nothing) and c != geo[n][1][0][0] and not r.is_person
+    elig = lambda c, r, n: (r.item_info.item == Item(nothing) and c not in ways[n] and not r.is_person
                             and r.room_type not in BARRED_TYPES and r.room_type not in (T.ZELDA_ROOM, T.GANON_ROOM)
                             and r.enemy_info.enemy != Enemy.HUNGRY_GORIYA and r.room_action != A.MONEY_OR_LIFE)
 
@@ -495,7 +503,20 @@ def make(world, rng, pushq: bool, D, base_tables):
     # zora.generate.steps.shuffle_dungeon_palettes), each once
     for n, k in zip(range(1, 10), rng.sample(range(len(colors)), 9)):
         lvls[n].set_color_sets(*colors[k])
-    return layout, where, items, geo
+    starts = {}
+    for n in sorted(lvls):
+        ent = geo[n][1][0][0]
+        more = [c for c in sections[n] if c != ent]
+        tri = next((c for c, r in rooms_of[n].items() if int(r.item_info.item) == TRIFORCE), None)
+        starts[n] = {"more": more, "tri": next((w for w, cs in sections[n].items() if tri in cs), ent)}
+    return layout, where, items, geo, starts
+
+
+def _way_in(tpl, c):
+    """(owner 2026-12-15) a cut-off section's own way in: the level's way in room, at c."""
+    r = copy.deepcopy(tpl)
+    r.room_num = c
+    return r
 
 
 def _plain(c, t, blk, pal, Room, WallSet, SecretInfo, ItemInfo, LayoutInfo, EnemyInfo, A, Enemy, Item, nothing, WT):
@@ -510,7 +531,9 @@ def _plain(c, t, blk, pal, Room, WallSet, SecretInfo, ItemInfo, LayoutInfo, Enem
                 secret_info=SecretInfo(act), palette_0=pal[0], palette_1=pal[1])
 
 
-def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy):
+def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy, budget=None, special=(), way_in=None):
+    """The level's walls. budget: [ways in left to give] (the extra dungeon entrances option; None: off); special:
+    the cells that can't be a way in. Returns {way in: the cells it reaches}."""
     OPEN, SHUT, LOCK, BOMB, SOLID = WT.OPEN_DOOR, WT.SHUTTER_DOOR, WT.LOCKED_DOOR_1, WT.BOMB_HOLE, WT.SOLID_WALL
     S2 = {"N": Side.NORTH, "E": Side.EAST, "S": Side.SOUTH, "W": Side.WEST}
     cells = set(rs)
@@ -579,8 +602,8 @@ def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy):
     for a, b in links:
         link.setdefault(a, []).append(b)
         link.setdefault(b, []).append(a)
-    for _ in range(len(cells)):
-        seen, todo = set(), [ent]
+    def flood(seeds):
+        seen, todo = set(), list(seeds)
         while todo:
             c = todo.pop()
             if c in seen:
@@ -591,6 +614,33 @@ def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy):
                 if q is not None and walls[c][sd] != SOLID and walls[q][sd.opposite] != SOLID:
                     todo.append(q)
             todo += link.get(c, [])
+        return seen
+    ways = [ent]
+    # (owner 2026-12-15) the extra dungeon entrances: a section cut off from the way in gets its own (a room there
+    # with no room of the level below it, in a section of two rooms or more, not a person's, a stair room or another dealt before the pool) - up to
+    # one more for levels 1-6, two for 7-9; the sections apart from each other (a wall opened below only joins a
+    # cut-off room to one section)
+    if budget is not None:
+        limit = 2 if n >= 7 else 1
+        tried = set()
+        while budget[0] > 0 and len(ways) - 1 < limit:
+            left = cells - flood(ways) - tried
+            if not left:
+                break
+            part = flood([min(left)])
+            tried |= part
+            ok = [c for c in sorted(part) if c not in special and c + 16 not in cells
+                  and rs[c].room_action not in (A.BLOCK_STAIRS, A.BLOCK_DOOR) and not rs[c].is_person
+                  and rs[c].room_type not in (T.ZELDA_ROOM, T.GANON_ROOM)]
+            if not ok or len(part) < 2:         # (a lone room: joined as before, not a way in to nothing)
+                continue
+            c = rng.choice(ok)
+            rs[c] = way_in(c)
+            walls[c][Side.SOUTH] = OPEN
+            ways.append(c)
+            budget[0] -= 1
+    for _ in range(len(cells)):
+        seen = flood(ways)
         if seen == cells:
             break
         cand = [(c, k) for c in sorted(seen) for k in S2 if nbr(c, k) is not None and nbr(c, k) not in seen
@@ -618,12 +668,15 @@ def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy):
     for c, r in rs.items():
         for sd in Side:
             r.walls[sd] = walls[c][sd]
+    parts = {w: flood([w]) for w in ways}
+    assert all(not (parts[a] & parts[b]) for a in ways for b in ways if a < b), (n, ways)
+    return parts
 
 
 def _monsters(n, lv, rs, ent, base, seen_e, seen_b, boss_tpl, lvls, rng, A, T, WT, Side, Enemy, replace):
     from .dshuffle import _barred, Card
     from zora.model.enums import BossSound
-    free = lambda: [c for c, r in rs.items() if c != ent and r.enemy_info.enemy == Enemy.NOTHING
+    free = lambda: [c for c, r in rs.items() if c not in ent and r.enemy_info.enemy == Enemy.NOTHING
                     and not r.is_person and r.room_type not in (T.ZELDA_ROOM, T.GANON_ROOM)]
 
     def fits(r, ei):

@@ -5,7 +5,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from z1rpg import build, levels, rom as R, save   # noqa: E402
+from z1rpg import build, levels, rom as R, save, rando   # noqa: E402
 
 
 def roms():
@@ -102,6 +102,15 @@ def main():
             assert t.startswith("Z1RPG ") and "Item places" in t and "Level maps" in t and "Level 9\n" in t
         build.build(src, seed=7, options={"dungeons": "shapes", "overworld": True, "majors": True,
                                           "mapcomp": "yes", "hearts": "yes"})
+        # (owner 2026-12-15) extra dungeon entrances: each at a Door Repair screen, now its level's; the old man says so
+        xinfo = {"want_spoiler": True}
+        xo = {"dungeons": "shapes", "extra": True, "overworld": True, "majors": True}
+        x1 = build.build(src, seed=24, options=xo, info=xinfo)
+        assert x1 == build.build(src, seed=24, options=xo)
+        ex = xinfo["dungeons"]["extras"]
+        assert ex and all(x1[R.off(6, rando.LEVEL_BLOCK_DEST + xinfo["plan"]["where"].get(s_, s_))] >> 2 == lv
+                          for s_, lv, _r in ex)
+        assert "entrances " in xinfo["spoiler_text"]
         # IPS round trip
         assert R.apply_ips(src, R.make_ips(src, out)) == out
         n += 1

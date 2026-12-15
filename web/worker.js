@@ -1,6 +1,6 @@
 // The Z1RPG build, run in the browser (Pyodide in a web worker).
 // In:  {type: "build", rom: ArrayBuffer (a clean PRG0 or PRG1 ROM), seed: number, overworld, majors ("no" / "yes"),
-//       mapcomp, hearts ("no" / "yes" / "inside"), dungeons ("off" / "within" / "full" / "shapes"), pushq ("no" / "yes"), spoiler ("off" / "on"), player: [names]}
+//       mapcomp, hearts ("no" / "yes" / "inside"), dungeons ("off" / "within" / "full" / "shapes"), pushq ("no" / "yes"), extra ("no" / "yes": random shapes only), spoiler ("off" / "on"), player: [names]}
 // Out: {type: "status", text} while loading; {type: "ready", version}; {type: "result", rom, ips, log, spoiler}
 //      or {type: "error", text}
 "use strict";
@@ -19,7 +19,8 @@ from z1rpg import VERSION
 def _b(x):
     return x.to_bytes() if hasattr(x, "to_bytes") else bytes(x)
 
-def run_build(rom_bytes, seed, overworld, majors, mapcomp, hearts, spoiler, player, dungeons="off", pushq="no"):
+def run_build(rom_bytes, seed, overworld, majors, mapcomp, hearts, spoiler, player, dungeons="off", pushq="no",
+              extra="no"):
     player = list(player.to_py()) if hasattr(player, "to_py") else list(player or [])
     for m in [m for m in sys.modules if m.startswith(("z1rpg.", "gambit"))]:
         del sys.modules[m]          # every build starts from fresh module state
@@ -28,10 +29,12 @@ def run_build(rom_bytes, seed, overworld, majors, mapcomp, hearts, spoiler, play
     seed = int(seed)
     info = {"want_spoiler": spoiler == "on"}
     options = {"overworld": overworld == "yes", "majors": majors == "yes", "mapcomp": mapcomp, "hearts": hearts,
-               "dungeons": dungeons, "pushq": pushq == "yes"}
+               "dungeons": dungeons, "pushq": pushq == "yes",
+               "extra": extra == "yes" and dungeons == "shapes"}
     out = B.build(src, seed=seed, options=options, info=info, player=player)
     log = (f"Z1RPG {VERSION}: {R.version(src)}, seed {seed}, overworld {overworld}, major items {majors}, "
            f"maps and compasses {mapcomp}, heart containers {hearts}, dungeon rooms {dungeons}, 2Q push blocks {pushq}, "
+           f"extra dungeon entrances {extra if dungeons == 'shapes' else 'no'}, "
            f"spoiler log {spoiler}, "
            f"player {','.join(player) or '-'}")
     text = info.get("spoiler_text", "")
@@ -60,7 +63,7 @@ onmessage = async (ev) => {
     const run = pyodide.globals.get("run_build");
     const res = run(new Uint8Array(msg.rom), msg.seed, msg.overworld || "no", msg.majors || "no", msg.mapcomp || "no",
                     msg.hearts || "no", msg.spoiler || "off", msg.player || [],
-                    msg.dungeons || "off", msg.pushq || "no");
+                    msg.dungeons || "off", msg.pushq || "no", msg.extra || "no");
     const [rom, ips, log, spoiler] = res.toJs();
     res.destroy();
     const romBytes = new Uint8Array(rom), ipsBytes = new Uint8Array(ips);
