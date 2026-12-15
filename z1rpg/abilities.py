@@ -140,7 +140,12 @@ CANDLE_MP = {1: 5, 2: 3}
 BOOKING = 0x6011                        # (save RAM, free) set while the book's flame starts (the candle's MP not paid)
 STUBS = {}                              # (z1rpg.banksafe: the hit routines' bank-4 addresses, their JSRs made safe)
 CANDLE_BASE = {1: 1, 2: 5}
-FIRE_WEAK = (0x2A, 0x30, 0x21, 0x22, 0x1A, 0x16)
+FIRE_WEAK = (0x2A, 0x30, 0x21, 0x22, 0x1A, 0x16)   # Stalfos, Gibdo, Ghini (2), Peahat, Pols Voice: flames x2
+MANHANDLA = 0x3C
+FIRE_SHOT = FIRE_WEAK + (MANHANDLA,)    # (owner 2026-12-15) the Fire Rod's shot x2 (and flames x2 on Manhandla too)
+# (owner 2026-12-15) the Ice Rod x2: Zora, Leevers, Wizzrobes, Like Like, Zol, Digdoggers (the little ones, one, three)
+ICE_WEAK = (0x11, 0x0F, 0x10, 0x23, 0x24, 0x17, 0x13, 0x18, 0x38, 0x39)
+WIZZROBES = (0x23, 0x24)                # (owner 2026-12-15) of the rods only the Ice Rod hurts them (not the Fire Rod)
 
 
 def apply(rom: bytearray) -> None:
@@ -163,7 +168,7 @@ def apply(rom: bytearray) -> None:
     a.label("cd_r").b(0x4A, 0x18, 0x69, CANDLE_BASE[2])
     a.label("cd_c").br(0x90, "cd_t").b(0xA9, 0xFF)
     a.label("cd_t").abs(0xBC, 0x034F)
-    for k, t in enumerate(FIRE_WEAK):
+    for k, t in enumerate(FIRE_SHOT):                   # (flames: FIRE_WEAK and, owner 2026-12-15, Manhandla)
         a.b(0xC0, t).br(0xF0, "cd_2")
     a.br(0xD0, "cd_s")
     a.label("cd_2").b(0x0A).br(0x90, "cd_s").b(0xA9, 0xFF)

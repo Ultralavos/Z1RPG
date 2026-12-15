@@ -120,6 +120,9 @@ def roll(rng) -> dict:
 STUBS = {}                              # (z1rpg.banksafe)
 
 
+WIZ_MASK_AT = 0xA040                    # bank 4: a Wizzrobe's invincibility mask (LDA #$F6 / STA $04B2,X)
+
+
 def apply(rom: bytearray, health: dict) -> None:
     from .stats import AREA_MULT, NUML, NUMH, HP_TABLE, mult_code, BOMB_DMG
     from .stick import TIER
@@ -127,6 +130,9 @@ def apply(rom: bytearray, health: dict) -> None:
     # second quest, which Z1RPG has not): it keeps the spawn's
     c = R.find(rom, 4, bytes.fromhex("a9109d8504a416b92d06"), "enemies: the Rope's health")
     R.patch(rom, 4, c, bytes.fromhex("a9109d8504"), b"", "enemies: the Rope's health")
+    # (owner 2026-12-15) Wizzrobes: the rods' shots ($10) get past their mask now ($F6 -> $E6; the stab's $01 did
+    # already); ELEM takes the Fire Rod's hits off
+    R.patch(rom, 4, WIZ_MASK_AT, bytes.fromhex("a9f69db204"), bytes.fromhex("a9e69db204"), "enemies: the Wizzrobes' mask")
     table = [0] * TYPES
     for t, hp in health.items():
         assert 0 < t < TYPES and 0 <= hp <= 255
@@ -166,13 +172,41 @@ def apply(rom: bytearray, health: dict) -> None:
     # (rounded; 0 stays 0), then the game's LDA $0485,X / CMP $07. A Dodongo's hit is at most its health (owner
     # 2026-12-14: a deadly stab - it can only be stabbed stunned - sets the bomb drop, $50 / $51 $0A, as the game's
     # stab death does).
-    a.label("dh").b(0x98, 0x48).abs(0x20, "kfor").b(0xC0, 0x00).br(0xF0, "dn")
+    a.label("dh").b(0x98, 0x48).abs(0x20, "elem").abs(0x20, "kfor").b(0xC0, 0x00).br(0xF0, "dn")
     a.label("ds").b(0x46, 0x07).br(0x90, "dc").b(0xE6, 0x07)
     a.label("dc").b(0x88).br(0xD0, "ds")
     a.label("dn").abs(0xBD, 0x034F).b(0xC9, DODONGO1).br(0xF0, "dd").b(0xC9, DODONGO2).br(0xD0, "dn2")
     a.label("dd").b(0xA5, 0x07).abs(0xDD, 0x0485).br(0x90, "dn2")
     a.b(0xA9, 0x0A, 0x85, 0x50, 0x85, 0x51)                      # (a deadly stab: the bomb drop, as the game's stab death)
     a.label("dn2").b(0x68, 0xA8).abs(0xBD, 0x0485).b(0xC5, 0x07, 0x60)
+    # ELEM (owner 2026-12-15; DH's start: X the monster, Y the weapon's slot, $09 its kind - $10 a rod's shot, $20 a
+    # flame, $08 a bomb, $04 an arrow, $01 a sword's or a rod's stab - slot $12 the rod's): the rods' elements on $07
+    #   Fire Rod shot  x2 on FIRE_WEAK and Manhandla (FIRE_SHOT)       Ice Rod shot  0 on FIRE_WEAK; x2 on ICE_WEAK
+    #   Ice Rod stab   x2 on ICE_WEAK                                    Fire Rod (shot, stab)  0 on Wizzrobes
+    # (owner 2026-12-15: of the rods only the Ice Rod hurts Wizzrobes; swords and bombs as before)
+    from .stick import WSEL
+    from .abilities import FIRE_WEAK, FIRE_SHOT, ICE_WEAK, WIZZROBES
+
+    def member(label, types):
+        a.label(label).abs(0xBD, 0x034F)
+        for t in types:
+            a.b(0xC9, t).br(0xF0, label + "_y")
+        a.b(0x18, 0x60)
+        a.label(label + "_y").b(0x38, 0x60)
+    a.label("elem").b(0xA5, 0x09, 0xC9, 0x10).br(0xF0, "el_sh").b(0xC0, 0x12).br(0xF0, "el_st").b(0x60)
+    a.label("el_wz").abs(0x20, "is_wz").br(0xB0, "el_0").b(0x60)
+    a.label("el_st").abs(0xAD, WSEL).b(0xC9, 0x01).br(0xD0, "el_wz")
+    a.label("el_iw").abs(0x20, "is_iw").br(0xB0, "el_2").b(0x60)
+    a.label("el_sh").abs(0xAD, WSEL).b(0xC9, 0x01).br(0xD0, "el_fs")
+    a.abs(0x20, "is_fw").br(0xB0, "el_0").abs(0x4C, "el_iw")
+    a.label("el_fs").abs(0x20, "is_fs").br(0xB0, "el_2").abs(0x4C, "el_wz")
+    a.label("el_0").b(0xA9, 0x00, 0x85, 0x07, 0x60)
+    a.label("el_2").b(0x06, 0x07).br(0x90, "el_r").b(0xA9, 0xFF, 0x85, 0x07)
+    a.label("el_r").b(0x60)
+    member("is_wz", WIZZROBES)
+    member("is_iw", ICE_WEAK)
+    member("is_fw", FIRE_WEAK)
+    member("is_fs", FIRE_SHOT)
     # SEG (bank 4 $94C4 Moldorm's, $AA34 a Lanmola's: a segment hit to 0 comes back - the worm loses its last one
     # instead - with the game's $20): the type's health, as HP gives it (owner 2026-12-14)
     a.label("seg").b(0x98, 0x48).abs(0x20, "kfor").abs(0x9D, 0x0485).b(0x68, 0xA8, 0x60)

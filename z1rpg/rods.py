@@ -55,9 +55,12 @@ def routines(a: Asm) -> None:
     _ice_rod_book(a, "bo_nf")
     a.b(0xBA).abs(0xBD, 0x0108).b(0xC9, 0x7C).br(0xD0, "bo_nf").abs(0xBD, 0x0107).b(0xC9, 0xD8).br(0xD0, "bo_nf")
     a.abs(0xBC, 0x0109).abs(0xB9, 0x04B2).b(0x29, 0x10).br(0xD0, "bo_nf").abs(0xB9, 0x0485).br(0xF0, "bo_nf")
-    a.abs(0xB9, 0x034F).b(0xA2, len(FREEZE_TYPES) - 1)
+    # (owner 2026-12-15) not the monsters the Ice Rod can't hurt (z1rpg.abilities' FIRE_WEAK: immune to its shot)
+    from .abilities import FIRE_WEAK
+    rod_freeze = tuple(t for t in FREEZE_TYPES if t not in FIRE_WEAK)
+    a.abs(0xB9, 0x034F).b(0xA2, len(rod_freeze) - 1)
     a.label("bo_ft").abs(0xDD, "bo_tab").br(0xF0, "bo_fz").b(0xCA).br(0x10, "bo_ft").br(0x30, "bo_nf")
-    a.label("bo_tab").b(*FREEZE_TYPES)
+    a.label("bo_tab").b(*rod_freeze)
     a.label("bo_fz").b(0xA9, FROST_T).abs(0x99, 0x003D)
     a.label("bo_nf").abs(0xAD, BOOKF).br(0xD0, "bo_f")                          # the Fire Rod's flame: the game's
     a.b(0xBA, 0xA9, (SHOT_DONE - 1) & 0xFF).abs(0x9D, 0x0105).b(0xA9, (SHOT_DONE - 1) >> 8).abs(0x9D, 0x0106)
@@ -128,7 +131,25 @@ def apply(rom: bytearray, g) -> None:
     o = COMMON_BG + 16 * OW_ICE
     assert all(x == 0 for x in rom[o:o + 16]), "rods: the ice tile is not blank"
     rom[o:o + 16] = _tile(OW_ICE_ART)
+    red_shot(rom)                       # (owner 2026-12-15)
     c = R.find(rom, 7, bytes.fromhex("b5ac0a903d") + BOOM_BYTES, "rods: the shot's end")
     R.patch(rom, 7, c + 5, BOOM_BYTES, bytes([0xA2, g.fn("BOOM"), 0x20, GATE & 0xFF, GATE >> 8]), "rods: the shot's end")
     c = R.find(rom, 7, ICE_BYTES + bytes.fromhex("b598"), "rods: the shot's flight")
     R.patch(rom, 7, c, ICE_BYTES, bytes([0xA2, g.fn("ICE"), 0x20, GATE & 0xFF, GATE >> 8]), "rods: the shot's flight")
+
+
+# (owner 2026-12-15) the Fire Rod's shot red: the projectiles' draw (fixed bank $F3A6: LDA $15 / AND #$03 - the frame's
+# palette, every shot and beam flashes) becomes JSR SPAL (WRAM, bank 1's copy): object $0E a rod's shot ($AC bit 7)
+# with the Fire Rod in use: palette 2 (red); else the game's
+SPAL_AT, SPAL_OLD = 0xF3A6, bytes.fromhex("a5152903")
+
+
+def red_shot(rom: bytearray) -> None:
+    from . import space
+    a = Asm(space.next_free(rom, "wram1") - 0x3870)       # (its WRAM address)
+    a.b(0xE0, 0x0E).br(0xD0, "sp_v").b(0xB5, 0xAC).br(0x10, "sp_v").abs(0xAD, WSEL).b(0xC9, 0x02).br(0xD0, "sp_v")
+    a.b(0xA9, 0x02, 0x60)
+    a.label("sp_v").b(0xA5, 0x15, 0x29, 0x03, 0x60)
+    code = a.bytes()
+    assert space.alloc(rom, "wram1", code) - 0x3870 == a.org
+    R.patch(rom, 7, SPAL_AT, SPAL_OLD, bytes([0x20, a.org & 0xFF, a.org >> 8, 0xEA]), "rods: the Fire Rod's red shot")
