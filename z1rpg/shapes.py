@@ -28,6 +28,8 @@ The monsters: bosses first - levels 1-3 one more at 50%, 4 up to 2 more, 5-7 and
 more - each a boss of the level's family (the families of monsters: z1rpg.dshuffle's full shuffle), in rooms that
 can hold it; then the level's first quest monster groups, one by one, each in a random empty room that can hold it.
 A shutter in a room left without monsters becomes an open door.
+The colors: each level one of ZORA's 23 dungeon color sets (levels 1-8's own, the first's raised clone, its 14
+template variants), no two levels alike.
 The items: each level's floor majors, heart container, map, compass and triforce in random rooms (an item a push
 block's stairs room holds stands; else it drops when the room is cleared 80% of the time); then every level's minor
 items (keys, bombs, rupees) in one pool, dealt room by room from the top left - an empty room that can hold one
@@ -275,6 +277,12 @@ def make(world, rng, pushq: bool, D, base_tables):
         base[n] = info
     palettes = [(c.palette_0, c.palette_1) for c in pool]
 
+    # (owner 2026-12-15) the levels' colors: nine of ZORA's 23 color sets (levels 1-8's own, the first's raised
+    # clone and 14 template variants of it: zora.generate.steps.shuffle_dungeon_palettes), each once
+    from zora.generate.steps.shuffle_dungeon_palettes import color_candidates
+    colors = color_candidates(world)
+    for n, k in zip(range(1, 10), rng.sample(range(len(colors)), 9)):
+        lvls[n].set_color_sets(*colors[k])
     geo, taken = geometry(rng)
     layout = {n: geo[n][0] for n in lvls}
     blocks = {g: LevelBlock([Room.blank(i) for i in range(128)]) for g in GRIDS}
