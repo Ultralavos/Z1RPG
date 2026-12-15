@@ -10,6 +10,8 @@
              and the water's blue (its inner palette, the second table's low 2 bits: room $23's).
   sword caves (owner 2026-12-14) the candle shop at F15 and the shop at E7 become the white and magical sword
              caves; their swords want the seed's triforce pieces (3-5 / 6-8), not hearts.
+  shops      (owner 2026-12-14) the shield / bombs / arrows and shield / key / blue candle shops: the shield becomes
+             the mini potion (5 rupees); the shield / bait / heart shops: the bait becomes bombs (20 rupees).
   fast text  a person's words come one letter a frame (bank 1 $881C: LDA #$06 / STA $29, the letters' wait: 0).
 """
 from . import rom as R
@@ -28,6 +30,11 @@ SWORD_CAVE_WARE, SWORD, BOOMERANG = 0x8601, 0x01, 0x1D
 # else 6-8)
 SWORD_SHOPS = ((0x5E, 0x1E, 0x12), (0x46, 0x1F, 0x13))
 LEVEL_BLOCK_DEST = 0x8480
+# (owner 2026-12-14) shops (the cave wares, bank 6 $8600 + 3 x (dest - $10); prices + $3C): the shield / bombs /
+# arrows shops and the shield / key / blue candle shops sell the mini potion (z1rpg.drops: MP + MINI_MP) for 5
+# rupees in place of the shield; the shield / bait / heart shops sell bombs (20 rupees) in place of the bait
+WARES = 0x8600
+SHOP_SETS = ((0x1D, 0, 0x1C, 0x2A, 5), (0x1E, 0, 0x1C, 0x2A, 5), (0x1F, 1, 0x04, 0x00, 20))   # (dest, slot, was, now, price)
 # (owner 2026-12-14) Level 5's hidden old man (grid 1's $15, behind a bomb wall north of $25, off the map) is gone:
 # $25's north wall solid; his room's slot becomes Level 2's item cellar holding the necklace (z1rpg.roomext's EXTRA:
 # the quest reward code, z1rpg.trade's tq tables naming it), reached by a push block in Level 2's $5E (the five
@@ -84,6 +91,11 @@ def apply(rom: bytearray, pieces=(4, 8)) -> None:
     assert rom[t2b(5, LENS_ROOM)] & 0x07 == 0 and rom[t2b(4, LENS_ROOM)] & 0x1F == 0x03, "tweaks: Level 7's $39"
     rom[t2b(5, LENS_ROOM)] = (rom[t2b(5, LENS_ROOM)] & 0xF8) | 7                     # (ALL_DEAD_ITEM)
     rom[t2b(4, LENS_ROOM)] = (rom[t2b(4, LENS_ROOM)] & 0xE0) | 0x1D                  # (an item: a placeholder)
+    for dest, slot, was, now, price in SHOP_SETS:
+        o = R.off(6, WARES + 3 * (dest - 0x10) + slot)
+        assert rom[o] & 0x3F == was, f"tweaks: shop {dest:#x}'s ware"
+        rom[o] = (rom[o] & 0xC0) | now
+        rom[o + 0x3C] = price
     for screen, was, now in SWORD_SHOPS:
         o = R.off(6, LEVEL_BLOCK_DEST + screen)
         assert rom[o] >> 2 == was, f"tweaks: screen {screen:#x}'s shop"
