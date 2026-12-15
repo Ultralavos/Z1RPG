@@ -1,0 +1,220 @@
+"""The seed's prices and the pay hint caves' hints (owner 2026-12-15), all rolled when the seed is made.
+
+Prices (the cave table, bank 6 $8600: three wares then three prices per cave dest $10-$23 - every screen with that
+dest shares them):
+  secrets     small (dest $23) 1-20, medium ($21) 21-49, large ($22) 50-150 rupees
+  door repair 15-25 (bank 1 $8890: ADC #20, the charge added to the rupees to take)
+  shops       every price in the potion shop and shops A-D (dests $1A, $1D-$20) +-20%, at least 1, at most 255 -
+              after z1rpg.rando's prices for what it put there
+  bomb man    the levels' bomb upgrade man: 75-125 rupees (bank 1 $8B72: LDA #100) for 2-6 more bombs ($8B8B: ADC #4);
+              his price shown (bank 6 $A2A2-$A2A4: hundreds - a space when 0 - tens, ones)
+  hint caves  each of the two pay hint caves' three prices (dests $1B, $1C) 1-60, each its own
+
+The hints (six, all different; the pay hint caves' quotes by price: bank 1 $893B, three for $1B then three for
+$1C): a kind at random (of those with something true to say), then one of its true statements at random -
+  look        "LOOK FOR A <item> IN LEVEL <n>."     a weapon (a stick or sword), candle, ring, arrow, bow, raft,
+                                                    recorder, power bracelet, ladder or magic key on level n's floor
+  not here    "YOU WON'T FIND A <item> IN LEVEL <n>."   an arrow, weapon, recorder, ladder or bow: none in level n
+  no need     "YOU DON'T NEED TO TRADE AWAY THE <quest item>."  the trade that wants it gives nothing Link needs to
+                                                    reach Zelda (z1rpg.rando's logic, its reward left out)
+  trade       "A GOOD TRADE CAN GET YOU A <item>."  (the look items) a trade's reward
+  no trade    "YOU WON'T GET A <item> BY TRADING."  (the not here items) no trade's reward
+Their words are known only once the build's items are (the shuffles): six quotes are kept (RESERVE, the most a
+quote can hold) while the game is built, and filled at the end (write).
+"""
+import random
+
+from . import rom as R, quotes
+
+WARES = 0x8600
+SECRETS = {0x23: (1, 20), 0x21: (21, 49), 0x22: (50, 150)}
+DOOR_AT, DOOR_WAS, DOOR = 0x8890, 20, (15, 25)
+SHOPS, SHOP_SPREAD = (0x1A, 0x1D, 0x1E, 0x1F, 0x20), 0.20
+BOMB_COST_AT, BOMB_COUNT_AT, BOMB_SHOW_AT = 0x8B72, 0x8B8B, 0xA2A2
+BOMB_COST, BOMB_COUNT, SPACE = (75, 125), (2, 6), 0x24
+HINT_CAVES, HINT_PRICE = (0x1B, 0x1C), (1, 60)
+PAY_TABLE, PAY_WAS = 0x893B, bytes.fromhex("14141614181a")
+N_HINTS = 6
+
+# the hints' items: (codes - z1rpg.rando's, every sword item "a sword" 1), words)
+ITEMS = {"weapon": ({0x01, 0x02, 0x03}, "A WEAPON"), "candle": ({0x06, 0x07}, "A CANDLE"),
+         "ring": ({0x12, 0x13}, "A RING"), "arrow": ({0x08, 0x09}, "AN ARROW"), "bow": ({0x0A}, "A BOW"),
+         "raft": ({0x0C}, "A RAFT"), "recorder": ({0x05}, "A RECORDER"),
+         "bracelet": ({0x14}, "A POWER BRACELET"), "ladder": ({0x0D}, "A LADDER"),
+         "key": ({0x0B}, "A MAGIC KEY")}
+LOOK = tuple(ITEMS)
+NOT_HERE = ("arrow", "weapon", "recorder", "ladder", "bow")
+LEVELS = range(1, 10)
+
+
+def roll(seed) -> dict:
+    """The seed's prices (its own random stream: the other rolls stay as they were)."""
+    rng = random.Random(f"z1rpg-economy-{seed}")
+    out = {"secrets": {d: rng.randint(*r) for d, r in sorted(SECRETS.items())},
+           "door": rng.randint(*DOOR),
+           "shop": [rng.uniform(1 - SHOP_SPREAD, 1 + SHOP_SPREAD) for _ in range(3 * len(SHOPS))],
+           "bomb_cost": rng.randint(*BOMB_COST), "bomb_count": rng.randint(*BOMB_COUNT),
+           "hint_prices": [rng.randint(*HINT_PRICE) for _ in range(3 * len(HINT_CAVES))]}
+    return out
+
+
+def _price_at(d: int, slot: int) -> int:
+    return R.off(6, WARES + 0x3C + 3 * (d - 0x10) + slot)
+
+
+def apply(rom: bytearray, seed) -> dict:
+    """The prices into the built game (after z1rpg.rando's). Returns what was set (for the spoiler)."""
+    e = roll(seed)
+    shown = {"shops": {}}
+    for d, amount in e["secrets"].items():
+        o = _price_at(d, 1)
+        assert rom[o] in (10, 30, 100), f"economy: secret {d:#x}"
+        rom[o] = amount
+    o = R.off(1, DOOR_AT)
+    assert rom[o] == DOOR_WAS and rom[o - 1] == 0x69, "economy: the door repair's charge"
+    rom[o] = e["door"]
+    k = 0
+    for d in SHOPS:
+        row = []
+        for slot in range(3):
+            o = _price_at(d, slot)
+            if rom[o]:
+                rom[o] = max(1, min(255, round(rom[o] * e["shop"][k])))
+            row.append(rom[o])
+            k += 1
+        shown["shops"][d] = row
+    o = R.off(1, BOMB_COST_AT)
+    assert rom[o - 1:o + 1] == bytes([0xA9, 100]), "economy: the bomb upgrade's price"
+    rom[o] = e["bomb_cost"]
+    o = R.off(1, BOMB_COUNT_AT)
+    assert rom[o - 1:o + 1] == bytes([0x69, 4]), "economy: the bomb upgrade's bombs"
+    rom[o] = e["bomb_count"]
+    o = R.off(6, BOMB_SHOW_AT)
+    assert rom[o:o + 3] == bytes([1, 0, 0]), "economy: the bomb upgrade's price shown"
+    c = e["bomb_cost"]
+    rom[o:o + 3] = bytes([c // 100 or SPACE, c // 10 % 10, c % 10])
+    for i, d in enumerate(HINT_CAVES):
+        for slot in range(3):
+            rom[_price_at(d, slot)] = e["hint_prices"][3 * i + slot]
+    shown.update(e)
+    return shown
+
+
+# ---- the hints ------------------------------------------------------------------------------------------------------
+RESERVE = ["X" * 24] * 3                # (the most one quote holds: three full rows)
+_kept = {}
+
+
+def reserve(rom: bytearray) -> None:
+    """Six quotes kept for the hints (before z1rpg.quotes.finish); the pay hint caves' table points at them."""
+    o = R.off(1, PAY_TABLE)
+    assert bytes(rom[o:o + 6]) == PAY_WAS, "economy: the pay hint caves' quotes"
+    nums = [quotes.add(rom, RESERVE) for _ in range(N_HINTS)]
+    assert all(2 * n < 0x100 for n in nums)
+    rom[o:o + 6] = bytes(2 * n for n in nums)
+    _kept["at"] = list(quotes._extra[id(rom)][-N_HINTS:])
+
+
+def statements(game, items: dict, logic, ldests: dict, pieces) -> dict:
+    """{kind: [words]}: everything true to say about these items."""
+    from .trade import TRADES, ITEM_NAMES
+    kind_of = {c: k for k, (codes, _) in ITEMS.items() for c in codes}
+    in_level = {lv: set() for lv in LEVELS}
+    traded = set()
+    for sp, it in items.items():
+        if isinstance(it, tuple) or it not in kind_of:
+            continue
+        if sp[0] in ("room", "cellar") and sp[1] in in_level:
+            in_level[sp[1]].add(kind_of[it])
+        elif sp[0] == "trade":
+            traded.add(kind_of[it])
+    out = {"look": [], "not here": [], "no need": [], "trade": [], "no trade": []}
+    for k in LOOK:
+        for lv in LEVELS:
+            if k in in_level[lv]:
+                out["look"].append(f"LOOK FOR {ITEMS[k][1]} IN LEVEL {lv}.")
+    for k in NOT_HERE:
+        for lv in LEVELS:
+            if k not in in_level[lv]:
+                out["not here"].append(f"YOU WON'T FIND {ITEMS[k][1]} IN LEVEL {lv}.")
+    for k in LOOK:
+        if k in traded:
+            out["trade"].append(f"A GOOD TRADE CAN GET YOU {ITEMS[k][1]}.")
+    for k in NOT_HERE:
+        if k not in traded:
+            out["no trade"].append(f"YOU WON'T GET {ITEMS[k][1]} BY TRADING.")
+    logic.check(items, ldests, pieces)
+    if logic.zelda:
+        for k, t in enumerate(TRADES):
+            sp = ("trade", k)
+            if sp not in items:
+                continue
+            less = dict(items)
+            less[sp] = 0x3F                     # (nothing)
+            logic.check(less, ldests, pieces)
+            if logic.zelda:
+                out["no need"].append(f"YOU DON'T NEED TO TRADE AWAY THE {ITEM_NAMES[t[2]]}.")
+    return out
+
+
+def pick(said: dict, seed) -> list:
+    """Six hints: a kind at random (one with something left to say), then one of its statements."""
+    rng = random.Random(f"z1rpg-hints-{seed}")
+    left = {k: list(v) for k, v in said.items() if v}
+    out = []
+    while len(out) < N_HINTS and left:
+        k = rng.choice(sorted(left))
+        out.append(left[k].pop(rng.randrange(len(left[k]))))
+        if not left[k]:
+            del left[k]
+    while len(out) < N_HINTS:
+        out.append("IT'S A SECRET TO EVERYBODY.")
+    return out
+
+
+def hints(src: bytes, out: bytes, plan: dict, seed, pieces) -> list:
+    """The seed's six hints for this build (plan: z1rpg.rando's, or None: the build's own items)."""
+    from . import rando
+    from .trade import TRADES
+    game = rando.Game(src, out)
+    logic = rando.Logic(game)
+    if plan is not None:
+        items, ldests = plan["items"], plan["ldests"]
+        where = plan["where"]
+    else:
+        items, where = dict(game.items), {}
+        ldests = dict(game.dests)
+        for k, t in enumerate(TRADES):
+            ldests[t[0]] = ("trade", k)
+    logic.starts = {where.get(s, s): r for s, r in rando.STARTS.items()}
+    return pick(statements(game, items, logic, ldests, pieces), seed)
+
+
+def write(rom: bytearray, said: list) -> None:
+    """The hints' words into the kept quotes."""
+    from .trade import words, wrap
+    for at, text in zip(_kept["at"], said):
+        rows = wrap(text)
+        assert len(rows) <= 3, text
+        data = words(rows)
+        assert len(data) <= len(words(RESERVE))
+        o = R.off(1, at)
+        rom[o:o + len(data)] = data
+
+
+def spoiler(rom: bytes, seed, said: list) -> str:
+    """The prices and the hints, for the spoiler log."""
+    from .spoiler import heading, CAVES
+    e = roll(seed)
+    price = lambda d, s: rom[_price_at(d, s)]
+    lines = ["", *heading("Prices")]
+    lines += [f"  {CAVES[d]}: {price(d, 1)} rupees" for d in (0x23, 0x21, 0x22)]
+    lines.append(f"  Door Repair: {e['door']} rupees")
+    lines.append(f"  Bomb upgrade (levels): {e['bomb_cost']} rupees for {e['bomb_count']} more bombs")
+    for d in SHOPS:
+        lines.append(f"  {CAVES[d]}: " + ", ".join(str(price(d, s)) for s in range(3) if price(d, s)))
+    lines += ["", *heading("Pay hint caves")]
+    for i, d in enumerate(HINT_CAVES):
+        for s in range(3):
+            lines.append(f"  {CAVES[d]}, {price(d, s)} rupees: {said[3 * i + s]}")
+    return "\n".join(lines) + "\n"

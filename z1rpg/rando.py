@@ -391,6 +391,7 @@ class Logic:
             if not new:
                 break
         left = [sp for sp in spots if sp not in got]
+        self.zelda = zelda                      # (z1rpg.economy's hints: Zelda reached, whatever is left)
         return left, zelda and not left
 
 

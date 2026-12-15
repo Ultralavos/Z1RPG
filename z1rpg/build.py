@@ -11,6 +11,7 @@ import argparse
 import random
 import sys
 
+from . import economy
 from . import VERSION, rom as R, space, save, levels, stats, gate, stick, enemies, rods, quest, trade, quotes, abilities, statmen, tweaks, drops, redbomb, counter, roomext, mapcomp, rando, banksafe, player as P, dshuffle
 
 
@@ -37,9 +38,16 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
     o = dict(rando.OPTIONS, **(options or {}))
     d = {k: o.pop(k, v) for k, v in dshuffle.OPTIONS.items()}
 
-    def done(out):
+    def done(out, plan=None):
         """(owner 2026-12-15) info["want_spoiler"]: the spoiler log (z1rpg.spoiler) into info["spoiler_text"],
-        read while the build's tables are in place."""
+        read while the build's tables are in place. (owner 2026-12-15) The pay hint caves' hints: from the build's
+        items (z1rpg.economy)."""
+        said = economy.hints(src, out, plan, seed, roll(seed)["sword_pieces"])
+        out = bytearray(out)
+        economy.write(out, said)
+        out = bytes(out)
+        if info is not None:
+            info["hints"] = said
         if info is not None and info.get("want_spoiler"):
             from . import spoiler as SP
             yn = lambda v: "yes" if v is True else ("no" if v is False else v)
@@ -54,6 +62,7 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
                          **({"extra dungeon entrances": "yes"} if d["extra"] and d["dungeons"] == "shapes" else {})},
                 start={"HP": ch["start_hp"], "MP": ch["start_mp"], "STR": ch["str"], "INT": ch["int"],
                        "DEF": ch["def"]})
+            info["spoiler_text"] += economy.spoiler(out, seed, said)
         return out
     # (owner 2026-12-15) the overworld's own shuffles, in every build of the seed (ZORA's): the Armos, the any roads
     ow = {"armos": bool(o["armos"]), "anyroads": bool(o["anyroads"] and o["overworld"]), "seed": seed,
@@ -78,7 +87,7 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
             info["plan"] = p
         saved = rando.setup(p)
         try:
-            return done(_build(src, layout, seed, p, player, dp, ow))
+            return done(_build(src, layout, seed, p, player, dp, ow), p)
         finally:
             rando.restore(saved)
     finally:
@@ -110,6 +119,7 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     quest.apply(out, stick.helpers(0))
     trade.apply(out, g)
     statmen.apply(out, choices["statmen"])
+    economy.reserve(out)                        # (owner 2026-12-15: the pay hint caves' six hints, filled at the end)
     quotes.finish(out)
     tweaks.apply(out, choices["sword_pieces"])
     if dungeons is not None:
@@ -132,6 +142,7 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     if ow and ow.get("enemies"):                # (owner 2026-12-15: the enemy shuffle, ZORA's groups)
         from . import enemymix
         enemymix.apply(out, src, ow["seed"])
+    economy.apply(out, seed)                    # (owner 2026-12-15: secrets, door repair, shops, bomb upgrade, hints' prices)
     P.apply(out, player)
     return bytes(R.finish(out))
 
