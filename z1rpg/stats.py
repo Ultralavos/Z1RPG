@@ -114,7 +114,7 @@ def mult_code(a) -> None:
     a.label("mt_d").b(*DUNGEON_MULT)
     a.label("mt_w").b(*OVERWORLD_MULT)
 DMG_HP = {0x07: 2, 0x08: 2, 0x09: 2, 0x0A: 2, 0x53: 3, 0x10: 5, 0x0F: 10, 0x11: 6, 0x55: 10, 0x1B: 2, 0x1C: 2, 0x1D: 2,
-          0x14: 2, 0x15: 2, 0x2A: 6, 0x06: 7, 0x5C: 10, 0x27: 6, 0x3D: 15, 0x0E: 3, 0x0D: 6, 0x28: 6, 0x05: 11, 0x0B: 13, 0x0C: 26, 0x13: 6, 0x12: 15, 0x30: 23, 0x16: 23, 0x23: 20, 0x58: 65, 0x24: 40, 0x59: 50, 0x17: 21, 0x3C: 15, 0x42: 15, 0x43: 15, 0x44: 15, 0x45: 15, 0x46: 45, 0x38: 50, 0x39: 50, 0x18: 50, 0x34: 50, 0x33: 75, 0x25: 50, 0x26: 50, 0x47: 65, 0x48: 65, 0x3E: 98, 0x31: 15, 0x32: 15, 0x41: 10, 0x3A: 43, 0x3B: 64,
+          0x14: 2, 0x15: 2, 0x2A: 6, 0x06: 7, 0x5C: 10, 0x27: 6, 0x3D: 15, 0x0E: 3, 0x0D: 6, 0x28: 6, 0x05: 11, 0x0B: 13, 0x0C: 26, 0x13: 6, 0x12: 15, 0x30: 23, 0x16: 23, 0x23: 20, 0x58: 45, 0x24: 30, 0x59: 35, 0x17: 21, 0x3C: 15, 0x42: 15, 0x43: 15, 0x44: 15, 0x45: 15, 0x46: 45, 0x38: 50, 0x39: 50, 0x18: 50, 0x34: 50, 0x33: 75, 0x25: 50, 0x26: 50, 0x47: 65, 0x48: 65, 0x3E: 98, 0x31: 15, 0x32: 15, 0x41: 10, 0x3A: 43, 0x3B: 64,
           0x04: 7, 0x03: 8, 0x02: 16, 0x01: 23, 0x1A: 3, 0x20: 3, 0x21: 28, 0x22: 28, 0x1E: 7, 0x49: 31, 0x4A: 31, 0x3F: 10, 0x40: 10}   # (owner 2026-12-14) damage to Link in HP by type (Octorok body 2,
                                                         #  the rock 3; red Leever 5, blue 10; Zora 6, its fireball ($55, shared by others) 10; Keese and Gels 2;
                                                         #  Stalfos 6; red Goriya 7, the boomerang ($5C, every Goriya's) 10;
@@ -124,8 +124,8 @@ DMG_HP = {0x07: 2, 0x08: 2, 0x09: 2, 0x0A: 2, 0x53: 3, 0x10: 5, 0x0F: 10, 0x11: 
                                                         #  red Darknut 13: the red Goriya's boomerang x 1.25; blue 26;
                                                         #  Zol 6 - the Stalfos'; Vire 15 - its x 2.5;
                                                         #  Gibdo 23 - the blue Darknut's x 0.9; Pols Voice the same;
-                                                        #  red Wizzrobe 20, its spell ($58) 65; blue 40, its spell
-                                                        #  ($59) 50; Like Like 21; Manhandla 15, its
+                                                        #  red Wizzrobe 20, its spell ($58) 45; blue 30, its spell
+                                                        #  ($59) 35 (owner 2026-12-15; were 65, 40, 50); Like Like 21; Manhandla 15, its
                                                         #  fireballs MANH_FIRE; the two-headed Gleeok 15 (a head on
                                                         #  its neck), its fireballs GLEE_FIRE; a flying head ($46, every
                                                         #  Gleeok's) 45; Digdogger ($38/$39) and the little
@@ -145,7 +145,7 @@ ARROW_BASE, SILVER_BASE = 16, 40         # (owner 2026-12-14) the wood sword's a
 ARROW_DMG = 0x600A                      # (save RAM: file 2's name, free) the wood arrow's damage, then the silver's
 MOBLIN_ARROW = (12, 10)                 # (owner 2026-12-14) red Moblin's (red Darknut x 0.9), blue's (blue Goriya x 0.9)
 LYNEL_SWORD = (29, 50)                  # (owner 2026-12-14) red Lynel's (blue Darknut x 1.1), blue's (the red's x 1.75)
-GANON_BODY = 98                         # (owner 2026-12-14) the red Wizzrobe's spell (65) x 1.5
+GANON_BODY = 98                         # (owner 2026-12-14) the red Wizzrobe's spell as it was then (65) x 1.5
 GANON_FIRE = 25                         # (owner 2026-12-14) a quarter of his body's (24.5, rounded)
 BLUE_GOHMA_FIRE = 38                    # (owner 2026-12-14) a blue Gohma's fireball (the red's - MANH_FIRE - x 1.5)
 GLEE_FIRE = 30                          # (owner 2026-12-14) a $55/$56 fireball while a Gleeok is in the room (Aquamentus' x 1.5)
