@@ -434,6 +434,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0):
         sections[n] = _doors(n, geo[n][1], rooms_of[n], links.get(n, []), base[n]["solids"], rng, D, A, T, WT, Side,
                              Enemy, budget, special[n], lambda c, n=n: _way_in(base[n]["entrance"], c))
     ways = {n: set(sections[n]) for n in lvls}
+    _guardian(lvls, rooms_of, sections, special, where, rng, A, T, WT, Side)
     # ---- the monsters
     for n in sorted(lvls):
         _monsters(n, lvls[n], rooms_of[n], ways[n], base, seen_e, seen_b, boss_tpl, lvls, rng, A, T, WT,
@@ -510,6 +511,41 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0):
         tri = next((c for c, r in rooms_of[n].items() if int(r.item_info.item) == TRIFORCE), None)
         starts[n] = {"more": more, "tri": next((w for w, cs in sections[n].items() if tri in cs), ent)}
     return layout, where, items, geo, starts
+
+
+def _guardian(lvls, rooms_of, sections, special, where, rng, A, T, WT, Side):
+    """(owner 2026-12-15) Level 9 with more than one way in: its triforce guardian (the old man above the way in,
+    $4B) stands in the section Ganon is in - his room changes places with one there that can hold him (no way in,
+    stairs or person; a solid north; a way in from the south, east or west), each keeping its cell's walls."""
+    from zora.model.levels import L9_ENTRY_PERSON
+    secs = sections.get(9, {})
+    if len(secs) < 2:
+        return
+    rs = rooms_of[9]
+    sec_of = {c: w for w, cs in secs.items() for c in cs}
+    g = next((c for c, r in rs.items() if r.is_person and r.enemy == L9_ENTRY_PERSON), None)
+    ganon = next((c for c, r in rs.items() if r.room_type == T.GANON_ROOM), None)
+    if g is None or ganon is None or sec_of.get(g) == sec_of.get(ganon):
+        return
+    ok = [c for c in sorted(secs[sec_of[ganon]]) if c not in special and c not in secs
+          and not rs[c].is_person and rs[c].room_action not in (A.BLOCK_STAIRS, A.BLOCK_DOOR)
+          and rs[c].room_type not in (T.ZELDA_ROOM, T.GANON_ROOM)
+          and rs[c].walls[Side.NORTH] == WT.SOLID_WALL
+          and any(rs[c].walls[sd] != WT.SOLID_WALL for sd in (Side.SOUTH, Side.EAST, Side.WEST))]
+    if not ok:
+        raise Retry
+    c = rng.choice(ok)
+    a, b = rs[g], rs[c]
+    wa, wb = {sd: a.walls[sd] for sd in Side}, {sd: b.walls[sd] for sd in Side}
+    rs[g], rs[c] = b, a
+    a.room_num, b.room_num = c, g
+    for sd in Side:
+        a.walls[sd], b.walls[sd] = wb[sd], wa[sd]
+        if a.walls[sd] == WT.SHUTTER_DOOR:      # (a person's room has no shutters)
+            a.walls[sd] = WT.OPEN_DOOR
+    for k, v in list(where.items()):
+        if k[0] == 9 and v == g:
+            where[k] = c
 
 
 def _way_in(tpl, c):

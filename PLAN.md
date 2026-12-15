@@ -192,3 +192,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - Spoiler log: trades named by the item they ask for (Hibiscus trade, ...) (0.080)
 - 0.081: spoiler level maps mark each item cellar: [a] the room with its stairs, (a) the cellar's own square on the grid.
 - 0.082: extra dungeon entrances (random shapes only, --extra-entrances): a cut-off section of two rooms or more gets its own way in (levels 1-6 one more, 7-9 two more) at a Door Repair screen; Link starts in that section ($6012), leaves by it; the recorder goes to the way in the triforce is reached from; the B13 old man names the levels; the logic walks from the ways in Link can reach; the spoiler lists every entrance.
+- 0.083: extra dungeon entrances: Level 9's triforce guardian stands in the section Ganon is in (his room changes places with one there that can hold him).
