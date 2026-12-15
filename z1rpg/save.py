@@ -36,6 +36,7 @@ GRID_WORK = {3: 0x6212, 4: 0x6292}
 GRID_SAVED = {3: 0x6312, 4: 0x6392}
 FREE_SAVE = (ST.SCRATCH_END, 0x6512)     # save RAM free for later (quests)
 CELLS = 0x80
+HCOPY_AT = None                         # (bank 8) the helpers' copy at power-on: the gate's HCOPY (z1rpg.build)
 
 
 def _copy(a: Asm, to_saved: bool) -> None:
@@ -108,6 +109,29 @@ def apply(rom: bytearray, gt, start: dict = None, helpers=None) -> dict:
     code = a.final()
     assert space.alloc(rom, "bank2", code) == a.org
     L = a.labels
+    # (owner 2026-12-14: the story froze at power-on) the helpers into save RAM at power-on too, not only at a file's
+    # load: the title's story draws items (the item draw jumps into helpers 2). The game's init (fixed bank $E44C:
+    # JSR $B4E8, bank 5 in) -> JSR BOOT (bank 5): JSR $B4E8 / LDX #HCOPY / JSR GATE (bank 8: the copies) / RTS
+    global HCOPY_AT
+    h8 = Asm(space.next_free(rom, "bank8"))
+    h8.label("hcopy")
+    for k, h in enumerate(blobs):
+        hb = h.final()
+        h8.b(0xA0, len(hb) - 1).label(f"hc{k}").abs(0xB9, f"hd{k}").abs(0x99, h.org).b(0x88).br(0xD0, f"hc{k}")
+        h8.abs(0xAD, f"hd{k}").abs(0x8D, h.org)
+    h8.b(0x60)
+    for k, h in enumerate(blobs):
+        h8.label(f"hd{k}").b(*h.final())
+    hc = h8.final()
+    assert space.alloc(rom, "bank8", hc) == h8.org
+    HCOPY_AT = h8.labels["hcopy"]
+    b5 = Asm(space.next_free(rom, "bank5"))
+    b5.label("boot").abs(0x20, 0xB4E8).b(*call(gt.fn("HCOPY"))).b(0x60)
+    bc = b5.final()
+    assert space.alloc(rom, "bank5", bc) == b5.org
+    old = bytes.fromhex("20acb420e8b4")
+    c = R.find(rom, 7, old, "save: the game's init")
+    R.patch(rom, 7, c + 3, old[3:], bytes([0x20, b5.org & 0xFF, b5.org >> 8]), "save: the game's init")
     j = lambda op, lab: bytes([op, L[lab] & 0xFF, L[lab] >> 8])
 
     R.patch(rom, 2, 0xA635, bytes.fromhex("4ca1eb"), j(0x4C, "load"), "save: the file's start")

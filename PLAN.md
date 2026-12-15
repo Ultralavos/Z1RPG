@@ -172,3 +172,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - The randomizer: overworld, major items, maps/compasses, heart containers (0.060)
 - Randomizer: the coast's heart container joins the major items; the Ice Rod + book count as the ladder in levels (0.061)
 - The Ice Rod with the book freezes overworld water: B8-B10's river, C8's river above the lake, the coast's water between the land and the first broken dock and between the two docks (F16), all of H6's water; the logic counts it (0.062)
+- Fix: the title's story froze at power-on (the save RAM helpers weren't there before a file's load: now copied at power-on too). Text at ZORA's fast speed (a letter every 2 frames). No low-health beep (0.063)

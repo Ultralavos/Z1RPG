@@ -13,10 +13,13 @@
   shops      (owner 2026-12-14) the shield / bombs / arrows and shield / key / blue candle shops: the shield becomes
              the mini potion (5 rupees); the shield / bait / heart shops: the bait becomes bombs (20 rupees).
   take any   (owner 2026-12-14) the take-any caves' empty middle: the MP up (z1rpg.quest's MP_UP: max MP + 15).
-  fast text  a person's words come one letter a frame (bank 1 $881C: LDA #$06 / STA $29, the letters' wait: 0).
+  fast text  a person's words come faster (bank 1 $881C: LDA #$06 / STA $29, the letters' wait: TEXT_WAIT - owner
+             2026-12-14: ZORA's fast text, 2).
+  no beep    (owner 2026-12-14) no low-health beep.
 """
 from . import rom as R
 
+TEXT_WAIT = 0x02                        # (owner 2026-12-14) ZORA's fast text speed (was 0: a letter a frame)
 GRID1, GRID2 = 0x8700, 0x8A00           # bank 6: the first quest's level blocks (six 128-byte tables each)
 ITEM_SWAPS = ((GRID1, 0x7F, 0x0A, GRID1, 0x75, 0x10),       # Level 1's bow <-> Level 6's wand (the Ice Rod)
               (GRID1, 0x44, 0x1D, GRID2, 0x6F, 0x11))       # Level 1's boomerang <-> Level 8's book
@@ -128,4 +131,7 @@ def apply(rom: bytearray, pieces=(4, 8)) -> None:
     to, frm = t2(*LAYOUT_ROOM), t2(*WATER_ROOM)
     rom[to] = (rom[to] & 0xFC) | (rom[frm] & 0x03)
     c = R.find(rom, 1, bytes.fromhex("a529d05da9068529"), "tweaks: the words' letters")
-    R.patch(rom, 1, c + 4, bytes.fromhex("a906"), bytes([0xA9, 0x00]), "tweaks: the words' letters")
+    R.patch(rom, 1, c + 4, bytes.fromhex("a906"), bytes([0xA9, TEXT_WAIT]), "tweaks: the words' letters")
+    # (owner 2026-12-14) no low-health beep (fixed bank $ED1F: LDA $0604 / ORA #$40 / STA $0604 at a heart or less)
+    c = R.find(rom, 7, bytes.fromhex("ad040609408d0406a510"), "tweaks: the low-health beep")
+    R.patch(rom, 7, c + 3, bytes.fromhex("0940"), bytes([0x09, 0x00]), "tweaks: the low-health beep")
