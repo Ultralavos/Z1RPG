@@ -109,7 +109,24 @@ def grow(n, taken, rng):
         order.append(q)
         seeds.add(q)
         seg.append([q])
-    return seg
+    # (owner 2026-12-15) the segments as they ended up: pieces that grew into each other are one (no transport
+    # between rooms that touch); the way in's piece first, the others by where they started
+    cells = set(placed)
+    pieces, seen = [], set()
+    for s in seg:
+        if s[0] in seen:
+            continue
+        piece, todo = [], [s[0]]
+        while todo:
+            c = todo.pop(0)
+            if c in seen or c not in cells:
+                continue
+            seen.add(c)
+            piece.append(c)
+            todo += list(_nb(c).values())
+        piece.sort(key=lambda c: placed.index(c))
+        pieces.append(piece)
+    return pieces
 
 
 def geometry(rng):
