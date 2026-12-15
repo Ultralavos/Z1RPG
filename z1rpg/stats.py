@@ -63,7 +63,8 @@ STATS = 0x6412                          # working (save RAM)
 SAVED = 0x6422                          # saved copy
 N_STATS = 16
 T = 0x6432                              # scratch
-HPL, HPH, MHL, MHH, MP, MMP, LV, XPL, XPH, STR, INT, DEF, QSEL = (STATS + k for k in range(13))   # (QSEL: z1rpg.quest)
+HPL, HPH, MHL, MHH, MP, MMP, LV, XPL, XPH, STR, INT, DEF, QSEL = (STATS + k for k in range(13))
+ROAR_TILES = (0x1B, 0x18, 0x0A, 0x1B)  # (owner 2026-12-15) R O A R: the XP number's place while a room roars   # (QSEL: z1rpg.quest)
 RB = T                                  # the row's 10 tiles
 NUML, NUMH, DG, CUR, TMP, TMP2 = T + 10, T + 11, T + 12, T + 17, T + 18, T + 19
 WPAL_S, WLAST, BOOKF = T + 20, T + 21, T + 22   # (z1rpg.stick: the rod's palette now; B's last state; the book's flame)
@@ -462,7 +463,22 @@ def _routines(a: Asm, g: Gate):
     a.label("rw_3").b(0xC0, 0x03).br(0xD0, "rw_4")
     icon(6)
     a.abs(0x20, "deft").abs(0x8D, NUML).b(0xA9, 0x00).abs(0x8D, NUMH).abs(0x20, "putn")
-    at(4); icon(3); num16(XPL, XPH); a.b(0x60)
+    at(4); icon(3)
+    # (owner 2026-12-15) while the room roars (Ganon's: z1rpg.dshuffle.roar) ROAR in the XP number's place
+    a.abs(0x20, "roarq").br(0x90, "rw_xp")
+    for t in ROAR_TILES:
+        a.b(0xA9, t).abs(0x20, "putc")
+    a.b(0x60)
+    a.label("rw_xp"); num16(XPL, XPH); a.b(0x60)
+    # ROARQ: carry set while the room roars - in a level, the room's sound bits (its item byte, WRAM $6A7E + room:
+    # bits 6-5) and the level's boss alive (its boss room's memory, ($6BAF) + $6BBC, not bits 7-6 both set: the
+    # game's own test, CheckBossSoundEffectUW); X, Y used
+    a.label("roarq").b(0xA5, 0x10).br(0xF0, "rq_n").b(0xA4, 0xEB).abs(0xB9, 0x6A7E).b(0x29, 0x60).br(0xF0, "rq_n")
+    a.b(0xA5, 0x00, 0x48, 0xA5, 0x01, 0x48)
+    a.abs(0xAD, 0x6BAF).b(0x85, 0x00).abs(0xAD, 0x6BB0).b(0x85, 0x01).abs(0xAC, 0x6BBC)
+    a.b(0xB1, 0x00, 0x29, 0xC0, 0x49, 0xC0, 0xAA)
+    a.b(0x68, 0x85, 0x01, 0x68, 0x85, 0x00, 0x8A).br(0xF0, "rq_n").b(0x38, 0x60)
+    a.label("rq_n").b(0x18, 0x60)
     a.label("rw_4")
     icon(5); num8(INT)
     at(4); icon(7)

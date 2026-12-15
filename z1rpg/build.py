@@ -115,6 +115,8 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     if dungeons is not None:
         dshuffle.install(out, dungeons)
         dshuffle.exit_hook(out, bool(dungeons.get("extras")))
+    else:                                       # (owner 2026-12-15) Ganon's roar in the game's own dungeons too
+        dshuffle.vanilla_roar(out, src)
     drops.apply(out)
     redbomb.apply(out)
     counter.apply(out)

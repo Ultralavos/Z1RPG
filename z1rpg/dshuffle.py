@@ -853,7 +853,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
                 layout, where_s, items, geo, starts = shapes.make(
                     world, rng, o["pushq"], D,
                     (dict(roomext.EXTRA), {(lv, rm) for lv, rm, _n in trade.FLOOR_QUEST}),
-                    len(doors) if o["extra"] else 0, no_more={9} if o["ganonzelda"] != "no" else ())
+                    len(doors) if o["extra"] else 0)
             except shapes.Retry:
                 continue
             where = {k: v for k, v in where_s.items()}
@@ -875,10 +875,12 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         # (owner 2026-12-15) the boss shuffle and Shuffle Ganon and Zelda, ZORA's, after the rooms
         tiers = _shuffle_bosses(world, rng) if o["bosses"] else {}
         if o["ganonzelda"] != "no":
+            from . import ganonzelda
             try:
-                D.ganon_zelda(world, rng, o["ganonzelda"])
+                ganonzelda.ganon_zelda(world, rng, o["ganonzelda"])
             except RuntimeError:
                 continue
+        roar(world)
         _light(world)
         for level in world.levels:
             ways[level.level_num] = level.entrance_room
@@ -965,6 +967,37 @@ def _shuffle_bosses(world, rng) -> dict:
             boss = rng.choice(ok)
             r.enemy_info = EnemyInfo(Enemy(boss), 0)
     return out
+
+
+def roar(world) -> None:
+    """(owner 2026-12-15, as the Gambitomizer's gambit.roar) Ganon's roar: Level 9's boss room is Ganon's, and the
+    rooms next to it roar while he lives (the game's boss sound, the rooms' item bytes bits 6-5); no other room roars.
+    The status bar shows ROAR in the XP number's place in a roaring room (z1rpg.stats' ROARQ)."""
+    from zora.model.enums import Enemy
+    from gambit import roar as GR
+    lv = world.levels[8]
+    g = next((r.room_num for r in lv.rooms if r.room_num in lv.room_nums and r.enemy == Enemy.THE_BEAST), None)
+    if g is not None:
+        lv.boss_room = g
+    GR.set_levels(world)
+
+
+def vanilla_roar(out: bytearray, src: bytes) -> None:
+    """The dungeons as the game has them (no dungeon plan): only the rooms' sound bits Ganon's roar changes."""
+    from zora.rom.serialize.levels import encode_level_block
+    from zora.rom.layout import LEVEL_1_6_DATA_ADDRESS
+    from . import rando
+    D = _z()
+    world = D.parse(rando.hybrid(src, out))
+    code = getattr(world.dungeon_nothing_code, "value", world.dungeon_nothing_code)
+    before = [encode_level_block(b, code) for b in world.blocks]
+    roar(world)
+    for slot, (x, y) in enumerate(zip(before, [encode_level_block(b, code) for b in world.blocks])):
+        at = LEVEL_1_6_DATA_ADDRESS + 0x300 * slot
+        for i, (p, q) in enumerate(zip(x, y)):
+            if p != q:
+                assert (p ^ q) & ~0x60 == 0 and out[at + i] == p, (slot, i)
+                out[at + i] = q
 
 
 def _light(world) -> None:

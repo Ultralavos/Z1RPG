@@ -201,7 +201,7 @@ def _holes_first(g, taken, rng):
 
 
 # ---- the plan ---------------------------------------------------------------------------------------------------
-def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, no_more=()):
+def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0):
     """Build the nine levels into world (four new blocks). base_tables: (EXTRA, FLOOR_QUEST rooms).
     more_ways: how many more ways in the levels may have in all (0: none - the extra dungeon entrances option off).
     Returns (layout {level: grid}, where {(level, old room): new room} for people, items {(level, old room): new
@@ -434,7 +434,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, no_more=()
     sections = {}
     for n in sorted(lvls):
         sections[n] = _doors(n, geo[n][1], rooms_of[n], links.get(n, []), base[n]["solids"], rng, D, A, T, WT, Side,
-                             Enemy, budget if n not in no_more else None, special[n],
+                             Enemy, budget, special[n],
                              lambda c, n=n: _way_in(base[n]["entrance"], c))
     ways = {n: set(sections[n]) for n in lvls}
     _guardian(lvls, rooms_of, sections, special, where, rng, A, T, WT, Side)
