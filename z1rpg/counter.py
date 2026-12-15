@@ -7,7 +7,7 @@ tile $54 - blank and on no screen in every area (not $24, the blank the HUD and 
 are the game's ($00-$09), the slash its own in their color (tile $55: stats' $39 is the right side's color 3). The row: nametable $208B-$208E (row 4, columns 11-14),
 written by stats' DRAW with its rows (the tile buffer, every other frame).
 
-Major items: the levels' equipment and heart containers (not keys, maps, compasses, triforces, bombs, rupees); taken:
+Major items: the levels' equipment (owner 2026-12-15: not heart containers; not keys, maps, compasses, triforces, bombs, rupees); taken:
 the room's flag $06FF + room, bit $10 (a cellar's too). ROOMS: the first quest's levels as Z1RPG has them (z1rpg.
 tweaks' swaps), to be worked out from the dungeons once they are designed. Level 9's compass: $0669 bit 0; levels
 1-8: $0667's bit (level - 1).
@@ -20,15 +20,15 @@ PPU = 0x208B
 HEAD = 0x2042                           # the level's name over the minimap
 ROOM_FLAGS, TAKEN = 0x06FF, 0x10
 # level: rooms holding a major item (Z1RPG 0.016: the first quest's levels with z1rpg.tweaks' swaps)
-ROOMS = {1: (0x35, 0x44, 0x7F),         # heart container, book (was the boomerang), Ice Rod (cellar; was the bow)
-         2: (0x0E, 0x4F, 0x15),         # heart container, a sword (was the magical boomerang), the necklace (cellar)
-         3: (0x4D, 0x0F),               # heart container, raft (cellar)
-         4: (0x13, 0x60),               # heart container, ladder (cellar)
-         5: (0x24, 0x04, 0x34),         # heart container, recorder (cellar), red bomb upgrade
-         6: (0x1C, 0x75, 0x18),         # heart container, bow (cellar; was the wand), hibiscus (the Gleeok)
-         7: (0x2A, 0x4A, 0x39),         # heart container, red candle (cellar), magnifying lens (triple Digdogger)
-         8: (0x3C, 0x0F, 0x6F),         # heart container, magic key, boomerang (cellars; was the book)
-         9: (0x00, 0x4F)}               # red ring, silver arrows (cellars)
+ROOMS = {1: (0x44, 0x7F),               # book (was the boomerang), Ice Rod (cellar; was the bow)
+         2: (0x4F, 0x15),               # a sword (was the magical boomerang), the necklace (cellar)
+         3: (0x0F,),                    # raft (cellar)
+         4: (0x60,),                    # ladder (cellar)
+         5: (0x04, 0x34),               # recorder (cellar), red bomb upgrade
+         6: (0x75, 0x18),               # bow (cellar; was the wand), hibiscus (the Gleeok)
+         7: (0x4A, 0x39),               # red candle (cellar), magnifying lens (triple Digdogger)
+         8: (0x0F, 0x6F),               # magic key, boomerang (cellars; was the book)
+         9: (0x00, 0x4F)}               # red ring, silver arrows (cellars)               # red ring, silver arrows (cellars)
 
 
 def draw(a, buf: int, tmp: int, tmp2: int) -> None:

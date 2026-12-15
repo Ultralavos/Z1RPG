@@ -505,7 +505,8 @@ def setup(p: dict) -> dict:
     roomext.EXTRA.update(extra)
     rooms = {}
     for sp, it in items.items():
-        if sp[0] in ("room", "cellar") and not (isinstance(it, tuple) and it[0] in ("map", "compass")):
+        if sp[0] in ("room", "cellar") and not (isinstance(it, tuple) and it[0] in ("map", "compass")) \
+                and it != HEART:                # (owner 2026-12-15: the counter counts major items only)
             rooms.setdefault(sp[1], []).append(sp[2])
     counter.ROOMS.clear()
     counter.ROOMS.update({lv: tuple(rooms.get(lv, ())) for lv in range(1, 10)})

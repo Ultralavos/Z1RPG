@@ -187,3 +187,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - Random shapes: a room whose push block opens shutters always has one - its open doors become shutters, else one key door or bomb wall does (0.075)
 - Random shapes: pieces of a level that grew into each other are one piece (no transport between rooms that touch) (0.076)
 - Random shapes: each level takes one of ZORA's 23 dungeon color sets (levels 1-8's own, the raised clone, 14 template variants), no two alike (0.077)
+- The item counter counts major items only, not heart containers (0.078)
