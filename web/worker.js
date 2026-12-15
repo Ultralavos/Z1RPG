@@ -22,8 +22,10 @@ def _b(x):
 def run_build(rom_bytes, seed, overworld, majors, mapcomp, hearts, spoiler, player, dungeons="off", pushq="no",
               extra="no", armos="no", anyroads="no", enemies="no", bosses="no", ganonzelda="no"):
     player = list(player.to_py()) if hasattr(player, "to_py") else list(player or [])
-    for m in [m for m in sys.modules if m.startswith(("z1rpg.", "gambit"))]:
-        del sys.modules[m]          # every build starts from fresh module state
+    # every build starts from fresh module state - the package too: its attributes would keep the last build's
+    # submodules, and "from . import x" would take those while "from .x import y" makes new ones (two states)
+    for m in [m for m in sys.modules if m == "z1rpg" or m.startswith(("z1rpg.", "gambit"))]:
+        del sys.modules[m]
     from z1rpg import build as B, rom as R, rando
     src = _b(rom_bytes)
     seed = int(seed)
