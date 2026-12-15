@@ -114,6 +114,14 @@ MAGIC_BOOM_MP = 2                       # (owner 2026-12-14) MP a magical boomer
 MAGIC_BOOM_DIV = 10                     # (owner 2026-12-14) its hit: INT / 10 (rounded down)
 
 
+# (owner 2026-12-14) candles: the blue 5 MP a flame, 1 + INT / 4; the red 3 MP, 5 + INT / 2 (rounded down, at most
+# 255); twice that on FIRE_WEAK (Stalfos, Gibdos, Ghinis, Peahats, Pols Voices); Pols Voices now take fire (their
+# mask, bank 4 $9C31: LDA #$FE - its fire bit $20 off)
+CANDLE_MP = {1: 5, 2: 3}
+CANDLE_BASE = {1: 1, 2: 5}
+FIRE_WEAK = (0x2A, 0x30, 0x21, 0x22, 0x1A, 0x16)
+
+
 def apply(rom: bytearray) -> None:
     """Bank 4: DKF (Darknuts' update, $9B53: LDA #0 / STA $3D,X - their stun cleared every frame: kept while the
     broom's DKF is on); BDMG (a boomerang's hit, WRAM $7C0E: LDA #0 / STA $07 - the magical boomerang's INT / 10).
@@ -128,8 +136,24 @@ def apply(rom: bytearray) -> None:
     a.label("bdmg").b(0xA9, 0x00).abs(0xAC, 0x0675).br(0xF0, "bd_s").abs(0xAD, INT).b(0xA0, 0xFF, 0x38)
     a.label("bd_l").b(0xC8, 0xE9, MAGIC_BOOM_DIV).br(0xB0, "bd_l").b(0x98)
     a.label("bd_s").b(0x85, 0x07, 0x60)
+    # CDMG (a flame's hit, WRAM $7CE4: LDA #$10 / STA $07; X the monster; Y kept): the candle's damage
+    a.label("cdmg").b(0x98, 0x48).abs(0xAD, INT).abs(0xAC, 0x065B).b(0xC0, 0x02).br(0xF0, "cd_r")
+    a.b(0x4A, 0x4A, 0x18, 0x69, CANDLE_BASE[1]).abs(0x4C, "cd_c")
+    a.label("cd_r").b(0x4A, 0x18, 0x69, CANDLE_BASE[2])
+    a.label("cd_c").br(0x90, "cd_t").b(0xA9, 0xFF)
+    a.label("cd_t").abs(0xBC, 0x034F)
+    for k, t in enumerate(FIRE_WEAK):
+        a.b(0xC0, t).br(0xF0, "cd_2")
+    a.br(0xD0, "cd_s")
+    a.label("cd_2").b(0x0A).br(0x90, "cd_s").b(0xA9, 0xFF)
+    a.label("cd_s").b(0x85, 0x07, 0x68, 0xA8, 0x60)
     code = a.final()
     assert space.alloc(rom, "bank4", code) == a.org
+    c = R.find(rom, 1, bytes.fromhex("a92085 09a9108507".replace(" ", "")), "abilities: a flame's hit") + 4
+    R.patch(rom, 1, c, bytes.fromhex("a9108507"), bytes([0x20]) + a.labels["cdmg"].to_bytes(2, "little"),
+            "abilities: a flame's hit")
+    c = R.find(rom, 4, bytes.fromhex("bde40320db77a9fe9db204"), "abilities: the Pols Voice's mask") + 6
+    R.patch(rom, 4, c, bytes.fromhex("a9fe"), bytes([0xA9, 0xDE]), "abilities: the Pols Voice's mask")
     c = R.find(rom, 4, bytes.fromhex("20d079a900953da908"), "abilities: the Darknuts' stun") + 3
     R.patch(rom, 4, c, bytes.fromhex("a900953d"), bytes([0x20]) + a.labels["dkf"].to_bytes(2, "little"),
             "abilities: the Darknuts' stun")
@@ -142,8 +166,16 @@ def apply(rom: bytearray) -> None:
     b.b(0xE9, MAGIC_BOOM_MP).abs(0x8D, MP)
     b.label("mb_ok").b(0xA9, 0x10, 0x95, 0xAC, 0x60)
     b.label("mb_no").b(0x68, 0x68, 0x60)
+    # CCOST (a flame's start, WRAM $7166: LDA #1 / STA $0513 - the blue candle's once a screen): the candle's MP;
+    # without it, no flame
+    b.label("ccost").abs(0xAC, 0x065B).abs(0xAD, MP).abs(0xD9, "cc_mp").br(0x90, "mb_no").abs(0xF9, "cc_mp")
+    b.abs(0x8D, MP).b(0xA9, 0x01).abs(0x8D, 0x0513).b(0x60)
+    b.label("cc_mp").b(0, CANDLE_MP[1], CANDLE_MP[2])
     code = b.final()
     assert space.alloc(rom, "bank5", code) == b.org
+    c = R.find(rom, 1, bytes.fromhex("a9018d1305a900"), "abilities: a flame's start")
+    R.patch(rom, 1, c, bytes.fromhex("a9018d1305"), bytes([0x20]) + b.labels["ccost"].to_bytes(2, "little"),
+            "abilities: a flame's start")
     c = R.find(rom, 5, bytes.fromhex("a91095acac7506"), "abilities: the boomerang's throw")
     R.patch(rom, 5, c, bytes.fromhex("a91095ac"), bytes([0x20]) + b.labels["mbt"].to_bytes(2, "little"),
             "abilities: the boomerang's throw")
