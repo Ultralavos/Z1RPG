@@ -190,3 +190,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - The item counter counts major items only, not heart containers (0.078)
 - The spoiler log redone as ZORA's Basic one (z1rpg.spoiler): seed, level 9, start screen, item places by level and entrance, caves by screen, shops with prices, level maps; read from the built game, every option (0.079)
 - Spoiler log: trades named by the item they ask for (Hibiscus trade, ...) (0.080)
+- 0.081: spoiler level maps mark each item cellar: [a] the room with its stairs, (a) the cellar's own square on the grid.

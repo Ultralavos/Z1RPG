@@ -15,8 +15,9 @@ TWO_WAY_ACROSS, TWO_WAY_DOWN = "-", "|"
 ONE_WAY = {"east": ">", "west": "<", "south": "v", "north": "^"}
 OPPOSITE = {"north": "south", "south": "north", "east": "west", "west": "east"}
 MAP_LEGEND = ("[ ] a room; - and | a passage open both ways; > < v ^ a passage open one way, the way the "
-              "arrow points; the arrow off the map is the way out; rooms with the same letter are the two "
-              "ends of one staircase.")
+              "arrow points; the arrow off the map is the way out; rooms with the same capital letter are the "
+              "two ends of one staircase; [a] a room whose stairs go down to an item cellar, and (a) that "
+              "cellar's own square on the grid.")
 ITEM = {0x00: "Bombs", 0x01: "Sword", 0x02: "Sword", 0x03: "Sword", 0x04: "Bait", 0x05: "Recorder",
         0x06: "Blue Candle", 0x07: "Red Candle", 0x08: "Wooden Arrow", 0x09: "Silver Arrow", 0x0A: "Bow",
         0x0B: "Magical Key", 0x0C: "Raft", 0x0D: "Ladder", 0x0F: "5 Rupees", 0x10: "Ice Rod", 0x11: "Book",
@@ -131,10 +132,16 @@ def text(src, out, seed, version, options=None, start=None):
 def level_map(level):
     from zora.model.enums import RoomType as T, Side, WallType as WT
     cells = sorted(level.room_nums)
-    lo = min(c & 15 for c in cells)
-    size = max(MAP_SIZE, max(c & 15 for c in cells) - lo + 1)
+    # (owner 2026-12-15) item cellars: the stair room and the cellar's own square on the grid, one small letter
+    cellars = [(st.return_dest, st.room_num) for st in level.staircase_rooms
+               if st.room_type == T.ITEM_STAIRCASE and st.return_dest in level.room_nums]
+    item_letters = {room: "abcdefghij"[k] for k, (room, _slot) in enumerate(cellars)}
+    spots = cells + [slot for _room, slot in cellars]
+    lo = min(c & 15 for c in spots)
+    size = max(MAP_SIZE, max(c & 15 for c in spots) - lo + 1)
     rooms = {c: level.block.room(c) for c in cells}
     grid = {((c & 15) - lo + 1, (c >> 4) + 1): c for c in cells}
+    cellar_at = {((slot & 15) - lo + 1, (slot >> 4) + 1): item_letters[room] for room, slot in cellars}
     sides = {"north": Side.NORTH, "east": Side.EAST, "south": Side.SOUTH, "west": Side.WEST}
     letters = {}
     k = 0
@@ -164,7 +171,11 @@ def level_map(level):
         cells_ = [" "]
         for col in range(1, size + 1):
             c = grid.get((col, row))
-            cells_.append("   " if c is None else (f"[{letters[c]}]" if c in letters else "[ ]"))
+            if c is None:
+                cells_.append(f"({cellar_at[(col, row)]})" if (col, row) in cellar_at else "   ")
+            else:
+                cells_.append(f"[{letters[c]}]" if c in letters else
+                              (f"[{item_letters[c]}]" if c in item_letters else "[ ]"))
             if col < size:
                 cells_.append(mark(c, grid.get((col + 1, row)), "east", TWO_WAY_ACROSS))
         lines.append((f"{row:>3} " + "".join(cells_)).rstrip())
