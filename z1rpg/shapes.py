@@ -572,6 +572,22 @@ def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy):
             raise Retry
         c, k = rng.choice(cand)
         put(c, k, OPEN, OPEN)
+    # (owner 2026-12-15) a room whose push block opens shutters has some: with none, its open doors are shutters;
+    # with no open door, one of its key doors or bomb walls is (an open door the other side)
+    for c in sorted(cells):
+        if rs[c].room_action != A.BLOCK_DOOR:
+            continue
+        mine = [k for k in S2 if nbr(c, k) is not None]
+        if any(walls[c][S2[k]] == SHUT for k in mine):
+            continue
+        opens = [k for k in mine if walls[c][S2[k]] == OPEN]
+        if opens:
+            for k in opens:
+                walls[c][S2[k]] = SHUT
+            continue
+        others = [k for k in mine if walls[c][S2[k]] in (LOCK, BOMB)]
+        if others:
+            put(c, rng.choice(others), SHUT, OPEN)
     for c, r in rs.items():
         for sd in Side:
             r.walls[sd] = walls[c][sd]
