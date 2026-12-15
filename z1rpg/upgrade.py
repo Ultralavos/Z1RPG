@@ -156,14 +156,12 @@ def routines(a) -> None:
         a.b(0xA9, PAL - 2).abs(0x8D, 0x72EC + GAME[k][1])
     elif k == "candle":
         a.b(0xA9, PAL, 0x38).abs(0xED, 0x065B).abs(0x8D, 0x72EC + GAME[k][1])
-    elif k == "wand":
-        from .stick import WPAL, WAND_ATTR
-        from .mapcomp import helpers3
-        a.b(0xA9, PAL).abs(0x8D, 0x72EC + GAME[k][1]).abs(0x8D, WPAL).abs(0x8D, WAND_ATTR)
-        a.abs(0x8D, helpers3().labels["x_pal"])           # (the Fire Rod's picture: code $24, the first)
+    elif k == "wand":                           # (owner 2026-12-15: only the Ice Rod recolored - the Fire Rod stays red)
+        from .stick import WPAL, WAND_ATTR, WSEL
         from .stick import helpers as sh                  # the rods' shot free: MPCK's CMP # / SBC # operands 0
         mpck = sh(0).labels["MPCK"]
         a.b(0xA9, 0x00).abs(0x8D, mpck + 4).abs(0x8D, mpck + 8)
+        a.abs(0xAD, WSEL).b(0xC9, 0x01).br(0xD0, "ud_x").b(0xA9, PAL).abs(0x8D, WPAL).abs(0x8D, WAND_ATTR)
     else:
         a.b(0xA9, PAL).abs(0x8D, 0x72EC + GAME[k][1])
     a.label("ud_x").b(0x60)
