@@ -135,6 +135,8 @@ def reward_tables(a) -> None:
     q = [(0, where(screen), item[1]) for screen, _, _, _, item, _, _ in TRADES if isinstance(item, tuple)]
     q += [(lv, rm, n) for lv, rm, n in FLOOR_QUEST] + [(0, s, n) for s, n in SCREEN_QUEST]
     q += [(0, where(screen), MP_UP) for screen in TAKE_ANY]
+    from . import upgrade                               # (owner 2026-12-15: the upgrade woman's ware)
+    q += [(0, where(upgrade.SCREEN), upgrade.UPG_Q)]
     assert len(q) < 255, "trade: too many quest item places"
     a.label("TQ").b(0xA2, 0x00)
     a.label("tq_l").abs(0xBD, "tq_scr").b(0xC9, 0xFF).br(0xF0, "tq_f").b(0xC5, 0xEB).br(0xD0, "tq_n")
@@ -163,6 +165,8 @@ def routines(a) -> None:
         a.abs(0xAD, 0x0350).b(0xC9, PERSON0 + LOST_HILLS - 0x10).br(0xD0, "tc_h")    # more than one way in
         a.b(0xA9, 2 * _quotes["hint"]).abs(0x8D, 0x0415).abs(0x4C, "tc_x")
         a.label("tc_h")
+    from . import upgrade                               # (owner 2026-12-15) the upgrade woman (H6)
+    upgrade.tcave(a, upgrade.CUR["quote"])
     # (owner 2026-12-14) the sword caves' people (z1rpg.tweaks: their swords want triforce pieces): their own words
     for k, person in enumerate(SWORD_CAVES):
         a.abs(0xAD, 0x0350).b(0xC9, person).br(0xD0, f"tc_s{k}").b(0xA9, 2 * _quotes.get(("sword", k), 0))

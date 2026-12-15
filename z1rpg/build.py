@@ -11,7 +11,7 @@ import argparse
 import random
 import sys
 
-from . import economy
+from . import economy, upgrade
 from . import VERSION, rom as R, space, save, levels, stats, gate, stick, enemies, rods, quest, trade, quotes, abilities, statmen, tweaks, drops, redbomb, counter, roomext, mapcomp, rando, banksafe, player as P, dshuffle
 
 
@@ -109,7 +109,9 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     if ow and ow.get("armos"):                  # (owner 2026-12-15: ZORA's Shuffle Armos)
         rando.shuffle_armos(out, ow["seed"])
     quotes.reset(out)
-    trade.quotes_for(out, choices["sword_pieces"])                               # (the trades' quote numbers: TCAVE's, bank 8)
+    upgrade.setup(seed)                         # (owner 2026-12-15: the upgrade woman's item and price)
+    trade.quotes_for(out, choices["sword_pieces"])
+    upgrade.CUR["quote"] = upgrade.quotes(out)                               # (the trades' quote numbers: TCAVE's, bank 8)
     g = gate.Gate()
     code = stats.build(out, g, choices["gains"], choices["statmen"]["amounts"])   # bank 8's routines (registered in g)
     sw = R.find(out, 7, bytes.fromhex("a000e00df002a008201579"), "stick: the swing's draw")
@@ -122,7 +124,8 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     quest.apply(out, stick.helpers(0))
     trade.apply(out, g)
     statmen.apply(out, choices["statmen"])
-    economy.reserve(out)                        # (owner 2026-12-15: the pay hint caves' six hints, filled at the end)
+    economy.reserve(out)
+    upgrade.apply(out, g)                       # (owner 2026-12-15: her cave, the room item's touch, recorder, bow)                        # (owner 2026-12-15: the pay hint caves' six hints, filled at the end)
     quotes.finish(out)
     tweaks.apply(out, choices["sword_pieces"])
     if dungeons is not None:

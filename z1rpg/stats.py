@@ -272,7 +272,10 @@ def _routines(a: Asm, g: Gate):
     from .abilities import NECK as _NECK
     # (owner 2026-12-15) the rings +15 each (blue 15, red 30), the magic shield ($0676) +5; at most 255
     a.label("deft").abs(0xAD, 0x0662).b(0x0A, 0x0A, 0x0A, 0x0A, 0x38).abs(0xED, 0x0662).b(0x18).abs(0x6D, DEF)
-    a.br(0xB0, "df_c").abs(0xAC, 0x0676).br(0xF0, "df_n").b(0x69, SHIELD_DEF).br(0xB0, "df_c")
+    a.br(0xB0, "df_c")
+    from . import upgrade
+    upgrade.ring_def(a)                         # (owner 2026-12-15: the upgrade woman's red ring: x 2)
+    a.abs(0xAC, 0x0676).br(0xF0, "df_n").b(0x69, SHIELD_DEF).br(0xB0, "df_c")
     a.label("df_n").abs(0xAC, _NECK).br(0xF0, "df_r")
     a.b(0x0A).br(0x90, "df_r")
     a.label("df_c").b(0xA9, 0xFF)
@@ -612,6 +615,7 @@ def _routines(a: Asm, g: Gate):
     a.b(0xA9, 0x00).abs(0x8D, LEECHF).abs(0xAD, TIER).b(0xC9, 0x05).br(0xD0, "lw_s")
     a.abs(0xAD, MP).b(0xC9, LEECH_MP).br(0x90, "lw_s").b(0xE9, LEECH_MP).abs(0x8D, MP).b(0xA9, 0x01).abs(0x8D, LEECHF)
     a.label("lw_s").b(0xA5, 0xAC + 0x0D).abs(0x8D, LASTSW)
+    a.abs(0x20, "udraw")                        # (owner 2026-12-15: z1rpg.upgrade - the upgraded item's palette)
     # (owner 2026-12-15) the top weapon (tier 5, the magical sword's upgrade) in the monsters' palette (3): its swing
     # (SWPAL by tier: z1rpg.stick's weapon palette), the A box and a sword lying anywhere (their palette: the sword
     # slot's base, WRAM $72EC, $FF, + the level - the A box's $0657, a lying item's by its code, WRAM $72C8): at
@@ -667,6 +671,8 @@ def _routines(a: Asm, g: Gate):
     trade.reward_tables(a)
     from . import abilities
     abilities.routines(a, "dw_nb", "dw_sn")
+    from . import upgrade
+    upgrade.routines(a)
     # ---- BOOST (owner 2026-12-14: z1rpg.statmen): the argument a stat boost's item code ($25 HP, $26 MP, $27 STR,
     # $28 INT, $29 DEF): the seed's amount, as a level's gain (its own row past the levels')
     a.label("BOOST").b(0xBA).abs(0xBD, ARG).b(0x38, 0xE9, 0x25).b(0xC9, 0x19).br(0xF0, "bo_q").b(0xC9, 0x05).br(0xF0, "bo_mp")
@@ -675,7 +681,9 @@ def _routines(a: Asm, g: Gate):
     a.abs(0x20, "gainy").abs(0x4C, "sync")
     # (owner 2026-12-14) a quest item, a trade's reward ($3E, z1rpg.trade): the trade's on this screen, owned
     from .quest import MP_UP, MP_UP_AMOUNT
-    a.label("bo_q").abs(0x20, "TQ").b(0xC0, MP_UP).br(0xF0, "bo_up")
+    from .upgrade import UPG_Q
+    a.label("bo_q").abs(0x20, "TQ").b(0xC0, UPG_Q).br(0xD0, "bo_qn").abs(0x4C, "utake")   # (z1rpg.upgrade)
+    a.label("bo_qn").b(0xC0, MP_UP).br(0xF0, "bo_up")
     a.abs(0xB9, "q_bit").abs(0x0D, QOWN_).abs(0x8D, QOWN_).b(0x60)
     # (owner 2026-12-14) the MP up (the take-any caves): max MP and MP + MP_UP_AMOUNT (at most 255)
     a.label("bo_up").abs(0xAD, MMP).b(0x18, 0x69, MP_UP_AMOUNT).br(0x90, "bo_u1").b(0xA9, 0xFF)
@@ -705,7 +713,7 @@ def _routines(a: Asm, g: Gate):
 GAINS = [(16, 4, 6, 4, 4)] * (MAX_LV - 1)    # (the build sets the seed's: levels 2-30, HP / STR / MP / INT / DEF)
 BOOSTS = (25, 10, 6, 6, 6)                    # (the build sets the seed's: z1rpg.statmen - HP, MP, STR, INT, DEF)
 ROUTINES = ("DMG", "HSTEP", "HEART", "CONT", "START", "TAKE", "SYNC", "KILL", "DRAW", "BOOM", "ICE", "TCAVE", "BOOST", "MCG",
-            "PV", "PG", "LEECH")
+            "PV", "PG", "LEECH", "RCATCH")
 
 
 GLYPHS = [bytes(8)] * 9                       # (the build sets the HUD's digits 1-9: z1rpg.mapcomp.glyphs)

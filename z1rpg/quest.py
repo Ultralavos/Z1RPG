@@ -251,8 +251,11 @@ def upkeep(a: Asm) -> None:
     a.label("qo_1").b(0xE0, 0x01).br(0xD0, "qo_2").abs(0xAD, 0x0666).b(0x29, 0x01, 0x60)   # (2: given away)
     a.label("qo_2").abs(0xBD, "q_bit").abs(0x2D, QOWN).b(0x60)
     a.label("q_bit").b(*[1 << k for k in range(8)])
-    a.label("q_tile").b(0, 0, *[FIRST_TILE + 2 * k + 1 for k in range(len(ITEMS))], MP_UP_TILE + 1)
-    a.label("q_pal").b(0, 0, *[pal for _, pal, _ in ITEMS], MP_UP_PAL)
+    from . import upgrade                               # (owner 2026-12-15: the upgrade woman's ware, UPG_Q)
+    assert upgrade.UPG_Q == MP_UP + 1
+    up_tile, up_pal = upgrade.picture() if upgrade.kind() else (0, 0)
+    a.label("q_tile").b(0, 0, *[FIRST_TILE + 2 * k + 1 for k in range(len(ITEMS))], MP_UP_TILE + 1, up_tile)
+    a.label("q_pal").b(0, 0, *[pal for _, pal, _ in ITEMS], MP_UP_PAL, up_pal)
     a.label("qk_e")
 
 

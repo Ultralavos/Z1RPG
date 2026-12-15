@@ -211,6 +211,9 @@ def spoiler(rom: bytes, seed, said: list) -> str:
     lines += [f"  {CAVES[d]}: {price(d, 1)} rupees" for d in (0x23, 0x21, 0x22)]
     lines.append(f"  Door Repair: {e['door']} rupees")
     lines.append(f"  Bomb upgrade (levels): {e['bomb_cost']} rupees for {e['bomb_count']} more bombs")
+    from . import upgrade
+    u = upgrade.roll(seed)
+    lines.append(f"  Upgrade woman (H6's cave): the {upgrade.name(u).title()}, {u['price']} rupees")
     for d in SHOPS:
         lines.append(f"  {CAVES[d]}: " + ", ".join(str(price(d, s)) for s in range(3) if price(d, s)))
     lines += ["", *heading("Pay hint caves")]

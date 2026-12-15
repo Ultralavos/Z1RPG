@@ -64,7 +64,10 @@ def routines(a, done: str, sound: str) -> None:
     from .rods import FROST_T, FREEZE_TYPES
     a.label("qab").b(0xA5, 0x12, 0xC9, 0x05).br(0xD0, "qa_x").abs(0xAD, 0x0656).b(0xC9, 0x06).br(0xD0, "qa_x")
     a.abs(0xAC, QSEL).b(0xC0, 0x02).br(0x90, "qa_x").b(0xC0, 0x07).br(0xB0, "qa_x")
-    a.abs(0xAD, MP).abs(0xD9, "qa_cost").br(0x90, "qa_x").abs(0xF9, "qa_cost").abs(0x8D, MP)
+    from . import upgrade
+    upgrade.quest_cost(a, "qa_nm")              # (owner 2026-12-15: the upgrade woman's quest item, half)
+    a.label("qa_nm").abs(0xAD, MP).abs(0xD9, "qa_cost").br(0x90, "qa_x").abs(0xF9, "qa_cost").abs(0x8D, MP)
+    a.label("qa_paid")
     # (owner 2026-12-15) Link holds the item over his head for HOLD frames (the game's lift: ItemTypeToLift $0505,
     # ItemLiftTimer $0506; the letter's code - its picture and palette are the quest item's while one is in use)
     # the lift draws the room's item (slot $13) at Link's hands and leaves it there: its place kept, put back by
@@ -198,7 +201,10 @@ def apply(rom: bytearray) -> None:
     b.label("mb_no").b(0x68, 0x68, 0x60)
     # CCOST (a flame's start, WRAM $7166: LDA #1 / STA $0513 - the blue candle's once a screen): the candle's MP;
     # without it, no flame
-    b.label("ccost").abs(0xAC, 0x065B).abs(0xAD, MP).abs(0xD9, "cc_mp").br(0x90, "mb_no").abs(0xF9, "cc_mp")
+    b.label("ccost")
+    from . import upgrade
+    upgrade.candle(b)                           # (owner 2026-12-15: the upgrade woman's candle)
+    b.abs(0xAC, 0x065B).abs(0xAD, MP).abs(0xD9, "cc_mp").br(0x90, "mb_no").abs(0xF9, "cc_mp")
     b.abs(0x8D, MP).b(0xA9, 0x01).abs(0x8D, 0x0513).b(0x60)
     b.label("cc_mp").b(0, CANDLE_MP[1], CANDLE_MP[2])
     code = b.final()
