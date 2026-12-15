@@ -50,7 +50,7 @@ WSEL = STATS + 15                       # (owner 2026-12-14) the rod in use (sav
 from .stats import WPAL_S as WPAL       # the wand's palette for its swing now (1 blue, 2 red: the second wand)
 WAND_ATTR = 0x72EC + 8                  # (WRAM) the inventory's palette for the wand's slot (the B box)
 SPRITE_PATTERNS = 32911                 # (file) Link's and the items' sprite patterns, tile 0
-MASK_TILE = 0x5F                        # (an 8x16 sprite's odd tile: the background table's $5E/$5F (common to every area))
+MASK_TILE = 0x5B                        # (an 8x16 sprite's odd tile: the background table's $5A/$5B, z1rpg.mapcomp's third slot, freed)
 V_TILE, H_TILE = 0x3B, 0x1C             # the vertical picture (background table $3A/$3B), the horizontal (sprites $1C/$1D)
 SWORD_V, SWORD_H = 0x20, 0x82
 TILE_TABLE = 0x78DC                     # (WRAM) the item draw's tiles: [0] vertical sword, [1] horizontal
@@ -76,7 +76,7 @@ def apply(rom: bytearray, g) -> None:
         rom[o:o + 16] = data
     # (owner 2026-12-14: a stray sprite in a cellar) the game's sixteen hiding sprites (WRAM $750A's template: y $3D /
     # $DD, tile $1C - blank in the game, the stick's horizontal picture now - behind the background, x 0) take
-    # MASK_TILE: the background table's $5E/$5F (common to every area), blank and unused
+    # MASK_TILE: the background table's $5A/$5B (common to every area; z1rpg.mapcomp's third slot, given up), blank
     o = COMMON_BG + 16 * (MASK_TILE - 1)
     assert all(x == 0 for x in rom[o:o + 32]), "stick: the hiding sprites' tiles not blank"
     c = R.find(rom, 1, bytes.fromhex("3d1c2000dd1c2000"), "stick: the hiding sprites")
@@ -116,10 +116,13 @@ def helpers(back: int):
     a.abs(0x20, "rest").abs(0x4C, back)
     a.label("h_n").b(0xA0, 0x08).abs(0x20, 0x7915).abs(0x4C, back)
     a.label("abox").abs(0x20, "set").abs(0x20, 0xB81C).abs(0x4C, "rest")       # (bank 5 in, as the game left it)
-    a.label("set").abs(0xAD, TIER).b(0xC9, 0x02).br(0xB0, "h_r")
+    # (owner 2026-12-14) the blue stick in blue: for its draws the sword slot reads 2 (the white sword's palette)
+    a.label("set").abs(0xAD, TIER).b(0xC9, 0x02).br(0xB0, "h_r").b(0xA8)
     a.b(0xA9, V_TILE).abs(0x8D, TILE_TABLE).b(0xA9, H_TILE).abs(0x8D, TILE_TABLE + 1)
+    a.b(0x88).br(0xD0, "h_r").b(0xA9, 0x02).abs(0x8D, 0x0657)
     a.label("h_r").b(0x60)
-    a.label("rest").b(0xA9, SWORD_V).abs(0x8D, TILE_TABLE).b(0xA9, SWORD_H).abs(0x8D, TILE_TABLE + 1).b(0x60)
+    a.label("rest").b(0xA9, SWORD_V).abs(0x8D, TILE_TABLE).b(0xA9, SWORD_H).abs(0x8D, TILE_TABLE + 1)
+    a.abs(0xAD, TIER).b(0xC9, 0x01).br(0xD0, "h_r").abs(0x8D, 0x0657).b(0x60)
     # TAKE: any sword (items 1-3) is the next weapon (progressive: the tier + 1, at most 5); A kept; the game's two
     # (owner 2026-12-14) the rods: the game's wand (item $10) the Ice Rod; FIRE_ROD_ITEM the Fire Rod (TakeItem takes
     # it as the wand: z1rpg.quest's TK), the rod's bit its own
@@ -134,7 +137,8 @@ def helpers(back: int):
     a.b(0xA2, ROUTINES.index("BOOST")).abs(0x20, GATE).abs(0x4C, "t_x")
     a.label("t_s").b(0xC9, 0x04).br(0xB0, "t_x").b(0xC9, 0x01).br(0x90, "t_x")
     a.abs(0xAD, TIER).b(0xC9, len(BASES) - 1).br(0xB0, "t_x").abs(0xEE, TIER)
-    a.label("t_x").b(0x68, 0xA2, 0x08).abs(0x8E, 0x0602).b(0x60)
+    # (owner 2026-12-14) a ring or a boomerang: the next one (bank 8's PG)
+    a.label("t_x").b(0x68, 0xA2, ROUTINES.index("PG")).abs(0x20, GATE).b(0xA2, 0x08).abs(0x8E, 0x0602).b(0x60)
     from .stats import MP, WAND_MP
     # (z1rpg.mapcomp's notes) MPCK: a rod's shot (fixed bank $F823: LDA #$04 / STA $0604, its sound) costs WAND_MP; without it no shot
     a.label("MPCK").abs(0xAD, MP).b(0xC9, WAND_MP).br(0x90, "mp_n").b(0xE9, WAND_MP).abs(0x8D, MP)

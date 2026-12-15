@@ -185,7 +185,28 @@ def icon_tiles():
     return out
 
 
+def _progressive(a: Asm) -> None:
+    """(owner 2026-12-14) Progressive rings and boomerangs: the first taken is the blue ring / the boomerang, the
+    second the red / the magical, whichever was placed. PG (z1rpg.stick's TAKE, the item's code): a ring or a
+    boomerang -> the one Link gets. PV (z1rpg.quest's FD, an item's picture): the same, and a sword (1-3) -> the next
+    weapon tier's: $FF the blue stick, then the wood (1), white (2), magical sword (3)."""
+    from .gate import ARG
+    from .stick import TIER as _T
+    a.label("PG").b(0xBA).abs(0xBD, ARG).abs(0x20, "pgm").abs(0x4C, "pv_x")
+    a.label("PV").b(0xBA).abs(0xBD, ARG).b(0xC9, 0x04).br(0xB0, "pv_n").b(0xC9, 0x01).br(0x90, "pv_n")
+    a.abs(0xAC, _T).abs(0xB9, "pv_sw").abs(0x4C, "pv_x")
+    a.label("pv_n").abs(0x20, "pgm")
+    a.label("pv_x").b(0xBA).abs(0x9D, ARG).b(0x60)
+    a.label("pv_sw").b(0xFF, 0x01, 0x02, 0x03, 0x03, 0x03)
+    a.label("pgm").b(0xC9, 0x12).br(0xF0, "pg_r").b(0xC9, 0x13).br(0xD0, "pg_b")
+    a.label("pg_r").abs(0xAD, 0x0662).b(0xC9, 0x01, 0xA9, 0x12, 0x69, 0x00, 0x60)
+    a.label("pg_b").b(0xC9, 0x1D).br(0xF0, "pg_m").b(0xC9, 0x1E).br(0xD0, "pg_x")
+    a.label("pg_m").abs(0xAD, 0x0674).b(0xC9, 0x01, 0xA9, 0x1D, 0x69, 0x00)
+    a.label("pg_x").b(0x60)
+
+
 def _routines(a: Asm, g: Gate):
+    _progressive(a)
     from .drops import MINI_MP, SMALL_HEART_HP, FAIRY_HP
     # ---- SYNC: the hearts mirror from HP / max HP
     a.label("sync").abs(0xAD, MHH).br(0xF0, "sy_s")
@@ -585,7 +606,8 @@ def _routines(a: Asm, g: Gate):
 
 GAINS = [(16, 4, 6, 4, 4)] * (MAX_LV - 1)    # (the build sets the seed's: levels 2-30, HP / STR / MP / INT / DEF)
 BOOSTS = (25, 10, 6, 6, 6)                    # (the build sets the seed's: z1rpg.statmen - HP, MP, STR, INT, DEF)
-ROUTINES = ("DMG", "HSTEP", "HEART", "CONT", "START", "TAKE", "SYNC", "KILL", "DRAW", "BOOM", "ICE", "TCAVE", "BOOST", "MCG")
+ROUTINES = ("DMG", "HSTEP", "HEART", "CONT", "START", "TAKE", "SYNC", "KILL", "DRAW", "BOOM", "ICE", "TCAVE", "BOOST", "MCG",
+            "PV", "PG")
 
 
 GLYPHS = [bytes(8)] * 9                       # (the build sets the HUD's digits 1-9: z1rpg.mapcomp.glyphs)

@@ -3,7 +3,7 @@ Taken anywhere, each marks its own level (stats' BOOST: $0668 / $0667's bit (lev
 bit 0); in its own level TakeItem takes it as the game's map or compass ($17 / $16: the minimap's redraw, the
 compass's sound - TK). Drawn (z1rpg.quest's FD: bank 8's MCG its tile and number; SD) in its own level as the game's
 map or compass; anywhere else with its level's number beside it - the HUD's own digit (white), a second sprite as
-the game's wide items have (the raft's, the ladder's), from one of three spare slots (tiles $56/$57, $58/$59, $5A/$5B: blank on top, the digit
+the game's wide items have (the raft's, the ladder's), from one of two spare slots (tiles $56/$57, $58/$59: blank on top, the digit
 below - an 8x16 sprite's pair: the number at the item's bottom right; owner 2026-12-14). SLOTD: the level each slot holds ($FF none); stats' DRAW writes one slot's digit
 into CHR RAM every other call (the tile buffer), so a slot is ready within a few frames and a reload of the tiles is
 put right. Used by the item shuffle's flag (maps and compasses with the important items; off by default) once there
@@ -16,7 +16,7 @@ from .asm import Asm
 
 FIRST, LAST = 0x2C, 0x3D
 MAP_TILE, COMPASS_TILE, PAL = 0x4C, 0x6A, 0x02          # (the game's map and compass: the sprite table; red)
-SLOT_TILES = (0x56, 0x58, 0x5A)
+SLOT_TILES = (0x56, 0x58)               # (two since 0.067: $5A/$5B went to z1rpg.stick's hiding sprites; no place shows 3)
 HELPERS3 = 0x6042
 SLOTD, NEXT, TOGGLE, RFO, RFC, OVT, MCL, MCK = (HELPERS3 + k for k in (0, 3, 4, 5, 6, 7, 8, 9))   # (data first)
 X_OFF = 8                                               # the number's place: this far right of the picture
@@ -36,6 +36,12 @@ def helpers3() -> Asm:
     a.label("tk_m").b(0x18, 0x69, 0x01, 0xC5, 0x10).br(0xD0, "tk_s").b(0x98, 0xAA)
     a.label("tk_2").b(0xE0, 0x24).br(0xB0, "tk_s").abs(0xBD, 0x72A4).b(0x60)
     a.label("tk_s").b(0x68, 0x68, 0x60)
+    # (z1rpg.quest's FD) the new items' pictures and palettes by code - $24 (moved here from helpers 2), then the
+    # blue stick's (owner 2026-12-14: a sword item when the next weapon is the blue stick shows it)
+    from .quest import NEW_ITEMS
+    from .stick import V_TILE
+    a.label("x_tile").b(*[t for t, _ in NEW_ITEMS], V_TILE)
+    a.label("x_pal").b(*[p for _, p in NEW_ITEMS], 0x01)
     assert a.org + len(a.final()) <= 0x6092, "mapcomp: helpers 3 run into file 1's room memory ($6092)"
     return a
 
@@ -56,9 +62,9 @@ def routines(a: Asm, sd: int, fdt: int) -> None:
     a.b(0xE9, 0x09, 0xC8)
     a.label("mg_m").abs(0x8D, TMP).abs(0x8C, TMP2).b(0xA9, 0x00).abs(0x8D, OVT).abs(0xAD, TMP)
     a.b(0x18, 0x69, 0x01, 0xC5, 0x10).br(0xF0, "mg_r")                               # its own level: no number
-    a.b(0xA2, 0x02)                                                                   # a slot holding its level
+    a.b(0xA2, len(SLOT_TILES) - 1)                                                    # a slot holding its level
     a.label("mg_l").abs(0xBD, SLOTD).abs(0xCD, TMP).br(0xF0, "mg_f").b(0xCA).br(0x10, "mg_l")
-    a.abs(0xAE, NEXT).b(0xE8, 0xE0, 0x03).br(0x90, "mg_n").b(0xA2, 0x00)
+    a.abs(0xAE, NEXT).b(0xE8, 0xE0, len(SLOT_TILES)).br(0x90, "mg_n").b(0xA2, 0x00)
     a.label("mg_n").abs(0x8E, NEXT).abs(0xAD, TMP).abs(0x9D, SLOTD)
     a.label("mg_f").abs(0xBD, "mg_st").abs(0x8D, OVT)
     a.label("mg_r").abs(0xAC, TMP2).abs(0xB9, "mg_base").b(0xBA).abs(0x9D, ARG).b(0xA9, 0x02).abs(0x8D, MCK).b(0x60)

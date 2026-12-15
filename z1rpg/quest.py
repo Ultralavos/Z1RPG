@@ -196,7 +196,13 @@ def helpers2() -> Asm:
     from .stats import ROUTINES
     from .gate import GATE
     from .mapcomp import LAST
-    a.label("FD").b(0xAA, 0xE0, 0x24).br(0xB0, "fd_n")
+    # (owner 2026-12-14) the game's codes below $1F through bank 8's PV first: a ring, a boomerang, a sword shows
+    # what taking it gives (the next ring, boomerang, weapon tier); $FF the blue stick (x_tile's last)
+    from .mapcomp import helpers3
+    h3 = helpers3().labels
+    a.label("FD").b(0xAA, 0xE0, 0x24).br(0xB0, "fd_n").b(0xE0, 0x1F).br(0xB0, "fd_v")
+    a.b(0xA2, ROUTINES.index("PV")).abs(0x20, GATE).b(0xAA, 0xE0, 0xFF).br(0xD0, "fd_v")
+    a.b(0xA2, 0x24 + len(NEW_ITEMS)).br(0xD0, "fd_o")
     a.label("fd_v").abs(0xBD, 0x72C8).abs(0x4C, 0xE721)                    # (the game's codes, and any past ours)
     # (z1rpg.mapcomp) a map or compass: bank 8's MCG its picture's tile (A); drawn here (the caller's bank: $7940's
     # path needs it); then MCO its number (a second sprite)
@@ -206,7 +212,7 @@ def helpers2() -> Asm:
     a.label("fd_n").b(0xE0, QREWARD + 1).br(0xB0, "fd_v").b(0xE0, FIRST).br(0x90, "fd_o").b(0x8A, 0xA2, ROUTINES.index("MCG")).abs(0x20, GATE)
     a.abs(0x8D, "fdt").abs(0xAD, MCK).br(0x10, "SD")                       # (MCK: MCG's palette, 0-3)
     a.label("fd_o").b(0xA9, 0x00).abs(0x8D, OVT)                            # (no number)
-    a.b(0x8A, 0x38, 0xE9, 0x24, 0xAA).abs(0xBD, "x_tile").abs(0x8D, "fdt").abs(0xBD, "x_pal")
+    a.b(0x8A, 0x38, 0xE9, 0x24, 0xAA).abs(0xBD, h3["x_tile"]).abs(0x8D, "fdt").abs(0xBD, h3["x_pal"])
     # SD: $790C's start (WRAM: the item's sprite, A its palette) with the tile FDT, not the item tables'
     a.label("SD").abs(0x20, 0x7988).b(0xA9, 0x00, 0x85, 0x0F, 0x85, 0x0C, 0x85, 0x52).abs(0xAC, 0x0341)
     a.abs(0xB9, 0x77AB).abs(0x8D, 0x0343).abs(0xB9, 0x77AC).abs(0x8D, 0x0344)
@@ -216,8 +222,6 @@ def helpers2() -> Asm:
     # then the number X_OFF to its right ($7868: $02 / $03 the tiles, $04 / $05 their palettes, $0A the step)
     a.label("sd_2").b(0x85, 0x03, 0xA9, X_OFF, 0x85, 0x0A).abs(0xAD, "fdt").b(0x85, 0x02).abs(0x4C, 0x7868)
     a.label("fdt").b(0x00)                                                  # (FDT: save RAM, in the blob)
-    a.label("x_tile").b(*[t for t, _ in NEW_ITEMS])
-    a.label("x_pal").b(*[p for _, p in NEW_ITEMS])
     assert a.org + len(a.final()) <= 0x7FFF, "quest: helpers 2 past $7FFE"
     return a
 

@@ -24,6 +24,7 @@ Menus (bank 2):
   rows   the file select's 2nd and 3rd rows and Links aren't drawn; the cursor and REGISTER / ELIMINATE skip them;
          the menu's file check and its erase of unregistered files leave files 2 and 3's save RAM alone.
   quest  the file always saves the first quest (no second quest: z1rpg.quest).
+  LIFE   (owner 2026-12-14) the file select shows the file's LV and HP, not hearts.
 """
 from . import rom as R, space
 from .asm import Asm
@@ -125,6 +126,33 @@ def apply(rom: bytearray, gt, start: dict = None, helpers=None) -> dict:
     hc = h8.final()
     assert space.alloc(rom, "bank8", hc) == h8.org
     HCOPY_AT = h8.labels["hcopy"]
+    # (owner 2026-12-14) the file select's LIFE: the file's LV and HP (its saved stats) instead of hearts - its
+    # hearts call (bank 2 $A516: LDY #$0C / JSR $6E79, the hearts into the tile buffer's two rows: $030E-$0315 the
+    # upper, $0319-$0320 the lower) -> FS: "LV nn" above, "HP nnn" below (blank for a file not yet started)
+    sv = ST.SAVED
+    f = Asm(space.next_free(rom, "bank2"))
+    f.label("fs").b(0xA2, 0x07)
+    f.label("fs_c").b(0xA9, 0x24).abs(0x9D, 0x030E).abs(0x9D, 0x0319).b(0xCA).br(0x10, "fs_c")
+    f.abs(0xAD, sv + 6).br(0xF0, "fs_r")
+    f.b(0xA9, 0x15).abs(0x8D, 0x030E).b(0xA9, 0x1F).abs(0x8D, 0x030F)                 # "LV"
+    f.abs(0xAD, sv + 6).b(0xA2, 0x00)
+    f.label("fs_t").b(0xC9, 0x0A).br(0x90, "fs_d").b(0xE9, 0x0A, 0xE8).br(0xD0, "fs_t")
+    f.label("fs_d").abs(0x8D, 0x0312).b(0x8A).br(0xF0, "fs_h").abs(0x8D, 0x0311)
+    f.label("fs_h").b(0xA9, 0x11).abs(0x8D, 0x0319).b(0xA9, 0x19).abs(0x8D, 0x031A)    # "HP"
+    f.abs(0xAD, sv + 0).b(0x85, 0x00).abs(0xAD, sv + 1).b(0x85, 0x01).b(0xA2, 0x00)
+    f.label("fs_l").b(0xA5, 0x00, 0x38, 0xE9, 100, 0xA8, 0xA5, 0x01, 0xE9, 0x00).br(0x90, "fs_m")
+    f.b(0x85, 0x01, 0x84, 0x00, 0xE8).br(0xD0, "fs_l")
+    f.label("fs_m").b(0x86, 0x02, 0xA5, 0x00, 0xA2, 0x00)
+    f.label("fs_u").b(0xC9, 0x0A).br(0x90, "fs_o").b(0xE9, 0x0A, 0xE8).br(0xD0, "fs_u")
+    f.label("fs_o").abs(0x8D, 0x031E).b(0x8A, 0xA4, 0x02).br(0xD0, "fs_k").b(0xC9, 0x00).br(0xF0, "fs_s")
+    f.label("fs_k").abs(0x8D, 0x031D)
+    f.label("fs_s").b(0xA5, 0x02).br(0xF0, "fs_r").abs(0x8D, 0x031C)
+    f.label("fs_r").b(0x60)
+    fc = f.final()
+    assert space.alloc(rom, "bank2", fc) == f.org
+    old = bytes.fromhex("a00c20796ee616e613")
+    c = R.find(rom, 2, old, "save: the file select's hearts")
+    R.patch(rom, 2, c + 2, old[2:5], bytes([0x20, f.org & 0xFF, f.org >> 8]), "save: the file select's hearts")
     b5 = Asm(space.next_free(rom, "bank5"))
     b5.label("boot").abs(0x20, 0xB4E8).b(*call(gt.fn("HCOPY"))).b(0x60)
     bc = b5.final()
