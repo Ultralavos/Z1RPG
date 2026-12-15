@@ -11,7 +11,7 @@
 from . import rom as R
 
 MINI_POTION = 0x2A
-MINI_MP = 5
+MINI_MP = 10                            # (owner 2026-12-14: drops and the shops alike)
 SMALL_HEART_HP, FAIRY_HP = 10, 50
 TILE = 0x50
 DROPS = 0xB042                          # bank 4: the drop tables, A-D, ten each

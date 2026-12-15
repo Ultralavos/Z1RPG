@@ -557,7 +557,13 @@ def _routines(a: Asm, g: Gate):
     a.label("bo_q").b(0xA2, 0x00)
     a.label("bo_ql").abs(0xBD, "tq_scr").b(0xC9, 0xFF).br(0xF0, "bo_qf").b(0xC5, 0xEB).br(0xF0, "bo_qf").b(0xE8)
     a.br(0xD0, "bo_ql")
-    a.label("bo_qf").abs(0xBC, "tq_num").abs(0xB9, "q_bit").abs(0x0D, QOWN_).abs(0x8D, QOWN_).b(0x60)
+    from .quest import MP_UP, MP_UP_AMOUNT
+    a.label("bo_qf").abs(0xBC, "tq_num").b(0xC0, MP_UP).br(0xF0, "bo_up")
+    a.abs(0xB9, "q_bit").abs(0x0D, QOWN_).abs(0x8D, QOWN_).b(0x60)
+    # (owner 2026-12-14) the MP up (the take-any caves): max MP and MP + MP_UP_AMOUNT (at most 255)
+    a.label("bo_up").abs(0xAD, MMP).b(0x18, 0x69, MP_UP_AMOUNT).br(0x90, "bo_u1").b(0xA9, 0xFF)
+    a.label("bo_u1").abs(0x8D, MMP).abs(0xAD, MP).b(0x18, 0x69, MP_UP_AMOUNT).br(0xB0, "bo_mc").abs(0xCD, MMP)
+    a.br(0x90, "bo_mw").abs(0x4C, "bo_mc")
     # (owner 2026-12-14) the mini potion ($2A, z1rpg.drops): MP + MINI_MP, at most max MP
     a.label("bo_mp").abs(0xAD, MP).b(0x18, 0x69, MINI_MP).br(0xB0, "bo_mc").abs(0xCD, MMP).br(0x90, "bo_mw")
     a.label("bo_mc").abs(0xAD, MMP)

@@ -107,9 +107,15 @@ def code(item) -> int:
     return item[0] if isinstance(item, tuple) else item
 
 
+# (owner 2026-12-14) the take-any caves (dest $11): their middle ware the MP up (QREWARD, z1rpg.quest's MP_UP)
+TAKE_ANY, TAKE_ANY_DEST = (0x06, 0x20, 0x2C, 0x2F, 0x3A, 0x47, 0x7B), 0x11
+
+
 def reward_tables(a) -> None:
     """Bank 8: the trades whose reward is a quest item - tq_scr their screens, tq_num the quest item (MCG, BOOST)."""
+    from .quest import MP_UP
     q = [(screen, item[1]) for screen, _, _, _, item, _, _ in TRADES if isinstance(item, tuple)] + FLOOR_QUEST
+    q += [(screen, MP_UP) for screen in TAKE_ANY]
     a.label("tq_scr").b(*[sc for sc, _ in q], 0xFF)
     a.label("tq_num").b(*[n for _, n in q], 0)
 

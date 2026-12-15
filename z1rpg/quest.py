@@ -128,6 +128,26 @@ ITEMS = [
 ........"""),
 ]
 NQ = 2 + len(ITEMS)
+# (owner 2026-12-14) the MP up: a red potion with a white plus, the take-any caves' middle ware (z1rpg.trade's
+# QREWARD, quest number MP_UP: never owned - stats' BOOST adds MP_UP_AMOUNT to max MP and MP instead)
+MP_UP, MP_UP_TILE, MP_UP_PAL, MP_UP_AMOUNT = NQ, 0x5C, 2, 15
+MP_UP_ART = """
+........
+..2222..
+...11...
+...11...
+..1111..
+.111111.
+1111111.
+1113111.
+1133311.
+1113111.
+1111111.
+1111111.
+.11111..
+..111...
+........
+........"""
 
 
 def pictures():
@@ -226,8 +246,8 @@ def upkeep(a: Asm) -> None:
     a.label("qo_1").b(0xE0, 0x01).br(0xD0, "qo_2").abs(0xAD, 0x0666).b(0x60)
     a.label("qo_2").abs(0xBD, "q_bit").abs(0x2D, QOWN).b(0x60)
     a.label("q_bit").b(*[1 << k for k in range(8)])
-    a.label("q_tile").b(0, 0, *[FIRST_TILE + 2 * k + 1 for k in range(len(ITEMS))])
-    a.label("q_pal").b(0, 0, *[pal for _, pal, _ in ITEMS])
+    a.label("q_tile").b(0, 0, *[FIRST_TILE + 2 * k + 1 for k in range(len(ITEMS))], MP_UP_TILE + 1)
+    a.label("q_pal").b(0, 0, *[pal for _, pal, _ in ITEMS], MP_UP_PAL)
     a.label("qk_e")
 
 
@@ -260,6 +280,11 @@ def apply(rom: bytearray, h: Asm) -> None:
             o = COMMON_BG + 16 * t
             assert all(x == 0 for x in rom[o:o + 16]), f"quest: tile {t:#x} not blank"
             rom[o:o + 16] = data
+    rows = MP_UP_ART.strip("\n").split("\n")
+    for t, data in ((MP_UP_TILE, _tile(rows[:8])), (MP_UP_TILE + 1, _tile(rows[8:]))):
+        o = COMMON_BG + 16 * t
+        assert all(x == 0 for x in rom[o:o + 16]), f"quest: tile {t:#x} not blank"
+        rom[o:o + 16] = data
     # the HUD's B box (fixed bank)
     old = bytes.fromhex("ae5606f026bd5706f05ae00fd008ac5e06")
     c = R.find(rom, 7, old, "quest: the B box")

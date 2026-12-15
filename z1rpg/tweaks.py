@@ -12,6 +12,7 @@
              caves; their swords want the seed's triforce pieces (3-5 / 6-8), not hearts.
   shops      (owner 2026-12-14) the shield / bombs / arrows and shield / key / blue candle shops: the shield becomes
              the mini potion (5 rupees); the shield / bait / heart shops: the bait becomes bombs (20 rupees).
+  take any   (owner 2026-12-14) the take-any caves' empty middle: the MP up (z1rpg.quest's MP_UP: max MP + 15).
   fast text  a person's words come one letter a frame (bank 1 $881C: LDA #$06 / STA $29, the letters' wait: 0).
 """
 from . import rom as R
@@ -96,6 +97,12 @@ def apply(rom: bytearray, pieces=(4, 8)) -> None:
         assert rom[o] & 0x3F == was, f"tweaks: shop {dest:#x}'s ware"
         rom[o] = (rom[o] & 0xC0) | now
         rom[o + 0x3C] = price
+    from .trade import TAKE_ANY, TAKE_ANY_DEST, QREWARD
+    for screen in TAKE_ANY:
+        assert rom[R.off(6, LEVEL_BLOCK_DEST + screen)] >> 2 == TAKE_ANY_DEST, f"tweaks: screen {screen:#x}'s take-any cave"
+    o = R.off(6, WARES + 3 * (TAKE_ANY_DEST - 0x10) + 1)
+    assert rom[o] & 0x3F == 0x3F, "tweaks: the take-any caves' middle"
+    rom[o] = (rom[o] & 0xC0) | QREWARD
     for screen, was, now in SWORD_SHOPS:
         o = R.off(6, LEVEL_BLOCK_DEST + screen)
         assert rom[o] >> 2 == was, f"tweaks: screen {screen:#x}'s shop"
