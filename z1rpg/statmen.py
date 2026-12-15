@@ -1,5 +1,5 @@
-"""The stat old men (owner 2026-12-14): 3-5 of levels 1-8's old men (the seed's; a level with two old men may have
-both) offer three stat boosts - three of HP, MP, STR, INT, DEF, the seed's for each - "TAKE ANY ONE YOU WANT.":
+"""The stat old men (owner 2026-12-14; owner 2026-12-15: every old man in levels 1-8, not the bomb upgrade men - one
+each in 1-5 and 7, two each in 6 and 8) offer three stat boosts - three of HP, MP, STR, INT, DEF, the seed's for each - "TAKE ANY ONE YOU WANT.":
 Link takes one, the other two vanish, and the old man is gone for good (the room's item-taken bit, the game's).
 
 The boosts are items $25-$29 (HP, MP, STR, INT, DEF), drawn as their HUD names over a plus (tiles $46-$4F, white:
@@ -17,10 +17,11 @@ from . import rom as R, space
 from .asm import Asm
 from .stats import FONT, _tile, SAVX
 
-# (level, room) of every old man in levels 1-8 (the hungry Goriya, Level 7's $48, is no old man)
-CANDIDATES = ((1, 0x41), (2, 0x1F), (3, 0x2B), (4, 0x00), (5, 0x67), (6, 0x0B), (6, 0x6A), (7, 0x5B),
+# (level, room) of every old man in levels 1-8: in levels 1, 2, 5 and 7 a type $4F person is no old man (bank 1
+# $8A23: the bomb upgrade man - Level 5's $17, Level 7's $48); in 3, 4, 6 and 8 every person is one ($8A69: words only)
+# (Level 5's hidden old man, $15, is gone since 0.050: his room is Level 2's item cellar)
+CANDIDATES = ((1, 0x41), (2, 0x1F), (3, 0x2B), (4, 0x00), (5, 0x67), (6, 0x0B), (6, 0x6A), (7, 0x5B), (8, 0x3B),
               (8, 0x3D))
-COUNT = (3, 5)
 NAMES = ("HP", "MP", "ST", "IN", "DF")          # items $25-$29
 FIRST_ITEM = 0x25
 BOOST_RANGES = ((12, 18), (5, 7), (3, 5), (3, 5), (3, 5))     # (owner 2026-12-14: about 150% of a level's average)
@@ -35,8 +36,7 @@ TEXT = ["YOU RESCUED ME!", "LET ME MAKE YOU", "STRONGER!"]
 def roll(rng) -> dict:
     """The seed's stat old men: {"men": [(level, room, (three stat numbers 0-4))], "amounts": (HP, MP, STR, INT,
     DEF)}."""
-    n = rng.randint(*COUNT)
-    men = sorted(rng.sample(CANDIDATES, n))
+    men = sorted(CANDIDATES)
     return {"men": [(lv, room, tuple(rng.sample(range(5), 3))) for lv, room in men],
             "amounts": tuple(rng.randint(lo, hi) for lo, hi in BOOST_RANGES)}
 
@@ -67,14 +67,14 @@ def apply(rom: bytearray, choice: dict) -> None:
     vanilla = {lv: rom[b1(TABLE) + 2 * lv] | rom[b1(TABLE) + 2 * lv + 1] << 8 for lv, _, _ in men}
 
     def build(org):
+        # (owner 2026-12-15: 10 men - a table, not code per man) the level ($10) and room ($EB) looked up in the
+        # men's (Y: his number, for his wares), else the level's own routine (its address - 1 pushed: RTS to it)
         a = Asm(org)
-        for lv in sorted(vanilla):
-            a.label(f"lv{lv}")
-            for i, (l2, room, _) in enumerate(men):
-                if l2 == lv:
-                    a.b(0xA5, 0xEB, 0xC9, room).br(0xD0, f"n{i}").b(0xA0, i).abs(0x4C, "choice")
-                    a.label(f"n{i}")
-            a.abs(0x4C, vanilla[lv])
+        a.label("scan").b(0xA0, len(men) - 1)
+        a.label("sc_l").abs(0xB9, "m_lv").b(0xC5, 0x10).br(0xD0, "sc_n").abs(0xB9, "m_rm").b(0xC5, 0xEB)
+        a.br(0xF0, "choice")
+        a.label("sc_n").b(0x88).br(0x10, "sc_l")
+        a.b(0xA4, 0x10).abs(0xB9, "v_hi").b(0x48).abs(0xB9, "v_lo").b(0x48, 0x60)
         a.label("choice").abs(0x8E, SAVX).b(0xA9, TAKE_ANY).abs(0x8D, 0x0350)
         a.b(0xA2, 0x02).label("sv").abs(0xBD, WARES).b(0x48).abs(0xBD, PRICES).b(0x48)
         a.b(0xA9, 0x00).abs(0x9D, PRICES).b(0xCA).br(0x10, "sv")
@@ -85,6 +85,13 @@ def apply(rom: bytearray, choice: dict) -> None:
         a.br(0xD0, "rs").abs(0xAE, SAVX).b(0x60)
         for k in range(3):
             a.label(f"w{k}").b(*[FIRST_ITEM + offer[k] for _, _, offer in men])
+        a.label("m_lv").b(*[lv for lv, _, _ in men])
+        a.label("m_rm").b(*[room for _, room, _ in men])
+        lvs = range(min(vanilla), max(vanilla) + 1)
+        a.label("v_hi").b(*[(vanilla.get(lv, 0) - 1) >> 8 & 0xFF for lv in lvs])
+        a.label("v_lo").b(*[(vanilla.get(lv, 0) - 1) & 0xFF for lv in lvs])
+        a.labels["v_hi"] -= min(vanilla)
+        a.labels["v_lo"] -= min(vanilla)
         return a
 
     a = build(space.next_free(rom, "bank1"))
@@ -92,5 +99,5 @@ def apply(rom: bytearray, choice: dict) -> None:
     a = build(space.next_free(rom, "bank1"))
     assert space.alloc(rom, "bank1", a.final()) == a.org
     for lv in vanilla:
-        t = a.labels[f"lv{lv}"]
+        t = a.labels["scan"]
         rom[b1(TABLE) + 2 * lv:b1(TABLE) + 2 * lv + 2] = bytes([t & 0xFF, t >> 8])
