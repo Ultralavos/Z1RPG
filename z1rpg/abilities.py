@@ -119,6 +119,7 @@ MAGIC_BOOM_DIV = 10                     # (owner 2026-12-14) its hit: INT / 10 (
 # 255); twice that on FIRE_WEAK (Stalfos, Gibdos, Ghinis, Peahats, Pols Voices); Pols Voices now take fire (their
 # mask, bank 4 $9C31: LDA #$FE - its fire bit $20 off)
 CANDLE_MP = {1: 5, 2: 3}
+BOOKING = 0x6011                        # (save RAM, free) set while the book's flame starts (the candle's MP not paid)
 STUBS = {}                              # (z1rpg.banksafe: the hit routines' bank-4 addresses, their JSRs made safe)
 CANDLE_BASE = {1: 1, 2: 5}
 FIRE_WEAK = (0x2A, 0x30, 0x21, 0x22, 0x1A, 0x16)
@@ -179,8 +180,23 @@ def apply(rom: bytearray) -> None:
     b.label("cc_mp").b(0, CANDLE_MP[1], CANDLE_MP[2])
     code = b.final()
     assert space.alloc(rom, "bank5", code) == b.org
+    # (owner 2026-12-14: the Fire Rod with the book crashed) the book's flame comes through the same start ($714F,
+    # from the fixed bank's $F3EA: JSR $714F - the wand's shot's end, with whatever bank is in: bank 4 when the shot
+    # hit a monster) - so the start's JSR goes to a fixed-bank stub: in the book's flame (BOOKING, set around that
+    # JSR) nothing (the caller restores $0513 itself); else, the candle (bank 5 in), CCOST
+    k = Asm(space.next_free(rom, "fixed4"))
+    k.label("cs").abs(0xAD, BOOKING).br(0xD0, "cs_r").abs(0x4C, b.labels["ccost"])
+    k.label("cs_r").b(0x60)
+    kc = k.final()
+    assert space.alloc(rom, "fixed4", kc) == k.org
+    w = Asm(space.next_free(rom, "fixed3"))
+    w.label("bw").abs(0xEE, BOOKING).abs(0x20, 0x714F).abs(0xCE, BOOKING).b(0x60)
+    wc = w.final()
+    assert space.alloc(rom, "fixed3", wc) == w.org
+    c = R.find(rom, 7, bytes.fromhex("a9008d1305204f71688d1305"), "abilities: the book's flame")
+    R.patch(rom, 7, c + 5, bytes.fromhex("204f71"), bytes([0x20, w.org & 0xFF, w.org >> 8]), "abilities: the book's flame")
     c = R.find(rom, 1, bytes.fromhex("a9018d1305a900"), "abilities: a flame's start")
-    R.patch(rom, 1, c, bytes.fromhex("a9018d1305"), bytes([0x20]) + b.labels["ccost"].to_bytes(2, "little"),
+    R.patch(rom, 1, c, bytes.fromhex("a9018d1305"), bytes([0x20, k.org & 0xFF, k.org >> 8, 0xEA, 0xEA]),
             "abilities: a flame's start")
     c = R.find(rom, 5, bytes.fromhex("a91095acac7506"), "abilities: the boomerang's throw")
     R.patch(rom, 5, c, bytes.fromhex("a91095ac"), bytes([0x20]) + b.labels["mbt"].to_bytes(2, "little"),

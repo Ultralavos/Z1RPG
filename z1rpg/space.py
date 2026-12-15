@@ -6,7 +6,7 @@ used); a region belongs to one purpose, and nothing is placed anywhere else.
   bank 5 $B8A0-$BF4F (1712 bytes)  "bank5": code run with bank 5 in (z1rpg.roomext: a room's item)
   bank 2 $B100-$BF2E (3631 bytes)  "bank2": the file menus' and the save's code (z1rpg.save)
   bank 4 $B480-$BEFF (2688 bytes)  "bank4": code run with bank 4 in (z1rpg.enemies' health at a spawn)
-  bank 7 $FF42-$FF4F, $FFC0-$FFEA  "fixed1", "fixed2": the fixed bank's (z1rpg.banksafe: bank-safe stubs)
+  bank 7 $FF42-$FF4F, $FFC0-$FFEA, $ED94-$ED9F, $FAE4-$FAEF  "fixed1", "fixed2": the fixed bank's (z1rpg.banksafe: bank-safe stubs)
   banks 8-14 $8000-$BF4F           the 256 KB build's new banks (z1rpg.rom; bank 8: the gate's routines)
 """
 from . import rom as R
@@ -19,6 +19,8 @@ REGIONS = {
     "bank4": (4, 0xB480, 0xBF00),
     "fixed1": (7, 0xFF42, 0xFF50),      # (the fixed bank's free runs: z1rpg.banksafe's stubs)
     "fixed2": (7, 0xFFC0, 0xFFEB),
+    "fixed3": (7, 0xED94, 0xEDA0),      # (padding between routines in both PRGs)
+    "fixed4": (7, 0xFAE4, 0xFAF0),
     **{f"bank{b}": (b, 0x8000, 0xBF50) for b in range(8, 15)},
 }
 _next = {}

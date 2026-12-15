@@ -502,9 +502,9 @@ def _routines(a: Asm, g: Gate):
     trade.upkeep(a)                                     # (owner 2026-12-14) a trade person's sprite
     # (owner 2026-12-14) MP + MP_A_ROOM for every room or screen Link goes to (at most max MP)
     a.b(0xA5, 0xEB).abs(0xCD, LASTRM).br(0xD0, "dw_rm").b(0xA5, 0x10).abs(0xCD, LASTLV).br(0xF0, "dw_rx")
-    from .abilities import NECK as _NK, LENS as _LS, DKF as _DK
+    from .abilities import NECK as _NK, LENS as _LS, DKF as _DK, BOOKING as _BK
     a.label("dw_rm").b(0xA5, 0xEB).abs(0x8D, LASTRM).b(0xA5, 0x10).abs(0x8D, LASTLV)
-    a.b(0xA9, 0x00).abs(0x8D, _NK).abs(0x8D, _LS).abs(0x8D, _DK)   # (owner 2026-12-14: the necklace's, the lens', the broom's room ends)
+    a.b(0xA9, 0x00).abs(0x8D, _NK).abs(0x8D, _LS).abs(0x8D, _DK).abs(0x8D, _BK)   # (BOOKING: never left set; owner 2026-12-14: the necklace's, the lens', the broom's room ends)
     a.abs(0xAD, MP).b(0x18, 0x69, MP_A_ROOM).br(0xB0, "dw_rc").abs(0xCD, MMP).br(0x90, "dw_rw")
     a.label("dw_rc").abs(0xAD, MMP)
     a.label("dw_rw").abs(0x8D, MP)
