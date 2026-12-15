@@ -1,8 +1,8 @@
 """The stick (owner 2026-12-14): Link starts with a stick, not a sword. Damage 1 + STR; the wood sword's colors; its own
 picture in the A box and its own swings, vertical and horizontal; no beam.
 
-Weapon tiers (owner 2026-12-14; stats' byte 13, saved): 0 the stick (1 + STR), 1 a blue stick (8 + STR), 2 the wood
-sword (16 + STR), 3 the white (25 + STR), 4 the magical (40 + STR), 5 the magical sword recolored (75 + STR). A new
+Weapon tiers (owner 2026-12-14; stats' byte 13, saved): 0 the stick, 1 a blue stick, 2 the wood sword, 3 the white,
+4 the magical, 5 the blood sword (the magical recolored); their damage: WEAPONS (owner 2026-12-15). A new
 file starts at tier 0. The rods (owner 2026-12-14, not progressive): the Ice Rod (blue; the game's wand, item $10) and
 the Fire Rod (red; its item comes with the item placing) share the wand's slot; their shots do the same, base + INT
 (WAND_BASES; DRAW writes it into the shot's damage, WRAM $7CB1). B in the submenu with the rod chosen switches the rod
@@ -37,7 +37,15 @@ from .asm import Asm
 from .stats import COMMON_BG, STATS, _tile
 
 TIER = STATS + 13                       # the weapon tier (saved): 0 stick, 1 blue stick, 2 wood sword, 3 white, 4 magical, 5 the magical sword recolored
-BASES = (1, 8, 16, 25, 40, 75)          # (owner 2026-12-14) melee damage = BASES[tier] + STR
+# (owner 2026-12-15) each tier's damage: (melee, beam), each (base, STR in quarters, INT in quarters) - base +
+# STR x s/4 + INT x i/4, rounded down once, at most 255; tiers 0-2 fire no beam
+WEAPONS = (((4, 2, 0), (0, 0, 0)),      # 0 the stick: 4 + STR / 2
+           ((8, 3, 0), (0, 0, 0)),      # 1 the blue stick: 8 + 3/4 STR
+           ((12, 4, 0), (0, 0, 0)),     # 2 the wood sword: 12 + STR
+           ((16, 5, 0), (16, 2, 2)),    # 3 the white sword: 16 + 1.25 STR; beam 16 + STR / 2 + INT / 2
+           ((20, 5, 2), (20, 3, 3)),    # 4 the magical sword: 20 + 1.25 STR + INT / 2; beam 20 + .75 STR + .75 INT
+           ((25, 6, 4), (25, 4, 6)))    # 5 the blood sword: 25 + 1.5 STR + INT; beam 25 + STR + 1.5 INT
+BASES = tuple(w[0][0] for w in WEAPONS)  # (the tiers' melee bases; len: the tiers)
 SLOTS = (1, 1, 1, 2, 3, 3)              # the game's sword level for each tier
 WAND = STATS + 14                       # (owner 2026-12-14) the rods owned (saved): bit 0 the Ice Rod, bit 1 the Fire Rod
 WAND_BASES = (16, 16)                   # the shot's damage = base + INT: the same for both rods (owner 2026-12-14: 16)

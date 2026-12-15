@@ -523,17 +523,33 @@ def _routines(a: Asm, g: Gate):
     # ---- DRAW: two rows after the counts' records; $FF ends the buffer
     a.label("DRAW")
     from .stick import TIER, DMG_TABLE as SWD, BASES, SLOTS, WAND, WSEL, WAND_BASES, WAND_SHOT, BEAM_DMG, WPAL, WAND_ATTR
-    # the melee damage: the tier's base + STR (at most 255), in the game's table at the sword slot's level
-    a.abs(0xAC, TIER).b(0xC0, len(BASES)).br(0x90, "dw_t").b(0xA0, len(BASES) - 1)
+    # (owner 2026-12-15) the weapons' damage, melee and beam, by tier: base + STR x s/4 + INT x i/4 (rounded down
+    # once, at most 255) - z1rpg.stick's WEAPONS; the melee in the game's table at the sword slot's level, the beam in
+    # every level's operand (only the slot's is used)
+    a.b(0x8A, 0x48).abs(0xAC, TIER).b(0xC0, len(BASES)).br(0x90, "dw_t").b(0xA0, len(BASES) - 1)
     a.label("dw_t").abs(0xB9, "slots").abs(0x8D, 0x0657)                   # the sword slot follows the tier
-    a.abs(0xB9, "bases").b(0x18).abs(0x6D, STR).br(0x90, "dw_c").b(0xA9, 0xFF)
-    a.label("dw_c").abs(0xAC, 0x0657).br(0xF0, "dw_w").b(0xC0, 0x04).br(0xB0, "dw_w").abs(0x99, SWD)
-    # (owner 2026-12-14) the sword beam: the sword's base + INT (every level's operand: only the slot's is used)
-    a.label("dw_w").abs(0xAC, TIER).b(0xC0, len(BASES)).br(0x90, "dw_bt").b(0xA0, len(BASES) - 1)
-    a.label("dw_bt").abs(0xB9, "bases").b(0x18).abs(0x6D, INT).br(0x90, "dw_bc").b(0xA9, 0xFF)
-    a.label("dw_bc")
+    a.b(0x98, 0x0A, 0x48, 0xA8).abs(0x20, "wfm")                           # (row tier x 2: the melee)
+    a.abs(0xAC, 0x0657).br(0xF0, "dw_w").b(0xC0, 0x04).br(0xB0, "dw_w").abs(0x99, SWD)
+    a.label("dw_w").b(0x68, 0xA8, 0xC8).abs(0x20, "wfm")                    # (row tier x 2 + 1: the beam)
     for o_ in BEAM_DMG:
         a.abs(0x8D, o_)
+    a.b(0x68, 0xAA).abs(0x4C, "dw_wx")
+    # WFM (Y the row): A = base + (STR x s + INT x i) / 4, at most 255 (NUM scratch; X used)
+    a.label("wfm").b(0xA9, 0x00).abs(0x8D, NUML).abs(0x8D, NUMH)
+    for stat, tab in ((STR, "wf_s"), (INT, "wf_i")):
+        a.abs(0xBE, tab).br(0xF0, tab + "d")
+        a.label(tab + "l").abs(0xAD, NUML).b(0x18).abs(0x6D, stat).abs(0x8D, NUML).br(0x90, tab + "n").abs(0xEE, NUMH)
+        a.label(tab + "n").b(0xCA).br(0xD0, tab + "l")
+        a.label(tab + "d")
+    a.abs(0x4E, NUMH).abs(0x6E, NUML).abs(0x4E, NUMH).abs(0x6E, NUML)
+    a.abs(0xAD, NUML).b(0x18).abs(0x79, "wf_b").abs(0x8D, NUML).br(0x90, "wf_c").abs(0xEE, NUMH)
+    a.label("wf_c").abs(0xAD, NUMH).br(0xF0, "wf_k").b(0xA9, 0xFF, 0x60)
+    a.label("wf_k").abs(0xAD, NUML).b(0x60)
+    from .stick import WEAPONS
+    a.label("wf_b").b(*[w[k][0] for w in WEAPONS for k in (0, 1)])
+    a.label("wf_s").b(*[w[k][1] for w in WEAPONS for k in (0, 1)])
+    a.label("wf_i").b(*[w[k][2] for w in WEAPONS for k in (0, 1)])
+    a.label("dw_wx")
     # (owner 2026-12-14) both rods in one slot: B pressed in the open submenu ($E1 8: 7 while it scrolls down) with the rod chosen ($0656 8)
     # switches the rod in use (WSEL 1 Ice <-> 2 Fire) once both are owned (WAND 3); the cursor's sound
     a.abs(0xAD, 0x00FA).b(0x29, 0x40).abs(0x8D, TMP).abs(0x4D, WLAST).abs(0x2D, TMP).br(0xF0, "dw_nx")   # B now, not before
