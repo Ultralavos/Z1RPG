@@ -94,7 +94,7 @@ def text(src, out, seed, version, options=None, start=None):
         lines.append(f"    {CAVES[d]}: {item_name(g.items[('cave', d)])}")
     for k, tr in enumerate(trade.TRADES):
         it = g.items[("trade", k)]
-        lines += wrapped(f"{CAVES.get(tr[1], f'Cave ${tr[1]:02X}')} trade: {item_name(it)}", " " * 6, "    ")
+        lines += wrapped(f"{QUEST.get(tr[2], 'Quest Item')} trade: {item_name(it)}", " " * 6, "    ")   # (by the item it wants)
     for d, slot in trade.POOL_SLOTS:
         it = g.items[("shop", d, slot)]
         if major(it):
