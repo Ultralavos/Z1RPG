@@ -123,3 +123,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - Red bomb upgrade: Level 5's room south of Digdogger ($34) drops it once the Gibdos are dead (0.051)
 - Hibiscus: Level 6's three-headed Gleeok ($18) drops it (0.052)
 - Magnifying lens: Level 7's triple Digdogger room before the hungry Goriya ($39) drops it once cleared. Every item now has a home (0.053)
+- Quest item powers (B, MP): broom 35 freezes non-boss monsters (Darknuts too: their stun kept while DKF is on); necklace 45 doubles DEF for the room; pineapple 35 heals 50; hibiscus 50 halves every monster's health (bosses too); magnifying lens 20 shows bomb walls (grey) and walk-through walls (orange) in a level room. Magical boomerang: INT / 10 damage, 2 MP a throw (0.054)

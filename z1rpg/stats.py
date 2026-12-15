@@ -219,7 +219,11 @@ def _routines(a: Asm, g: Gate):
     a.label("stk").abs(0xAD, _TIER).b(0xC9, 0x02).br(0x90, "sk_y").b(0xA9, 0x00, 0x60)
     a.label("sk_y").b(0xA9, 0x01, 0x60)
     # ---- DEFT: A = DEF + the ring's (blue 4, red 8)
-    a.label("deft").abs(0xAD, 0x0662).b(0x0A, 0x0A, 0x18).abs(0x6D, DEF).b(0x60)
+    # (owner 2026-12-14: z1rpg.abilities' necklace) doubled for the room while NECK is set (at most 255)
+    from .abilities import NECK as _NECK
+    a.label("deft").abs(0xAD, 0x0662).b(0x0A, 0x0A, 0x18).abs(0x6D, DEF).abs(0xAC, _NECK).br(0xF0, "df_r")
+    a.b(0x0A).br(0x90, "df_r").b(0xA9, 0xFF)
+    a.label("df_r").b(0x60)
     # ---- add16: HP += A (cap max HP); HPMAX: HP = max HP
     a.label("hpadd").b(0x18).abs(0x6D, HPL).abs(0x8D, HPL).b(0x90, 0x03).abs(0xEE, HPH)
     a.label("hpcap").abs(0xAD, MHL).abs(0xCD, HPL).abs(0xAD, MHH).abs(0xED, HPH).br(0xB0, "hc_r")
@@ -476,7 +480,9 @@ def _routines(a: Asm, g: Gate):
     trade.upkeep(a)                                     # (owner 2026-12-14) a trade person's sprite
     # (owner 2026-12-14) MP + MP_A_ROOM for every room or screen Link goes to (at most max MP)
     a.b(0xA5, 0xEB).abs(0xCD, LASTRM).br(0xD0, "dw_rm").b(0xA5, 0x10).abs(0xCD, LASTLV).br(0xF0, "dw_rx")
+    from .abilities import NECK as _NK, LENS as _LS, DKF as _DK
     a.label("dw_rm").b(0xA5, 0xEB).abs(0x8D, LASTRM).b(0xA5, 0x10).abs(0x8D, LASTLV)
+    a.b(0xA9, 0x00).abs(0x8D, _NK).abs(0x8D, _LS).abs(0x8D, _DK)   # (owner 2026-12-14: the necklace's, the lens', the broom's room ends)
     a.abs(0xAD, MP).b(0x18, 0x69, MP_A_ROOM).br(0xB0, "dw_rc").abs(0xCD, MMP).br(0x90, "dw_rw")
     a.label("dw_rc").abs(0xAD, MMP)
     a.label("dw_rw").abs(0x8D, MP)
@@ -526,7 +532,7 @@ def _routines(a: Asm, g: Gate):
     a.label("dr_one")
     from . import counter, mapcomp
     mapcomp.refresh(a, BUF, GLYPHS)                     # (owner 2026-12-14) every other call: a number slot's digit
-    a.abs(0xAD, TOGGLE).b(0x29, 0x01).br(0xF0, "dw_cc").abs(0x4C, "dw_nc")
+    a.abs(0xAD, TOGGLE).b(0x29, 0x01).br(0xF0, "dw_cc").abs(0x20, "lstep").abs(0x4C, "dw_nc")   # (the lens: a side)
     a.label("dw_cc")
     counter.draw(a, BUF, TMP, TMP2)                     # (owner 2026-12-14) the others: the item counter, the level's name
     a.label("dw_nc")
@@ -539,6 +545,8 @@ def _routines(a: Asm, g: Gate):
     rods.routines(a)
     trade.routines(a)
     trade.reward_tables(a)
+    from . import abilities
+    abilities.routines(a, "dw_nb", "dw_sn")
     # ---- BOOST (owner 2026-12-14: z1rpg.statmen): the argument a stat boost's item code ($25 HP, $26 MP, $27 STR,
     # $28 INT, $29 DEF): the seed's amount, as a level's gain (its own row past the levels')
     a.label("BOOST").b(0xBA).abs(0xBD, ARG).b(0x38, 0xE9, 0x25).b(0xC9, 0x19).br(0xF0, "bo_q").b(0xC9, 0x05).br(0xF0, "bo_mp")
