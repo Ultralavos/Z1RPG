@@ -130,6 +130,44 @@ optionBoxes.forEach((s) => s.addEventListener("change", () => {
   catch (e) { /* not remembered */ }
 }));
 
+// (owner 2026-12-15) the flagset: the options as one alphanumeric code (z1rpg.build's flagset: each option's place in
+// its values, the first option the lowest digit of a mixed-radix number, base 36, at least 3 digits)
+const FLAGS = ["overworld", "armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
+  "bosses", "ganonzelda"];
+function flagCode() {
+  let n = 0;
+  for (const id of [...FLAGS].reverse()) n = n * $(id).options.length + $(id).selectedIndex;
+  return n.toString(36).toUpperCase().padStart(3, "0");
+}
+function setFlags(code) {
+  if (!/^[0-9A-Za-z]{1,12}$/.test(code)) return false;
+  let n = parseInt(code, 36);
+  const picks = [];
+  for (const id of FLAGS) { const k = $(id).options.length; picks.push(n % k); n = Math.floor(n / k); }
+  if (n) return false;
+  FLAGS.forEach((id, i) => { $(id).selectedIndex = picks[i]; });
+  typing = true;                                    // (the box keeps what is being typed)
+  FLAGS.forEach((id) => $(id).dispatchEvent(new Event("change")));
+  typing = false;
+  return true;
+}
+let typing = false;
+const showFlags = () => { if (typing) return; $("flags").value = flagCode(); $("flags").classList.remove("bad"); };
+FLAGS.forEach((id) => $(id).addEventListener("change", showFlags));
+$("flags").addEventListener("input", () => {
+  const v = $("flags").value.trim();
+  const ok = setFlags(v);
+  $("flags").classList.toggle("bad", !ok && v !== "");
+});
+$("flags").addEventListener("change", showFlags);    // (leaving the box: the code as it is now)
+$("copy-flags").addEventListener("click", async () => {
+  showFlags();
+  try { await navigator.clipboard.writeText($("flags").value); $("copy-flags").textContent = "Copied"; }
+  catch (e) { $("flags").select(); $("copy-flags").textContent = "Ctrl+C"; }
+  setTimeout(() => { $("copy-flags").textContent = "Copy"; }, 1500);
+});
+showFlags();
+
 // the player's options, remembered in this browser
 const PLAYER_KEY = "z1rpg-player";
 const playerBoxes = [...document.querySelectorAll("[data-player]")];

@@ -30,11 +30,73 @@ def roll(seed: int) -> dict:
             "sword_pieces": (rng.randint(3, 5), rng.randint(6, 8))}
 
 
+FLAGS = ("overworld", "armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
+         "bosses", "ganonzelda")
+
+
+def flags(options: dict = None) -> dict:
+    """The randomizer's options as they take effect (a flag that does nothing - any roads without the overworld
+    shuffle, extra entrances without random shapes - as off)."""
+    o = {**rando.OPTIONS, **dshuffle.OPTIONS, **(options or {})}
+    out = {k: o[k] for k in FLAGS}
+    out["anyroads"] = bool(out["anyroads"] and out["overworld"])
+    out["extra"] = bool(out["extra"] and out["dungeons"] == "shapes")
+    return out
+
+
+# (owner 2026-12-15) the flagset: the page's options as one alphanumeric code (the page's app.js the same) - each
+# flag's place in its values, FLAGS[0] the lowest digit of a mixed-radix number, written base 36 (a new flag goes
+# last, its first value the default: old codes keep their meaning)
+FLAG_VALUES = {"overworld": (False, True), "armos": (False, True), "anyroads": (False, True), "extra": (False, True),
+               "majors": (False, True), "mapcomp": ("no", "yes", "inside"), "hearts": ("no", "yes", "inside"),
+               "dungeons": ("off", "within", "full", "shapes"), "pushq": (False, True), "enemies": (False, True),
+               "bosses": (False, True), "ganonzelda": ("no", "linked", "unlinked")}
+DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+
+def flagset(options: dict = None) -> str:
+    o = {**rando.OPTIONS, **dshuffle.OPTIONS, **(options or {})}
+    n = 0
+    for k in reversed(FLAGS):
+        vals = FLAG_VALUES[k]
+        n = n * len(vals) + vals.index(type(vals[0])(o[k]) if isinstance(vals[0], bool) else o[k])
+    out = ""
+    while True:
+        n, r = divmod(n, 36)
+        out = DIGITS[r] + out
+        if not n:
+            break
+    return out.rjust(3, "0")
+
+
+def from_flagset(code: str) -> dict:
+    n = int(code.strip().upper(), 36)
+    out = {}
+    for k in FLAGS:
+        vals = FLAG_VALUES[k]
+        n, r = divmod(n, len(vals))
+        out[k] = vals[r]
+    if n:
+        raise ValueError(f"flagset {code!r}: not one of this version's")
+    return out
+
+
+def mixed(seed: int, options: dict = None) -> int:
+    """(owner 2026-12-15) The seed every roll uses: the seed number and the flags together - any flag changed, a
+    different game from the same number."""
+    import hashlib
+    key = f"{seed}|" + ",".join(f"{k}={flags(options)[k]}" for k in FLAGS)
+    return int(hashlib.sha256(key.encode()).hexdigest()[:8], 16) & 0x7FFFFFFF
+
+
 def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, info: dict = None,
           player=()) -> bytes:
     """The game. options: z1rpg.rando's (none: no shuffle); info, if given, gets the shuffle's plan; player:
     z1rpg.player's options (how it looks and plays, not what the seed is)."""
     src = R.prepare(src)
+    shown, seed = seed, mixed(seed, options)    # (the number the player sees; the one the rolls use)
+    if info is not None:
+        info["mixed_seed"] = seed
     o = dict(rando.OPTIONS, **(options or {}))
     d = {k: o.pop(k, v) for k, v in dshuffle.OPTIONS.items()}
 
@@ -56,8 +118,8 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
             yn = lambda v: "yes" if v is True else ("no" if v is False else v)
             ch = roll(seed)
             info["spoiler_text"] = SP.text(
-                src, out, seed, VERSION,
-                options={"overworld shuffle": yn(o["overworld"]), "major items": yn(o["majors"]),
+                src, out, shown, VERSION,
+                options={"flagset": flagset(options), "overworld shuffle": yn(o["overworld"]), "major items": yn(o["majors"]),
                          "maps and compasses": o["mapcomp"], "heart containers": o["hearts"],
                          "shuffle Armos": yn(o["armos"]), "enemy shuffle": yn(o["enemies"]), "shuffle any roads": yn(bool(o["anyroads"] and o["overworld"])),
                          "dungeon rooms": d["dungeons"], "2Q push block rooms": yn(d["pushq"]),
@@ -178,17 +240,19 @@ def main(argv=None) -> int:
     p.add_argument("--ganonzelda", choices=dshuffle.GZ_MODES, default="no", help="shuffle Ganon and Zelda in Level 9 "
                    "(ZORA's): linked, Ganon must be beaten to reach Zelda; unlinked, not")
     p.add_argument("--spoiler", action="store_true", help="print where everything went")
+    p.add_argument("--flags", help="the page's flagset (its options as one code): instead of the option flags")
     p.add_argument("--player", default="", help="player options, comma-separated: noflash, ctrl1, selectswap, "
                    "tunic=AA/BB/CC (Link's colors: no ring / blue ring / red ring)")
     a = p.parse_args(argv)
     src = open(a.rom, "rb").read()
     seed = a.seed if a.seed is not None else random.randrange(1 << 31)
     info = {"want_spoiler": a.spoiler}
-    out = build(src, seed=seed, options={"overworld": a.overworld, "majors": a.majors, "mapcomp": a.mapcomp,
-                                         "hearts": a.hearts, "dungeons": a.dungeons,
-                                         "pushq": a.pushq, "extra": a.extra_entrances,
-                                         "armos": a.armos, "anyroads": a.anyroads, "enemies": a.enemies,
-                                         "bosses": a.bosses, "ganonzelda": a.ganonzelda}, info=info,
+    opts = {"overworld": a.overworld, "majors": a.majors, "mapcomp": a.mapcomp, "hearts": a.hearts,
+            "dungeons": a.dungeons, "pushq": a.pushq, "extra": a.extra_entrances, "armos": a.armos,
+            "anyroads": a.anyroads, "enemies": a.enemies, "bosses": a.bosses, "ganonzelda": a.ganonzelda}
+    if a.flags:
+        opts = from_flagset(a.flags)
+    out = build(src, seed=seed, options=opts, info=info,
                 player=[o.replace("/", ",") for o in a.player.split(",") if o])
     open(a.out, "wb").write(out)
     if a.ips:
@@ -196,8 +260,9 @@ def main(argv=None) -> int:
     if a.spoiler:                               # (the log alone: z1rpg.spoiler, as ZORA's Basic one)
         print(info["spoiler_text"], end="")
         return 0
-    print(f"Z1RPG {VERSION}: {a.out} ({R.version(src)}), seed {seed}: {dict((k, v) for k, v in roll(seed).items() if k not in ('gains', 'health'))}")
-    for t, hp in roll(seed)["health"].items():
+    ms = mixed(seed, opts)
+    print(f"Z1RPG {VERSION}: {a.out} ({R.version(src)}), seed {seed}: {dict((k, v) for k, v in roll(ms).items() if k not in ('gains', 'health'))}")
+    for t, hp in roll(ms)["health"].items():
         if t in enemies.NAMES:
             print(f"  {enemies.NAMES[t]}: {hp} HP")
     return 0

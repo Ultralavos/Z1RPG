@@ -36,7 +36,7 @@ def run_build(rom_bytes, seed, overworld, majors, mapcomp, hearts, spoiler, play
                "anyroads": anyroads == "yes" and overworld == "yes", "enemies": enemies == "yes",
                "bosses": bosses == "yes", "ganonzelda": ganonzelda}
     out = B.build(src, seed=seed, options=options, info=info, player=player)
-    log = (f"Z1RPG {VERSION}: {R.version(src)}, seed {seed}, overworld {overworld}, major items {majors}, "
+    log = (f"Z1RPG {VERSION}: {R.version(src)}, seed {seed}, flags {B.flagset(options)}, overworld {overworld}, major items {majors}, "
            f"maps and compasses {mapcomp}, heart containers {hearts}, dungeon rooms {dungeons}, 2Q push blocks {pushq}, "
            f"extra dungeon entrances {extra if dungeons == 'shapes' else 'no'}, Armos {armos}, any roads {anyroads}, enemies {enemies}, bosses {bosses}, Ganon and Zelda {ganonzelda}, "
            f"spoiler log {spoiler}, "

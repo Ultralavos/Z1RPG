@@ -72,18 +72,18 @@
       <div class="row nowrap"><button id="copy-seed" class="secondary copy" type="button">Copy</button>
         <input type="text" id="seed" placeholder="Blank: a random seed" autocomplete="off" inputmode="numeric">
         <button id="random-seed" class="secondary dice" type="button" title="A random seed" aria-label="A random seed"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="1.7" fill="currentColor"/><circle cx="16" cy="8" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="8" cy="16" r="1.7" fill="currentColor"/><circle cx="16" cy="16" r="1.7" fill="currentColor"/></svg></button></div></label>
+    <label data-tip="Your options as one code. Copy it to share your options (with the seed for the same game); paste or type one in to set them. Any flag changed makes a different game from the same seed.">Flags
+      <div class="row nowrap"><button id="copy-flags" class="secondary copy" type="button">Copy</button>
+        <input type="text" id="flags" autocomplete="off" spellcheck="false" maxlength="12"></div></label>
     <div class="tabs" role="tablist">
-      <button class="tab" role="tab" id="tab-rando" aria-selected="true" data-panel="panel-rando">Randomizer</button>
+      <button class="tab" role="tab" id="tab-ow" aria-selected="true" data-panel="panel-ow">Overworld</button>
+      <button class="tab" role="tab" id="tab-dg" aria-selected="false" data-panel="panel-dg">Dungeons</button>
+      <button class="tab" role="tab" id="tab-en" aria-selected="false" data-panel="panel-en">Enemies</button>
       <button class="tab" role="tab" id="tab-player" aria-selected="false" data-panel="panel-player">Player</button>
     </div>
-    <div id="panel-rando" role="tabpanel">
+    <div id="panel-ow" role="tabpanel">
       <label data-tip="Every overworld entrance (caves, shops, levels) changes places with another. The Armos at C5, D5, E15, D14 and B13 stay; the any roads too unless shuffled. A screen keeps its way in (a bomb wall, a bush to burn, a rock, a lake); what is behind it moves. The recorder's whirlwind takes Link to where the levels went.">Shuffle overworld
         <select id="overworld" data-option>
-          <option value="no" selected>No</option>
-          <option value="yes">Yes</option>
-        </select></label>
-      <label data-tip="With the overworld shuffle: the four any road caves shuffle with the other entrances (ZORA's). Their stairs come up wherever they land.">Shuffle any roads
-        <select id="anyroads" data-option>
           <option value="no" selected>No</option>
           <option value="yes">Yes</option>
         </select></label>
@@ -92,6 +92,18 @@
           <option value="no" selected>No</option>
           <option value="yes">Yes</option>
         </select></label>
+      <label data-tip="With the overworld shuffle: the four any road caves shuffle with the other entrances (ZORA's). Their stairs come up wherever they land.">Shuffle any roads
+        <select id="anyroads" data-option>
+          <option value="no" selected>No</option>
+          <option value="yes">Yes</option>
+        </select></label>
+      <label data-tip="Random shapes only: a part of a dungeon cut off from its entrance gets an entrance of its own (up to one more for levels 1-6, two more for 7-9), on a Door Repair cave's screen, instead of a door opened into it. The recorder takes you to the entrance the triforce is reached from; the Lost Hills old man (B13) names the dungeons with more than one.">Extra dungeon entrances
+        <select id="extra" data-option>
+          <option value="no" selected>No</option>
+          <option value="yes">Yes</option>
+        </select></label>
+    </div>
+    <div id="panel-dg" role="tabpanel" hidden>
       <label data-tip="Every major item changes places with another: the levels' items, the caves', the trades' rewards, the Armos', the coast's heart container and the shop items in the pool.">Shuffle major items
         <select id="majors" data-option>
           <option value="no" selected>No</option>
@@ -109,6 +121,20 @@
           <option value="yes">Yes</option>
           <option value="inside">Inside their level</option>
         </select></label>
+      <label data-tip="Within: each level's rooms are dealt again over its own shape - layouts, monsters, items and push blocks move with their rooms; the way in, the stairs and the doors are dealt again. Full: the rooms (all but stair rooms, the way in, old men, the hungry Goriya and Ganon/Zelda) are pooled and drawn by the levels, each only rooms whose monsters it can show; each level's items are dealt again over its rooms that hold one. Random shapes: nine new dungeon shapes across the four grids, built room by room - new doors, monsters and items.">Dungeon rooms
+        <select id="dungeons" data-option>
+          <option value="off" selected>Off</option>
+          <option value="within">Within each dungeon</option>
+          <option value="full">Full dungeon shuffle</option>
+          <option value="shapes">Random shapes</option>
+        </select></label>
+      <label data-tip="With the dungeon room shuffle: push block rooms and stair rooms take the second quest's push block layouts (single block, double block, reverse C, five pairs, Gohma, spike trap, maze, grid, three rows; stair rooms also the diamond, corridor and spiral stair rooms).">2Q push block rooms
+        <select id="pushq" data-option>
+          <option value="no" selected>No</option>
+          <option value="yes">Yes</option>
+        </select></label>
+    </div>
+    <div id="panel-en" role="tabpanel" hidden>
       <label data-tip="ZORA's enemy group shuffle: the monsters (Zols, Goriyas, Darknuts, Vires, Pols Voices, Like Likes, Wizzrobes, Wallmasters, Ropes, Stalfos, Gibdos, Lanmolas, Tektites, Lynels, Moblins) are dealt into the dungeons' and the overworld's groups again, and every room and screen draws its monsters from its new group. A blue Moblin in a dungeon keeps its overworld colors.">Enemy shuffle
         <select id="enemies" data-option>
           <option value="no" selected>No</option>
@@ -125,25 +151,8 @@
           <option value="linked">Yes, Ganon must be beaten</option>
           <option value="unlinked">Yes, Ganon optional</option>
         </select></label>
-      <label data-tip="Within: each level's rooms are dealt again over its own shape - layouts, monsters, items and push blocks move with their rooms; the way in, the stairs and the doors are dealt again. Full: the rooms (all but stair rooms, the way in, old men, the hungry Goriya and Ganon/Zelda) are pooled and drawn by the levels, each only rooms whose monsters it can show; each level's items are dealt again over its rooms that hold one. Random shapes: nine new dungeon shapes across the four grids, built room by room - new doors, monsters and items.">Dungeon rooms
-        <select id="dungeons" data-option>
-          <option value="off" selected>Off</option>
-          <option value="within">Within each dungeon</option>
-          <option value="full">Full dungeon shuffle</option>
-          <option value="shapes">Random shapes</option>
-        </select></label>
-      <label data-tip="With the dungeon room shuffle: push block rooms and stair rooms take the second quest's push block layouts (single block, double block, reverse C, five pairs, Gohma, spike trap, maze, grid, three rows; stair rooms also the diamond, corridor and spiral stair rooms).">2Q push block rooms
-        <select id="pushq" data-option>
-          <option value="no" selected>No</option>
-          <option value="yes">Yes</option>
-        </select></label>
-      <label data-tip="Random shapes only: a part of a dungeon cut off from its entrance gets an entrance of its own (up to one more for levels 1-6, two more for 7-9), on a Door Repair cave's screen, instead of a door opened into it. The recorder takes you to the entrance the triforce is reached from; the Lost Hills old man (B13) names the dungeons with more than one.">Extra dungeon entrances
-        <select id="extra" data-option>
-          <option value="no" selected>No</option>
-          <option value="yes">Yes</option>
-        </select></label>
-      <p class="hint">Every shuffled seed can be finished.</p>
     </div>
+    <p class="hint">Every shuffled seed can be finished.</p>
     <div id="panel-player" role="tabpanel" hidden>
       <label class="check" data-tip="No grey flash from bombs, no flash from the Triforce of Power, a level's end or the ending."><input type="checkbox" id="opt-noflash" data-player="noflash">
         <span>Reduce flashing</span></label>
