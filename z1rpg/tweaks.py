@@ -41,6 +41,9 @@ RED_BOMB_ROOM = 0x34
 # (owner 2026-12-14) Level 6's three-headed Gleeok ($18): its death drops the hibiscus (z1rpg.roomext's EXTRA, the
 # quest reward code; z1rpg.trade's FLOOR_QUEST names it; its shutters still open)
 HIBISCUS_ROOM = 0x18
+# (owner 2026-12-14) Level 7's triple Digdogger room before the hungry Goriya's (grid 2's $39): its clearing drops
+# the magnifying lens (z1rpg.roomext's EXTRA, the quest reward code; z1rpg.trade's FLOOR_QUEST)
+LENS_ROOM = 0x39
 LEVEL_INFO = 0x9300                     # bank 6: each level's information, $FC bytes (stairways at + $34)
 LAYOUT_ROOM, LAYOUT, WATER_ROOM = (GRID1, 0x45), 0x19, (GRID1, 0x23)   # (layout $19: two moats across)
 
@@ -77,6 +80,10 @@ def apply(rom: bytearray, pieces=(4, 8)) -> None:
     assert rom[tb(5, HIBISCUS_ROOM)] & 0x07 == 1 and rom[tb(4, HIBISCUS_ROOM)] & 0x1F == 0x03, "tweaks: Level 6's $18"
     rom[tb(5, HIBISCUS_ROOM)] = (rom[tb(5, HIBISCUS_ROOM)] & 0xF8) | 7                 # (ALL_DEAD_ITEM)
     rom[tb(4, HIBISCUS_ROOM)] = (rom[tb(4, HIBISCUS_ROOM)] & 0xE0) | 0x1D              # (an item: a placeholder)
+    t2b = lambda t, room: R.off(6, GRID2 + t * 0x80 + room)
+    assert rom[t2b(5, LENS_ROOM)] & 0x07 == 0 and rom[t2b(4, LENS_ROOM)] & 0x1F == 0x03, "tweaks: Level 7's $39"
+    rom[t2b(5, LENS_ROOM)] = (rom[t2b(5, LENS_ROOM)] & 0xF8) | 7                     # (ALL_DEAD_ITEM)
+    rom[t2b(4, LENS_ROOM)] = (rom[t2b(4, LENS_ROOM)] & 0xE0) | 0x1D                  # (an item: a placeholder)
     for screen, was, now in SWORD_SHOPS:
         o = R.off(6, LEVEL_BLOCK_DEST + screen)
         assert rom[o] >> 2 == was, f"tweaks: screen {screen:#x}'s shop"

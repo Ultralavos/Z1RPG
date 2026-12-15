@@ -10,7 +10,8 @@ from .stats import SAVX2
 
 EXTRA = {(2, 0x15): 0x3E,               # (owner 2026-12-14) Level 2's cellar: the necklace (z1rpg.trade's QREWARD)
          (5, 0x34): 0x2B,               # (owner 2026-12-14) Level 5's room south of Digdogger: the red bomb upgrade
-         (6, 0x18): 0x3E}               # (owner 2026-12-14) Level 6's three-headed Gleeok: the hibiscus
+         (6, 0x18): 0x3E,               # (owner 2026-12-14) Level 6's three-headed Gleeok: the hibiscus
+         (7, 0x39): 0x3E}               # (owner 2026-12-14) Level 7's triple Digdogger: the magnifying lens
 
 
 def apply(rom: bytearray, extra: dict = None) -> None:

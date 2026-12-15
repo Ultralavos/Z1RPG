@@ -26,7 +26,7 @@ ROOMS = {1: (0x35, 0x44, 0x7F),         # heart container, book (was the boomera
          4: (0x13, 0x60),               # heart container, ladder (cellar)
          5: (0x24, 0x04, 0x34),         # heart container, recorder (cellar), red bomb upgrade
          6: (0x1C, 0x75, 0x18),         # heart container, bow (cellar; was the wand), hibiscus (the Gleeok)
-         7: (0x2A, 0x4A),               # heart container, red candle (cellar)
+         7: (0x2A, 0x4A, 0x39),         # heart container, red candle (cellar), magnifying lens (triple Digdogger)
          8: (0x3C, 0x0F, 0x6F),         # heart container, magic key, boomerang (cellars; was the book)
          9: (0x00, 0x4F)}               # red ring, silver arrows (cellars)
 
