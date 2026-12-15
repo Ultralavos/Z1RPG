@@ -220,7 +220,9 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0):
     stair_types = [(t, False) for t in (T.NARROW_STAIR_ROOM, T.SPIRAL_STAIR_ROOM)] + \
         [(T.DIAMOND_STAIR_ROOM, True)] + [(t, True) for t in push]
     lvls = {lv.level_num: lv for lv in world.levels}
-    nothing = getattr(world.dungeon_nothing_code, "value", world.dungeon_nothing_code)
+    # (an empty room reads as Item.NOTHING, $7F; the level block writes it as the dungeons' "no item", $03 - which
+    # as a room's item to drop is the magical sword: never deal $7F out as an item, or $03 in as "no item")
+    nothing = int(Item.NOTHING)
     SIDES = {"N": Side.NORTH, "E": Side.EAST, "S": Side.SOUTH, "W": Side.WEST}
 
     # ---- what the first quest has, level by level

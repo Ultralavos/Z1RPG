@@ -717,7 +717,9 @@ def full_deal(world, rng, pushq: bool, D):
     from zora.model.enums import RoomType as T, Enemy, Item
     from . import roomext, trade
     lvls = {lv.level_num: lv for lv in world.levels}
-    nothing = getattr(world.dungeon_nothing_code, "value", world.dungeon_nothing_code)
+    # (an empty room reads as Item.NOTHING, $7F; the level block writes it as the dungeons' "no item", $03 - which
+    # as a room's item to drop is the magical sword: never deal $7F out as an item, or $03 in as "no item")
+    nothing = int(Item.NOTHING)
     seen_e, seen_b = {}, {}
     for n, lv in lvls.items():
         for r in lv.rooms:
@@ -876,6 +878,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             items = {k: v for k, v in where.items()}
         if bad or _access(world, D, items):
             continue
+        _no_empty_drops(world)
         h = bytearray(rando.hybrid(src, out))
         code = getattr(world.dungeon_nothing_code, "value", world.dungeon_nothing_code)
         for slot, block in enumerate(world.blocks):
@@ -915,6 +918,19 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         if not (set(left) - left0) and _zelda(logic, game, pieces):
             return p
     raise RuntimeError("dshuffle: no deal passed the logic check")
+
+
+def _no_empty_drops(world) -> None:
+    """(owner 2026-12-15) A room set to drop its item when its monsters die but holding none would drop the
+    dungeons' "no item" code, $03 - the magical sword: it opens its shutters as they die instead."""
+    from dataclasses import replace
+    from zora.model.enums import Item, RoomAction as A
+    for lv in world.levels:
+        rooms = {r.room_num: r for r in lv.rooms}
+        for c in lv.room_nums:
+            r = rooms.get(c)
+            if r is not None and r.room_action == A.ALL_DEAD_ITEM and r.item_info.item == Item.NOTHING:
+                r.secret_info = replace(r.secret_info, trigger=A.ALL_DEAD)
 
 
 def _zelda(logic, game, pieces) -> bool:
