@@ -37,7 +37,7 @@ def main():
         assert all(a[1] <= b[0] for a, b in zip(spans, spans[1:])) and spans[0][0] >= 0x6212 and spans[-1][1] <= 0x6512
         # the seed's starting HP: written for a new file, the same for the same seed
         for sd in (1, 2, 3):
-            c = build.roll(sd)
+            c = build.roll(build.mixed(sd))      # (0.105: the rolls take the seed mixed with the flags)
             hp = c["start_hp"]
             assert 1 <= hp <= 16 and 1 <= c["start_mp"] <= 16 and all(1 <= c[k] <= 5 for k in ("str", "int", "def"))
             out_s = build.build(src, seed=sd)
