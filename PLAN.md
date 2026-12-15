@@ -101,7 +101,7 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 | bait | 50 |
 | letter | 50 |
 | red bomb upgrade | 150 |
-| magic shield | to decide |
+| magic shield | 90 |
 
 ## The web page
 - The game is built (and randomized) by a web page like the Gambitomizer's: the player's ROM, a seed and options in,
