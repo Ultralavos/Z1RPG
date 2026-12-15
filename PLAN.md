@@ -73,10 +73,35 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - Room-item extension (0.019, z1rpg.roomext): EXTRA {(level, room): item} puts codes past $1F on dungeon floors.
 
 ## Drops and refills (0.013, z1rpg.drops)
-- Mini potion (item $2A, a small blue potion): MP + 5. Group A's drop table (red Octoroks...) has two of its single
+- Mini potion (item $2A, a small blue potion): MP + 10 (0.058; was 5). Shops sell it for 5 rupees (0.057). Group A's drop table (red Octoroks...) has two of its single
   rupees changed to it, group B's (the money group: Wallmasters...) one single heart, group D's (blue Darknuts...)
   one single heart.
 - A small heart HP + 10; a fairy HP + 50; a fairy fountain fills HP and MP.
+
+## The item shuffle (planned, owner 2026-12-14)
+- The five shop items join the major item pool: magic shield, bait, wood arrows, blue candle, blue ring. Five
+  items from the pool end up in the shops in their place (the shops as of 0.057: A mini potion / bombs / arrows,
+  B mini potion / key / blue candle, C magic shield / bombs / heart, D key / blue ring / bait - the potion, bomb,
+  key and heart slots stay).
+- A shop's price goes by what lands there:
+
+| Item | Rupees |
+|---|---|
+| quest items (broom, necklace, pineapple, hibiscus, magnifying lens) | 50 |
+| candles | 60 |
+| arrows | 80 |
+| rings, swords | 225 |
+| raft, power bracelet | 60 |
+| recorder, ladder | 80 |
+| boomerangs | 75 |
+| book | 150 |
+| magic key | 200 |
+| wand (the rods) | 150 |
+| bow | 100 |
+| bait | 50 |
+| letter | 50 |
+| red bomb upgrade | 150 |
+| magic shield | to decide |
 
 ## The web page
 - The game is built (and randomized) by a web page like the Gambitomizer's: the player's ROM, a seed and options in,
@@ -124,3 +149,7 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - Hibiscus: Level 6's three-headed Gleeok ($18) drops it (0.052)
 - Magnifying lens: Level 7's triple Digdogger room before the hungry Goriya ($39) drops it once cleared. Every item now has a home (0.053)
 - Quest item powers (B, MP): broom 35 freezes non-boss monsters (Darknuts too: their stun kept while DKF is on); necklace 45 doubles DEF for the room; pineapple 35 heals 50; hibiscus 50 halves every monster's health (bosses too); magnifying lens 20 shows bomb walls (grey) and walk-through walls (orange) in a level room. Magical boomerang: INT / 10 damage, 2 MP a throw (0.054)
+- Candles: blue 5 MP a flame, 1 + INT/4; red 3 MP, 5 + INT/2; double on Stalfos, Gibdos, Ghinis, Peahats, Pols Voices; Pols Voices now take fire (0.055)
+- Magical boomerang under 2 MP: still thrown, free, its hit does 0 and only stuns (0.056)
+- Shops: mini potion (5 rupees) in place of the shield in shops A and B; bombs (20) in place of the bait in shop C (0.057)
+- Take-any caves: the empty middle holds the MP up (a red potion with a plus): max MP and MP + 15. Mini potion 10 MP (0.058)
