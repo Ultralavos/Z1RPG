@@ -579,6 +579,18 @@ def _routines(a: Asm, g: Gate):
     # the wand in use: red (palette 2) for the second, else 1
     a.b(0xA9, 0x01).abs(0xAC, WSEL).b(0xC0, 0x02).br(0x90, "dw_p").b(0xA9, 0x02)
     a.label("dw_p").abs(0x8D, WPAL).abs(0x8D, WAND_ATTR)
+    # (owner 2026-12-15) the top weapon (tier 5, the magical sword's upgrade) in the monsters' palette (3): its swing
+    # (SWPAL by tier: z1rpg.stick's weapon palette), the A box and a sword lying anywhere (their palette: the sword
+    # slot's base, WRAM $72EC, $FF, + the level - the A box's $0657, a lying item's by its code, WRAM $72C8): at
+    # tier 4 the magical sword's level ($72C8 + 3) reads 4 (a sword lying shows the next tier: palette 3); at tier 5
+    # the base 0 (the A box's level 3: palette 3), the magical sword's level 3 again (palette 3)
+    from .stick import SWPAL, SW_PALS
+    a.abs(0xAC, TIER).abs(0xB9, "sw_pals").abs(0x8D, SWPAL)
+    a.b(0xA9, 0xFF).b(0xC0, 0x05).br(0x90, "dw_s5").b(0xA9, 0x00)
+    a.label("dw_s5").abs(0x8D, 0x72EC).b(0xA9, 0x03, 0xC0, 0x04).br(0xD0, "dw_s4").b(0xA9, 0x04)
+    a.label("dw_s4").abs(0x8D, 0x72C8 + 3).abs(0x4C, "dw_s6")
+    a.label("sw_pals").b(*SW_PALS)
+    a.label("dw_s6")
     # the book's flame: the book and the Fire Rod in use
     a.b(0xA9, 0x00).abs(0xAC, 0x0661).br(0xF0, "dw_bf").abs(0xAC, WSEL).b(0xC0, 0x02).br(0xD0, "dw_bf").b(0xA9, 0x01)
     a.label("dw_bf").abs(0x8D, BOOKF)

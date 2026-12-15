@@ -11,8 +11,8 @@ reads WPAL; the B box's, WRAM $72F4). The book (z1rpg.rods): the Fire Rod's shot
 freezes the monster it hits and dungeon water it crosses. Link's own flames never burn him. Sword beams (owner 2026-12-14): the sword's base + INT (WRAM $7CBA/C3/C9).
 Weapons are progressive (owner 2026-12-14): any sword taken (items 1-3) is the next tier, in
 order; the sword slot ($0657, the game's sword level: its pictures, beams, checks) follows the tier: stick, blue
-stick and wood sword 1, white 2, magical and its recolor 3 (stats' DRAW sets it). (Not yet: the blue stick's and
-tier 5's colors; the world has three swords for five upgrades.)
+stick and wood sword 1, white 2, magical and its recolor 3 (stats' DRAW sets it). (The blue stick draws in the white sword's blue; tier 5 in the monsters' palette, 3 - owner 2026-12-15. The world has
+five swords for the five upgrades: the white and magical sword caves, Level 2's room $4F, two trades.)
 
 How (nothing new runs in play but a few writes in DRAW, every other frame):
   damage    the melee damage comes from a table in WRAM ($7D25 + the sword slot's level: $10 / $20 / $40); stats'
@@ -48,6 +48,9 @@ WAND_SHOT = 0x7CB1                      # (WRAM) the shot's damage: LDY #$20's o
 BEAM_DMG = (0x7CBA, 0x7CC3, 0x7CC9)     # (WRAM) the sword beam's damage operands (magical / white / wood; LDY #$40 / #$20 / #$10)
 WSEL = STATS + 15                       # (owner 2026-12-14) the rod in use (saved): 1 the Ice Rod, 2 the Fire Rod (B in the submenu)
 from .stats import WPAL_S as WPAL       # the wand's palette for its swing now (1 blue, 2 red: the second wand)
+SWPAL = 0x6016                          # (save RAM: file 2's name, free) the sword's palette now (DRAW's, by tier)
+SW_PALS = (0, 1, 0, 1, 2, 3)            # (owner 2026-12-15) stick brown, blue stick blue, wood, white, magical; tier 5
+                                        #  the monsters' palette
 WAND_ATTR = 0x72EC + 8                  # (WRAM) the inventory's palette for the wand's slot (the B box)
 SPRITE_PATTERNS = 32911                 # (file) Link's and the items' sprite patterns, tile 0
 MASK_TILE = 0x5B                        # (an 8x16 sprite's odd tile: the background table's $5A/$5B, z1rpg.mapcomp's third slot, freed)
@@ -86,11 +89,16 @@ def apply(rom: bytearray, g) -> None:
     h = helpers(0)
     R.patch(rom, 1, c, bytes.fromhex("a2088e0206"), bytes([0x20]) + h.labels["take"].to_bytes(2, "little"),
             "stick: TakeItem")
-    # the weapon draw's palette: a sword's level - 1, else (the wand) WPAL - was ORA #$01
+    # the weapon draw's palette: a sword's by tier (SWPAL, DRAW's; owner 2026-12-15: tier 5 the monsters' 3) - was its
+    # level - 1 - else (the wand) WPAL - was ORA #$01
     c = R.find(rom, 7, bytes.fromhex("e00df00509014cf2f7186d570638e901"), "stick: the weapon's palette")
     new = bytes([0xE0, 0x0D, 0xF0, 0x05, 0x0D, WPAL & 0xFF, WPAL >> 8, 0xD0, (c + 16) - (c + 9),
-                 0x18, 0x6D, 0x57, 0x06, 0x38, 0xE9, 0x01])
+                 0x0D, SWPAL & 0xFF, SWPAL >> 8, 0xEA, 0xEA, 0xEA, 0xEA])
     R.patch(rom, 7, c, bytes.fromhex("e00df00509014cf2f7186d570638e901"), new, "stick: the weapon's palette")
+    # (owner 2026-12-15) the inventory draw's magical sword picture (fixed $E77A: CMP #$02 / BNE - its palette 2 takes
+    # the item $20's picture, $48): palette 2 or more (tier 5's 3 too)
+    c = R.find(rom, 7, bytes.fromhex("e000d0f0c902d0eca020"), "stick: the A box's magical sword")
+    R.patch(rom, 7, c + 6, bytes.fromhex("d0ec"), bytes.fromhex("90ec"), "stick: the A box's magical sword")
     # (owner 2026-12-14) Link's own flames never burn him: the flame's touch on Link (fixed bank $F8D9: LDA $04F0 /
     # BNE - the touch) returns at once
     c = R.find(rom, 7, bytes.fromhex("adf004d03f8600"), "stick: the flame's touch on Link")
