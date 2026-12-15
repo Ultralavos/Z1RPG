@@ -145,9 +145,11 @@ class Game:
         self.items = {}                                 # spot -> item
         self.majors, self.mapcomp, self.hearts = [], [], []
         self.level_rooms = {}
+        self.ladder_spots = set()                       # (owner 2026-12-15) items Link reaches across water only
         for lvo in self.world.levels:
             lv = lvo.level_num
             self.level_rooms[lv] = set(lvo.room_nums)
+            self.ladder_spots |= {("room", lv, c) for c, k in dshuffle.item_reach(lvo, D).items() if k == "ladder"}
             for rm in sorted(lvo.room_nums):
                 it = item_at(lv, rm)
                 sp = ("room", lv, rm)
@@ -323,7 +325,9 @@ class Logic:
                         elif kind == "cellar":
                             ok = sp[2] in wk.cellars
                         else:
-                            ok = sp[2] in wk.reached and not self.blocked(lvo.block.room(sp[2]), wh)
+                            ok = sp[2] in wk.reached and not self.blocked(lvo.block.room(sp[2]), wh) and \
+                                (sp not in self.g.ladder_spots or I.LADDER in held or
+                                 (I.WAND in held and I.BOOK in held))
                 elif kind == "cave":
                     d = sp[1]
                     ok = d in open_dests and (d != WHITE_CAVE or len(triforces) >= pieces[0]) and \

@@ -419,6 +419,162 @@ def shuffle_level(level, rng, pushq: bool, D, cards=None, qty=None) -> dict:
     raise RuntimeError(f"dshuffle: level {level.level_num}: no deal")
 
 
+WATER = "~"
+
+
+def _squares(layout):
+    """(land, water) squares of a layout, as (column, row)."""
+    from zora.generate.item_spots import FLOORS, LAYOUT_ID_MASK
+    rows = FLOORS[layout & LAYOUT_ID_MASK]
+    land = {(x, y) for y, row in enumerate(rows) for x, ch in enumerate(row) if ch in ".:_"}
+    water = {(x, y) for y, row in enumerate(rows) for x, ch in enumerate(row) if ch == WATER}
+    return land, water
+
+
+def _spread(starts, land, water, ladder: bool) -> set:
+    """The land Link walks to from starts (with the ladder: across one square of water)."""
+    seen, todo = set(), [q for q in starts if q in land]
+    while todo:
+        q = todo.pop()
+        if q in seen:
+            continue
+        seen.add(q)
+        x, y = q
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            n = (x + dx, y + dy)
+            if n in land:
+                todo.append(n)
+            elif ladder and n in water and (x + 2 * dx, y + 2 * dy) in land:
+                todo.append((x + 2 * dx, y + 2 * dy))
+    return seen
+
+
+def _ups(level) -> dict:
+    """room -> the squares Link comes up stairs onto (column, row)."""
+    from zora.generate.item_spots import FIRST_COLUMN_X, FIRST_ROW_Y
+    out = {}
+    for st in level.staircase_rooms:
+        for c in (st.return_dest, st.left_exit, st.right_exit):
+            if c is not None:
+                out.setdefault(c, set()).add((st.exit_x - FIRST_COLUMN_X, st.exit_y + 1 - FIRST_ROW_Y))
+    return out
+
+
+def _sq(spot):
+    from zora.generate.item_spots import FIRST_COLUMN_X, FIRST_ROW_Y, SPOT_X_SHIFT, SPOT_Y_MASK
+    return (spot >> SPOT_X_SHIFT) - FIRST_COLUMN_X, (spot & SPOT_Y_MASK) - FIRST_ROW_Y
+
+
+def item_reach(level, D) -> dict:
+    """(owner 2026-12-15) Each item room: "foot" (Link walks to its square), "ladder" (across water), None (not at
+    all: a block, water, a statue or stairs, or walled-in land)."""
+    from zora.model.enums import Item
+    rooms = {r.room_num: r for r in level.rooms}
+    own = {c: rooms[c] for c in level.room_nums if c in rooms}
+    arr = D.arrivals(own, D._dlinks(level, own), level.entrance_room)
+    ups = _ups(level)
+    out = {}
+    for c, r in own.items():
+        if r.item_info.item == Item.NOTHING:
+            continue
+        out[c] = _reach_kind(r, arr.get(c, set()), ups.get(c, set()), level.item_position_table[int(r.item_position)], D)
+    return out
+
+
+def _reach_kind(r, came, ups, spot, D):
+    land, water = _squares(r.layout_code)
+    starts = {q for sd in came if sd is not None for q in D.DOOR_SQUARES[sd]} | set(ups)
+    q = _sq(spot)
+    if q not in land:
+        return None
+    if q in _spread(starts, land, water, False):
+        return "foot"
+    if q in _spread(starts, land, water, True):
+        return "ladder"
+    return None
+
+
+def _access(world, D, items: dict) -> list:
+    """(owner 2026-12-15) Every room item stands on land Link can get to (the ladder allowed; never on a block or
+    water): another of the level's four item squares if need be, else it goes to the nearest empty room that has
+    one (items: the item tables' rooms follow). And every stairway brings Link up onto land he can walk out of the
+    room from (the ladder allowed). Returns what has no place (none expected)."""
+    from dataclasses import replace
+    from zora.model.enums import Item, ItemPosition, RoomAction as A, Side, WallType as WT
+    from zora.model.room_grid import neighbor
+    from gambit.items import BARRED_TYPES
+    bad = []
+    for level in world.levels:
+        n = level.level_num
+        rooms = {r.room_num: r for r in level.rooms}
+        own = {c: rooms[c] for c in level.room_nums if c in rooms}
+        arr = D.arrivals(own, D._dlinks(level, own), level.entrance_room)
+        ups = _ups(level)
+        table = level.item_position_table
+        rank = {"foot": 0, "ladder": 1}
+
+        def best(r, c):
+            ks = [(rank[kd], int(table[k] not in D.drop_squares(r.layout_code)), k != int(r.item_position), k)
+                  for k in range(4) for kd in [_reach_kind(r, arr.get(c, set()), ups.get(c, set()), table[k], D)]
+                  if kd is not None]
+            return min(ks)[3] if ks else None
+        for c, r in sorted(own.items()):
+            if r.item_info.item == Item.NOTHING:
+                continue
+            k = best(r, c)
+            if k is not None:
+                r.item_position = ItemPosition(k)
+                continue
+            dist = lambda d: abs((d & 15) - (c & 15)) + abs((d >> 4) - (c >> 4))
+            for d in sorted(own, key=lambda d: (dist(d), d)):
+                t = own[d]
+                if d == c or t.item_info.item != Item.NOTHING or t.is_person or t.room_type in BARRED_TYPES \
+                        or t.room_action in (A.BLOCK_STAIRS, A.MONEY_OR_LIFE) or d not in arr:
+                    continue
+                k = best(t, d)
+                if k is None:
+                    continue
+                t.item_info = replace(t.item_info, item=r.item_info.item)
+                t.item_position = ItemPosition(k)
+                r.item_info = replace(r.item_info, item=Item.NOTHING)
+                if r.room_action == A.ALL_DEAD_ITEM:        # (it dropped: it drops in its new room)
+                    shut = WT.SHUTTER_DOOR in [r.walls[sd] for sd in Side]
+                    r.secret_info = replace(r.secret_info, trigger=A.ALL_DEAD if shut else A.NONE)
+                    if t.room_action in (A.NONE, A.ALL_DEAD) and t.enemy_info.enemy.value:
+                        t.secret_info = replace(t.secret_info, trigger=A.ALL_DEAD_ITEM)
+                for key, v in list(items.items()):
+                    if key[0] == n and v == c:
+                        items[key] = d
+                level.triforce_room_ptr = None
+                break
+            else:
+                bad.append(("item", n, c))
+        # the stairs' way out
+        for st in level.staircase_rooms:
+            rs = [x for x in (st.return_dest, st.left_exit, st.right_exit) if x is not None and x in own]
+            if not rs:
+                continue
+
+            def out_ok(x, y):
+                for c in rs:
+                    r = own[c]
+                    land, water = _squares(r.layout_code)
+                    sides = [sd for sd in Side if r.walls[sd] != WT.SOLID_WALL
+                             and (neighbor(c, sd) in own or (c == level.entrance_room and sd == Side.SOUTH))]
+                    goal = {q for sd in sides for q in D.DOOR_SQUARES[sd]}
+                    if not (_spread({(x - 2, y + 1 - 6)}, land, water, True) & goal):
+                        return False
+                return True
+            if out_ok(st.exit_x, st.exit_y):
+                continue
+            cand = [(xx, yy) for xx in range(0x2, 0xE) for yy in range(0x5, 0xC) if out_ok(xx, yy)]
+            if not cand:
+                bad.append(("stairs", n, st.room_num))
+                continue
+            st.exit_x, st.exit_y = min(cand, key=lambda q: (abs(q[0] - st.exit_x) + abs(q[1] - st.exit_y), q))
+    return bad
+
+
 # ---- the full shuffle -----------------------------------------------------------------------------------------------
 class Retry(Exception):
     pass
@@ -637,7 +793,9 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             stairs[level.level_num] = [(s.room_type.name, s.return_dest, s.left_exit, s.right_exit)
                                        for s in level.staircase_rooms]
         bad = D.fix_spots(world)
-        if bad:
+        if items is None:                       # (within: each item went with its room)
+            items = {k: v for k, v in where.items()}
+        if bad or _access(world, D, items):
             continue
         h = bytearray(rando.hybrid(src, out))
         code = getattr(world.dungeon_nothing_code, "value", world.dungeon_nothing_code)
