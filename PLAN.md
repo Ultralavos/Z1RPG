@@ -171,3 +171,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - Shops' pool slots sold once (POOL $0679); quest item lookup by level and screen (0.059)
 - The randomizer: overworld, major items, maps/compasses, heart containers (0.060)
 - Randomizer: the coast's heart container joins the major items; the Ice Rod + book count as the ladder in levels (0.061)
+- The Ice Rod with the book freezes overworld water: B8-B10's river, C8's river above the lake, the coast's water between the land and the first broken dock and between the two docks (F16), all of H6's water; the logic counts it (0.062)

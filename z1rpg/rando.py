@@ -17,7 +17,8 @@ The logic (every seed beatable): from the start, Link walks the overworld (the l
 north from a dock); a screen's way in needs what its secret needs (a bush a candle, a rock the power bracelet, a
 lake the recorder; bomb walls bombs, which are always to be had); a level's rooms as ZORA's walk reaches them with
 what Link holds (Gohma the bow and arrows, Digdogger the recorder, a hungry Goriya the bait, moats the ladder,
-Ganon the bow and silver arrows; the Ice Rod with the book crosses a level's water as the ladder does); Level 9 needs the 8 triforces; the white and magical sword caves their triforce
+Ganon the bow and silver arrows; the Ice Rod with the book crosses a level's water as the ladder does, and on
+the overworld the water z1rpg.rods' OW_FREEZE names); Level 9 needs the 8 triforces; the white and magical sword caves their triforce
 pieces (the seed's); a trade its quest item; a pool shop slot any shop of its kind. Spots Link can't reach: their
 item changes places with another spot's, at random, and the check runs again (a fresh deal after FIX_TRIES).
 
@@ -196,8 +197,25 @@ class Logic:
     def __init__(self, game: Game):
         _paths()
         from gambit import majors as M
+        from .rods import OW_FREEZE
         self.g = game
         self.ow = M.Overworld(game.h)
+        # (owner 2026-12-14) the Ice Rod with the book freezes OW_FREEZE's water (z1rpg.rods): the walk's graphs
+        # with those squares as ground
+        plain = dict(self.ow.graphs)
+        lay = M.O.layout
+
+        def frozen(rom, s):
+            L = [list(col) for col in lay(rom, s)]
+            for r, c in OW_FREEZE.get(s, ()):
+                L[c][r] = M.O.GROUND
+            return L
+        M.O.layout = frozen
+        try:
+            iced = {ladder: self.ow._graph(ladder) for ladder in (False, True)}
+        finally:
+            M.O.layout = lay
+        self.graph_sets = {False: plain, True: iced}
         from zora.generate.dungeon_walk import walk_level, is_family_blocked, LOGIC_WALK
         from zora.model.enums import Item, Enemy
         self.walk_level, self.blocked, self.rules, self.I, self.E = walk_level, is_family_blocked, LOGIC_WALK, Item, Enemy
@@ -265,6 +283,7 @@ class Logic:
         zelda = False
         spots = list(items)
         while True:
+            self.ow.graphs = self.graph_sets[I.WAND in held and I.BOOK in held]
             reached = self.ow.reach(held)
             entered = {s for s in self.g.entrances if self.entered(s, held, reached)}
             open_dests = {dests[s] for s in entered}
@@ -310,7 +329,8 @@ class Logic:
                     from .trade import TRADES
                     ok = ("trade", sp[1]) in open_dests and TRADES[sp[1]][2] in quest
                 elif kind == "coast":
-                    ok = I.LADDER in held and any(nd[0] == COAST_SCREEN for nd in reached)
+                    ok = (I.LADDER in held or (I.WAND in held and I.BOOK in held)) and \
+                        any(nd[0] == COAST_SCREEN for nd in reached)
                 elif kind == "armos":
                     s = self.g.armos_screen
                     gr = self.ow.graphs[I.LADDER in held]
