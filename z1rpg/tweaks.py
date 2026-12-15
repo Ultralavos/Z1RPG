@@ -19,6 +19,7 @@
 """
 from . import rom as R
 
+NAME_SINK = 0x6010                      # (save RAM: file 2's name, free) where the level's number goes, unseen
 TEXT_WAIT = 0x02                        # (owner 2026-12-14) ZORA's fast text speed (was 0: a letter a frame)
 GRID1, GRID2 = 0x8700, 0x8A00           # bank 6: the first quest's level blocks (six 128-byte tables each)
 ITEM_SWAPS = ((GRID1, 0x7F, 0x0A, GRID1, 0x75, 0x10),       # Level 1's bow <-> Level 6's wand (the Ice Rod)
@@ -132,6 +133,14 @@ def apply(rom: bytearray, pieces=(4, 8)) -> None:
     rom[to] = (rom[to] & 0xFC) | (rom[frm] & 0x03)
     c = R.find(rom, 1, bytes.fromhex("a529d05da9068529"), "tweaks: the words' letters")
     R.patch(rom, 1, c + 4, bytes.fromhex("a906"), bytes([0xA9, TEXT_WAIT]), "tweaks: the words' letters")
+    # (owner 2026-12-14) the level's name over the minimap stays blank on entering too (z1rpg.counter writes it
+    # once Link has the map): the game's record (bank 6 $9D04, copied to WRAM $681C at power-on: $2042, 7 tiles,
+    # "LEVEL-" and the number InitMode3 stores at $6825) blank, the number's store (bank 5: STA $6825) to NAME_SINK
+    c = R.find(rom, 6, bytes.fromhex("204207150e1f0e156200ff"), "tweaks: the level's name")
+    R.put(rom, 6, c + 3, bytes([0x24] * 7))
+    c = R.find(rom, 5, bytes.fromhex("adb16bf0eb8d2568"), "tweaks: the level's number")
+    R.patch(rom, 5, c + 5, bytes.fromhex("8d2568"), bytes([0x8D, NAME_SINK & 0xFF, NAME_SINK >> 8]),
+            "tweaks: the level's number")
     # (owner 2026-12-14) no low-health beep (fixed bank $ED1F: LDA $0604 / ORA #$40 / STA $0604 at a heart or less)
     c = R.find(rom, 7, bytes.fromhex("ad040609408d0406a510"), "tweaks: the low-health beep")
     R.patch(rom, 7, c + 3, bytes.fromhex("0940"), bytes([0x09, 0x00]), "tweaks: the low-health beep")
