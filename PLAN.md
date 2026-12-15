@@ -175,3 +175,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - Fix: the title's story froze at power-on (the save RAM helpers weren't there before a file's load: now copied at power-on too). Text at ZORA's fast speed (a letter every 2 frames). No low-health beep (0.063)
 - The level's name over the minimap stays blank while entering a level too (the game's record blanked; counter writes it with the map) (0.064)
 - Fixes: the old man rooms froze (WRAM hit checks jumped into bank 4 with bank 1 in: z1rpg.banksafe's fixed-bank stubs); a stray sprite in cellars (the game's hiding sprites used tile $1C, now the stick's picture: they take $5E/$5F; the overworld ice moved to $60). XP needed for every level doubled (0.065)
+- Rings: DEF +5 blue, +10 red (0.066)

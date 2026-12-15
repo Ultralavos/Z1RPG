@@ -5,7 +5,7 @@ Units: 1 HP = 1/16 of a heart; 1 ATK = 1/16 of a wood-sword hit (an enemy's heal
   HP / max HP   16 bits each (a new file: the seed's roll of 1-16 for both, owner 2026-12-14; max HP at most 999)      MP / max MP   8 bits (a new file: the seed's roll of 1-16 for both, owner 2026-12-14; magic later)
   LV            1-30 (start 1)                                   XP            16 bits
   STR, INT, DEF a new file: the seed's roll of 1-5 each (owner 2026-12-14). STR isn't in the sword's damage yet.
-                DEF: +4 the blue ring, +8 the red (rings no longer halve damage)
+                DEF: +5 the blue ring, +10 the red (rings no longer halve damage)
 
 The file's stats: STATS (save RAM, working) and SAVED (its saved copy; z1rpg.save copies them with the grids' room
 memory: load, save, a new file's defaults).
@@ -219,10 +219,10 @@ def _routines(a: Asm, g: Gate):
     from .stick import TIER as _TIER
     a.label("stk").abs(0xAD, _TIER).b(0xC9, 0x02).br(0x90, "sk_y").b(0xA9, 0x00, 0x60)
     a.label("sk_y").b(0xA9, 0x01, 0x60)
-    # ---- DEFT: A = DEF + the ring's (blue 4, red 8)
+    # ---- DEFT: A = DEF + the ring's (owner 2026-12-14: blue 5, red 10 - the ring's level x 5)
     # (owner 2026-12-14: z1rpg.abilities' necklace) doubled for the room while NECK is set (at most 255)
     from .abilities import NECK as _NECK
-    a.label("deft").abs(0xAD, 0x0662).b(0x0A, 0x0A, 0x18).abs(0x6D, DEF).abs(0xAC, _NECK).br(0xF0, "df_r")
+    a.label("deft").abs(0xAD, 0x0662).b(0x0A, 0x0A, 0x18).abs(0x6D, 0x0662).abs(0x6D, DEF).abs(0xAC, _NECK).br(0xF0, "df_r")
     a.b(0x0A).br(0x90, "df_r").b(0xA9, 0xFF)
     a.label("df_r").b(0x60)
     # ---- add16: HP += A (cap max HP); HPMAX: HP = max HP
