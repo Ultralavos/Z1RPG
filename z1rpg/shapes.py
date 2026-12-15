@@ -277,12 +277,9 @@ def make(world, rng, pushq: bool, D, base_tables):
         base[n] = info
     palettes = [(c.palette_0, c.palette_1) for c in pool]
 
-    # (owner 2026-12-15) the levels' colors: nine of ZORA's 23 color sets (levels 1-8's own, the first's raised
-    # clone and 14 template variants of it: zora.generate.steps.shuffle_dungeon_palettes), each once
+    colors = None
     from zora.generate.steps.shuffle_dungeon_palettes import color_candidates
-    colors = color_candidates(world)
-    for n, k in zip(range(1, 10), rng.sample(range(len(colors)), 9)):
-        lvls[n].set_color_sets(*colors[k])
+    colors = color_candidates(world)            # (from the levels' own, before any change)
     geo, taken = geometry(rng)
     layout = {n: geo[n][0] for n in lvls}
     blocks = {g: LevelBlock([Room.blank(i) for i in range(128)]) for g in GRIDS}
@@ -493,6 +490,11 @@ def make(world, rng, pushq: bool, D, base_tables):
         lv.map_ppu_commands = command_block(cmds, lv.map_ppu_commands)
         lv.triforce_room_ptr = None
     world.blocks = [blocks[g] for g in GRIDS]
+    # (owner 2026-12-15) the levels' colors, drawn last (the shapes the same as without them): nine of ZORA's 23
+    # color sets (levels 1-8's own, the first's raised clone and 14 template variants of it:
+    # zora.generate.steps.shuffle_dungeon_palettes), each once
+    for n, k in zip(range(1, 10), rng.sample(range(len(colors)), 9)):
+        lvls[n].set_color_sets(*colors[k])
     return layout, where, items, geo
 
 
