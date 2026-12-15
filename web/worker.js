@@ -26,25 +26,15 @@ def run_build(rom_bytes, seed, overworld, majors, mapcomp, hearts, spoiler, play
     from z1rpg import build as B, rom as R, rando
     src = _b(rom_bytes)
     seed = int(seed)
-    info = {}
+    info = {"want_spoiler": spoiler == "on"}
     options = {"overworld": overworld == "yes", "majors": majors == "yes", "mapcomp": mapcomp, "hearts": hearts,
                "dungeons": dungeons, "pushq": pushq == "yes"}
     out = B.build(src, seed=seed, options=options, info=info, player=player)
-    roll = B.roll(seed)
     log = (f"Z1RPG {VERSION}: {R.version(src)}, seed {seed}, overworld {overworld}, major items {majors}, "
            f"maps and compasses {mapcomp}, heart containers {hearts}, dungeon rooms {dungeons}, 2Q push blocks {pushq}, "
            f"spoiler log {spoiler}, "
            f"player {','.join(player) or '-'}")
-    text = ""
-    if spoiler == "on":
-        lines = [log, "", f"Start: HP {roll['start_hp']}, MP {roll['start_mp']}, STR {roll['str']}, "
-                           f"INT {roll['int']}, DEF {roll['def']}"]
-        if "dungeons" in info:
-            from z1rpg import dshuffle
-            lines += [""] + dshuffle.spoiler(info["dungeons"])
-        if "plan" in info:
-            lines += [""] + rando.spoiler(info["plan"])
-        text = "\\n".join(lines) + "\\n"
+    text = info.get("spoiler_text", "")
     return out, R.make_ips(src, out), log, text
 `;
 

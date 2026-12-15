@@ -94,6 +94,12 @@ def main():
         s1 = build.build(src, seed=7, options={"dungeons": "shapes", "pushq": True}, info=sinfo)
         assert s1 == build.build(src, seed=7, options={"dungeons": "shapes", "pushq": True})
         assert sorted(sinfo["dungeons"]["layout"]) == list(range(1, 10))
+        # the spoiler log (z1rpg.spoiler): every option's game has one
+        for opts in ({}, {"dungeons": "shapes"}, {"majors": True, "overworld": True, "dungeons": "full"}):
+            sp = {"want_spoiler": True}
+            build.build(src, seed=8, options=opts, info=sp)
+            t = sp["spoiler_text"]
+            assert t.startswith("Z1RPG ") and "Item places" in t and "Level maps" in t and "Level 9\n" in t
         build.build(src, seed=7, options={"dungeons": "shapes", "overworld": True, "majors": True,
                                           "mapcomp": "yes", "hearts": "yes"})
         # IPS round trip

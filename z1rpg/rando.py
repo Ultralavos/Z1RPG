@@ -185,10 +185,10 @@ class Game:
             self.items[sp] = tr[4]
         sp = ("armos",)
         self.majors.append(sp)
-        self.items[sp] = out[R.off(4, armos_hook(out))]
+        self.items[sp] = out[R.off(4, armos_hook(src))]
         sp = ("coast",)
         self.majors.append(sp)
-        self.items[sp] = out[R.off(5, coast_hook(out))]
+        self.items[sp] = out[R.off(5, coast_hook(src))]
         for d, slot in trade.POOL_SLOTS:
             sp = ("shop", d, slot)
             self.majors.append(sp)

@@ -36,6 +36,22 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
     src = R.prepare(src)
     o = dict(rando.OPTIONS, **(options or {}))
     d = {k: o.pop(k, v) for k, v in dshuffle.OPTIONS.items()}
+
+    def done(out):
+        """(owner 2026-12-15) info["want_spoiler"]: the spoiler log (z1rpg.spoiler) into info["spoiler_text"],
+        read while the build's tables are in place."""
+        if info is not None and info.get("want_spoiler"):
+            from . import spoiler as SP
+            yn = lambda v: "yes" if v is True else ("no" if v is False else v)
+            ch = roll(seed)
+            info["spoiler_text"] = SP.text(
+                src, out, seed, VERSION,
+                options={"overworld shuffle": yn(o["overworld"]), "major items": yn(o["majors"]),
+                         "maps and compasses": o["mapcomp"], "heart containers": o["hearts"],
+                         "dungeon rooms": d["dungeons"], "2Q push block rooms": yn(d["pushq"])},
+                start={"HP": ch["start_hp"], "MP": ch["start_mp"], "STR": ch["str"], "INT": ch["int"],
+                       "DEF": ch["def"]})
+        return out
     dp, dsaved = None, None
     if d["dungeons"] != "off":
         import random
@@ -48,7 +64,7 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
             layout = dp["layout"]
     try:
         if not (o["overworld"] or o["majors"] or o["mapcomp"] != "no" or o["hearts"] != "no"):
-            return _build(src, layout, seed, player=player, dungeons=dp)
+            return done(_build(src, layout, seed, player=player, dungeons=dp))
         import random
         base = _build(src, layout, seed, dungeons=dp)
         p = rando.plan(src, base, o, random.Random(f"z1rpg-rando-{seed}"), roll(seed)["sword_pieces"])
@@ -56,7 +72,7 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
             info["plan"] = p
         saved = rando.setup(p)
         try:
-            return _build(src, layout, seed, p, player, dp)
+            return done(_build(src, layout, seed, p, player, dp))
         finally:
             rando.restore(saved)
     finally:
@@ -122,7 +138,7 @@ def main(argv=None) -> int:
     a = p.parse_args(argv)
     src = open(a.rom, "rb").read()
     seed = a.seed if a.seed is not None else random.randrange(1 << 31)
-    info = {}
+    info = {"want_spoiler": a.spoiler}
     out = build(src, seed=seed, options={"overworld": a.overworld, "majors": a.majors, "mapcomp": a.mapcomp,
                                          "hearts": a.hearts, "dungeons": a.dungeons,
                                          "pushq": a.pushq}, info=info,
@@ -130,14 +146,13 @@ def main(argv=None) -> int:
     open(a.out, "wb").write(out)
     if a.ips:
         open(a.ips, "wb").write(R.make_ips(src, out))
+    if a.spoiler:                               # (the log alone: z1rpg.spoiler, as ZORA's Basic one)
+        print(info["spoiler_text"], end="")
+        return 0
     print(f"Z1RPG {VERSION}: {a.out} ({R.version(src)}), seed {seed}: {dict((k, v) for k, v in roll(seed).items() if k not in ('gains', 'health'))}")
     for t, hp in roll(seed)["health"].items():
         if t in enemies.NAMES:
             print(f"  {enemies.NAMES[t]}: {hp} HP")
-    if a.spoiler and "dungeons" in info:
-        print("\n".join(dshuffle.spoiler(info["dungeons"])))
-    if a.spoiler and "plan" in info:
-        print("\n".join(rando.spoiler(info["plan"])))
     return 0
 
 
