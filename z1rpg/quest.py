@@ -2,7 +2,8 @@
 submenu with the slot chosen switches to the next one owned (stats' QSEL; DRAW keeps it to an owned one).
 
   0 the bait      (the game's $065D; still thrown, still for the hungry Goriya)
-  1 the letter    (the game's $0666; moved from the potion's slot, which now holds only potions)
+  1 the letter    (the game's $0666 1; moved from the potion's slot, which now holds only potions; 2 - given to
+                  the old woman - no longer shown, owner 2026-12-14)
   2-6 the broom, the necklace, the pineapple, the hibiscus, the magnifying lens (owner 2026-12-14: the trade items;
       owned: QOWN's bits 2-6, $0677 - an unused inventory byte, saved with the file, cleared for a new one. How each
       is found and traded comes with the quests.)
@@ -183,12 +184,11 @@ def helpers2() -> Asm:
     a.label("QD").b(0xE0, BAIT_SLOT).br(0xD0, "qd_l").abs(0xAD, QSEL).b(0x49, 0x00).br(0xF0, "qd_y")
     a.b(0xA9, 0x00, 0x60)
     a.label("qd_y").b(0xA9, 0x01, 0x60)
-    a.label("qd_l").b(0xE0, LETTER).br(0xD0, "qd_n").abs(0xAD, QSEL).b(0x60)
-    a.label("qd_n").b(0xA9, 0x01, 0x60)
+    a.label("qd_l").b(0xE0, LETTER).br(0xD0, "qd_y").abs(0xAD, QSEL).b(0x60)
     # QL: LDA $0657,X - for $0F, owned if any quest item but the bait is in use
     a.label("QL").abs(0xBD, 0x0657).b(0xE0, LETTER).br(0xD0, "ql_r").abs(0xAD, QSEL).b(0xC9, 0x02)
     a.br(0x90, "ql_l").b(0xA9, 0x01).br(0xD0, "ql_r")
-    a.label("ql_l").abs(0xAD, 0x0666)
+    a.label("ql_l").abs(0xAD, 0x0666).b(0x29, 0x01)     # (owner 2026-12-14: the letter given ($0666 2) is gone)
     a.label("ql_r").b(0x09, 0x00, 0x60)
     # FD (owner 2026-12-14): the item draw by code (fixed bank $E71D: TAX / LDA $72C8,X - JMP FD): codes past the
     # game's $23 (NEW_ITEMS: the Fire Rod, the stat boosts) drawn by SD with their own picture and palette
@@ -247,7 +247,7 @@ def upkeep(a: Asm) -> None:
     a.label("qk_w").abs(0x8D, LETTER_TILE_AT).abs(0x8C, LETTER_PAL_AT).abs(0x4C, "qk_e")
     # q_own: X the quest item -> A non-zero (Z clear) when owned; X, Y kept
     a.label("q_own").b(0xE0, 0x00).br(0xD0, "qo_1").abs(0xAD, 0x065D).b(0x60)
-    a.label("qo_1").b(0xE0, 0x01).br(0xD0, "qo_2").abs(0xAD, 0x0666).b(0x60)
+    a.label("qo_1").b(0xE0, 0x01).br(0xD0, "qo_2").abs(0xAD, 0x0666).b(0x29, 0x01, 0x60)   # (2: given away)
     a.label("qo_2").abs(0xBD, "q_bit").abs(0x2D, QOWN).b(0x60)
     a.label("q_bit").b(*[1 << k for k in range(8)])
     a.label("q_tile").b(0, 0, *[FIRST_TILE + 2 * k + 1 for k in range(len(ITEMS))], MP_UP_TILE + 1)

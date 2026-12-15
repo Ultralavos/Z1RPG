@@ -491,7 +491,8 @@ def _routines(a: Asm, g: Gate):
     a.b(0xA5, 0xE1).br(0xD0, "dw_sm").abs(0x4C, "dw_tr")   # (owner 2026-12-14) no submenu: a trade person's trade
     from . import trade
     a.label("dw_nx").abs(0x4C, "dw_nb")
-    a.label("dw_sm").b(0xC9, 0x08).br(0xD0, "dw_nx").abs(0xAD, 0x0656).b(0xC9, 0x08).br(0xD0, "dw_qb")
+    # (owner 2026-12-14: switching didn't work in a level) the open submenu is $E1 8 on the overworld, 7 in a level
+    a.label("dw_sm").b(0xC9, 0x07).br(0x90, "dw_nx").abs(0xAD, 0x0656).b(0xC9, 0x08).br(0xD0, "dw_qb")
     a.abs(0xAD, WAND).b(0xC9, 0x03).br(0xD0, "dw_nb").abs(0xAD, WSEL).b(0x49, 0x03).abs(0x8D, WSEL)
     a.label("dw_sn").b(0xA9, 0x01).abs(0x8D, 0x0602).br(0xD0, "dw_nb")
     # (owner 2026-12-14) the quest slot (the bait's, $0656 6): B switches to the next quest item owned (z1rpg.quest)
