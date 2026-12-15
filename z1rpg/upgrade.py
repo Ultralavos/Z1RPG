@@ -155,7 +155,9 @@ def routines(a) -> None:
     elif k == "ring":
         a.b(0xA9, PAL - 2).abs(0x8D, 0x72EC + GAME[k][1])
     elif k == "candle":
-        a.b(0xA9, PAL, 0x38).abs(0xED, 0x065B).abs(0x8D, 0x72EC + GAME[k][1])
+        # (owner 2026-12-15) only the blue candle recolored (the monsters' palette: base 3 - 1); the red stays red
+        a.b(0xA9, 0x00).abs(0xAC, 0x065B).b(0xC0, 0x01).br(0xD0, "ud_c").b(0xA9, PAL - 1)
+        a.label("ud_c").abs(0x8D, 0x72EC + GAME[k][1])
     elif k == "wand":                           # (owner 2026-12-15: only the Ice Rod recolored - the Fire Rod stays red)
         from .stick import WPAL, WAND_ATTR, WSEL
         from .stick import helpers as sh                  # the rods' shot free: MPCK's CMP # / SBC # operands 0
