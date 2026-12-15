@@ -1,6 +1,9 @@
 """Build Z1RPG from a clean Legend of Zelda (USA) ROM.
 
     python -m z1rpg.build zelda.nes z1rpg.nes [--seed N] [--ips z1rpg.ips]
+        [--overworld] [--majors] [--mapcomp no|yes|inside] [--hearts no|yes|inside] [--spoiler]
+
+The shuffle options: z1rpg.rando (it needs the Gambitomizer and ZORA beside this repository, or GAMBIT_PATH).
 
 The seed decides the randomized parts (so far Link's start: HP 1-16, MP 1-16, STR, INT and DEF 1-5 each). The web page will run this same build.
 """
@@ -8,7 +11,7 @@ import argparse
 import random
 import sys
 
-from . import VERSION, rom as R, space, save, levels, stats, gate, stick, enemies, rods, quest, trade, quotes, abilities, statmen, tweaks, drops, redbomb, counter, roomext, mapcomp
+from . import VERSION, rom as R, space, save, levels, stats, gate, stick, enemies, rods, quest, trade, quotes, abilities, statmen, tweaks, drops, redbomb, counter, roomext, mapcomp, rando
 
 
 def roll(seed: int) -> dict:
@@ -26,7 +29,24 @@ def roll(seed: int) -> dict:
             "sword_pieces": (rng.randint(3, 5), rng.randint(6, 8))}
 
 
-def build(src: bytes, layout: dict = None, seed: int = 0) -> bytes:
+def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, info: dict = None) -> bytes:
+    """The game. options: z1rpg.rando's (none: no shuffle); info, if given, gets the shuffle's plan."""
+    o = dict(rando.OPTIONS, **(options or {}))
+    if not (o["overworld"] or o["majors"] or o["mapcomp"] != "no" or o["hearts"] != "no"):
+        return _build(src, layout, seed)
+    import random
+    base = _build(src, layout, seed)
+    p = rando.plan(src, base, o, random.Random(f"z1rpg-rando-{seed}"), roll(seed)["sword_pieces"])
+    if info is not None:
+        info["plan"] = p
+    saved = rando.setup(p)
+    try:
+        return _build(src, layout, seed, p)
+    finally:
+        rando.restore(saved)
+
+
+def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None) -> bytes:
     R.version(src)
     choices = roll(seed)
     out = R.expand(src)
@@ -53,6 +73,8 @@ def build(src: bytes, layout: dict = None, seed: int = 0) -> bytes:
     abilities.apply(out)
     enemies.apply(out, choices["health"])
     levels.apply(out, layout)
+    if plan is not None:
+        rando.write(out, plan)
     return bytes(R.finish(out))
 
 
@@ -62,10 +84,17 @@ def main(argv=None) -> int:
     p.add_argument("out")
     p.add_argument("--ips")
     p.add_argument("--seed", type=int, help="the seed (default: a random one)")
+    p.add_argument("--overworld", action="store_true", help="shuffle the overworld's entrances")
+    p.add_argument("--majors", action="store_true", help="shuffle the major items")
+    p.add_argument("--mapcomp", choices=rando.MODES, default="no", help="maps and compasses: no, yes (in the pool), inside (their level)")
+    p.add_argument("--hearts", choices=rando.MODES, default="no", help="the levels' heart containers: no, yes, inside")
+    p.add_argument("--spoiler", action="store_true", help="print where everything went")
     a = p.parse_args(argv)
     src = open(a.rom, "rb").read()
     seed = a.seed if a.seed is not None else random.randrange(1 << 31)
-    out = build(src, seed=seed)
+    info = {}
+    out = build(src, seed=seed, options={"overworld": a.overworld, "majors": a.majors, "mapcomp": a.mapcomp,
+                                         "hearts": a.hearts}, info=info)
     open(a.out, "wb").write(out)
     if a.ips:
         open(a.ips, "wb").write(R.make_ips(src, out))
@@ -73,6 +102,8 @@ def main(argv=None) -> int:
     for t, hp in roll(seed)["health"].items():
         if t in enemies.NAMES:
             print(f"  {enemies.NAMES[t]}: {hp} HP")
+    if a.spoiler and "plan" in info:
+        print("\n".join(rando.spoiler(info["plan"])))
     return 0
 
 

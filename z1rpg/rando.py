@@ -1,0 +1,521 @@
+"""The randomizer (owner 2026-12-14). Options (build's --overworld, --majors, --mapcomp, --hearts):
+
+  overworld  yes / no: every overworld entrance (caves, shops, levels) shuffled among the screens - but the Armos'
+             at C5, D5, E15, D14 and B13 and the any roads (B14, C4, E10, H10), which stay. A screen keeps its way
+             in (a bomb wall, a bush to burn, a rock, a lake ...); what is behind it moves. The trades, the take-any
+             caves and the pool shops follow theirs (z1rpg.trade's WHERE).
+  majors     yes / no: every major item changes places with another (POOL_ITEMS' spots: the levels' items, the
+             caves', the trades' rewards, the Armos', the pool shop slots).
+  mapcomp    no / yes / inside: yes, the 18 maps and compasses join the major items; inside, after the major
+             items are dealt each level's map, then its compass, 50/50 changes places with one of the level's
+             other major items.
+  hearts     no / yes / inside: yes, the 8 levels' heart containers join the major items; inside, after the maps
+             and compasses (or the major items), each level's heart container 50/50 changes places with one of its
+             major items.
+
+The logic (every seed beatable): from the start, Link walks the overworld (the ladder crosses water, the raft goes
+north from a dock); a screen's way in needs what its secret needs (a bush a candle, a rock the power bracelet, a
+lake the recorder; bomb walls bombs, which are always to be had); a level's rooms as ZORA's walk reaches them with
+what Link holds (Gohma the bow and arrows, Digdogger the recorder, a hungry Goriya the bait, moats the ladder,
+Ganon the bow and silver arrows); Level 9 needs the 8 triforces; the white and magical sword caves their triforce
+pieces (the seed's); a trade its quest item; a pool shop slot any shop of its kind. Spots Link can't reach: their
+item changes places with another spot's, at random, and the check runs again (a fresh deal after FIX_TRIES).
+
+Gambitomizer (overworld walk, ways in) and ZORA (the level walk) do the walking: GAMBIT_PATH, or the Gambitomizer
+beside this repository (it finds ZORA itself: ZORA_PATH, or beside it).
+"""
+import os
+import sys
+
+from . import rom as R
+
+OPTIONS = {"overworld": False, "majors": False, "mapcomp": "no", "hearts": "no"}
+MODES = ("no", "yes", "inside")
+KEEP = "C5 D5 E15 D14 B13".split()      # (owner 2026-12-14) the Armos' entrances stay
+ANY_ROADS = "B14 C4 E10 H10".split()    # (owner 2026-12-14) the any roads stay
+GRID1, GRID2, LEVEL_BLOCK_DEST, WARES = 0x8700, 0x8A00, 0x8480, 0x8600
+NO_ITEM, PLACEHOLDER = 0x03, 0x1D       # (a level room's "no item"; z1rpg.roomext's placeholder)
+SWORD, MAP, COMPASS, HEART, TRIFORCE = 0x01, 0x17, 0x16, 0x1A, 0x1B
+MAPS, COMPASSES = 0x2C, 0x35            # (z1rpg.mapcomp: maps 1-9 $2C-$34, compasses $35-$3D)
+SWORDS = (0x01, 0x02, 0x03)
+# the items that are major (a level's room or cellar holding one is a spot): equipment, quest items (QREWARD)
+MAJOR = {0x01, 0x02, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15,
+         0x1C, 0x1D, 0x1E, 0x24, 0x2B}
+CAVES = (0x10, 0x12, 0x13, 0x18)        # the wood sword cave, the white and magical sword caves, the letter cave
+WHITE_CAVE, MAGICAL_CAVE = 0x12, 0x13
+FIX_TRIES, DEALS = 300, 60
+# (owner 2026-12-14) a pool shop slot's price by what lands there
+PRICES = {0x06: 60, 0x07: 60, 0x08: 80, 0x09: 80, 0x12: 225, 0x13: 225, 0x01: 225, 0x02: 225, 0x03: 225,
+          0x0C: 60, 0x14: 60, 0x05: 80, 0x0D: 80, 0x1D: 75, 0x1E: 75, 0x11: 150, 0x0B: 200, 0x10: 150, 0x24: 150,
+          0x0A: 100, 0x04: 50, 0x15: 50, 0x2B: 150, 0x1C: 90}
+QUEST_PRICE = 50
+OTHER_PRICES = {HEART: 100, "map": 30}  # (not the owner's: a heart container, a map or compass in a shop)
+NAMES = {0x01: "SWORD", 0x02: "SWORD", 0x03: "SWORD", 0x04: "BAIT", 0x05: "RECORDER", 0x06: "BLUE CANDLE",
+         0x07: "RED CANDLE", 0x08: "ARROWS", 0x09: "SILVER ARROWS", 0x0A: "BOW", 0x0B: "MAGIC KEY", 0x0C: "RAFT",
+         0x0D: "LADDER", 0x10: "ICE ROD", 0x11: "BOOK OF MAGIC", 0x12: "BLUE RING", 0x13: "RED RING",
+         0x14: "POWER BRACELET", 0x15: "LETTER", 0x1A: "HEART CONTAINER", 0x1C: "MAGIC SHIELD",
+         0x1D: "BOOMERANG", 0x1E: "MAGICAL BOOMERANG", 0x24: "FIRE ROD", 0x2B: "RED BOMBS"}
+
+
+def _paths():
+    here = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    g = os.environ.get("GAMBIT_PATH", os.path.join(here, "zelda1gambitomizer"))
+    if g not in sys.path:
+        sys.path.insert(0, g)
+
+
+def name(item) -> str:
+    from .trade import ITEM_NAMES
+    if isinstance(item, tuple):
+        if item[0] in ("map", "compass"):
+            return f"LEVEL {item[1]} {item[0].upper()}"
+        return ITEM_NAMES[item[1]]
+    return NAMES.get(item, hex(item))
+
+
+def price(item) -> int:
+    if isinstance(item, tuple):
+        return OTHER_PRICES["map"] if item[0] in ("map", "compass") else QUEST_PRICE
+    return PRICES.get(item, OTHER_PRICES.get(item, 100))
+
+
+# ---- the game as built ----------------------------------------------------------------------------------------------
+def grid(level: int) -> int:
+    return GRID1 if level <= 6 else GRID2
+
+
+def t4(level: int, room: int) -> int:
+    return R.off(6, grid(level) + 4 * 0x80 + room)
+
+
+def hybrid(src: bytes, out: bytes) -> bytes:
+    """The clean ROM with the built game's overworld and level tables (bank 6): what ZORA and the Gambitomizer read
+    (the built game's code they can't)."""
+    h = bytearray(src)
+    for a, n in ((0x8400, 0x300), (0x8700, 0x600), (0x9300, 0xFC * 10)):
+        h[R.off(6, a):R.off(6, a) + n] = out[R.off(6, a):R.off(6, a) + n]
+    return bytes(h)
+
+
+def armos_hook(rom) -> int:
+    """The Armos' item (bank 4: LDA #$14 / STA $AB - the power bracelet): its operand."""
+    return R.find(rom, 4, bytes.fromhex("a91485ab"), "rando: the Armos' item") + 1
+
+
+class Game:
+    """The built game (no shuffle): its spots and their items."""
+
+    def __init__(self, src: bytes, out: bytes):
+        _paths()
+        from gambit import dungeons as D, overworld as O
+        from zora.model.enums import RoomType
+        from . import trade, roomext
+        self.O = O
+        self.src, self.out = src, out
+        self.h = hybrid(src, out)
+        self.world = D.parse(self.h)
+        extra = dict(roomext.EXTRA)
+        quest = {(lv, rm): n for lv, rm, n in trade.FLOOR_QUEST}
+
+        def item_at(lv, rm):
+            c = out[t4(lv, rm)] & 0x1F
+            if (lv, rm) in extra:
+                c = extra[(lv, rm)]
+                if c == trade.QREWARD:
+                    return (trade.QREWARD, quest[(lv, rm)])
+            if c == MAP:
+                return ("map", lv)
+            if c == COMPASS:
+                return ("compass", lv)
+            return c
+        self.items = {}                                 # spot -> item
+        self.majors, self.mapcomp, self.hearts = [], [], []
+        self.level_rooms = {}
+        for lvo in self.world.levels:
+            lv = lvo.level_num
+            self.level_rooms[lv] = set(lvo.room_nums)
+            for rm in sorted(lvo.room_nums):
+                it = item_at(lv, rm)
+                sp = ("room", lv, rm)
+                if isinstance(it, tuple) and it[0] in ("map", "compass"):
+                    self.mapcomp.append(sp)
+                elif it == HEART and lv <= 8:
+                    self.hearts.append(sp)
+                elif isinstance(it, tuple) or it in MAJOR:
+                    self.majors.append(sp)
+                else:
+                    continue
+                self.items[sp] = it
+            for st in lvo.block.staircases:
+                if st.room_type == RoomType.ITEM_STAIRCASE and st.return_dest in lvo.room_nums:
+                    it = item_at(lv, st.room_num)
+                    if isinstance(it, tuple) or it in MAJOR:
+                        sp = ("cellar", lv, st.room_num)
+                        self.majors.append(sp)
+                        self.items[sp] = it
+        for d in CAVES:
+            sp = ("cave", d)
+            self.majors.append(sp)
+            self.items[sp] = out[R.off(6, WARES + 3 * (d - 0x10) + 1)] & 0x3F
+        for k, tr in enumerate(trade.TRADES):
+            sp = ("trade", k)
+            self.majors.append(sp)
+            self.items[sp] = tr[4]
+        sp = ("armos",)
+        self.majors.append(sp)
+        self.items[sp] = out[R.off(4, armos_hook(out))]
+        for d, slot in trade.POOL_SLOTS:
+            sp = ("shop", d, slot)
+            self.majors.append(sp)
+            self.items[sp] = out[R.off(6, WARES + 3 * (d - 0x10) + slot)] & 0x3F
+        for sp, it in self.items.items():               # (progressive: every sword is "a sword")
+            if it in SWORDS:
+                self.items[sp] = SWORD
+        self.dests = {s: out[R.off(6, LEVEL_BLOCK_DEST + s)] >> 2 for s in range(128)}
+        self.ways = {s: O.ways_in(self.h, s, 1, False) for s in range(128)}
+        self.entrances = [s for s in range(128) if self.dests[s] and self.ways[s]]
+        keep = {O.screen(n) for n in KEEP + ANY_ROADS}
+        self.movable = [s for s in self.entrances if s not in keep]
+        arm = list(self.h[O.ARMOS_SCREENS:O.ARMOS_SCREENS + 14])
+        self.armos_screen, self.armos_x = arm[0], arm[7]
+
+
+# ---- the logic ------------------------------------------------------------------------------------------------------
+class Logic:
+    def __init__(self, game: Game):
+        _paths()
+        from gambit import majors as M
+        self.g = game
+        self.ow = M.Overworld(game.h)
+        from zora.generate.dungeon_walk import walk_level, is_family_blocked, LOGIC_WALK
+        from zora.model.enums import Item, Enemy
+        self.walk_level, self.blocked, self.rules, self.I, self.E = walk_level, is_family_blocked, LOGIC_WALK, Item, Enemy
+        self.full = self._full()
+
+    def _ok(self, s, held) -> bool:
+        I = self.I
+        for k in self.g.ways[s]:
+            if k in ("open", "waterfall", "armos", "grave", "bomb", "stairs"):
+                return True
+            if k == "bracelet" and I.POWER_BRACELET in held:
+                return True
+            if k == "recorder" and I.RECORDER in held:
+                return True
+            if k == "candle" and (I.BLUE_CANDLE in held or I.RED_CANDLE in held):
+                return True
+        return False
+
+    def entered(self, s, held, reached) -> bool:
+        O, I, ow = self.g.O, self.I, self.ow
+        kinds = self.g.ways[s]
+        if not kinds or not self._ok(s, held):
+            return False
+        gr = ow.graphs[I.LADDER in held]
+        if set(kinds) <= {"recorder", "waterfall"}:
+            return any((s, r) in reached for r in range(gr["regions"][s].count))
+        L = O.layout(self.g.h, s)
+        sq = [(c, r) for c in range(16) for r in range(11)
+              if L[c][r] in (O.SQ_OPEN, O.SQ_BOMB, O.SQ_TREE, O.SQ_ROCK, O.SQ_GRAVE, O.SQ_STAIRS)]
+        arm = list(self.g.h[O.ARMOS_SCREENS:O.ARMOS_SCREENS + 14])
+        if s in arm[1:7]:
+            sq.append((arm[7 + arm.index(s)] >> 4, 4))
+        nodes = ow.near(gr, s, sq) or {(s, r) for r in range(gr["regions"][s].count)}
+        return bool(nodes & reached)
+
+    def _walk_held(self, held) -> frozenset:
+        I = self.I
+        h = {int(x) for x in held}
+        if I.WOOD_ARROWS not in held and I.SILVER_ARROWS not in held:
+            h.discard(int(I.BOW))                       # (a bow shoots nothing without arrows)
+        return frozenset(h)
+
+    def _full(self) -> dict:
+        I = self.I
+        held = frozenset(int(x) for x in I if int(x) < 0x20)
+        out = {}
+        for lv in self.g.world.levels:
+            wk = self.walk_level(lv, held, is_last_boss_open=False, uses_families=True, walk_rules=self.rules)
+            cells = set(wk.reached) | set(wk.cellars)
+            out[lv.level_num] = {"cells": cells}
+        return out
+
+    def check(self, items: dict, dests: dict, pieces) -> tuple:
+        """(spots Link can't reach, beatable)."""
+        I, E = self.I, self.E
+        held = {I.WOOD_SWORD, I.BOMBS}
+        quest = set()
+        got = set()
+        triforces = set()
+        by_dest = {}
+        for s in self.g.entrances:
+            by_dest.setdefault(dests[s], []).append(s)
+        zelda = False
+        spots = list(items)
+        while True:
+            reached = self.ow.reach(held)
+            entered = {s for s in self.g.entrances if self.entered(s, held, reached)}
+            open_dests = {dests[s] for s in entered}
+            walks = {}
+            wh = self._walk_held(held)
+            for lvo in self.g.world.levels:
+                n = lvo.level_num
+                if n not in open_dests or (n == 9 and len(triforces) < 8):
+                    continue
+                wk = self.walk_level(lvo, wh, is_last_boss_open=False, uses_families=True, walk_rules=self.rules,
+                                     goriya_hungry=I.BAIT not in held)
+                walks[n] = wk
+                for c in wk.reached:
+                    if c in lvo.room_nums:
+                        room = lvo.block.room(c)
+                        if room.item_info.item == I.TRIFORCE and n <= 8 and not self.blocked(room, wh):
+                            triforces.add(n)
+                        if room.enemy == E.THE_BEAST and not self.blocked(room, wh):
+                            zelda = True
+            new = False
+            for sp in spots:
+                if sp in got:
+                    continue
+                kind = sp[0]
+                ok = False
+                if kind in ("room", "cellar"):
+                    wk = walks.get(sp[1])
+                    if wk is not None:
+                        lvo = self.g.world.levels[sp[1] - 1]
+                        if sp[2] not in self.full[sp[1]]["cells"]:
+                            ok = True
+                        elif kind == "cellar":
+                            ok = sp[2] in wk.cellars
+                        else:
+                            ok = sp[2] in wk.reached and not self.blocked(lvo.block.room(sp[2]), wh)
+                elif kind == "cave":
+                    d = sp[1]
+                    ok = d in open_dests and (d != WHITE_CAVE or len(triforces) >= pieces[0]) and \
+                        (d != MAGICAL_CAVE or len(triforces) >= pieces[1])
+                elif kind == "shop":
+                    ok = sp[1] in open_dests
+                elif kind == "trade":
+                    from .trade import TRADES
+                    ok = ("trade", sp[1]) in open_dests and TRADES[sp[1]][2] in quest
+                elif kind == "armos":
+                    s = self.g.armos_screen
+                    gr = self.ow.graphs[I.LADDER in held]
+                    near = self.ow.near(gr, s, [(self.g.armos_x >> 4, 4)])
+                    ok = bool(near & reached) or (not near and any(nd[0] == s for nd in reached))
+                if ok:
+                    got.add(sp)
+                    it = items[sp]
+                    if isinstance(it, tuple):
+                        if it[0] not in ("map", "compass"):
+                            quest.add(it[1])
+                    elif it < 0x20:
+                        held.add(I(it))
+                    new = True
+            if len(triforces) == 8 and 9 not in walks and 9 in open_dests:
+                new = True
+            if not new:
+                break
+        left = [sp for sp in spots if sp not in got]
+        return left, zelda and not left
+
+
+# ---- the deal -------------------------------------------------------------------------------------------------------
+def _screens_of(entrances, ldests, armos, sp) -> list:
+    """The overworld screens a spot's item shows on (for the quest items' places). ldests: the logic's dests (a
+    trade's screen ("trade", k), the letter cave's $18)."""
+    kind = sp[0]
+    if kind in ("cave", "shop"):
+        return [s for s in entrances if ldests[s] == sp[1]]
+    if kind == "trade":
+        return [s for s in entrances if ldests[s] == sp]
+    if kind == "armos":
+        return [armos]
+    return []
+
+
+def _quest_clash(game, items, ldests) -> list:
+    """Spots whose quest item shares an overworld screen with another quest item (one per screen: z1rpg.trade's TQ)."""
+    seen, bad = {}, []
+    for sp, it in items.items():
+        if isinstance(it, tuple) and it[0] not in ("map", "compass"):
+            for s in _screens_of(game.entrances, ldests, game.armos_screen, sp):
+                if s in seen:
+                    bad.append(sp)
+                seen[s] = sp
+    return bad
+
+
+def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
+    """The seed's shuffle: {"where": {screen: new screen}, "dests": {screen: dest}, "items": {spot: item}}."""
+    o = dict(OPTIONS, **(options or {}))
+    game = Game(src, out)
+    logic = Logic(game)
+    from .trade import TRADES
+    for attempt in range(DEALS):
+        # the overworld
+        dests = dict(game.dests)
+        game.where = {}
+        if o["overworld"]:
+            mv = list(game.movable)
+            order = list(mv)
+            rng.shuffle(order)
+            for s_old, s_new in zip(mv, order):
+                dests[s_new] = game.dests[s_old]
+                game.where[s_old] = s_new
+        # the logic's dests: a trade's screen (dest $18, as the letter cave's) is ("trade", k)
+        ldests = dict(dests)
+        for k, t in enumerate(TRADES):
+            ldests[game.where.get(t[0], t[0])] = ("trade", k)
+        # the items
+        items = dict(game.items)
+        live = list(game.majors) if o["majors"] else []
+        if o["mapcomp"] == "yes":
+            live += game.mapcomp
+        if o["hearts"] == "yes":
+            live += game.hearts
+        pool = [items[sp] for sp in live]
+        rng.shuffle(pool)
+        for sp, it in zip(live, pool):
+            items[sp] = it
+        frozen = set()
+        for kind, spots_ in (("mapcomp", game.mapcomp), ("hearts", game.hearts)):
+            if o[kind] != "inside":
+                continue
+            order = sorted(spots_, key=lambda sp: (sp[1], 0 if isinstance(items[sp], tuple) and items[sp][0] == "map" else 1))
+            for sp in order:
+                if rng.random() < 0.5:
+                    mine = [m for m in game.majors if m[0] in ("room", "cellar") and m[1] == sp[1]
+                            and m not in frozen]
+                    if mine:
+                        m = rng.choice(mine)
+                        items[sp], items[m] = items[m], items[sp]
+                        frozen.add(m)
+                        if live:
+                            live = [sp if x == m else x for x in live]
+        for _ in range(FIX_TRIES):
+            left, win = logic.check(items, ldests, pieces)
+            clash = _quest_clash(game, items, ldests)
+            if win and not clash:
+                return {"where": dict(game.where), "dests": dests, "ldests": ldests, "items": items, "options": o,
+                        "entrances": list(game.entrances), "armos": game.armos_screen, "base": dict(game.items),
+                        "orig": dict(game.dests)}
+            if not live:
+                break
+            bad = clash or left or [sp for sp in live if items[sp] in (0x0A, 0x09)] or live[:1]
+            a = rng.choice([sp for sp in bad if sp in live] or live)
+            b = rng.choice([sp for sp in live if sp != a])
+            items[a], items[b] = items[b], items[a]
+    raise RuntimeError("rando: no deal passed the logic check")
+
+
+# ---- the write ------------------------------------------------------------------------------------------------------
+def code_at(sp, item) -> int:
+    """The item's code for this spot (a map or compass in its own level: the game's; elsewhere numbered)."""
+    from .trade import QREWARD
+    if isinstance(item, tuple):
+        if item[0] == "map":
+            return MAP if sp[0] in ("room", "cellar") and sp[1] == item[1] else MAPS + item[1] - 1
+        if item[0] == "compass":
+            return COMPASS if sp[0] in ("room", "cellar") and sp[1] == item[1] else COMPASSES + item[1] - 1
+        return QREWARD
+    return item
+
+
+def setup(p: dict) -> dict:
+    """Before the build: the modules' tables from the plan. Returns what to restore."""
+    from . import trade, roomext, counter
+    saved = {"TRADES": trade.TRADES, "FLOOR_QUEST": list(trade.FLOOR_QUEST), "SCREEN_QUEST": list(trade.SCREEN_QUEST),
+             "WHERE": dict(trade.WHERE), "EXTRA": dict(roomext.EXTRA), "ROOMS": dict(counter.ROOMS)}
+    items, dests = p["items"], p["dests"]
+    trade.WHERE.clear()
+    trade.WHERE.update(p["where"])
+    trades = []
+    for k, t in enumerate(trade.TRADES):
+        it = items.get(("trade", k), t[4])
+        rw = (trade.QREWARD, it[1]) if isinstance(it, tuple) and it[0] not in ("map", "compass") else \
+            code_at(("trade", k), it)
+        trades.append(t[:4] + (rw, name(it)) + t[6:])
+    trade.TRADES = tuple(trades)
+    floor, screen = [], []
+    extra = {}
+    for sp, it in items.items():
+        if sp[0] in ("room", "cellar"):
+            c = code_at(sp, it)
+            if c > 0x1F:
+                extra[(sp[1], sp[2])] = c
+            if c == trade.QREWARD:
+                floor.append((sp[1], sp[2], it[1]))
+        elif sp[0] in ("cave", "shop", "armos") and isinstance(it, tuple) and it[0] not in ("map", "compass"):
+            for s in _screens_of(p["entrances"], p["ldests"], p["armos"], sp):
+                screen.append((s, it[1]))
+    trade.FLOOR_QUEST[:] = floor
+    trade.SCREEN_QUEST[:] = screen
+    roomext.EXTRA.clear()
+    roomext.EXTRA.update(extra)
+    rooms = {}
+    for sp, it in items.items():
+        if sp[0] in ("room", "cellar") and not (isinstance(it, tuple) and it[0] in ("map", "compass")):
+            rooms.setdefault(sp[1], []).append(sp[2])
+    counter.ROOMS.clear()
+    counter.ROOMS.update({lv: tuple(rooms.get(lv, ())) for lv in range(1, 10)})
+    return saved
+
+
+def restore(saved: dict) -> None:
+    from . import trade, roomext, counter
+    trade.TRADES = saved["TRADES"]
+    trade.FLOOR_QUEST[:] = saved["FLOOR_QUEST"]
+    trade.SCREEN_QUEST[:] = saved["SCREEN_QUEST"]
+    trade.WHERE.clear()
+    trade.WHERE.update(saved["WHERE"])
+    roomext.EXTRA.clear()
+    roomext.EXTRA.update(saved["EXTRA"])
+    counter.ROOMS.clear()
+    counter.ROOMS.update(saved["ROOMS"])
+
+
+def write(rom: bytearray, p: dict) -> None:
+    """After the build: the items' bytes and the overworld's dests."""
+    for sp, it in p["items"].items():
+        c = code_at(sp, it)
+        if sp[0] in ("room", "cellar"):
+            o = t4(sp[1], sp[2])
+            rom[o] = (rom[o] & 0xE0) | (c if c <= 0x1F else PLACEHOLDER)
+        elif sp[0] == "cave":
+            o = R.off(6, WARES + 3 * (sp[1] - 0x10) + 1)
+            rom[o] = (rom[o] & 0xC0) | c
+        elif sp[0] == "shop":
+            o = R.off(6, WARES + 3 * (sp[1] - 0x10) + sp[2])
+            rom[o] = (rom[o] & 0xC0) | c
+            rom[o + 0x3C] = price(it)
+        elif sp[0] == "armos":
+            rom[R.off(4, armos_hook(rom))] = c
+    for s, d in p["dests"].items():
+        o = R.off(6, LEVEL_BLOCK_DEST + s)
+        rom[o] = (rom[o] & 0x03) | (d << 2)
+
+
+def spot_name(sp) -> str:
+    from .trade import TRADES
+    _paths()
+    from gambit import overworld as O
+    if sp[0] in ("room", "cellar"):
+        return f"Level {sp[1]} {sp[0]} ${sp[2]:02X}"
+    if sp[0] == "cave":
+        return {0x10: "wood sword cave", 0x12: "white sword cave", 0x13: "magical sword cave",
+                0x18: "letter cave"}[sp[1]]
+    if sp[0] == "trade":
+        return f"trade {O.name(TRADES[sp[1]][0])}"
+    if sp[0] == "shop":
+        return f"shop {'ABCD'[sp[1] - 0x1D]} slot {sp[2] + 1}"
+    return "Armos"
+
+
+def spoiler(p: dict) -> list:
+    _paths()
+    from gambit import overworld as O
+    lines = []
+    for s_old, s_new in sorted(p["where"].items()):
+        lines.append(f"  entrance {O.name(s_old)} (dest ${p['orig'][s_old]:02X}) -> {O.name(s_new)}")
+    for sp, it in sorted(p["items"].items(), key=lambda kv: spot_name(kv[0])):
+        lines.append(f"  {spot_name(sp)}: {name(it)}")
+    return lines

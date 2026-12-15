@@ -78,6 +78,21 @@ Base game first, randomizer later. Each step is playable on its own and checked 
   one single heart.
 - A small heart HP + 10; a fairy HP + 50; a fairy fountain fills HP and MP.
 
+## The randomizer (0.060, z1rpg.rando)
+- Options (build: --overworld, --majors, --mapcomp no|yes|inside, --hearts no|yes|inside, --spoiler):
+  - Overworld: every entrance shuffled but the Armos' at C5, D5, E15, D14, B13 and the any roads; a screen keeps
+    its way in, what's behind it moves (trades, take-any caves, shops follow: trade.WHERE).
+  - Major items: 31 spots - the levels' items (16), the wood sword, white sword, magical sword and letter caves,
+    the 5 trades' rewards, the Armos', the 5 pool shop slots (sold once, gone from every shop of the kind: POOL
+    $0679). Swords are progressive (any sword = the next tier).
+  - Maps and compasses: yes joins the pool; inside: after the deal each level's map then compass 50/50 swaps
+    with one of its major items. Heart containers (levels 1-8): yes / inside the same, after the maps.
+- Logic: the Gambitomizer's overworld walk and ZORA's level walk on the built game's tables; Z1RPG's needs - any
+  candle burns bushes; the bow needs arrows; bait for the hungry Goriya; the sword caves their triforce pieces; a
+  trade its quest item; Level 9 the 8 triforces; Ganon the bow and silver arrows. Every seed beatable.
+- Quest items anywhere: TQ (bank 8) finds a QREWARD's quest item by level and screen/room; one quest item a screen.
+- Not the owner's: a heart container sells for 100, a map or compass for 30 when one lands in a shop.
+
 ## The item shuffle (planned, owner 2026-12-14)
 - The five shop items join the major item pool: magic shield, bait, wood arrows, blue candle, blue ring. Five
   items from the pool end up in the shops in their place (the shops as of 0.057: A mini potion / bombs / arrows,
@@ -153,3 +168,5 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - Magical boomerang under 2 MP: still thrown, free, its hit does 0 and only stuns (0.056)
 - Shops: mini potion (5 rupees) in place of the shield in shops A and B; bombs (20) in place of the bait in shop C (0.057)
 - Take-any caves: the empty middle holds the MP up (a red potion with a plus): max MP and MP + 15. Mini potion 10 MP (0.058)
+- Shops' pool slots sold once (POOL $0679); quest item lookup by level and screen (0.059)
+- The randomizer: overworld, major items, maps/compasses, heart containers (0.060)
