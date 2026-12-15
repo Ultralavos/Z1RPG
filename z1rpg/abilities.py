@@ -21,6 +21,7 @@ from .stats import MP, QSEL, TMP, TMP2
 COSTS = {2: 35, 3: 45, 4: 35, 5: 50, 6: 20}
 PINEAPPLE_HP = 50
 NECK, LENS, DKF = 0x600C, 0x600D, 0x600E   # (save RAM: file 2's name, free)
+MBF = 0x600F                            # (save RAM, free) 1: the magical boomerang in flight was thrown unpaid
 SIDES = {                               # (the Gambitomizer's XRAY_SIDES: attribute index, its own value, its mask)
     0: [(2 * 8 + 3, 0xAA, 0xCC), (2 * 8 + 4, 0xAA, 0x33)],
     1: [(6 * 8 + 3, 0xAA, 0xC0), (6 * 8 + 4, 0xAA, 0x30), (7 * 8 + 3, 0xAA, 0x0C), (7 * 8 + 4, 0xAA, 0x03)],
@@ -126,14 +127,14 @@ def apply(rom: bytearray) -> None:
     """Bank 4: DKF (Darknuts' update, $9B53: LDA #0 / STA $3D,X - their stun cleared every frame: kept while the
     broom's DKF is on); BDMG (a boomerang's hit, WRAM $7C0E: LDA #0 / STA $07 - the magical boomerang's INT / 10).
     Bank 5: MBT (the boomerang's throw, $8E53: LDA #$10 / STA $AC,X): the magical one costs MAGIC_BOOM_MP; without
-    it, no throw."""
+    it, a free throw whose hit does 0 (MBF)."""
     from . import rom as R, space
     from .asm import Asm
     from .stats import INT
     a = Asm(space.next_free(rom, "bank4"))
     a.label("dkf").abs(0xAD, DKF).br(0xD0, "dk_r").b(0xA9, 0x00, 0x95, 0x3D)
     a.label("dk_r").b(0x60)
-    a.label("bdmg").b(0xA9, 0x00).abs(0xAC, 0x0675).br(0xF0, "bd_s").abs(0xAD, INT).b(0xA0, 0xFF, 0x38)
+    a.label("bdmg").b(0xA9, 0x00).abs(0xAC, 0x0675).br(0xF0, "bd_s").abs(0xAC, MBF).br(0xD0, "bd_s").abs(0xAD, INT).b(0xA0, 0xFF, 0x38)
     a.label("bd_l").b(0xC8, 0xE9, MAGIC_BOOM_DIV).br(0xB0, "bd_l").b(0x98)
     a.label("bd_s").b(0x85, 0x07, 0x60)
     # CDMG (a flame's hit, WRAM $7CE4: LDA #$10 / STA $07; X the monster; Y kept): the candle's damage
@@ -162,8 +163,10 @@ def apply(rom: bytearray) -> None:
             "abilities: a boomerang's hit")
     from .stats import MP
     b = Asm(space.next_free(rom, "bank5"))
-    b.label("mbt").abs(0xAD, 0x0675).br(0xF0, "mb_ok").abs(0xAD, MP).b(0xC9, MAGIC_BOOM_MP).br(0x90, "mb_no")
-    b.b(0xE9, MAGIC_BOOM_MP).abs(0x8D, MP)
+    # (owner 2026-12-14) under MAGIC_BOOM_MP it still flies, free, but its hit does 0 (it only stuns): MBF
+    b.label("mbt").b(0xA9, 0x00).abs(0x8D, MBF).abs(0xAD, 0x0675).br(0xF0, "mb_ok").abs(0xAD, MP)
+    b.b(0xC9, MAGIC_BOOM_MP).br(0x90, "mb_f").b(0xE9, MAGIC_BOOM_MP).abs(0x8D, MP).abs(0x4C, "mb_ok")
+    b.label("mb_f").abs(0xEE, MBF)
     b.label("mb_ok").b(0xA9, 0x10, 0x95, 0xAC, 0x60)
     b.label("mb_no").b(0x68, 0x68, 0x60)
     # CCOST (a flame's start, WRAM $7166: LDA #1 / STA $0513 - the blue candle's once a screen): the candle's MP;
