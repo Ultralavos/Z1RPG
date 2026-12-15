@@ -52,7 +52,16 @@ TRADES = (
 SWORD_CAVES = (0x6C, 0x6D)              # (the white and magical sword caves' people: the seed's triforce pieces wanted)
 # quest items on a dungeon floor (z1rpg.roomext's EXTRA, code QREWARD): (room, quest item) - owner 2026-12-14:
 # Level 2's cellar $15, the necklace
-FLOOR_QUEST = [(0x15, 3), (0x18, 5), (0x39, 6)]    # (+ Level 6's Gleeok room $18: the hibiscus; Level 7's $39: the lens)
+FLOOR_QUEST = [(2, 0x15, 3), (6, 0x18, 5), (7, 0x39, 6)]    # (level, room, quest item: + Level 6's Gleeok room $18:
+                                                             #  the hibiscus; Level 7's $39: the lens)
+SCREEN_QUEST = []                       # (z1rpg.rando) quest items in overworld caves and shops: (screen, quest item)
+WHERE = {}                              # (z1rpg.rando) a cave entrance's screen -> where the overworld shuffle put it
+# (owner 2026-12-14) the pool shop slots (dest, ware slot): their item is sold once - the same item in every shop of
+# that kind, gone from all of them once bought (POOL: an inventory byte the game never uses, saved with the file;
+# bit k slot k). A: arrows, B: blue candle, C: magic shield, D (the blue ring shop): blue ring, bait
+POOL = 0x0679
+POOL_SLOTS = ((0x1D, 2), (0x1E, 2), (0x1F, 0), (0x20, 1), (0x20, 2))
+PERSON0 = 0x6A                          # (a cave's person: $6A + its dest - $10)
 ITEM_NAMES = {2: "BROOM", 3: "NECKLACE", 4: "PINEAPPLE", 5: "HIBISCUS", 6: "MAGNIFYING LENS"}
 _quotes = {}
 _orig = {}
@@ -111,13 +120,37 @@ def code(item) -> int:
 TAKE_ANY, TAKE_ANY_DEST = (0x06, 0x20, 0x2C, 0x2F, 0x3A, 0x47, 0x7B), 0x11
 
 
+def where(screen: int) -> int:
+    """Where a cave's entrance is in this game (z1rpg.rando's overworld shuffle moves them; else where it was)."""
+    return WHERE.get(screen, screen)
+
+
 def reward_tables(a) -> None:
-    """Bank 8: the trades whose reward is a quest item - tq_scr their screens, tq_num the quest item (MCG, BOOST)."""
+    """Bank 8: the quest items as wares and floor items, by level ($10: 0 the overworld) and screen or room ($EB) -
+    tq_lvl, tq_scr, tq_num (the quest item); TQ (MCG, BOOST): Y the quest item here (0 if none; X lost). Then the
+    pool shop slots' upkeep (TCAVE's TP)."""
     from .quest import MP_UP
-    q = [(screen, item[1]) for screen, _, _, _, item, _, _ in TRADES if isinstance(item, tuple)] + FLOOR_QUEST
-    q += [(screen, MP_UP) for screen in TAKE_ANY]
-    a.label("tq_scr").b(*[sc for sc, _ in q], 0xFF)
-    a.label("tq_num").b(*[n for _, n in q], 0)
+    q = [(0, where(screen), item[1]) for screen, _, _, _, item, _, _ in TRADES if isinstance(item, tuple)]
+    q += [(lv, rm, n) for lv, rm, n in FLOOR_QUEST] + [(0, s, n) for s, n in SCREEN_QUEST]
+    q += [(0, where(screen), MP_UP) for screen in TAKE_ANY]
+    assert len(q) < 255, "trade: too many quest item places"
+    a.label("TQ").b(0xA2, 0x00)
+    a.label("tq_l").abs(0xBD, "tq_scr").b(0xC9, 0xFF).br(0xF0, "tq_f").b(0xC5, 0xEB).br(0xD0, "tq_n")
+    a.abs(0xBD, "tq_lvl").b(0xC5, 0x10).br(0xF0, "tq_f")
+    a.label("tq_n").b(0xE8).br(0xD0, "tq_l")
+    a.label("tq_f").abs(0xBC, "tq_num").b(0x60)
+    a.label("tq_lvl").b(*[lv for lv, _, _ in q], 0)
+    a.label("tq_scr").b(*[sc for _, sc, _ in q], 0xFF)
+    a.label("tq_num").b(*[n for _, _, n in q], 0)
+    # (owner 2026-12-14) TP (TCAVE, the overworld's caves): a pool shop slot whose item was bought shows nothing
+    a.label("TP").b(0xA5, 0x10).br(0xD0, "tp_x").b(0xA0, len(POOL_SLOTS) - 1)
+    a.label("tp_l").abs(0xAD, 0x0350).abs(0xD9, "tp_p").br(0xD0, "tp_n").abs(0xAD, POOL).abs(0x39, "tp_b")
+    a.br(0xF0, "tp_n").abs(0xBE, "tp_s").b(0xA9, NONE).abs(0x9D, 0x0422).b(0xA9, 0x00).abs(0x9D, 0x0430)   # (no price)
+    a.label("tp_n").b(0x88).br(0x10, "tp_l")
+    a.label("tp_x").b(0x60)
+    a.label("tp_p").b(*[PERSON0 + dest - 0x10 for dest, _ in POOL_SLOTS])
+    a.label("tp_s").b(*[slot for _, slot in POOL_SLOTS])
+    a.label("tp_b").b(*[1 << k for k in range(len(POOL_SLOTS))])
 
 
 def routines(a) -> None:
@@ -130,12 +163,12 @@ def routines(a) -> None:
         a.abs(0x8D, 0x0415).abs(0x4C, "tc_x")
         a.label(f"tc_s{k}")
     for k, (screen, _, _, (flag, bit), item, _, _) in enumerate(TRADES):
-        a.b(0xA5, 0xEB, 0xC9, screen).br(0xD0, f"tc_n{k}")
+        a.b(0xA5, 0xEB, 0xC9, where(screen)).br(0xD0, f"tc_n{k}")
         a.b(0xA9, 2 * _quotes.get(k, 0)).abs(0x8D, 0x0415)
         a.b(0xA0, NONE).abs(0xAD, flag).b(0x29, bit).br(0xF0, f"tc_w{k}").b(0xA0, code(item))
         a.label(f"tc_w{k}").abs(0x8C, WARE_MID).abs(0x4C, "tc_x")
         a.label(f"tc_n{k}")
-    a.label("tc_x").b(0xA5, 0x03, 0x0A, 0x2A, 0x2A, 0xBA).abs(0x9D, ARG).b(0x60)
+    a.label("tc_x").abs(0x20, "TP").b(0xA5, 0x03, 0x0A, 0x2A, 0x2A, 0xBA).abs(0x9D, ARG).b(0x60)
 
 
 def trade(a, done: str, sound: str) -> None:
@@ -147,7 +180,7 @@ def trade(a, done: str, sound: str) -> None:
     a.label("tr_go")
     for k, (screen, _, want, (flag, bit), item, _, _) in enumerate(TRADES):
         own = 1 << want
-        a.b(0xA5, 0xEB, 0xC9, screen).br(0xD0, f"tr_n{k}").abs(0xAD, QSEL).b(0xC9, want).br(0xD0, f"tr_f{k}")
+        a.b(0xA5, 0xEB, 0xC9, where(screen)).br(0xD0, f"tr_n{k}").abs(0xAD, QSEL).b(0xC9, want).br(0xD0, f"tr_f{k}")
         a.abs(0xAD, QOWN).b(0x29, own).br(0xF0, f"tr_f{k}")
         a.abs(0xAD, QOWN).b(0x29, 0xFF ^ own).abs(0x8D, QOWN)
         a.abs(0xAD, flag).b(0x09, bit).abs(0x8D, flag)
@@ -164,7 +197,7 @@ def upkeep(a) -> None:
     for k, (screen, _, _, _, _, _, person) in enumerate(TRADES):
         if person is None:
             continue
-        a.b(0xA5, 0xEB, 0xC9, screen).br(0xD0, f"tu_n{k}").abs(0xAD, FRAMES + person + 1)
+        a.b(0xA5, 0xEB, 0xC9, where(screen)).br(0xD0, f"tu_n{k}").abs(0xAD, FRAMES + person + 1)
         a.abs(0x8D, FRAMES + OLD_MAN + 1)
         a.label(f"tu_n{k}")
     a.label("tu_x")
@@ -189,6 +222,23 @@ def apply(rom: bytearray, g) -> None:
         o = R.off(6, LEVEL_BLOCK_DEST + screen)
         assert rom[o] >> 2 == was, f"trade: screen {screen:#x} is not dest {was:#x}"
         rom[o] = (rom[o] & 0x03) | (DEST << 2)
+    # (owner 2026-12-14) a pool shop slot's purchase (bank 1 $8912: LDA $0422,X / AND #$3F, the bought ware; X its
+    # slot) - PB: its POOL bit set
+    from . import space
+    from .asm import Asm
+    b = Asm(space.next_free(rom, "bank1"))
+    b.label("pb").b(0xA0, len(POOL_SLOTS) - 1)
+    b.label("pb_l").abs(0xAD, 0x0350).abs(0xD9, "pb_p").br(0xD0, "pb_n").b(0x8A).abs(0xD9, "pb_s").br(0xD0, "pb_n")
+    b.abs(0xAD, POOL).abs(0x19, "pb_b").abs(0x8D, POOL)
+    b.label("pb_n").b(0x88).br(0x10, "pb_l").abs(0xBD, 0x0422).b(0x29, 0x3F, 0x60)
+    b.label("pb_p").b(*[PERSON0 + dest - 0x10 for dest, _ in POOL_SLOTS])
+    b.label("pb_s").b(*[slot for _, slot in POOL_SLOTS])
+    b.label("pb_b").b(*[1 << k for k in range(len(POOL_SLOTS))])
+    code = b.final()
+    assert space.alloc(rom, "bank1", code) == b.org
+    old = bytes.fromhex("bd2204293f48a9ff9d2204")
+    c = R.find(rom, 1, old, "trade: a shop's purchase")
+    R.patch(rom, 1, c, old[:5], bytes([0x20, b.org & 0xFF, b.org >> 8, 0xEA, 0xEA]), "trade: a shop's purchase")
     old = bytes.fromhex("a5030a2a2a0500")
     c = R.find(rom, 1, old, "trade: the cave's flags")
     R.patch(rom, 1, c, old[:5], bytes([0xA2, g.fn("TCAVE"), 0x20, GATE & 0xFF, GATE >> 8]), "trade: the cave's flags")

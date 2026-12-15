@@ -49,10 +49,8 @@ def routines(a: Asm, sd: int, fdt: int) -> None:
     # (owner 2026-12-14) a quest item as a trade's reward (z1rpg.trade's QREWARD): the trade's on this screen -
     # its picture (z1rpg.quest's q_tile) and palette (MCK, q_pal), no number
     from .trade import QREWARD
-    a.label("MCG").b(0xBA).abs(0xBD, ARG).b(0xC9, QREWARD).br(0xD0, "mg_0").b(0xA2, 0x00)
-    a.label("mg_ql").abs(0xBD, "tq_scr").b(0xC9, 0xFF).br(0xF0, "mg_qf").b(0xC5, 0xEB).br(0xF0, "mg_qf").b(0xE8)
-    a.br(0xD0, "mg_ql")
-    a.label("mg_qf").abs(0xBC, "tq_num").abs(0xB9, "q_pal").abs(0x8D, MCK).b(0xA9, 0x00).abs(0x8D, OVT)
+    a.label("MCG").b(0xBA).abs(0xBD, ARG).b(0xC9, QREWARD).br(0xD0, "mg_0").abs(0x20, "TQ")   # (Y: z1rpg.trade's TQ)
+    a.abs(0xB9, "q_pal").abs(0x8D, MCK).b(0xA9, 0x00).abs(0x8D, OVT)
     a.abs(0xB9, "q_tile").b(0xBA).abs(0x9D, ARG).b(0x60)
     a.label("mg_0").b(0x38, 0xE9, FIRST, 0xA0, 0x00, 0xC9, 0x09).br(0x90, "mg_m")
     a.b(0xE9, 0x09, 0xC8)
