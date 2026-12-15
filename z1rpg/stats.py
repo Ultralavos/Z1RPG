@@ -81,6 +81,7 @@ DEFAULTS = {0: 48, 1: 0, 2: 48, 3: 0, 4: 0, 5: 0, 6: 1, 7: 0, 8: 0, 9: 16, 10: 0
 MAX_LV = 30
 MAX_HP = 999                            # (owner 2026-12-14: 999 for now)
 CONTAINER = 15                          # (owner 2026-12-14) a heart container: max HP and HP + 15
+BRACELET_STR, BOOK_INT, BOOK_MP = 5, 10, 15   # (owner 2026-12-15) the power bracelet's STR; the book's INT, max MP
 SHIELD_DEF = 5                          # (owner 2026-12-15) the magic shield's DEF
 MP_A_ROOM = 1                           # (owner 2026-12-14) MP back for every room or screen entered
 WAND_MP = 5                             # (owner 2026-12-14) MP a rod's shot costs (z1rpg.quest's MPCK)
@@ -196,7 +197,7 @@ def _progressive(a: Asm) -> None:
     weapon tier's: $FF the blue stick, then the wood (1), white (2), magical sword (3)."""
     from .gate import ARG
     from .stick import TIER as _T
-    a.label("PG").b(0xBA).abs(0xBD, ARG).abs(0x20, "pgm").abs(0x4C, "pv_x")
+    a.label("PG").b(0xBA).abs(0xBD, ARG).abs(0x20, "pgm").abs(0x20, "pgs").abs(0x4C, "pv_x")
     a.label("PV").b(0xBA).abs(0xBD, ARG).b(0xC9, 0x04).br(0xB0, "pv_n").b(0xC9, 0x01).br(0x90, "pv_n")
     a.abs(0xAC, _T).abs(0xB9, "pv_sw").abs(0x4C, "pv_x")
     a.label("pv_n").abs(0x20, "pgm")
@@ -207,6 +208,21 @@ def _progressive(a: Asm) -> None:
     a.label("pg_b").b(0xC9, 0x1D).br(0xF0, "pg_m").b(0xC9, 0x1E).br(0xD0, "pg_x")
     a.label("pg_m").abs(0xAD, 0x0674).b(0xC9, 0x01, 0xA9, 0x1D, 0x69, 0x00)
     a.label("pg_x").b(0x60)
+    # PGS (owner 2026-12-15; A the item taken, kept): the power bracelet ($14) STR + 5, the book ($11) INT + 10 and
+    # max MP and MP + 15 - each the first time (not owned yet: $0665, $0661); at most 255 (MP at most max MP)
+    def add(addr, n, label):
+        a.abs(0xAD, addr).b(0x18, 0x69, n).br(0x90, label).b(0xA9, 0xFF)
+        a.label(label).abs(0x8D, addr)
+    a.label("pgs").b(0xC9, 0x14).br(0xD0, "ps_b").abs(0xAC, 0x0665).br(0xD0, "ps_r").b(0x48)
+    add(STR, BRACELET_STR, "ps_s")
+    a.b(0x68, 0x60)
+    a.label("ps_b").b(0xC9, 0x11).br(0xD0, "ps_r").abs(0xAC, 0x0661).br(0xD0, "ps_r").b(0x48)
+    add(INT, BOOK_INT, "ps_i")
+    add(MMP, BOOK_MP, "ps_m")
+    a.abs(0xAD, MP).b(0x18, 0x69, BOOK_MP).br(0xB0, "ps_c").abs(0xCD, MMP).br(0x90, "ps_w")
+    a.label("ps_c").abs(0xAD, MMP)
+    a.label("ps_w").abs(0x8D, MP).b(0x68)
+    a.label("ps_r").b(0x60)
 
 
 def _routines(a: Asm, g: Gate):
@@ -609,7 +625,7 @@ def _routines(a: Asm, g: Gate):
     # ---- BOOST (owner 2026-12-14: z1rpg.statmen): the argument a stat boost's item code ($25 HP, $26 MP, $27 STR,
     # $28 INT, $29 DEF): the seed's amount, as a level's gain (its own row past the levels')
     a.label("BOOST").b(0xBA).abs(0xBD, ARG).b(0x38, 0xE9, 0x25).b(0xC9, 0x19).br(0xF0, "bo_q").b(0xC9, 0x05).br(0xF0, "bo_mp")
-    a.b(0xC9, 0x06).br(0xF0, "bo_rb").br(0xB0, "bo_mc")
+    a.b(0xC9, 0x06).br(0xF0, "bo_rb").br(0xB0, "bo_mcp")
     a.b(0xAA).abs(0xBD, "boosty").b(0xA8)
     a.abs(0x20, "gainy").abs(0x4C, "sync")
     # (owner 2026-12-14) a quest item, a trade's reward ($3E, z1rpg.trade): the trade's on this screen, owned
@@ -629,7 +645,7 @@ def _routines(a: Asm, g: Gate):
     a.label("bo_rb").b(0xA9, 0x01).abs(0x8D, RED).abs(0xAD, 0x067C).b(0x18, 0x69, CAPACITY).br(0x90, "bo_rc").b(0xA9, 0xFF)
     a.label("bo_rc").abs(0x8D, 0x067C).abs(0x8D, 0x0658).abs(0x4C, "sync")
     # (owner 2026-12-14) a map ($2C-$34) or compass ($35-$3D, z1rpg.mapcomp): its level's bit
-    a.label("bo_mc").b(0xE9, 0x07, 0xA0, 0x00, 0xC9, 0x09).br(0x90, "bo_m1").b(0xE9, 0x09, 0xC8)   # Y 0 map, 1 compass
+    a.label("bo_mcp").b(0xE9, 0x07, 0xA0, 0x00, 0xC9, 0x09).br(0x90, "bo_m1").b(0xE9, 0x09, 0xC8)   # Y 0 map, 1 compass
     a.label("bo_m1").b(0xC9, 0x08).br(0xF0, "bo_m9").b(0xAA).abs(0xBD, "bo_bit")
     a.b(0xC0, 0x00).br(0xD0, "bo_c").abs(0x0D, 0x0668).abs(0x8D, 0x0668).b(0x60)
     a.label("bo_c").abs(0x0D, 0x0667).abs(0x8D, 0x0667).b(0x60)

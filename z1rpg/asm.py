@@ -19,6 +19,7 @@ class Asm:
         return self
 
     def label(self, name):
+        assert name not in self.labels, f"asm: label {name} twice"     # (2026-12-15: a second one won every branch)
         self.labels[name] = self.org + len(self.out)
         return self
 
