@@ -879,6 +879,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
                 D.ganon_zelda(world, rng, o["ganonzelda"])
             except RuntimeError:
                 continue
+        _light(world)
         for level in world.levels:
             ways[level.level_num] = level.entrance_room
             stairs[level.level_num] = [(s.room_type.name, s.return_dest, s.left_exit, s.right_exit)
@@ -964,6 +965,18 @@ def _shuffle_bosses(world, rng) -> dict:
             boss = rng.choice(ok)
             r.enemy_info = EnemyInfo(Enemy(boss), 0)
     return out
+
+
+def _light(world) -> None:
+    """(owner 2026-12-15) No dark rooms but Ganon's: his stays dark (the fight starts as the game's does, in the
+    dark till the Triforce of Power is held up)."""
+    from zora.model.enums import Enemy
+    for lv in world.levels:
+        rooms = {r.room_num: r for r in lv.rooms}
+        for c in lv.room_nums:
+            r = rooms.get(c)
+            if r is not None:
+                r.is_dark = r.enemy_info.enemy == Enemy.THE_BEAST
 
 
 def _no_empty_drops(world) -> None:
