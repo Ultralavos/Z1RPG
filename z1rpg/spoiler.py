@@ -90,7 +90,7 @@ def text(src, out, seed, version, options=None, start=None):
                          key=lambda sp: (sp[2] >> 4, sp[2] & 15, sp[0])):
             if major(g.items[sp]):
                 lines += wrapped(f"Level {lv} ({where}): {item_name(g.items[sp])}", " " * 6, "    ")
-    for sp, label in ((("armos",), "Armos statue"), (("coast",), "Coast")):
+    for sp, label in ((("armos",), f"Armos statue ({screen_name(g.armos_screen)})"), (("coast",), "Coast")):
         lines.append(f"    {label}: {item_name(g.items[sp])}")
     for d in rando.CAVES:
         lines.append(f"    {CAVES[d]}: {item_name(g.items[('cave', d)])}")

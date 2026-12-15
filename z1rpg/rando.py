@@ -30,7 +30,7 @@ import sys
 
 from . import rom as R
 
-OPTIONS = {"overworld": False, "majors": False, "mapcomp": "no", "hearts": "no"}
+OPTIONS = {"overworld": False, "majors": False, "mapcomp": "no", "hearts": "no", "armos": False, "anyroads": False}
 MODES = ("no", "yes", "inside")
 KEEP = "C5 D5 E15 D14 B13".split()      # (owner 2026-12-14) the Armos' entrances stay
 ANY_ROADS = "B14 C4 E10 H10".split()    # (owner 2026-12-14) the any roads stay
@@ -433,11 +433,16 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         game.where = {}
         if o["overworld"]:
             mv = list(game.movable)
+            if o["anyroads"]:                   # (owner 2026-12-15: ZORA's take any road caves in the shuffle)
+                roads = {game.O.screen(n) for n in ANY_ROADS}
+                mv = sorted(mv + [s for s in game.entrances if s in roads])
             order = list(mv)
             rng.shuffle(order)
             for s_old, s_new in zip(mv, order):
                 dests[s_new] = game.dests[s_old]
                 game.where[s_old] = s_new
+            if o["anyroads"]:
+                _road_fix(out, dests, game.where)
         logic.starts = {game.where.get(s, s): r for s, r in STARTS.items()}     # (they move with their screens)
         # the logic's dests: a trade's screen (dest $18, as the letter cave's) is ("trade", k)
         ldests = dict(dests)
@@ -574,6 +579,47 @@ def write(rom: bytearray, p: dict) -> None:
         o = R.off(6, LEVEL_BLOCK_DEST + s)
         rom[o] = (rom[o] & 0x03) | (d << 2)
     recorder(rom, {s: p["dests"][s] for s in p["entrances"]})
+    if p["options"].get("anyroads") and p["options"].get("overworld"):
+        any_roads(rom, p)
+
+
+def _road_fix(out: bytes, dests: dict, where: dict) -> None:
+    """(owner 2026-12-15) The any roads where the deal put them: the Gambitomizer's fix_any_roads on a trial of the
+    deal (an any road with no stairs spot on its screen changes places with a plain cave behind a door): dests and
+    where as the fix leaves them, so the logic and the write agree."""
+    _paths()
+    from gambit import overworld as O
+    trial = bytearray(out)
+    for s, d in dests.items():
+        o = R.off(6, LEVEL_BLOCK_DEST + s)
+        trial[o] = (trial[o] & 0x03) | (d << 2)
+    O.fix_any_roads(trial, 1)
+    after = {s: trial[R.off(6, LEVEL_BLOCK_DEST + s)] >> 2 for s in dests}
+    moved = [s for s in dests if after[s] != dests[s]]
+    if not moved:
+        return
+    assert len(moved) == 2, moved
+    a, b = moved
+    for k, v in list(where.items()):
+        where[k] = b if v == a else a if v == b else v
+    dests[a], dests[b] = dests[b], dests[a]
+
+
+def any_roads(rom: bytearray, p: dict) -> None:
+    """After the write: the any road table, stairs and ways out where the deal put them (the Gambitomizer's)."""
+    _paths()
+    from gambit import overworld as O
+    O.fix_any_roads(rom, 1)
+
+
+def shuffle_armos(rom: bytearray, seed) -> tuple:
+    """(owner 2026-12-15) ZORA's Shuffle Armos (OW-CAVE-05, the Gambitomizer's gambit.overworld.shuffle_armos): the
+    item's Armos (C5) changes places with one of B13's, D5's, D14's or E15's (or stays), each at a random Armos of its
+    screen; that screen's cave moves to C5. Returns (the item's screen, its X)."""
+    import random
+    _paths()
+    from gambit import overworld as O
+    return O.shuffle_armos(rom, 1, random.Random(f"z1rpg-armos-{seed}"))
 
 
 def recorder_bytes(screen: int) -> tuple:

@@ -118,8 +118,12 @@ try {
   optionBoxes.forEach((s) => { if ([...s.options].some((o) => o.value === saved[s.id])) s.value = saved[s.id]; });
 } catch (e) { /* no storage: the defaults */ }
 // extra dungeon entrances: random shapes only
-const extraOk = () => { $("extra").disabled = $("dungeons").value !== "shapes"; };
+const extraOk = () => {
+  $("extra").disabled = $("dungeons").value !== "shapes";
+  $("anyroads").disabled = $("overworld").value !== "yes";      // (any roads: with the overworld shuffle)
+};
 $("dungeons").addEventListener("change", extraOk);
+$("overworld").addEventListener("change", extraOk);
 extraOk();
 optionBoxes.forEach((s) => s.addEventListener("change", () => {
   try { localStorage.setItem(OPTIONS_KEY, JSON.stringify(Object.fromEntries(optionBoxes.map((b) => [b.id, b.value])))); }
@@ -191,7 +195,7 @@ $("build").addEventListener("click", () => {
   status("Building...");
   worker.postMessage({ type: "build", rom: rom.slice().buffer, seed: Number(seed),
                        overworld: $("overworld").value, majors: $("majors").value, mapcomp: $("mapcomp").value,
-                       hearts: $("hearts").value, dungeons: $("dungeons").value, pushq: $("pushq").value, extra: $("extra").value, spoiler: $("spoiler").value, player: player() });
+                       hearts: $("hearts").value, dungeons: $("dungeons").value, pushq: $("pushq").value, extra: $("extra").value, armos: $("armos").value, anyroads: $("anyroads").value, spoiler: $("spoiler").value, player: player() });
 });
 
 worker.onmessage = (ev) => {

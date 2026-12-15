@@ -111,6 +111,13 @@ def main():
         assert ex and all(x1[R.off(6, rando.LEVEL_BLOCK_DEST + xinfo["plan"]["where"].get(s_, s_))] >> 2 == lv
                           for s_, lv, _r in ex)
         assert "entrances " in xinfo["spoiler_text"]
+        # (owner 2026-12-15) Shuffle Armos, shuffle any roads (ZORA's)
+        ao = {"armos": True, "anyroads": True, "overworld": True, "majors": True}
+        a1 = build.build(src, seed=1, options=ao)
+        assert a1 == build.build(src, seed=1, options=ao)
+        rando._paths()
+        from gambit import overworld as GO
+        assert a1[GO.ARMOS_SCREENS] != 0x24 and len({a1[GO.ANY_ROAD_SCREENS + k] for k in range(4)}) == 4
         # IPS round trip
         assert R.apply_ips(src, R.make_ips(src, out)) == out
         n += 1

@@ -14,7 +14,7 @@ You need a clean **The Legend of Zelda (USA)** ROM, PRG0 or PRG1, with its iNES 
 python -m z1rpg.build zelda.nes z1rpg.nes [--ips z1rpg.ips]
 ```
 
-Randomizer: `--overworld --majors --mapcomp no|yes|inside --hearts no|yes|inside --dungeons off|within|full|shapes --pushq --extra-entrances --spoiler` (needs the Zelda 1
+Randomizer: `--overworld --majors --mapcomp no|yes|inside --hearts no|yes|inside --dungeons off|within|full|shapes --pushq --extra-entrances --armos --anyroads --spoiler` (needs the Zelda 1
 Gambitomizer beside this repository, or `GAMBIT_PATH`). Player options: `--player noflash,ctrl1,selectswap,tunic=29/32/16`.
 A ROM with custom graphics (only its pictures and Link's colors changed) is taken too.
 

@@ -77,8 +77,18 @@
       <button class="tab" role="tab" id="tab-player" aria-selected="false" data-panel="panel-player">Player</button>
     </div>
     <div id="panel-rando" role="tabpanel">
-      <label data-tip="Every overworld entrance (caves, shops, levels) changes places with another. The Armos at C5, D5, E15, D14 and B13 and the any roads stay. A screen keeps its way in (a bomb wall, a bush to burn, a rock, a lake); what is behind it moves. The recorder's whirlwind takes Link to where the levels went.">Shuffle overworld
+      <label data-tip="Every overworld entrance (caves, shops, levels) changes places with another. The Armos at C5, D5, E15, D14 and B13 stay; the any roads too unless shuffled. A screen keeps its way in (a bomb wall, a bush to burn, a rock, a lake); what is behind it moves. The recorder's whirlwind takes Link to where the levels went.">Shuffle overworld
         <select id="overworld" data-option>
+          <option value="no" selected>No</option>
+          <option value="yes">Yes</option>
+        </select></label>
+      <label data-tip="With the overworld shuffle: the four any road caves shuffle with the other entrances (ZORA's). Their stairs come up wherever they land.">Shuffle any roads
+        <select id="anyroads" data-option>
+          <option value="no" selected>No</option>
+          <option value="yes">Yes</option>
+        </select></label>
+      <label data-tip="The Armos that hides an item moves from C5 to one of B13, D5, D14 or E15 (or stays), at a random statue there; that screen's cave moves to C5 (ZORA's Shuffle Armos).">Shuffle Armos
+        <select id="armos" data-option>
           <option value="no" selected>No</option>
           <option value="yes">Yes</option>
         </select></label>

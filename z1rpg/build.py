@@ -48,15 +48,18 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
                 src, out, seed, VERSION,
                 options={"overworld shuffle": yn(o["overworld"]), "major items": yn(o["majors"]),
                          "maps and compasses": o["mapcomp"], "heart containers": o["hearts"],
+                         "shuffle Armos": yn(o["armos"]), "shuffle any roads": yn(bool(o["anyroads"] and o["overworld"])),
                          "dungeon rooms": d["dungeons"], "2Q push block rooms": yn(d["pushq"]),
                          **({"extra dungeon entrances": "yes"} if d["extra"] and d["dungeons"] == "shapes" else {})},
                 start={"HP": ch["start_hp"], "MP": ch["start_mp"], "STR": ch["str"], "INT": ch["int"],
                        "DEF": ch["def"]})
         return out
+    # (owner 2026-12-15) the overworld's own shuffles, in every build of the seed (ZORA's): the Armos, the any roads
+    ow = {"armos": bool(o["armos"]), "anyroads": bool(o["anyroads"] and o["overworld"]), "seed": seed}
     dp, dsaved = None, None
     if d["dungeons"] != "off":
         import random
-        base0 = _build(src, layout, seed)
+        base0 = _build(src, layout, seed, ow=ow)
         dp = dshuffle.plan(src, base0, d, random.Random(f"z1rpg-dungeons-{seed}"), roll(seed)["sword_pieces"])
         if info is not None:
             info["dungeons"] = dp
@@ -64,16 +67,16 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
         if dp.get("layout"):
             layout = dp["layout"]
     try:
-        if not (o["overworld"] or o["majors"] or o["mapcomp"] != "no" or o["hearts"] != "no"):
-            return done(_build(src, layout, seed, player=player, dungeons=dp))
+        if not (o["overworld"] or o["majors"] or o["mapcomp"] != "no" or o["hearts"] != "no" or ow["armos"]):
+            return done(_build(src, layout, seed, player=player, dungeons=dp, ow=ow))
         import random
-        base = _build(src, layout, seed, dungeons=dp)
+        base = _build(src, layout, seed, dungeons=dp, ow=ow)
         p = rando.plan(src, base, o, random.Random(f"z1rpg-rando-{seed}"), roll(seed)["sword_pieces"])
         if info is not None:
             info["plan"] = p
         saved = rando.setup(p)
         try:
-            return done(_build(src, layout, seed, p, player, dp))
+            return done(_build(src, layout, seed, p, player, dp, ow))
         finally:
             rando.restore(saved)
     finally:
@@ -81,13 +84,16 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
             dshuffle.restore(dsaved)
 
 
-def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, player=(), dungeons: dict = None) -> bytes:
+def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, player=(), dungeons: dict = None,
+           ow: dict = None) -> bytes:
     R.version(src)
     choices = roll(seed)
     if dungeons is not None:                    # (z1rpg.dshuffle) the stat old men follow their rooms
         choices["statmen"]["men"] = [(lv, dshuffle.move(dungeons, lv, rm), st) for lv, rm, st in choices["statmen"]["men"]]
     out = R.expand(src)
     space.reset(out)
+    if ow and ow.get("armos"):                  # (owner 2026-12-15: ZORA's Shuffle Armos)
+        rando.shuffle_armos(out, ow["seed"])
     quotes.reset(out)
     trade.quotes_for(out, choices["sword_pieces"])                               # (the trades' quote numbers: TCAVE's, bank 8)
     g = gate.Gate()
@@ -137,6 +143,10 @@ def main(argv=None) -> int:
     p.add_argument("--pushq", action="store_true", help="2Q push block rooms: push block and stair rooms roll the second quest's layouts")
     p.add_argument("--extra-entrances", action="store_true", help="random shapes only: a cut-off section of a level "
                    "gets its own entrance (at a Door Repair cave's screen) instead of an opened wall")
+    p.add_argument("--armos", action="store_true", help="shuffle the Armos: the item's Armos moves to another Armos "
+                   "screen (C5, B13, D5, D14, E15), that screen's cave to C5 (ZORA's)")
+    p.add_argument("--anyroads", action="store_true", help="with --overworld: the four any road caves shuffle with the "
+                   "other entrances (ZORA's)")
     p.add_argument("--spoiler", action="store_true", help="print where everything went")
     p.add_argument("--player", default="", help="player options, comma-separated: noflash, ctrl1, selectswap, "
                    "tunic=AA/BB/CC (Link's colors: no ring / blue ring / red ring)")
@@ -146,7 +156,8 @@ def main(argv=None) -> int:
     info = {"want_spoiler": a.spoiler}
     out = build(src, seed=seed, options={"overworld": a.overworld, "majors": a.majors, "mapcomp": a.mapcomp,
                                          "hearts": a.hearts, "dungeons": a.dungeons,
-                                         "pushq": a.pushq, "extra": a.extra_entrances}, info=info,
+                                         "pushq": a.pushq, "extra": a.extra_entrances,
+                                         "armos": a.armos, "anyroads": a.anyroads}, info=info,
                 player=[o.replace("/", ",") for o in a.player.split(",") if o])
     open(a.out, "wb").write(out)
     if a.ips:
