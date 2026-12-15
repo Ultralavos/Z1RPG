@@ -30,7 +30,8 @@ import sys
 
 from . import rom as R
 
-OPTIONS = {"overworld": False, "majors": False, "mapcomp": "no", "hearts": "no", "armos": False, "anyroads": False}
+OPTIONS = {"overworld": False, "majors": False, "mapcomp": "no", "hearts": "no", "armos": False, "anyroads": False,
+           "enemies": False}
 MODES = ("no", "yes", "inside")
 KEEP = "C5 D5 E15 D14 B13".split()      # (owner 2026-12-14) the Armos' entrances stay
 ANY_ROADS = "B14 C4 E10 H10".split()    # (owner 2026-12-14) the any roads stay

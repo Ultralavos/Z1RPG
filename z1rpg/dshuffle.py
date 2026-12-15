@@ -46,7 +46,10 @@ from . import rom as R
 
 MODES = ("off", "within", "full", "shapes")
 DRAW_ORDER = (7, 6, 4, 8, 3, 1, 2, 5, 9)     # (owner 2026-12-15) the full shuffle's draws; 9 takes what's left
-OPTIONS = {"dungeons": "off", "pushq": False, "extra": False}
+OPTIONS = {"dungeons": "off", "pushq": False, "extra": False, "bosses": False, "ganonzelda": "no"}
+GZ_MODES = ("no", "linked", "unlinked")     # (owner 2026-12-15, ZORA's: Shuffle Ganon and Zelda; linked: Ganon
+                                            #  must be beaten - ZORA's Force Ganon Fight)
+BOSS_SETS = 0x8014                          # bank 3: the boss-set pointers (0 the overworld, 1-9 the levels)
 DOOR_REPAIR = 0x17                      # (the extra dungeon entrances' screens: these caves')
 EXTRA_STARTS = {}                       # level -> its extra ways in (set while a plan is in place: setup)
 TRIES = 60
@@ -850,7 +853,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
                 layout, where_s, items, geo, starts = shapes.make(
                     world, rng, o["pushq"], D,
                     (dict(roomext.EXTRA), {(lv, rm) for lv, rm, _n in trade.FLOOR_QUEST}),
-                    len(doors) if o["extra"] else 0)
+                    len(doors) if o["extra"] else 0, no_more={9} if o["ganonzelda"] != "no" else ())
             except shapes.Retry:
                 continue
             where = {k: v for k, v in where_s.items()}
@@ -859,7 +862,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
                 sets, items = full_deal(world, rng, o["pushq"], D)
             except Retry:
                 continue
-        for level in (world.levels if layout is None else []):
+        for level in (world.levels if layout is None and o["dungeons"] in ("within", "full") else []):
             n = level.level_num
             qty = {lv.level_num: lv.qty_table for lv in world.levels}
             w = shuffle_level(level, rng, o["pushq"], D, sets[n] if items is not None else None, qty)
@@ -869,6 +872,13 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
                 for card, c in w.items():
                     if card.token is not None and card.token[1][0] == n:
                         items[card.token[1]] = c
+        # (owner 2026-12-15) the boss shuffle and Shuffle Ganon and Zelda, ZORA's, after the rooms
+        tiers = _shuffle_bosses(world, rng) if o["bosses"] else {}
+        if o["ganonzelda"] != "no":
+            try:
+                D.ganon_zelda(world, rng, o["ganonzelda"])
+            except RuntimeError:
+                continue
         for level in world.levels:
             ways[level.level_num] = level.entrance_room
             stairs[level.level_num] = [(s.room_type.name, s.return_dest, s.left_exit, s.right_exit)
@@ -896,7 +906,11 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         extras = [(s_, n, r) for s_, (n, r) in zip(rng.sample(doors, len(more)), more)]
         dest_bytes = [(rando.LEVEL_BLOCK_DEST + s_, bytes([(out[R.off(6, rando.LEVEL_BLOCK_DEST + s_)] & 3) | (n << 2)]))
                       for s_, n, r in extras]
+        sets = {"A": 0x9FDB, "B": 0xA3DB, "C": 0xA7DB}      # (bank 3: the boss pattern blocks)
+        boss_ptrs = [(BOSS_SETS + 2 * lv.level_num, sets[lv.boss_sprite_set.name].to_bytes(2, "little"))
+                     for lv in world.levels] if o["bosses"] else []
         p = {"bank6": [(a, bytes(h[R.off(6, a):R.off(6, a) + n])) for a, n in regions] + dest_bytes,
+             "bank3": boss_ptrs, "tiers": tiers,
              "extras": extras, "tri": {n: v["tri"] for n, v in starts.items()}, "where": where,
              "options": o, "ways": ways, "stairs": stairs, "layout": layout,
              "sizes": {lv.level_num: len(lv.room_nums) for lv in world.levels},
@@ -918,6 +932,38 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         if not (set(left) - left0) and _zelda(logic, game, pieces):
             return p
     raise RuntimeError("dshuffle: no deal passed the logic check")
+
+
+def _shuffle_bosses(world, rng) -> dict:
+    """(owner 2026-12-15) ZORA's Shuffle Bosses (B34, PS-BOSS-01 to -04): levels 1-8 in order each draw a boss tier -
+    its boss pictures (with w = 4, 4, 8, 8, 9, 9, 27, 27: tiers 0 and 1 each w/(2w+1), Patra's 1/(2w+1)); every room
+    of the level whose boss is of the level's tier till now gets a boss of the new one at random (count bits 0),
+    drawn again while its layout bars it. Level 9 stays. Returns {level: tier}."""
+    from zora.generate.steps.shuffle_bosses import BOSS_TIERS, BOSS_TIER_WEIGHT
+    from zora.generate.shapes.bosses import boss_barred
+    from zora.model.enums import BossSpriteSet, Enemy
+    from zora.model.rooms import EnemyInfo
+    from dataclasses import replace
+    sets = [BossSpriteSet.A, BossSpriteSet.B, BossSpriteSet.C]
+    out = {}
+    for lv in sorted(world.levels, key=lambda x: x.level_num):
+        n = lv.level_num
+        if n not in BOSS_TIER_WEIGHT:
+            continue
+        w = BOSS_TIER_WEIGHT[n]
+        was = sets.index(lv.boss_sprite_set)
+        tier = rng.randrange(2 * w + 1) // w
+        out[n] = tier
+        lv.boss_sprite_set = sets[tier]
+        rooms = {r.room_num: r for r in lv.rooms}
+        for c in lv.room_nums:
+            r = rooms[c]
+            if int(r.enemy_info.enemy) not in BOSS_TIERS[was]:
+                continue
+            ok = [b for b in BOSS_TIERS[tier] if not boss_barred(int(r.room_type), r.movable_block, b)]
+            boss = rng.choice(ok)
+            r.enemy_info = EnemyInfo(Enemy(boss), 0)
+    return out
 
 
 def _no_empty_drops(world) -> None:
@@ -967,6 +1013,8 @@ def install(rom: bytearray, p: dict) -> None:
     """The dealt levels' bytes (after z1rpg.tweaks, which reads the first quest's)."""
     for a, data in p["bank6"]:
         rom[R.off(6, a):R.off(6, a) + len(data)] = data
+    for a, data in p.get("bank3", ()):
+        rom[R.off(3, a):R.off(3, a) + len(data)] = data
 
 
 def move(p: dict, lv: int, room: int) -> int:

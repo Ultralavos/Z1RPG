@@ -109,6 +109,22 @@
           <option value="yes">Yes</option>
           <option value="inside">Inside their level</option>
         </select></label>
+      <label data-tip="ZORA's enemy group shuffle: the monsters (Zols, Goriyas, Darknuts, Vires, Pols Voices, Like Likes, Wizzrobes, Wallmasters, Ropes, Stalfos, Gibdos, Lanmolas, Tektites, Lynels, Moblins) are dealt into the dungeons' and the overworld's groups again, and every room and screen draws its monsters from its new group. A blue Moblin in a dungeon keeps its overworld colors.">Enemy shuffle
+        <select id="enemies" data-option>
+          <option value="no" selected>No</option>
+          <option value="yes">Yes</option>
+        </select></label>
+      <label data-tip="ZORA's Shuffle Bosses: Levels 1-8 each draw which bosses' pictures they load (Patra's rarely), and their bosses are drawn again from them. Level 9 stays.">Boss shuffle
+        <select id="bosses" data-option>
+          <option value="no" selected>No</option>
+          <option value="yes">Yes</option>
+        </select></label>
+      <label data-tip="ZORA's Shuffle Ganon and Zelda: in Level 9, Ganon and Zelda move to other rooms. Linked: Zelda's room opens once Ganon's Triforce of Power is taken (ZORA's Force Ganon Fight). Unlinked: Zelda may be reached without beating Ganon.">Shuffle Ganon and Zelda
+        <select id="ganonzelda" data-option>
+          <option value="no" selected>No</option>
+          <option value="linked">Yes, Ganon must be beaten</option>
+          <option value="unlinked">Yes, Ganon optional</option>
+        </select></label>
       <label data-tip="Within: each level's rooms are dealt again over its own shape - layouts, monsters, items and push blocks move with their rooms; the way in, the stairs and the doors are dealt again. Full: the rooms (all but stair rooms, the way in, old men, the hungry Goriya and Ganon/Zelda) are pooled and drawn by the levels, each only rooms whose monsters it can show; each level's items are dealt again over its rooms that hold one. Random shapes: nine new dungeon shapes across the four grids, built room by room - new doors, monsters and items.">Dungeon rooms
         <select id="dungeons" data-option>
           <option value="off" selected>Off</option>

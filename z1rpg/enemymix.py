@@ -1,0 +1,111 @@
+"""Enemy shuffle (owner 2026-12-15: "like ZORA"): the Gambitomizer's Enemy Mix (gambit.mix) on the built game -
+ZORA's Shuffle Enemy Groups with the overworld's group and Level 9 in the deal, and its overworld monster shuffle:
+
+  - the fifteen kinds that move (Zol, Goriyas, Darknuts, Vire, Pols Voice, Like Like, Wizzrobes, Wallmaster, Rope,
+    Stalfos, Gibdo, Lanmolas, Tektites, Lynels, Moblins) are dealt into the sprite groups (levels 1/2/7, 3/5/8, 4/6/9
+    and the overworld), their pictures copied in; every room and overworld screen is drawn again from its group;
+  - ZORA's bars: Lanmola, Wallmaster, Vire, Zol and Like Like never on the overworld, Lanmolas never in the layouts
+    they crash in, no blue Moblin (or any palette-3 monster) on a screen with a rock or gravestone to push.
+
+The bosses stay (z1rpg's boss shuffle is its own option). Each build of the seed draws the same deal (the logic
+reads it too: only Pols Voice blocks its walk, and Link always has a sword).
+
+A blue Moblin in a level keeps the overworld's colors (owner 2026-12-15, as the Gambitomizer's): InitObject's health
+store (fixed bank $FD67: STA $0485,X, bank 4 in) goes through MB, which sends sprite palette 3 the overworld blue
+Moblin's colors when a blue Moblin starts in a level.
+"""
+from . import rom as R, space
+
+INIT_AT, INIT_BYTES = 0xFD67, bytes.fromhex("9d8504")      # bank 7: InitObject's STA ObjHP,X
+
+
+def apply(out: bytearray, src: bytes, seed) -> dict:
+    """The Gambitomizer's gambit.mix.apply, but over all four room grids (z1rpg.levels: any level in any grid; ZORA's
+    reader wants levels 1-6 in one block and 7-9 in another, so it reads the game with the first quest's pointers -
+    grids 1 and 2 its blocks, 3 and 4 its second quest's - and every room of the four is drawn again: a room's new
+    monster comes from its own old monster's group, whatever level it is in). Only the bytes the deal changes go
+    into the game."""
+    from .rando import _paths
+    _paths()
+    from gambit import mix as MX, overworld as O, rom as GR
+    import zora.generate.steps.shuffle_enemy_groups as SEG
+    import zora.generate.steps.shuffle_overworld_monsters as OWM
+    from zora.generate.steps.group_banks import Staged
+    from zora.model.enums import Enemy, EnemySpriteSet
+    from zora.model.rooms import EnemySpec
+    from zora.rom.base_rom import remember_base_rom
+    from zora.rom.parse.rom_file import parse_rom
+    from zora.rom.serialize.rom_file import serialize_to_rom
+    from zora.rom.serialize.levels import encode_level_block
+    from zora.rom.layout import LEVEL_1_6_DATA_ADDRESS_Q2, LEVEL_7_9_DATA_ADDRESS_Q2
+    from . import levels as LV
+    special = frozenset(s for s in range(128) if set(O.ways_in(out, s, 1, True)) & {"bracelet", "grave"})
+    remember_base_rom(GR.for_zora(src))
+    snap = bytearray(out[:R.HEADER + 8 * R.BANK_SIZE])
+    snap[4] = 8
+    for n, g in LV.FIRST_QUEST.items():         # (the reader's pointers; the game keeps its own)
+        LV.set_grid(snap, n, g)
+    snap = bytes(snap)
+    with MX._lenient():
+        base_world = parse_rom(snap)
+        base = serialize_to_rom(base_world, snap)
+        gw = parse_rom(snap)
+        van = parse_rom(bytes(src))
+    blocks = list(gw.blocks) + list(gw.blocks_2q)
+    code = getattr(gw.dungeon_nothing_code, "value", gw.dungeon_nothing_code)
+    q2 = [encode_level_block(b, code) for b in base_world.blocks_2q]
+    van_codes = {s.screen_num: s.screen_code for s in van.overworld.screens}
+    rng = MX._Rng(f"z1rpg {seed} enemy mix")
+    consts = {SEG: dict(BRACELET_SCREENS=special,
+                        WIZZROBE_BARRED_SCREENS=MX._by_layout(van_codes, gw, SEG.WIZZROBE_BARRED_SCREENS)),
+              OWM: dict(BRACELET_SCREENS=special,
+                        PEAHAT_BARRED_SCREENS=MX._by_layout(van_codes, gw, OWM.PEAHAT_BARRED_SCREENS),
+                        LEEVER_BARRED_SCREENS=MX._by_layout(van_codes, gw, OWM.LEEVER_BARRED_SCREENS))}
+    tiers = {EnemySpriteSet.A: 0, EnemySpriteSet.B: 1, EnemySpriteSet.C: 2}
+    goriya = next((lv for lv in gw.levels if any(r.room_num in lv.room_nums and r.enemy == Enemy.HUNGRY_GORIYA
+                                                  for r in lv.block.rooms)), None)
+    tier = tiers.get(goriya.enemy_sprite_set, 0) if goriya else 0
+    staged = Staged()
+    with MX._lenient(), MX._constants(consts):
+        OWM.shuffle_overworld_monsters(gw, gw.overworld, rng)
+        deal, gtile, redrawn = SEG.shuffle_enemy_groups(blocks, gw, tier, rng, gw.overworld,
+                                                        gw.enemies.hp[Enemy.ZOL], staged, True, False)
+        for block, offset, data in staged.tiles:
+            gw.sprites.write_tile(block, offset, data)
+        for offset, value in sorted(staged.frames.items()):
+            gw.enemies.set_frame_bytes(offset, [value])
+        if staged.mixed_lists is not None:
+            gw.enemies.mixed_enemy_data = staged.mixed_lists
+        for screen in gw.overworld.screens:
+            if screen.screen_num in staged.overworld_monsters:
+                screen.enemy_spec = EnemySpec(enemy=staged.overworld_monsters[screen.screen_num])
+        if staged.item_carrier_operands is not None:
+            gw.item_carrier_operands = staged.item_carrier_operands
+        gw.overworld_wizzrobe_patch = staged.red_wizzrobe_overworld
+        gw.object_type_operand_873d = SEG.OBJECT_TYPE_OPERAND
+        new = bytearray(serialize_to_rom(gw, snap))
+    # (grids 3 and 4: the reader's second quest, which no level reads - written here)
+    for at, before, block in zip((LEVEL_1_6_DATA_ADDRESS_Q2, LEVEL_7_9_DATA_ADDRESS_Q2), q2, gw.blocks_2q):
+        after = encode_level_block(block, code)
+        for i, (x, y) in enumerate(zip(before, after)):
+            if x != y:
+                new[at + i] = y
+    changed = [i for i in range(len(snap)) if new[i] != base[i]]
+    clash = [i for i in changed if (i - R.HEADER) // R.BANK_SIZE not in (3, 6) and out[i] != src[i]]
+    assert not clash, ("enemy shuffle over Z1RPG's bytes", [hex(i) for i in clash[:8]])
+    for i in changed:
+        out[i] = new[i]
+    _moblin(out)
+    return dict(groups={g: [e.name for e in deal.members(g)] for g in sorted(deal.groups)}, seed=deal.seed.name,
+                rooms=redrawn, bytes=len(changed))
+
+
+def _moblin(out: bytearray) -> None:
+    from gambit import enemies as GE
+    from gambit.asm import Asm
+    a = Asm(space.next_free(out, "bank4"))
+    a.label("init").abs(0x9D, 0x0485).b(0xA5, 0x00, 0xC9, GE.MOBLIN).br(0xF0, "mb").b(0x60)
+    GE.moblin_code(a)
+    code = a.bytes()
+    assert space.alloc(out, "bank4", code) == a.org
+    R.patch(out, 7, INIT_AT, INIT_BYTES, bytes([0x20, a.org & 0xFF, a.org >> 8]), "enemymix: a blue Moblin's colors")

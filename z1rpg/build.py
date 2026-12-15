@@ -48,16 +48,18 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
                 src, out, seed, VERSION,
                 options={"overworld shuffle": yn(o["overworld"]), "major items": yn(o["majors"]),
                          "maps and compasses": o["mapcomp"], "heart containers": o["hearts"],
-                         "shuffle Armos": yn(o["armos"]), "shuffle any roads": yn(bool(o["anyroads"] and o["overworld"])),
+                         "shuffle Armos": yn(o["armos"]), "enemy shuffle": yn(o["enemies"]), "shuffle any roads": yn(bool(o["anyroads"] and o["overworld"])),
                          "dungeon rooms": d["dungeons"], "2Q push block rooms": yn(d["pushq"]),
+                         "boss shuffle": yn(d["bosses"]), "shuffle Ganon and Zelda": d["ganonzelda"],
                          **({"extra dungeon entrances": "yes"} if d["extra"] and d["dungeons"] == "shapes" else {})},
                 start={"HP": ch["start_hp"], "MP": ch["start_mp"], "STR": ch["str"], "INT": ch["int"],
                        "DEF": ch["def"]})
         return out
     # (owner 2026-12-15) the overworld's own shuffles, in every build of the seed (ZORA's): the Armos, the any roads
-    ow = {"armos": bool(o["armos"]), "anyroads": bool(o["anyroads"] and o["overworld"]), "seed": seed}
+    ow = {"armos": bool(o["armos"]), "anyroads": bool(o["anyroads"] and o["overworld"]), "seed": seed,
+          "enemies": bool(o["enemies"])}
     dp, dsaved = None, None
-    if d["dungeons"] != "off":
+    if d["dungeons"] != "off" or d["bosses"] or d["ganonzelda"] != "no":
         import random
         base0 = _build(src, layout, seed, ow=ow)
         dp = dshuffle.plan(src, base0, d, random.Random(f"z1rpg-dungeons-{seed}"), roll(seed)["sword_pieces"])
@@ -125,6 +127,9 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
         rando.write(out, plan)
     if dungeons is not None:
         dshuffle.entrances(out, dungeons, plan)
+    if ow and ow.get("enemies"):                # (owner 2026-12-15: the enemy shuffle, ZORA's groups)
+        from . import enemymix
+        enemymix.apply(out, src, ow["seed"])
     P.apply(out, player)
     return bytes(R.finish(out))
 
@@ -147,6 +152,12 @@ def main(argv=None) -> int:
                    "screen (C5, B13, D5, D14, E15), that screen's cave to C5 (ZORA's)")
     p.add_argument("--anyroads", action="store_true", help="with --overworld: the four any road caves shuffle with the "
                    "other entrances (ZORA's)")
+    p.add_argument("--enemies", action="store_true", help="enemy shuffle: ZORA's enemy groups (the Gambitomizer's "
+                   "Enemy Mix) - the monsters dealt into the levels' and the overworld's sprite groups again")
+    p.add_argument("--bosses", action="store_true", help="boss shuffle: levels 1-8 draw their boss pictures and their "
+                   "bosses again (ZORA's Shuffle Bosses)")
+    p.add_argument("--ganonzelda", choices=dshuffle.GZ_MODES, default="no", help="shuffle Ganon and Zelda in Level 9 "
+                   "(ZORA's): linked, Ganon must be beaten to reach Zelda; unlinked, not")
     p.add_argument("--spoiler", action="store_true", help="print where everything went")
     p.add_argument("--player", default="", help="player options, comma-separated: noflash, ctrl1, selectswap, "
                    "tunic=AA/BB/CC (Link's colors: no ring / blue ring / red ring)")
@@ -157,7 +168,8 @@ def main(argv=None) -> int:
     out = build(src, seed=seed, options={"overworld": a.overworld, "majors": a.majors, "mapcomp": a.mapcomp,
                                          "hearts": a.hearts, "dungeons": a.dungeons,
                                          "pushq": a.pushq, "extra": a.extra_entrances,
-                                         "armos": a.armos, "anyroads": a.anyroads}, info=info,
+                                         "armos": a.armos, "anyroads": a.anyroads, "enemies": a.enemies,
+                                         "bosses": a.bosses, "ganonzelda": a.ganonzelda}, info=info,
                 player=[o.replace("/", ",") for o in a.player.split(",") if o])
     open(a.out, "wb").write(out)
     if a.ips:

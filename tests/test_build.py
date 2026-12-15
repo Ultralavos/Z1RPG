@@ -118,6 +118,16 @@ def main():
         rando._paths()
         from gambit import overworld as GO
         assert a1[GO.ARMOS_SCREENS] != 0x24 and len({a1[GO.ANY_ROAD_SCREENS + k] for k in range(4)}) == 4
+        # (owner 2026-12-15) enemy shuffle: with random shapes too
+        eo = {"enemies": True, "dungeons": "shapes"}
+        e1 = build.build(src, seed=5, options=eo)
+        assert e1 == build.build(src, seed=5, options=eo) and e1 != build.build(src, seed=5, options={"dungeons": "shapes"})
+        # (owner 2026-12-15) boss shuffle, Shuffle Ganon and Zelda (ZORA's)
+        for bo in ({"bosses": True}, {"ganonzelda": "linked", "dungeons": "within"},
+                   {"ganonzelda": "unlinked", "bosses": True, "dungeons": "shapes", "extra": True}):
+            bi = {}
+            b1 = build.build(src, seed=7, options=bo, info=bi)
+            assert b1 == build.build(src, seed=7, options=bo)
         # IPS round trip
         assert R.apply_ips(src, R.make_ips(src, out)) == out
         n += 1
