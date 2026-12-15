@@ -35,6 +35,10 @@ MODES = ("no", "yes", "inside")
 KEEP = "C5 D5 E15 D14 B13".split()      # (owner 2026-12-14) the Armos' entrances stay
 ANY_ROADS = "B14 C4 E10 H10".split()    # (owner 2026-12-14) the any roads stay
 GRID1, GRID2, LEVEL_BLOCK_DEST, WARES = 0x8700, 0x8A00, 0x8480, 0x8600
+RECORDER_ROOMS, RECORDER_YS_AT = 0xA010, 0xA119   # bank 1: levels 1-8's whirlwind start rooms, drop ys
+RECORDER_SCREEN_14_STORED, RECORDER_Y_DEFAULT = 29, 0x8D   # (ZORA's recorder_to_new_dungeons)
+RECORDER_YS = ((frozenset({82, 92, 109, 114}), 0x5D), (frozenset({9, 16, 17, 110, 117, 118, 121}), 0x7D),
+               (frozenset({10, 11, 44, 57, 60, 66, 67}), 0xAD))
 NO_ITEM, PLACEHOLDER = 0x03, 0x1D       # (a level room's "no item"; z1rpg.roomext's placeholder)
 SWORD, MAP, COMPASS, HEART, TRIFORCE = 0x01, 0x17, 0x16, 0x1A, 0x1B
 MAPS, COMPASSES = 0x2C, 0x35            # (z1rpg.mapcomp: maps 1-9 $2C-$34, compasses $35-$3D)
@@ -531,6 +535,25 @@ def write(rom: bytearray, p: dict) -> None:
     for s, d in p["dests"].items():
         o = R.off(6, LEVEL_BLOCK_DEST + s)
         rom[o] = (rom[o] & 0x03) | (d << 2)
+    recorder(rom, {s: p["dests"][s] for s in p["entrances"]})
+
+
+def recorder_bytes(screen: int) -> tuple:
+    """(owner 2026-12-14, as ZORA's recorder_to_new_dungeons) the recorder's warp to a level at an overworld screen:
+    the room before it the whirlwind starts from (screen 14's: 29) and the y it drops Link at."""
+    prev = RECORDER_SCREEN_14_STORED if screen == 14 else (screen - 1) % 256
+    return prev, next((y for screens, y in RECORDER_YS if screen in screens), RECORDER_Y_DEFAULT)
+
+
+def recorder(rom: bytearray, dests: dict) -> None:
+    """Levels 1-8's recorder warps to the screens they are at now (bank 1's WhirlwindPrevRoomIdList, TeleportYs).
+    dests: the first quest's entrances' (a second quest screen shares the dest table)."""
+    for lvl in range(1, 9):
+        screens = sorted(s for s, d in dests.items() if d == lvl)
+        assert len(screens) == 1, (lvl, screens)
+        prev, y = recorder_bytes(screens[0])
+        rom[R.off(1, RECORDER_ROOMS + lvl - 1)] = prev
+        rom[R.off(1, RECORDER_YS_AT + lvl - 1)] = y
 
 
 def spot_name(sp) -> str:

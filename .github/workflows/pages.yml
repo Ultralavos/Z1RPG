@@ -1,0 +1,60 @@
+name: Publish the Z1RPG page
+
+# (owner 2026-12-14) The build page (web/): the build runs in the browser (Pyodide), packed with the Gambitomizer
+# and ZORA it uses (scripts/package_build.py). Settings > Pages > Source: GitHub Actions.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  GAMBIT_REPO: Ultralavos/zelda1gambitomizer
+  GAMBIT_REF: stats                                   # (the Gambitomizer branch Z1RPG is made against)
+  ZORA_REPO: Ultralavos/zora
+  ZORA_REF: 420039978c1e8b8049a47709ec8a6f3931583018   # (ZORA 2.0.0, as the Gambitomizer's page)
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.GAMBIT_REPO }}
+          ref: ${{ env.GAMBIT_REF }}
+          path: gambitomizer
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.ZORA_REPO }}
+          ref: ${{ env.ZORA_REF }}
+          path: zora
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Pack the build for the page
+        run: python3 scripts/package_build.py gambitomizer zora
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

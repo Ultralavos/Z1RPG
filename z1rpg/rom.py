@@ -13,14 +13,59 @@ NEW_BANKS = range(8, 15)                # banks 8-14: new code and data, empty b
 STUB = 0xBF50                           # every switchable bank's reset stub and bank switch ($BF50-$BFFF)
 
 
+# (owner 2026-12-14, as the Gambitomizer's player options: gambit.rom) Custom graphics: a ROM whose only changes are in
+# the sprite pattern blocks, the background pattern blocks and Link's colors (the tunic colors' two copies, his colors
+# 2 and 3 in the palettes), or the look-only data below, is taken too (file offsets, header included).
+SPRITE_BLOCKS = tuple((16 + o, n) for o, n in ((32895, 1792), (53595, 1824), (55419, 544), (55963, 544), (56507, 256),
+                                               (56763, 544), (57307, 1024), (58331, 1024), (59355, 1024)))
+BG_BLOCKS = ((16 + 0x877F, 0x700), (16 + 0xC11B, 0x820), (16 + 0xC93B, 0x820), (16 + 0x4DB4, 0x900),
+             (16 + 0x56B4, 0x810))
+TUNIC_COPIES = (41623, 27557)           # the three tunic colors (no ring, blue ring, red ring), twice
+LINK_COLOR_BYTES = tuple((o, 3) for o in TUNIC_COPIES) + tuple(
+    (o - 1, 3) for o in (103205, 103457, 103709, 103961, 104213, 104465, 104717, 104969, 105221, 105473, 38260,
+                     105725, 105729, 105733))
+LOOK_BYTES = ((16 + 36479, 224), (16 + 0x15FEE, 240), (16 + 0xA959, 38))   # misc patterns, door faces, thank-you
+MASKED_SHA1 = {"02fd3de86a0d37981ef535b05d01a27dd50ed575": "PRG0",    # (the ROM data with those bytes zeroed,
+               "f008141f40563355bd33963222d93b35560e0cab": "PRG1"}    # header left out; web/app.js MASKED)
+# the tiles blank in the clean ROMs (the build draws its pictures there; a custom ROM's are blanked first)
+BLANK_TILES = {v: ((32911, ((28, 2), (63, 1))), (53611, ((46, 1), (48, 1))), (55435, ((0, 2),)), (57323, ((8, 1),)),
+                   (59371, ((42, 1), (44, 1))), (34703, ((36, 1),) + common))
+               for v, common in (("PRG0", ((48, 49),)), ("PRG1", ((49, 48),)))}
+GAME_HEADER = bytes.fromhex("4e45531a080012000000000000000000")    # (iNES: 8 PRG banks, MMC1, battery)
+
+
+def _masked(rom: bytes) -> bytes:
+    m = bytearray(rom)
+    for o, n in SPRITE_BLOCKS + BG_BLOCKS + LINK_COLOR_BYTES + LOOK_BYTES:
+        m[o:o + n] = bytes(n)
+    return bytes(m[HEADER:])
+
+
 def version(rom: bytes) -> str:
-    """'PRG0' or 'PRG1' for a clean ROM; raises otherwise."""
+    """'PRG0' or 'PRG1' for a clean ROM (or one with custom graphics / Link's colors only); raises otherwise."""
     v = None
     if len(rom) == HEADER + 8 * BANK_SIZE:
-        v = DATA_SHA1.get(hashlib.sha1(bytes(rom[HEADER:])).hexdigest())
+        v = DATA_SHA1.get(hashlib.sha1(bytes(rom[HEADER:])).hexdigest()) or \
+            MASKED_SHA1.get(hashlib.sha1(_masked(rom)).hexdigest())
     if v is None:
-        raise ValueError("not a clean Legend of Zelda (USA) PRG0 or PRG1 ROM with its iNES header")
+        raise ValueError("not a clean Legend of Zelda (USA) PRG0 or PRG1 ROM with its iNES header (custom graphics "
+                         "and Link's colors are fine)")
     return v
+
+
+def custom(rom: bytes) -> bool:
+    return DATA_SHA1.get(hashlib.sha1(bytes(rom[HEADER:])).hexdigest()) is None
+
+
+def prepare(rom: bytes) -> bytes:
+    """The ROM the build starts from: the game's own header; a custom ROM's tiles blank in the clean ROM blank again."""
+    version(rom)
+    out = bytearray(GAME_HEADER + bytes(rom[HEADER:]))
+    if custom(rom):
+        for o, runs in BLANK_TILES[version(rom)]:
+            for t, c in runs:
+                out[o + t * 16:o + (t + c) * 16] = bytes(c * 16)
+    return bytes(out)
 
 
 def off(bank: int, cpu: int) -> int:

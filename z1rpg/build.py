@@ -11,7 +11,7 @@ import argparse
 import random
 import sys
 
-from . import VERSION, rom as R, space, save, levels, stats, gate, stick, enemies, rods, quest, trade, quotes, abilities, statmen, tweaks, drops, redbomb, counter, roomext, mapcomp, rando, banksafe
+from . import VERSION, rom as R, space, save, levels, stats, gate, stick, enemies, rods, quest, trade, quotes, abilities, statmen, tweaks, drops, redbomb, counter, roomext, mapcomp, rando, banksafe, player as P
 
 
 def roll(seed: int) -> dict:
@@ -29,11 +29,14 @@ def roll(seed: int) -> dict:
             "sword_pieces": (rng.randint(3, 5), rng.randint(6, 8))}
 
 
-def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, info: dict = None) -> bytes:
-    """The game. options: z1rpg.rando's (none: no shuffle); info, if given, gets the shuffle's plan."""
+def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, info: dict = None,
+          player=()) -> bytes:
+    """The game. options: z1rpg.rando's (none: no shuffle); info, if given, gets the shuffle's plan; player:
+    z1rpg.player's options (how it looks and plays, not what the seed is)."""
+    src = R.prepare(src)
     o = dict(rando.OPTIONS, **(options or {}))
     if not (o["overworld"] or o["majors"] or o["mapcomp"] != "no" or o["hearts"] != "no"):
-        return _build(src, layout, seed)
+        return _build(src, layout, seed, player=player)
     import random
     base = _build(src, layout, seed)
     p = rando.plan(src, base, o, random.Random(f"z1rpg-rando-{seed}"), roll(seed)["sword_pieces"])
@@ -41,12 +44,12 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
         info["plan"] = p
     saved = rando.setup(p)
     try:
-        return _build(src, layout, seed, p)
+        return _build(src, layout, seed, p, player)
     finally:
         rando.restore(saved)
 
 
-def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None) -> bytes:
+def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, player=()) -> bytes:
     R.version(src)
     choices = roll(seed)
     out = R.expand(src)
@@ -77,6 +80,7 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None) ->
     levels.apply(out, layout)
     if plan is not None:
         rando.write(out, plan)
+    P.apply(out, player)
     return bytes(R.finish(out))
 
 
@@ -91,12 +95,15 @@ def main(argv=None) -> int:
     p.add_argument("--mapcomp", choices=rando.MODES, default="no", help="maps and compasses: no, yes (in the pool), inside (their level)")
     p.add_argument("--hearts", choices=rando.MODES, default="no", help="the levels' heart containers: no, yes, inside")
     p.add_argument("--spoiler", action="store_true", help="print where everything went")
+    p.add_argument("--player", default="", help="player options, comma-separated: noflash, ctrl1, selectswap, "
+                   "tunic=AA/BB/CC (Link's colors: no ring / blue ring / red ring)")
     a = p.parse_args(argv)
     src = open(a.rom, "rb").read()
     seed = a.seed if a.seed is not None else random.randrange(1 << 31)
     info = {}
     out = build(src, seed=seed, options={"overworld": a.overworld, "majors": a.majors, "mapcomp": a.mapcomp,
-                                         "hearts": a.hearts}, info=info)
+                                         "hearts": a.hearts}, info=info,
+                player=[o.replace("/", ",") for o in a.player.split(",") if o])
     open(a.out, "wb").write(out)
     if a.ips:
         open(a.ips, "wb").write(R.make_ips(src, out))

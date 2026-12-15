@@ -59,6 +59,21 @@ def main():
         assert build.build(src, seed=4) == build.build(src, seed=4, options={})
         p = info["plan"]
         assert sorted(map(str, p["items"].values())) == sorted(map(str, rando.Game(src, build.build(src, seed=4)).items.values()))
+        # the recorder takes Link to the levels' shuffled screens (ZORA's rooms and drop ys)
+        for lvl in range(1, 9):
+            (screen,) = [s for s in p["entrances"] if p["dests"][s] == lvl]
+            assert (r1[R.off(1, 0xA010 + lvl - 1)], r1[R.off(1, 0xA119 + lvl - 1)]) == rando.recorder_bytes(screen)
+        assert rando.recorder_bytes(14) == (29, 0x8D) and rando.recorder_bytes(60) == (59, 0xAD)
+        # player options: only their bytes change; a custom-graphics ROM is taken
+        from z1rpg import player as P
+        rp = build.build(src, seed=4, player=["noflash", "ctrl1", "selectswap", "tunic=2A,21,16"])
+        base = build.build(src, seed=4)
+        changed = [i for i in range(len(base)) if base[i] != rp[i]]
+        assert 0 < len(changed) < 120 and rp[R.TUNIC_COPIES[0]:R.TUNIC_COPIES[0] + 3] == bytes([0x2A, 0x21, 0x16])
+        gfx = bytearray(src)
+        o, n_ = R.SPRITE_BLOCKS[0]
+        gfx[o:o + n_] = bytes(b ^ 0x5A for b in gfx[o:o + n_])
+        assert R.custom(bytes(gfx)) and R.version(bytes(gfx)) == v and len(build.build(bytes(gfx), seed=4)) == len(base)
         # IPS round trip
         assert R.apply_ips(src, R.make_ips(src, out)) == out
         n += 1

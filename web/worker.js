@@ -1,0 +1,76 @@
+// The Z1RPG build, run in the browser (Pyodide in a web worker).
+// In:  {type: "build", rom: ArrayBuffer (a clean PRG0 or PRG1 ROM), seed: number, overworld, majors ("no" / "yes"),
+//       mapcomp, hearts ("no" / "yes" / "inside"), spoiler ("off" / "on"), player: [names]}
+// Out: {type: "status", text} while loading; {type: "ready", version}; {type: "result", rom, ips, log, spoiler}
+//      or {type: "error", text}
+"use strict";
+
+const PYODIDE = "0.28.3";
+let pyodide = null;
+
+// z1rpg-build.zip (scripts/package_build.py): z1rpg/, gambit/ (the Gambitomizer's overworld walk) and zora/zora
+const GLUE = `
+import os, sys
+os.environ["GAMBIT_PATH"] = "/g"
+os.environ["ZORA_PATH"] = "/g/zora"
+sys.path.insert(0, "/g")
+from z1rpg import VERSION
+
+def _b(x):
+    return x.to_bytes() if hasattr(x, "to_bytes") else bytes(x)
+
+def run_build(rom_bytes, seed, overworld, majors, mapcomp, hearts, spoiler, player):
+    player = list(player.to_py()) if hasattr(player, "to_py") else list(player or [])
+    for m in [m for m in sys.modules if m.startswith(("z1rpg.", "gambit"))]:
+        del sys.modules[m]          # every build starts from fresh module state
+    from z1rpg import build as B, rom as R, rando
+    src = _b(rom_bytes)
+    seed = int(seed)
+    info = {}
+    options = {"overworld": overworld == "yes", "majors": majors == "yes", "mapcomp": mapcomp, "hearts": hearts}
+    out = B.build(src, seed=seed, options=options, info=info, player=player)
+    roll = B.roll(seed)
+    log = (f"Z1RPG {VERSION}: {R.version(src)}, seed {seed}, overworld {overworld}, major items {majors}, "
+           f"maps and compasses {mapcomp}, heart containers {hearts}, spoiler log {spoiler}, "
+           f"player {','.join(player) or '-'}")
+    text = ""
+    if spoiler == "on":
+        lines = [log, "", f"Start: HP {roll['start_hp']}, MP {roll['start_mp']}, STR {roll['str']}, "
+                           f"INT {roll['int']}, DEF {roll['def']}"]
+        if "plan" in info:
+            lines += [""] + rando.spoiler(info["plan"])
+        text = "\\n".join(lines) + "\\n"
+    return out, R.make_ips(src, out), log, text
+`;
+
+async function init() {
+  postMessage({ type: "status", text: "Loading Python (the first time takes a little while)..." });
+  importScripts(`https://cdn.jsdelivr.net/pyodide/v${PYODIDE}/full/pyodide.js`);
+  pyodide = await loadPyodide();
+  postMessage({ type: "status", text: "Loading the Z1RPG build..." });
+  const zip = await (await fetch("z1rpg-build.zip", { cache: "no-cache" })).arrayBuffer();
+  pyodide.unpackArchive(zip, "zip", { extractDir: "/g" });
+  pyodide.runPython(GLUE);
+  postMessage({ type: "ready", version: pyodide.globals.get("VERSION") });
+}
+
+const ready = init().catch((e) => postMessage({ type: "error", text: String(e) }));
+
+onmessage = async (ev) => {
+  await ready;
+  const msg = ev.data;
+  if (msg.type !== "build") return;
+  try {
+    postMessage({ type: "status", text: "Building your game..." });
+    const run = pyodide.globals.get("run_build");
+    const res = run(new Uint8Array(msg.rom), msg.seed, msg.overworld || "no", msg.majors || "no", msg.mapcomp || "no",
+                    msg.hearts || "no", msg.spoiler || "off", msg.player || []);
+    const [rom, ips, log, spoiler] = res.toJs();
+    res.destroy();
+    const romBytes = new Uint8Array(rom), ipsBytes = new Uint8Array(ips);
+    postMessage({ type: "result", rom: romBytes, ips: ipsBytes, log, spoiler },
+                [romBytes.buffer, ipsBytes.buffer]);
+  } catch (e) {
+    postMessage({ type: "error", text: String(e) });
+  }
+};
