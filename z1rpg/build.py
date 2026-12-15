@@ -11,7 +11,7 @@ import argparse
 import random
 import sys
 
-from . import VERSION, rom as R, space, save, levels, stats, gate, stick, enemies, rods, quest, trade, quotes, abilities, statmen, tweaks, drops, redbomb, counter, roomext, mapcomp, rando, banksafe, player as P
+from . import VERSION, rom as R, space, save, levels, stats, gate, stick, enemies, rods, quest, trade, quotes, abilities, statmen, tweaks, drops, redbomb, counter, roomext, mapcomp, rando, banksafe, player as P, dshuffle
 
 
 def roll(seed: int) -> dict:
@@ -35,23 +35,38 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
     z1rpg.player's options (how it looks and plays, not what the seed is)."""
     src = R.prepare(src)
     o = dict(rando.OPTIONS, **(options or {}))
-    if not (o["overworld"] or o["majors"] or o["mapcomp"] != "no" or o["hearts"] != "no"):
-        return _build(src, layout, seed, player=player)
-    import random
-    base = _build(src, layout, seed)
-    p = rando.plan(src, base, o, random.Random(f"z1rpg-rando-{seed}"), roll(seed)["sword_pieces"])
-    if info is not None:
-        info["plan"] = p
-    saved = rando.setup(p)
+    d = {k: o.pop(k, v) for k, v in dshuffle.OPTIONS.items()}
+    dp, dsaved = None, None
+    if d["dungeons"] != "off":
+        import random
+        base0 = _build(src, layout, seed)
+        dp = dshuffle.plan(src, base0, d, random.Random(f"z1rpg-dungeons-{seed}"), roll(seed)["sword_pieces"])
+        if info is not None:
+            info["dungeons"] = dp
+        dsaved = dshuffle.setup(dp)
     try:
-        return _build(src, layout, seed, p, player)
+        if not (o["overworld"] or o["majors"] or o["mapcomp"] != "no" or o["hearts"] != "no"):
+            return _build(src, layout, seed, player=player, dungeons=dp)
+        import random
+        base = _build(src, layout, seed, dungeons=dp)
+        p = rando.plan(src, base, o, random.Random(f"z1rpg-rando-{seed}"), roll(seed)["sword_pieces"])
+        if info is not None:
+            info["plan"] = p
+        saved = rando.setup(p)
+        try:
+            return _build(src, layout, seed, p, player, dp)
+        finally:
+            rando.restore(saved)
     finally:
-        rando.restore(saved)
+        if dsaved is not None:
+            dshuffle.restore(dsaved)
 
 
-def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, player=()) -> bytes:
+def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, player=(), dungeons: dict = None) -> bytes:
     R.version(src)
     choices = roll(seed)
+    if dungeons is not None:                    # (z1rpg.dshuffle) the stat old men follow their rooms
+        choices["statmen"]["men"] = [(lv, dshuffle.move(dungeons, lv, rm), st) for lv, rm, st in choices["statmen"]["men"]]
     out = R.expand(src)
     space.reset(out)
     quotes.reset(out)
@@ -70,6 +85,9 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     statmen.apply(out, choices["statmen"])
     quotes.finish(out)
     tweaks.apply(out, choices["sword_pieces"])
+    if dungeons is not None:
+        dshuffle.install(out, dungeons)
+        dshuffle.exit_hook(out)
     drops.apply(out)
     redbomb.apply(out)
     counter.apply(out)
@@ -94,6 +112,8 @@ def main(argv=None) -> int:
     p.add_argument("--majors", action="store_true", help="shuffle the major items")
     p.add_argument("--mapcomp", choices=rando.MODES, default="no", help="maps and compasses: no, yes (in the pool), inside (their level)")
     p.add_argument("--hearts", choices=rando.MODES, default="no", help="the levels' heart containers: no, yes, inside")
+    p.add_argument("--dungeons", choices=dshuffle.MODES, default="off", help="dungeon room shuffle: off, within (each level's rooms over its own cells)")
+    p.add_argument("--pushq", action="store_true", help="2Q push block rooms: push block and stair rooms roll the second quest's layouts")
     p.add_argument("--spoiler", action="store_true", help="print where everything went")
     p.add_argument("--player", default="", help="player options, comma-separated: noflash, ctrl1, selectswap, "
                    "tunic=AA/BB/CC (Link's colors: no ring / blue ring / red ring)")
@@ -102,7 +122,8 @@ def main(argv=None) -> int:
     seed = a.seed if a.seed is not None else random.randrange(1 << 31)
     info = {}
     out = build(src, seed=seed, options={"overworld": a.overworld, "majors": a.majors, "mapcomp": a.mapcomp,
-                                         "hearts": a.hearts}, info=info,
+                                         "hearts": a.hearts, "dungeons": a.dungeons,
+                                         "pushq": a.pushq}, info=info,
                 player=[o.replace("/", ",") for o in a.player.split(",") if o])
     open(a.out, "wb").write(out)
     if a.ips:
@@ -111,6 +132,8 @@ def main(argv=None) -> int:
     for t, hp in roll(seed)["health"].items():
         if t in enemies.NAMES:
             print(f"  {enemies.NAMES[t]}: {hp} HP")
+    if a.spoiler and "dungeons" in info:
+        print("\n".join(dshuffle.spoiler(info["dungeons"])))
     if a.spoiler and "plan" in info:
         print("\n".join(rando.spoiler(info["plan"])))
     return 0

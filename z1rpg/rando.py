@@ -122,7 +122,8 @@ class Game:
         _paths()
         from gambit import dungeons as D, overworld as O
         from zora.model.enums import RoomType
-        from . import trade, roomext
+        from . import trade, roomext, dshuffle
+        dshuffle.parse_exits()
         self.O = O
         self.src, self.out = src, out
         self.h = hybrid(src, out)

@@ -74,6 +74,18 @@ def main():
         o, n_ = R.SPRITE_BLOCKS[0]
         gfx[o:o + n_] = bytes(b ^ 0x5A for b in gfx[o:o + n_])
         assert R.custom(bytes(gfx)) and R.version(bytes(gfx)) == v and len(build.build(bytes(gfx), seed=4)) == len(base)
+        # the dungeon room shuffle (z1rpg.dshuffle): the same seed the same game; every level's rooms dealt over its
+        # own cells; with the randomizer too
+        from z1rpg import dshuffle
+        dopts = {"dungeons": "within", "pushq": True}
+        dinfo = {}
+        d1 = build.build(src, seed=5, options=dopts, info=dinfo)
+        assert d1 == build.build(src, seed=5, options=dopts) and d1 != build.build(src, seed=5)
+        w = dinfo["dungeons"]["where"]
+        for lv in range(1, 10):
+            olds = sorted(a for (l, a) in w if l == lv)
+            assert sorted(b for (l, a), b in w.items() if l == lv) == olds
+        build.build(src, seed=5, options=dict(dopts, overworld=True, majors=True, mapcomp="yes", hearts="yes"))
         # IPS round trip
         assert R.apply_ips(src, R.make_ips(src, out)) == out
         n += 1

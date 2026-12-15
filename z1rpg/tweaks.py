@@ -5,9 +5,8 @@
              fifth table (bank 6 $8900: grid 1, $8C00: grid 2): a room's item, its low 5 bits.
              Then (owner 2026-12-14) Level 2's magical boomerang -> a sword (the blue stick), Level 8's boomerang ->
              the magical boomerang, the wood sword cave's sword -> the boomerang.
-  room       Level 1's Wallmaster room south of Aquamentus ($45) takes the double moat (owner 2026-12-14: two moats
-             across it, one near the top, one near the bottom - layout $19: the fourth table, $8880, its low 6 bits)
-             and the water's blue (its inner palette, the second table's low 2 bits: room $23's).
+  room       (owner 2026-12-15: Level 1's Wallmaster room south of Aquamentus, $45, is the grid room again - its
+             double moat of 2026-12-14 undone)
   sword caves (owner 2026-12-14) the candle shop at F15 and the shop at E7 become the white and magical sword
              caves; their swords want the seed's triforce pieces (3-5 / 6-8), not hearts.
   shops      (owner 2026-12-14) the shield / bombs / arrows and shield / key / blue candle shops: the shield becomes
@@ -57,7 +56,6 @@ HIBISCUS_ROOM = 0x18
 # the magnifying lens (z1rpg.roomext's EXTRA, the quest reward code; z1rpg.trade's FLOOR_QUEST)
 LENS_ROOM = 0x39
 LEVEL_INFO = 0x9300                     # bank 6: each level's information, $FC bytes (stairways at + $34)
-LAYOUT_ROOM, LAYOUT, WATER_ROOM = (GRID1, 0x45), 0x19, (GRID1, 0x23)   # (layout $19: two moats across)
 
 
 def apply(rom: bytearray, pieces=(4, 8)) -> None:
@@ -125,12 +123,6 @@ def apply(rom: bytearray, pieces=(4, 8)) -> None:
     c = R.find(rom, 1, old, "tweaks: the swords' check")
     R.patch(rom, 1, c, old, bytes([0x20, a.org & 0xFF, a.org >> 8, 0xB0, len(old) - 5, 0x60]),
             "tweaks: the swords' check")
-    t4 = lambda g, room: R.off(6, g + 3 * 0x80 + room)
-    to = t4(*LAYOUT_ROOM)
-    rom[to] = (rom[to] & 0xC0) | LAYOUT
-    t2 = lambda g, room: R.off(6, g + 0x80 + room)                      # (its inner palette: the water's blue)
-    to, frm = t2(*LAYOUT_ROOM), t2(*WATER_ROOM)
-    rom[to] = (rom[to] & 0xFC) | (rom[frm] & 0x03)
     c = R.find(rom, 1, bytes.fromhex("a529d05da9068529"), "tweaks: the words' letters")
     R.patch(rom, 1, c + 4, bytes.fromhex("a906"), bytes([0xA9, TEXT_WAIT]), "tweaks: the words' letters")
     # (owner 2026-12-14) the level's name over the minimap stays blank on entering too (z1rpg.counter writes it

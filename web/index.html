@@ -99,6 +99,16 @@
           <option value="yes">Yes</option>
           <option value="inside">Inside their level</option>
         </select></label>
+      <label data-tip="Within: each level's rooms are dealt again over its own shape - layouts, monsters, items and push blocks move with their rooms; the way in, the stairs and the doors are dealt again.">Dungeon rooms
+        <select id="dungeons" data-option>
+          <option value="off" selected>Off</option>
+          <option value="within">Within each dungeon</option>
+        </select></label>
+      <label data-tip="With the dungeon room shuffle: push block rooms and stair rooms take the second quest's push block layouts (single block, double block, reverse C, five pairs, Gohma, spike trap, maze, grid, three rows; stair rooms also the diamond, corridor and spiral stair rooms).">2Q push block rooms
+        <select id="pushq" data-option>
+          <option value="no" selected>No</option>
+          <option value="yes">Yes</option>
+        </select></label>
       <p class="hint">Every shuffled seed can be finished.</p>
     </div>
     <div id="panel-player" role="tabpanel" hidden>
