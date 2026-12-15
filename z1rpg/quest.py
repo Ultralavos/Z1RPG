@@ -132,13 +132,15 @@ NQ = 2 + len(ITEMS)
 # (owner 2026-12-14) the MP up: a red potion with a white plus, the take-any caves' middle ware (z1rpg.trade's
 # QREWARD, quest number MP_UP: never owned - stats' BOOST adds MP_UP_AMOUNT to max MP and MP instead)
 MP_UP, MP_UP_TILE, MP_UP_PAL, MP_UP_AMOUNT = NQ, 0x5C, 2, 15
+# (owner 2026-12-15: symmetrical - cap, neck, bottle and plus all centered on column 3)
 MP_UP_ART = """
 ........
-..2222..
-...11...
-...11...
-..1111..
-.111111.
+.22222..
+..111...
+..111...
+.11111..
+.11111..
+1111111.
 1111111.
 1113111.
 1133311.
@@ -147,7 +149,6 @@ MP_UP_ART = """
 1111111.
 .11111..
 ..111...
-........
 ........"""
 
 
