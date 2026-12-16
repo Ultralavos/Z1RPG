@@ -34,7 +34,7 @@ from . import rom as R
 OPTIONS = {"overworld": False, "majors": False, "mapcomp": "no", "hearts": "no", "armos": False, "anyroads": False,
            "enemies": False}
 MODES = ("no", "yes", "inside")
-KEEP = "C5 D5 E15 D14 B13".split()      # (owner 2026-12-14) the Armos' entrances stay
+KEEP = "C5 D5 E15 D14 B13".split()      # (owner 2026-12-14) the Armos' entrances stay (with Shuffle Armos: shuffled, 2026-12-16)
 ANY_ROADS = "B14 C4 E10 H10".split()    # (owner 2026-12-14) the any roads stay
 GRID1, GRID2, LEVEL_BLOCK_DEST, WARES = 0x8700, 0x8A00, 0x8480, 0x8600
 RECORDER_ROOMS, RECORDER_YS_AT = 0xA010, 0xA119   # bank 1: levels 1-8's whirlwind start rooms, drop ys
@@ -455,6 +455,9 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             if o["anyroads"]:                   # (owner 2026-12-15: ZORA's take any road caves in the shuffle)
                 roads = {game.O.screen(n) for n in ANY_ROADS}
                 mv = sorted(mv + [s for s in game.entrances if s in roads])
+            if o.get("armos"):                  # (owner 2026-12-16) with Shuffle Armos, the Armos' caves too (the
+                armos = {game.O.screen(n) for n in KEEP}        # item's Armos holds no cave: not an entrance)
+                mv = sorted(set(mv) | {s for s in game.entrances if s in armos})
             order = list(mv)
             rng.shuffle(order)
             for s_old, s_new in zip(mv, order):
