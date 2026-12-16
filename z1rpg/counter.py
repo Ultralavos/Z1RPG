@@ -22,6 +22,7 @@ PPU = 0x208B
 # (owner 2026-12-16) the overworld submenu: the game's map sprite left of the triforce and its compass right (the
 # submenu's own level map and compass, slots $10 / $11 - drawn on the overworld too: SUBMENU), the levels Link has
 # each for (1-9) in nametable row 26 below them
+SUBMENU = False                         # (the build sets it: maps and compasses shuffled)
 SUB_MAP, SUB_COMPASS = 0x2800 + 32 * 26 + 1, 0x2800 + 32 * 26 + 22
 SUB_MAP_X, SUB_COMPASS_X, SUB_Y = 0x28, 0xCC, 0x76     # (the sprites: the map over column 5, the compass column 26)
 HEAD = 0x2042                           # the level's name over the minimap
@@ -43,8 +44,9 @@ def draw(a, buf: int, tmp: int, tmp2: int) -> None:
     """In stats' DRAW, X the tile buffer's next record: the counter's record (4 tiles); X past it."""
     from .stats import CTX, NUML
     a.abs(0x8E, CTX)                                                        # (the record's place)
-    a.b(0xA5, 0x10).br(0xD0, "ct_go").b(0xA5, 0xE1).br(0xF0, "ct_go").abs(0x4C, "ct_e")   # (the submenu: room for its)
-    a.label("ct_go")
+    if SUBMENU:
+        a.b(0xA5, 0x10).br(0xD0, "ct_go").b(0xA5, 0xE1).br(0xF0, "ct_go").abs(0x4C, "ct_e")   # (the submenu: room)
+        a.label("ct_go")
     a.b(0xA5, 0x10).br(0xF0, "ct_b").b(0xC9, 10).br(0xB0, "ct_b").b(0xAA, 0xE0, 9).br(0xD0, "ct_8")
     a.abs(0xAD, 0x0669).b(0x29, 0x01).br(0xD0, "ct_s").br(0xF0, "ct_b")
     a.label("ct_8").abs(0xBD, "ct_bit").abs(0x2D, 0x0667).br(0xF0, "ct_b")
@@ -89,6 +91,8 @@ def draw(a, buf: int, tmp: int, tmp2: int) -> None:
     a.label("hd_x")
     # (owner 2026-12-16) the overworld's submenu ($10 0, $E1 set): below the map and compass sprites either side of
     # the triforce (SUBMENU's), the levels (1-9) Link has each for - one side a call, by the frame count ($15 bit 3)
+    if not SUBMENU:
+        return
     a.b(0xA5, 0x10).br(0xD0, "sm_j").b(0xA5, 0xE1).br(0xD0, "sm_go")
     a.label("sm_j").abs(0x4C, "sm_x")
     a.label("sm_go").b(0xA5, 0x15, 0x29, 0x08).br(0xF0, "sm_m").abs(0x4C, "sm_c")

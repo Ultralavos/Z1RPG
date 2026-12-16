@@ -180,6 +180,8 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     if ow and ow.get("armos"):                  # (owner 2026-12-15: ZORA's Shuffle Armos)
         rando.shuffle_armos(out, ow["seed"])
     quotes.reset(out)
+    # (owner 2026-12-16) the overworld submenu's maps and compasses: only with maps and compasses shuffled
+    counter.SUBMENU = bool(plan and plan.get("options", {}).get("mapcomp", "no") != "no")
     upgrade.setup(seed)                         # (owner 2026-12-15: the upgrade woman's item and price)
     trade.quotes_for(out, choices["sword_pieces"])
     from . import cavequote
@@ -209,7 +211,8 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     drops.apply(out)
     redbomb.apply(out)
     counter.apply(out)
-    counter.submenu(out)                        # (owner 2026-12-16: the overworld submenu's map and compass)
+    if counter.SUBMENU:
+        counter.submenu(out)                    # (owner 2026-12-16: the overworld submenu's map and compass)
     roomext.apply(out)
     abilities.apply(out)
     enemies.apply(out, choices["health"])
