@@ -135,7 +135,10 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
     dp, dsaved = None, None
     if d["dungeons"] != "off" or d["bosses"] or d["ganonzelda"] != "no":
         import random
-        base0 = _build(src, layout, seed, ow=ow)
+        # (0.108) the game the dungeon plan reads: no enemy shuffle yet - it was there, so the plan's rooms held
+        # monsters already dealt (Moblins and Lynels in levels), and the final build's deal took those for overworld
+        # monsters and drew the overworld group's (Darknuts, Wizzrobes) in levels that don't load their pictures
+        base0 = _build(src, layout, seed, ow=dict(ow, enemies=False))
         dp = dshuffle.plan(src, base0, d, random.Random(f"z1rpg-dungeons-{seed}"), roll(seed)["sword_pieces"])
         if info is not None:
             info["dungeons"] = dp
