@@ -167,13 +167,18 @@ def routines(a) -> None:
     else:
         a.b(0xA9, PAL).abs(0x8D, 0x72EC + GAME[k][1])
     a.label("ud_x").b(0x60)
-    # RCATCH: Link's touch as the game's; or (the magical boomerang upgraded) the boomerang's on a key, bombs, 5 rupees
+    # RCATCH (A: the item's slot - $13 the room's item, else an enemy's drop: bank 4 $B148 comes in at $733F): Link's
+    # touch as the game's; or (the room's item, the magical boomerang upgraded) the boomerang's on a key, bombs or
+    # 5 rupees. Returns the slot, + $80 when nothing touches it (0.107: the slot kept - 0.100 took $13 always, so an
+    # enemy's drop could not be picked up)
     from .gate import ARG
-    a.label("RCATCH").b(0xA5, 0x84, 0x18, 0x69, 0x03, 0x38, 0xE5, 0x97).abs(0x20, 0x701F).b(0xC9, 0x09)
-    a.br(0xB0, "rc_b").b(0xA5, 0x70, 0x38, 0xE5, 0x83).abs(0x20, 0x701F).b(0xC9, 0x09).br(0xB0, "rc_b")
-    a.label("rc_y").b(0xA9, 0x00).br(0xF0, "rc_r")
+    a.label("RCATCH").b(0xBA).abs(0xBD, ARG).b(0xAA)
+    a.b(0xA5, 0x84, 0x18, 0x69, 0x03, 0x38, 0xF5, 0x84).abs(0x20, 0x701F).b(0xC9, 0x09)
+    a.br(0xB0, "rc_b").b(0xA5, 0x70, 0x38, 0xF5, 0x70).abs(0x20, 0x701F).b(0xC9, 0x09).br(0xB0, "rc_b")
+    a.label("rc_y").b(0x8A).br(0x10, "rc_r")             # (touched: the slot)
     a.label("rc_b")
     if k == "boomerang":
+        a.b(0xE0, 0x13).br(0xD0, "rc_no")
         a.abs(0xAD, UPGF).br(0xF0, "rc_no").abs(0xAD, 0x0675).br(0xF0, "rc_no").b(0xA5, 0xAC + BOOM_SLOT)
         a.br(0xF0, "rc_no").b(0xA5, 0x98 + 0x13)
         for c in MINOR:
@@ -181,7 +186,7 @@ def routines(a) -> None:
         a.br(0xD0, "rc_no")
         a.label("rc_m").b(0xA5, 0x84 + BOOM_SLOT, 0x38, 0xE5, 0x97).abs(0x20, 0x701F).b(0xC9, 0x09).br(0xB0, "rc_no")
         a.b(0xA5, 0x70 + BOOM_SLOT, 0x38, 0xE5, 0x83).abs(0x20, 0x701F).b(0xC9, 0x09).br(0x90, "rc_y")
-    a.label("rc_no").b(0xA9, 0x01)
+    a.label("rc_no").b(0x8A, 0x09, 0x80)
     a.label("rc_r").b(0xBA).abs(0x9D, ARG).b(0x60)
 
 
@@ -233,9 +238,9 @@ def apply(rom: bytearray, g) -> None:
     # the room item's touch (WRAM): RCATCH through the gate
     o = R.off(1, CATCH_AT + 0x3870)
     assert bytes(rom[o:o + 27]) == CATCH_WAS, "upgrade: the room item's touch"
-    rel = 0x73B8 - (CATCH_AT + 13)
-    code = bytes([0xA9, 0x00, 0xA2, ROUTINES.index("RCATCH")]) + bytes([0x20, GATE & 0xFF, GATE >> 8]) + \
-        bytes([0xA2, 0x13, 0xC9, 0x01, 0xB0, rel])
+    # TXA / LDX #RCATCH / JSR GATE / TAX / BPL touched / TXA / AND #$7F / TAX / JMP $73B8 - X the slot both ways
+    code = bytes([0x8A, 0xA2, ROUTINES.index("RCATCH"), 0x20, GATE & 0xFF, GATE >> 8, 0xAA, 0x10, 0x07,
+                  0x8A, 0x29, 0x7F, 0xAA, 0x4C, 0xB8, 0x73])
     rom[o:o + 27] = code + bytes([0xEA] * (27 - len(code)))
     k = kind()
     if k == "recorder":                         # the levels without their triforce: the bits flipped
