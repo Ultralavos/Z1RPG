@@ -150,7 +150,8 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
                     f"Level {n}: " + (f"{pk[0]} Level {pk[1]}" if pk else "random shape")
                     for n, pk in sorted(dp["chaos"].items()))
             info["spoiler_text"] += "".join(f"\n  Level 9 old man ({n}): {l9_said[t]}" for t, n in
-                                            ((0x4C, "Ganon"), (0x4D, "Zelda"), (0x4E, "arrows")) if t in l9_said)
+                                            ((0x4B, "guardian"), (0x4C, "Ganon"), (0x4D, "Zelda"), (0x4E, "arrows"))
+                                            if t in l9_said)
         return out
     # (owner 2026-12-15) the overworld's own shuffles, in every build of the seed (ZORA's): the Armos, the any roads
     ow = {"armos": bool(o["armos"]), "anyroads": bool(o["anyroads"] and o["overworld"]), "seed": seed,

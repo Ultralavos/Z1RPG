@@ -1,5 +1,6 @@
-"""Level 9's old men (owner 2026-12-16): besides the guardian (type $4B, "ONES WHO DOES NOT HAVE TRIFORCE CAN'T GO
-IN."), the other three get words worked out from the finished game:
+"""Level 9's old men (owner 2026-12-16): the guardian (type $4B, "ONES WHO DOES NOT HAVE TRIFORCE CAN'T GO IN.")
+says "USUALLY I'M NOT HERE. MOST WAIT UNTIL THEY HAVE 8 TRIFORCES." (NINE_PIECES); the other three get words worked
+out from the finished game:
 
   type $4C ("PATRA HAS THE MAP.")            the quarter of Level 9 Ganon is in
   type $4D ("GO TO THE NEXT ROOM.")           the quarter of Level 9 Zelda is in
@@ -17,7 +18,8 @@ from . import rom as R, quotes
 TABLE = bytes.fromhex("44464 84aa978a080".replace(" ", ""))   # (the table, then the routine's start)
 RESERVE = ["X" * 24] * 3
 GUARDIAN, GANON_MAN, ZELDA_MAN, ARROW_MAN = 0x4B, 0x4C, 0x4D, 0x4E
-ORIGINAL = {GANON_MAN: "PATRA HAS THE MAP.", ZELDA_MAN: "GO TO THE NEXT ROOM.",
+NINE_PIECES = 8                         # the triforces Level 9 wants (a flag may set it later)
+ORIGINAL = {GUARDIAN: "ONES WHO DOES NOT HAVE TRIFORCE CAN'T GO IN.", GANON_MAN: "PATRA HAS THE MAP.", ZELDA_MAN: "GO TO THE NEXT ROOM.",
             ARROW_MAN: "EYES OF SKULL HAS A SECRET."}
 ARROWS = (0x08, 0x09)
 SWORD_CAVES = (0x10, 0x12, 0x13, 0x18)  # (the wood, white and magical sword caves, the letter cave)
@@ -28,7 +30,7 @@ def reserve(rom: bytearray) -> None:
     """Three quotes kept (before z1rpg.quotes.finish); the table points the three old men at them."""
     _kept.clear()
     c = R.find(rom, 1, TABLE, "l9hints: Level 9's people's words")
-    for k, t in enumerate((GANON_MAN, ZELDA_MAN, ARROW_MAN)):
+    for k, t in enumerate((GUARDIAN, GANON_MAN, ZELDA_MAN, ARROW_MAN)):
         n = quotes.add(rom, RESERVE)
         assert 2 * n < 0x100
         _kept[t] = quotes._extra[id(rom)][-1]
@@ -101,6 +103,9 @@ def texts(src, out, plan) -> dict:
     """{type: words} for the three old men (the game's own words for any that can't be worked out)."""
     from . import rando
     said = dict(ORIGINAL)
+    # (owner 2026-12-16) the guardian (the owner's words, "TO COME HERE" left out: three rows of 24)
+    said[GUARDIAN] = (f"USUALLY I'M NOT HERE. MOST WAIT UNTIL THEY HAVE {NINE_PIECES} "
+                      f"TRIFORCE{'' if NINE_PIECES == 1 else 'S'}.")
     try:
         game = rando.Game(src, out)
     except Exception:                                   # (a level layout given by hand: the tests')
