@@ -388,6 +388,8 @@ class Logic:
                         if it[0] not in ("map", "compass"):
                             quest.add(it[1])
                     elif it < 0x20:
+                        if it in (I.WOOD_ARROWS, I.SILVER_ARROWS):   # (0.113: progressive - the first wood,
+                            it = I.SILVER_ARROWS if I.WOOD_ARROWS in held else I.WOOD_ARROWS     # the second silver)
                         held.add(I(it))
                     new = True
             if len(triforces) == 8 and 9 not in walks and 9 in open_dests:

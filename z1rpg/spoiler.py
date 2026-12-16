@@ -19,7 +19,7 @@ MAP_LEGEND = ("[ ] a room; - and | a passage open both ways; > < v ^ a passage o
               "two ends of one staircase; [a] a room whose stairs go down to an item cellar, and (a) that "
               "cellar's own square on the grid.")
 ITEM = {0x00: "Bombs", 0x01: "Sword", 0x02: "Sword", 0x03: "Sword", 0x04: "Bait", 0x05: "Recorder",
-        0x06: "Blue Candle", 0x07: "Red Candle", 0x08: "Wooden Arrow", 0x09: "Silver Arrow", 0x0A: "Bow",
+        0x06: "Blue Candle", 0x07: "Red Candle", 0x08: "Arrows (progressive)", 0x09: "Arrows (progressive)", 0x0A: "Bow",
         0x0B: "Magical Key", 0x0C: "Raft", 0x0D: "Ladder", 0x0F: "5 Rupees", 0x10: "Ice Rod", 0x11: "Book",
         0x12: "Blue Ring", 0x13: "Red Ring", 0x14: "Power Bracelet", 0x15: "Letter", 0x16: "Compass",
         0x17: "Map", 0x18: "Rupee", 0x19: "Key", 0x1A: "Heart Container", 0x1B: "Triforce", 0x1C: "Magic Shield",

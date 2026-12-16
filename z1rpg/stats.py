@@ -628,6 +628,10 @@ def _routines(a: Asm, g: Gate):
     a.label("dw_s4").abs(0x8D, 0x72C8 + 3).abs(0x4C, "dw_s6")
     a.label("sw_pals").b(*SW_PALS)
     a.label("dw_s6")
+    # (0.113, owner 2026-12-16) progressive arrows: both arrow items (codes 8, 9) are the next arrows - their level
+    # (WRAM $72C8 + code: what taking one gives, and its picture's palette) Link's arrows + 1, at most 2 (silver)
+    a.abs(0xAD, 0x0659).b(0x18, 0x69, 0x01, 0xC9, 0x03).br(0x90, "dw_ar").b(0xA9, 0x02)
+    a.label("dw_ar").abs(0x8D, 0x72C8 + 0x08).abs(0x8D, 0x72C8 + 0x09)
     # the book's flame: the book and the Fire Rod in use
     a.b(0xA9, 0x00).abs(0xAC, 0x0661).br(0xF0, "dw_bf").abs(0xAC, WSEL).b(0xC0, 0x02).br(0xD0, "dw_bf").b(0xA9, 0x01)
     a.label("dw_bf").abs(0x8D, BOOKF)
