@@ -26,7 +26,7 @@ The game's writers of hearts call bank 8 through the gate instead:
   heart     WRAM $744E (a heart picked up: $0A + 1 hearts) -> HEART: a small heart HP + 10, a fairy HP + 50
             (owner 2026-12-14; z1rpg.drops). A fairy fountain's refill fills MP at once (HSTEP).
   container WRAM $7404 -> CONT: max HP + 15, HP + 15 (owner 2026-12-14).
-  start     bank 5 $8B77 (a file started or continued: three hearts) -> START: HP = max HP, at most 48.
+  start     bank 5 $8B77 (a file started or continued: three hearts) -> START: HP = half max HP, at least 50, at most max HP.
   old man   bank 1 $8C1F (pay with a heart container) -> TAKE: max HP - 16 (above 48; HP - 16, at least 1), else HP 1.
   kill      bank 7 $FCBD (the death routine's kill count, bank 4 in) -> KILL: the game's count, XP, levels.
 
@@ -88,7 +88,7 @@ SHIELD_DEF = 5                          # (owner 2026-12-15) the magic shield's 
 MP_A_ROOM = 1                           # (owner 2026-12-14) MP back for every room or screen entered
 WAND_MP = 5                             # (owner 2026-12-14) MP a rod's shot costs (z1rpg.quest's MPCK)
 BOMB_BASE, BOMB_DMG = 25, 0x7CFA        # (owner 2026-12-14) a bomb's damage 25 + INT / 4 (WRAM: the game's $40)
-START_HP = 48
+START_HP = 50                           # (owner 2026-12-16) a start or continue: half max HP, at least this
 # (owner 2026-12-14) the XP to reach each level from the one before (XP counts from 0 again at each level); 11-30 for
 # now 100 more each (to be set)
 LEVEL_XP = {2: 10, 3: 20, 4: 30, 5: 50, 6: 75, 7: 100, 8: 150, 9: 200, 10: 300}
@@ -381,12 +381,13 @@ def _routines(a: Asm, g: Gate):
     a.label("mcap").abs(0xAD, MHL).b(0xC9, (MAX_HP + 1) & 0xFF).abs(0xAD, MHH).b(0xE9, (MAX_HP + 1) >> 8)
     a.br(0x90, "mc_r").b(0xA9, MAX_HP & 0xFF).abs(0x8D, MHL).b(0xA9, MAX_HP >> 8).abs(0x8D, MHH)
     a.label("mc_r").b(0x60)
-    # ---- START: HP = max HP, at most 48
-    a.label("START").abs(0xAD, MHH).br(0xD0, "st_48").abs(0xAD, MHL).b(0xC9, START_HP + 1).br(0xB0, "st_48")
-    a.abs(0x20, "hpmax").abs(0x4C, "sync")
-    a.label("st_48").b(0xA9, START_HP).abs(0x8D, HPL).b(0xA9, 0x00).abs(0x8D, HPH).abs(0x4C, "sync")
+    # ---- START (owner 2026-12-16): HP = half max HP (rounded down), at least START_HP, at most max HP
+    a.label("START").abs(0xAD, MHH).b(0x4A).abs(0x8D, HPH).abs(0xAD, MHL).b(0x6A).abs(0x8D, HPL)
+    a.abs(0xAD, HPH).br(0xD0, "st_c").abs(0xAD, HPL).b(0xC9, START_HP).br(0xB0, "st_c")
+    a.b(0xA9, START_HP).abs(0x8D, HPL)
+    a.label("st_c").abs(0x20, "hpcap").abs(0x4C, "sync")
     # ---- TAKE: the old man's heart container
-    a.label("TAKE").abs(0xAD, MHH).br(0xD0, "tk_y").abs(0xAD, MHL).b(0xC9, START_HP + 1).br(0x90, "tk_1")
+    a.label("TAKE").abs(0xAD, MHH).br(0xD0, "tk_y").abs(0xAD, MHL).b(0xC9, 48 + 1).br(0x90, "tk_1")
     a.label("tk_y").abs(0xAD, MHL).b(0x38, 0xE9, 0x10).abs(0x8D, MHL).b(0xB0, 0x03).abs(0xCE, MHH)
     a.abs(0xAD, HPL).b(0x38, 0xE9, 0x10).abs(0x8D, TMP).abs(0xAD, HPH).b(0xE9, 0x00).br(0x90, "tk_1")
     a.abs(0x8D, HPH).abs(0x0D, TMP).br(0xF0, "tk_1").abs(0xAD, TMP).abs(0x8D, HPL).abs(0x20, "hpcap")
@@ -433,7 +434,10 @@ def _routines(a: Asm, g: Gate):
     a.abs(0xEE, LV).abs(0x20, "gain").abs(0x4C, "kl_up")
     a.label("kl_r").abs(0x4C, "sync")
     # GAIN: the new level's gains (the seed's table: HP, STR, MP, INT, DEF for levels 2-30)
-    a.label("gain").abs(0xAD, LV).b(0x38, 0xE9, 0x02).abs(0x8D, TMP).b(0x0A, 0x0A, 0x18).abs(0x6D, TMP).b(0xA8)
+    from .luck import LUCK
+    a.label("gain").abs(0xAD, LV).b(0x38, 0xE9, 0x02).abs(0x8D, TMP).b(0xA8)
+    a.abs(0xB9, "lgains").b(0x18).abs(0x6D, LUCK).br(0x90, "gn_l").b(0xA9, 0xFF)     # (owner 2026-12-16: luck 0-1)
+    a.label("gn_l").abs(0x8D, LUCK).abs(0xAD, TMP).b(0x0A, 0x0A, 0x18).abs(0x6D, TMP).b(0xA8)
     a.label("gainy")                                                            # (Y: the row's first byte)
     a.abs(0xB9, "gains").b(0x18).abs(0x6D, MHL).abs(0x8D, MHL).b(0x90, 0x03).abs(0xEE, MHH)
     a.abs(0x20, "mcap").abs(0xB9, "gains").abs(0x20, "hpadd")
@@ -448,6 +452,7 @@ def _routines(a: Asm, g: Gate):
     from . import trade as _tr
     a.label("dw_tr")                                    # (DRAW's: a trade person's trade, out of line)
     _tr.trade(a, "dw_nb", "dw_sn")
+    a.label("lgains").b(*LUCK_GAINS)
     a.label("gains")
     for row in GAINS:
         a.b(*row)
@@ -724,6 +729,7 @@ def _routines(a: Asm, g: Gate):
         g.fn(name)
 
 
+LUCK_GAINS = [1] * (MAX_LV - 1)          # (owner 2026-12-16) each level's luck, levels 2-30 (the build sets the seed's)
 GAINS = [(16, 4, 6, 4, 4)] * (MAX_LV - 1)    # (the build sets the seed's: levels 2-30, HP / STR / MP / INT / DEF)
 BOOSTS = (25, 10, 6, 6, 6)                    # (the build sets the seed's: z1rpg.statmen - HP, MP, STR, INT, DEF)
 ROUTINES = ("DMG", "HSTEP", "HEART", "CONT", "START", "TAKE", "SYNC", "KILL", "DRAW", "BOOM", "ICE", "TCAVE", "BOOST", "MCG",
@@ -733,8 +739,11 @@ ROUTINES = ("DMG", "HSTEP", "HEART", "CONT", "START", "TAKE", "SYNC", "KILL", "D
 GLYPHS = [bytes(8)] * 9                       # (the build sets the HUD's digits 1-9: z1rpg.mapcomp.glyphs)
 
 
-def build(rom: bytearray, g: Gate, gains=None, boosts=None) -> Asm:
-    global GAINS, BOOSTS, GLYPHS
+def build(rom: bytearray, g: Gate, gains=None, boosts=None, luck_gains=None) -> Asm:
+    global GAINS, BOOSTS, GLYPHS, LUCK_GAINS
+    if luck_gains is not None:
+        assert len(luck_gains) == MAX_LV - 1
+        LUCK_GAINS = list(luck_gains)
     from .mapcomp import glyphs
     GLYPHS = glyphs(rom)
     if gains is not None:

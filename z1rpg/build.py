@@ -11,7 +11,7 @@ import argparse
 import random
 import sys
 
-from . import economy, upgrade
+from . import economy, upgrade, luck
 from . import VERSION, rom as R, space, save, levels, stats, gate, stick, enemies, rods, quest, trade, quotes, abilities, statmen, tweaks, drops, redbomb, counter, roomext, mapcomp, rando, banksafe, player as P, dshuffle
 
 
@@ -27,7 +27,8 @@ def roll(seed: int) -> dict:
             "health": enemies.roll(rng),
             "statmen": statmen.roll(rng),                # (owner 2026-12-14)
             # (owner 2026-12-14) the triforce pieces the white / magical sword caves want
-            "sword_pieces": (rng.randint(3, 5), rng.randint(6, 8))}
+            "sword_pieces": (rng.randint(3, 5), rng.randint(6, 8)),
+            "luck": luck.roll(rng)}                     # (owner 2026-12-16; last, so the rolls before stay)
 
 
 FLAGS = ("overworld", "armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
@@ -126,7 +127,8 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
                          "boss shuffle": yn(d["bosses"]), "shuffle Ganon and Zelda": d["ganonzelda"],
                          **({"extra dungeon entrances": "yes"} if d["extra"] and d["dungeons"] == "shapes" else {})},
                 start={"HP": ch["start_hp"], "MP": ch["start_mp"], "STR": ch["str"], "INT": ch["int"],
-                       "DEF": ch["def"]})
+                       "DEF": ch["def"], "luck (hidden)": ch["luck"]["start"],
+                       "luck gains (levels 2-30)": "".join(str(x) for x in ch["luck"]["gains"])})
             info["spoiler_text"] += economy.spoiler(out, seed, said)
         return out
     # (owner 2026-12-15) the overworld's own shuffles, in every build of the seed (ZORA's): the Armos, the any roads
@@ -178,7 +180,7 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     trade.quotes_for(out, choices["sword_pieces"])
     upgrade.CUR["quote"] = upgrade.quotes(out)                               # (the trades' quote numbers: TCAVE's, bank 8)
     g = gate.Gate()
-    code = stats.build(out, g, choices["gains"], choices["statmen"]["amounts"])   # bank 8's routines (registered in g)
+    code = stats.build(out, g, choices["gains"], choices["statmen"]["amounts"], choices["luck"]["gains"])   # bank 8's routines (registered in g)
     sw = R.find(out, 7, bytes.fromhex("a000e00df002a008201579"), "stick: the swing's draw")
     save.apply(out, g, choices, [stick.helpers(sw + 11), quest.helpers2(), mapcomp.helpers3()])
     code.labels["HCOPY"] = save.HCOPY_AT
@@ -264,7 +266,7 @@ def main(argv=None) -> int:
         print(info["spoiler_text"], end="")
         return 0
     ms = mixed(seed, opts)
-    print(f"Z1RPG {VERSION}: {a.out} ({R.version(src)}), seed {seed}: {dict((k, v) for k, v in roll(ms).items() if k not in ('gains', 'health'))}")
+    print(f"Z1RPG {VERSION}: {a.out} ({R.version(src)}), seed {seed}: {dict((k, v) for k, v in roll(ms).items() if k not in ('gains', 'health', 'luck'))}")
     for t, hp in roll(ms)["health"].items():
         if t in enemies.NAMES:
             print(f"  {enemies.NAMES[t]}: {hp} HP")

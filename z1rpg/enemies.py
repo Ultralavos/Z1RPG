@@ -173,7 +173,7 @@ def apply(rom: bytearray, health: dict) -> None:
     # 2026-12-14: a deadly stab - it can only be stabbed stunned - sets the bomb drop, $50 / $51 $0A, as the game's
     # stab death does).
     from .stick import LEECHF, LEECHD
-    a.label("dh").b(0x98, 0x48).abs(0x20, "elem").b(0xA5, 0x07).abs(0x8D, LEECHD)
+    a.label("dh").b(0x98, 0x48).abs(0x20, "elem").abs(0x20, "crit").b(0xA5, 0x07).abs(0x8D, LEECHD)
     a.abs(0x20, "kfor").b(0xC0, 0x00).br(0xF0, "dn")
     a.label("ds").b(0x46, 0x07).br(0x90, "dc").b(0xE6, 0x07)
     a.label("dc").b(0x88).br(0xD0, "ds")
@@ -215,6 +215,29 @@ def apply(rom: bytearray, health: dict) -> None:
     member("is_iw", ICE_WEAK)
     member("is_fw", FIRE_WEAK)
     member("is_fs", FIRE_SHOT)
+    # ---- luck (owner 2026-12-16; z1rpg.luck)
+    # LUCKE: A = the luck in effect: LUCK, + LETTER_LUCK while the letter is held ($0666 bit 0), at most 255
+    from .luck import LUCK, LTMP, LTMP2, LETTER_LUCK, DROP_PER_LUCK
+    a.label("lucke").abs(0xAD, 0x0666).b(0x29, 0x01).br(0xF0, "le0").b(0xA9, LETTER_LUCK)
+    a.label("le0").b(0x18).abs(0x6D, LUCK).br(0x90, "le1").b(0xA9, 0xFF)
+    a.label("le1").b(0x60)
+    # CRIT (DH's, after ELEM; Y the weapon's slot, $09 its kind): a sword's stab (slot $0D) or a rod's (slot $12,
+    # kind $01) is a critical hit - $07 doubled, at most 255 - when a random byte is below the luck x 2.5
+    a.label("crit").b(0xC0, 0x0D).br(0xF0, "cr_y").b(0xC0, 0x12).br(0xD0, "cr_r").b(0xA5, 0x09, 0xC9, 0x01)
+    a.br(0xD0, "cr_r")
+    a.label("cr_y").b(0xA5, 0x07).br(0xF0, "cr_r").abs(0x20, "lucke").abs(0x8D, LTMP).b(0x4A, 0x18).abs(0x6D, LTMP)
+    a.br(0xB0, "cr_c").abs(0x6D, LTMP).br(0xB0, "cr_c").abs(0x8D, LTMP)
+    a.b(0xA5, 0x18, 0x45, 0x15).abs(0xCD, LTMP).br(0xB0, "cr_r")
+    a.label("cr_c").b(0x06, 0x07).br(0x90, "cr_r").b(0xA9, 0xFF, 0x85, 0x07)
+    a.label("cr_r").b(0x60)
+    # LUCKD (bank 4 $B0DF, the drop roll: A the random byte, Y the drop class; was CMP $B03E,Y - carry set, no
+    # drop): the class's chance + the luck x DROP_PER_LUCK, at most 255
+    a.label("luckd").abs(0x8D, LTMP2).abs(0x20, "lucke")
+    for _ in range(DROP_PER_LUCK.bit_length() - 1):
+        a.b(0x0A).br(0x90, f"ld_{_}").b(0xA9, 0xFF)
+        a.label(f"ld_{_}")
+    a.b(0x18).abs(0x79, 0xB03E).br(0x90, "ld_c").b(0xA9, 0xFF)
+    a.label("ld_c").abs(0x8D, LTMP).abs(0xAD, LTMP2).abs(0xCD, LTMP).b(0x60)
     # SEG (bank 4 $94C4 Moldorm's, $AA34 a Lanmola's: a segment hit to 0 comes back - the worm loses its last one
     # instead - with the game's $20): the type's health, as HP gives it (owner 2026-12-14)
     a.label("seg").b(0x98, 0x48).abs(0x20, "kfor").abs(0x9D, 0x0485).b(0x68, 0xA8, 0x60)
@@ -281,6 +304,10 @@ def apply(rom: bytearray, health: dict) -> None:
         op = 0x4C if lab == "dsw" else 0x20
         R.patch(rom, 4, at, bytes.fromhex(old_), bytes([op]) + a.labels[lab].to_bytes(2, "little"),
                 f"enemies: the Dodongo's {lab}")
+    # (owner 2026-12-16) the drop roll with the luck: JSR LUCKD for CMP $B03E,Y
+    c = R.find(rom, 4, bytes.fromhex("b518d93eb0b011"), "enemies: the drop roll")
+    R.patch(rom, 4, c + 2, bytes.fromhex("d93eb0"), bytes([0x20]) + a.labels["luckd"].to_bytes(2, "little"),
+            "enemies: the drop roll")
     # a monster hurt (WRAM $7C59, bank 1's copy; run with bank 4 in): JSR DH
     c = R.find(rom, 1, bytes.fromhex("a9028d0406bd8504c5079016"), "enemies: a monster hurt")
     STUBS["dh"] = a.labels["dh"]

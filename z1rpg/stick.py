@@ -165,5 +165,5 @@ def helpers(back: int):
     a.label("mp_n").b(0x68, 0x68, 0x60)
     # BPAL (z1rpg.redbomb): a bomb lying (fixed bank $F9CF: INY / STY $04 / STY $05) takes the bombs' palette
     a.label("BPAL").abs(0xAD, 0x72ED).b(0x85, 0x04, 0x85, 0x05, 0x60)
-    assert a.org + len(a.final()) <= 0x6512, "stick: the save RAM helpers run past $6511"
+    assert a.org + len(a.final()) <= 0x650E, "stick: the save RAM helpers run past $650D (luck after)"
     return a

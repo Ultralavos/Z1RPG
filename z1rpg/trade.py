@@ -183,6 +183,7 @@ def routines(a) -> None:
 
 def trade(a, done: str, sound: str) -> None:
     """In DRAW, B just pressed, no submenu: in a trade cave with its wanted item in use, the trade."""
+    from .luck import LUCK
     a.b(0xA5, 0x10).br(0xD0, "tr_q").b(0xA5, 0x12, 0xC9, 0x0B).br(0xD0, "tr_q")
     a.abs(0xAD, 0x0656).b(0xC9, BAIT_SLOT).br(0xF0, "tr_go")
     a.label("tr_x").abs(0x4C, done)
@@ -194,7 +195,8 @@ def trade(a, done: str, sound: str) -> None:
         a.abs(0xAD, QOWN).b(0x29, own).br(0xF0, f"tr_f{k}")
         a.abs(0xAD, QOWN).b(0x29, 0xFF ^ own).abs(0x8D, QOWN)
         a.abs(0xAD, flag).b(0x09, bit).abs(0x8D, flag)
-        a.b(0xA9, code(item)).abs(0x8D, WARE_MID).abs(0x4C, sound)
+        a.abs(0xEE, LUCK).br(0xD0, f"tr_l{k}").abs(0xCE, LUCK)             # (owner 2026-12-16) luck + 1, at most 255
+        a.label(f"tr_l{k}").b(0xA9, code(item)).abs(0x8D, WARE_MID).abs(0x4C, sound)
         a.label(f"tr_f{k}").abs(0x4C, done)
         a.label(f"tr_n{k}")
     a.abs(0x4C, done)

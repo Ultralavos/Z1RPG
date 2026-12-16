@@ -35,7 +35,7 @@ SLOT = 0x16                             # the menu's current file
 MARKER, MARKER_VALUE = 0x067B, 0x5A     # (the file's unused item byte) $5A once this file's grid memory is set up
 GRID_WORK = {3: 0x6212, 4: 0x6292}
 GRID_SAVED = {3: 0x6312, 4: 0x6392}
-FREE_SAVE = (ST.SCRATCH_END, 0x6512)     # save RAM free for later (quests)
+FREE_SAVE = (ST.SCRATCH_END, 0x650E)     # save RAM free for later (quests)
 CELLS = 0x80
 HCOPY_AT = None                         # (bank 8) the helpers' copy at power-on: the gate's HCOPY (z1rpg.build)
 
@@ -48,6 +48,8 @@ def _copy(a: Asm, to_saved: bool) -> None:
     src, dst = (ST.STATS, ST.SAVED) if to_saved else (ST.SAVED, ST.STATS)
     lb = f"cps{to_saved}"
     a.b(0xA0, ST.N_STATS - 1).label(lb).abs(0xB9, src).abs(0x99, dst).b(0x88).br(0x10, lb)
+    from .luck import LUCK, LUCK_S                                            # (owner 2026-12-16: luck, saved too)
+    a.abs(0xAD, LUCK if to_saved else LUCK_S).abs(0x8D, LUCK_S if to_saved else LUCK)
 
 
 def apply(rom: bytearray, gt, start: dict = None, helpers=None) -> dict:
@@ -66,6 +68,8 @@ def apply(rom: bytearray, gt, start: dict = None, helpers=None) -> dict:
     a.b(0xA9, start["start_mp"]).abs(0x8D, ST.SAVED + 4).abs(0x8D, ST.SAVED + 5)            # MP and max MP 1-16
     for key, k in (("str", 9), ("int", 10), ("def", 11)):
         a.b(0xA9, start[key]).abs(0x8D, ST.SAVED + k)
+    from .luck import LUCK_S
+    a.b(0xA9, start.get("luck", {"start": 1})["start"]).abs(0x8D, LUCK_S)       # (owner 2026-12-16) the start's luck
     a.b(0xA9, 0x01).abs(0x8D, 0x0657)                                       # the stick in the sword slot
     a.label("l_cp")
     blobs = [] if helpers is None else (list(helpers) if isinstance(helpers, (list, tuple)) else [helpers])

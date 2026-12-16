@@ -36,7 +36,9 @@ Tests: `Z1RPG_PRG1=path/to/zelda.nes python tests/test_build.py`
 - **Stats on the HUD** in place of -LIFE- and the hearts: HP, MP, LV, XP, STR, INT, DEF and NX (the XP to the next
   level). 1 HP = 1/16 of a heart; Link starts at 48 / 48 HP, LV 1, STR 16. Enemy damage is in HP (a red Octorok's
   half heart is 8) minus DEF, at least 1; the blue ring doubles DEF, the red multiplies it by 2.5
-  (3 once upgraded). Hearts, fairies, potions and
+  (3 once upgraded). A hidden luck stat (1-5, + 0-1 a level, + 1 a quest item traded, + 10 while holding the
+  letter) gives sword and rod stabs a critical hit chance (double damage, about 1% a point) and raises enemies'
+  drop chance. A start or continue gives half max HP, at least 50. Hearts, fairies, potions and
   heart containers heal or raise HP (16 a heart). Kills give XP (the enemy's health plus its damage / 8); a level
   is reached at 6 x (L^2 - 1) XP, up to 30. Levels don't raise stats yet. The game's hearts bytes mirror HP, so the
   sword beam at full health and the low-health beep work as before.
