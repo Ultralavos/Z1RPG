@@ -19,7 +19,7 @@ MAP_LEGEND = ("[ ] a room; - and | a passage open both ways; > < v ^ a passage o
               "two ends of one staircase; [a] a room whose stairs go down to an item cellar, and (a) that "
               "cellar's own square on the grid.")
 ITEM = {0x00: "Bombs", 0x01: "Sword", 0x02: "Sword", 0x03: "Sword", 0x04: "Bait", 0x05: "Recorder",
-        0x06: "Blue Candle", 0x07: "Red Candle", 0x08: "Arrows (progressive)", 0x09: "Arrows (progressive)", 0x0A: "Bow",
+        0x06: "Blue Candle", 0x07: "Red Candle", 0x08: "Wooden Arrow", 0x09: "Silver Arrow", 0x0A: "Bow",
         0x0B: "Magical Key", 0x0C: "Raft", 0x0D: "Ladder", 0x0F: "5 Rupees", 0x10: "Ice Rod", 0x11: "Book",
         0x12: "Blue Ring", 0x13: "Red Ring", 0x14: "Power Bracelet", 0x15: "Letter", 0x16: "Compass",
         0x17: "Map", 0x18: "Rupee", 0x19: "Key", 0x1A: "Heart Container", 0x1B: "Triforce", 0x1C: "Magic Shield",
@@ -27,7 +27,8 @@ ITEM = {0x00: "Bombs", 0x01: "Sword", 0x02: "Sword", 0x03: "Sword", 0x04: "Bait"
         0x22: "Heart", 0x23: "Fairy", 0x24: "Fire Rod", 0x2A: "Mini Potion", 0x2B: "Red Bomb Upgrade"}
 QUEST = {2: "Broom", 3: "Necklace", 4: "Pineapple", 5: "Hibiscus", 6: "Magnifying Lens"}
 LINES = {"Sword": "Sword", "Blue Ring": "Ring", "Red Ring": "Ring", "Boomerang": "Boomerang",
-         "Magical Boomerang": "Boomerang"}
+         "Magical Boomerang": "Boomerang", "Blue Candle": "Candle", "Red Candle": "Candle",
+         "Wooden Arrow": "Arrow", "Silver Arrow": "Arrow"}     # (progressive in the game: 0.113, 0.114)
 CAVES = {0x10: "Wood Sword Cave", 0x11: "Take Any", 0x12: "White Sword Cave", 0x13: "Magical Sword Cave",
          0x14: "Any Road", 0x15: "Lost Hills Hint", 0x16: "Money Making Game", 0x17: "Door Repair",
          0x18: "Letter Cave", 0x19: "Dead Woods Hint", 0x1A: "Potion Shop", 0x1B: "Hint Shop 1",

@@ -43,6 +43,7 @@ RECORDER_YS = ((frozenset({82, 92, 109, 114}), 0x5D), (frozenset({9, 16, 17, 110
 NO_ITEM, PLACEHOLDER = 0x03, 0x1D       # (a level room's "no item"; z1rpg.roomext's placeholder)
 SWORD, MAP, COMPASS, HEART, TRIFORCE = 0x01, 0x17, 0x16, 0x1A, 0x1B
 MAPS, COMPASSES = 0x2C, 0x35            # (z1rpg.mapcomp: maps 1-9 $2C-$34, compasses $35-$3D)
+PROGRESSIVE = ((0x08, 0x09), (0x12, 0x13), (0x06, 0x07), (0x1D, 0x1E))   # arrows, rings, candles, boomerangs
 SWORDS = (0x01, 0x02, 0x03)
 # the items that are major (a level's room or cellar holding one is a spot): equipment, quest items (QREWARD)
 MAJOR = {0x01, 0x02, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15,
@@ -388,8 +389,9 @@ class Logic:
                         if it[0] not in ("map", "compass"):
                             quest.add(it[1])
                     elif it < 0x20:
-                        if it in (I.WOOD_ARROWS, I.SILVER_ARROWS):   # (0.113: progressive - the first wood,
-                            it = I.SILVER_ARROWS if I.WOOD_ARROWS in held else I.WOOD_ARROWS     # the second silver)
+                        for lo, hi in PROGRESSIVE:                  # (0.113, 0.114: progressive - the first
+                            if it in (lo, hi):                      #  reached the lower, the second the higher)
+                                it = hi if I(lo) in held else lo
                         held.add(I(it))
                     new = True
             if len(triforces) == 8 and 9 not in walks and 9 in open_dests:

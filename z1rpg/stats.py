@@ -630,8 +630,15 @@ def _routines(a: Asm, g: Gate):
     a.label("dw_s6")
     # (0.113, owner 2026-12-16) progressive arrows: both arrow items (codes 8, 9) are the next arrows - their level
     # (WRAM $72C8 + code: what taking one gives, and its picture's palette) Link's arrows + 1, at most 2 (silver)
-    a.abs(0xAD, 0x0659).b(0x18, 0x69, 0x01, 0xC9, 0x03).br(0x90, "dw_ar").b(0xA9, 0x02)
-    a.label("dw_ar").abs(0x8D, 0x72C8 + 0x08).abs(0x8D, 0x72C8 + 0x09)
+    # (0.114, owner 2026-12-16) rings ($0662; codes $12, $13) and candles ($065B; $06, $07) the same
+    for have, codes, lab in ((0x0659, (0x08, 0x09), "dw_ar"), (0x0662, (0x12, 0x13), "dw_rg"),
+                             (0x065B, (0x06, 0x07), "dw_cn")):
+        a.abs(0xAD, have).b(0x18, 0x69, 0x01, 0xC9, 0x03).br(0x90, lab).b(0xA9, 0x02)
+        a.label(lab).abs(0x8D, 0x72C8 + codes[0]).abs(0x8D, 0x72C8 + codes[1])
+    # (0.114) boomerangs ($1D, $1E - their own slots, $0674 and $0675): both codes the next one's slot (WRAM $72A4 +
+    # code: where taking one goes, and its picture) - the magical boomerang's once Link has the boomerang
+    a.b(0xA9, 0x1D).abs(0xAC, 0x0674).br(0xF0, "dw_bm").b(0xA9, 0x1E)
+    a.label("dw_bm").abs(0x8D, 0x72A4 + 0x1D).abs(0x8D, 0x72A4 + 0x1E)
     # the book's flame: the book and the Fire Rod in use
     a.b(0xA9, 0x00).abs(0xAC, 0x0661).br(0xF0, "dw_bf").abs(0xAC, WSEL).b(0xC0, 0x02).br(0xD0, "dw_bf").b(0xA9, 0x01)
     a.label("dw_bf").abs(0x8D, BOOKF)
