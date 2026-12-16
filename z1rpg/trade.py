@@ -178,6 +178,8 @@ def routines(a) -> None:
         a.b(0xA0, NONE).abs(0xAD, flag).b(0x29, bit).br(0xF0, f"tc_w{k}").b(0xA0, code(item))
         a.label(f"tc_w{k}").abs(0x8C, WARE_MID).abs(0x4C, "tc_x")
         a.label(f"tc_n{k}")
+    from . import cavequote                             # (owner 2026-12-16) the wood sword and letter caves' words
+    cavequote.tcave(a)
     a.label("tc_x").abs(0x20, "TP").b(0xA5, 0x03, 0x0A, 0x2A, 0x2A, 0xBA).abs(0x9D, ARG).b(0x60)
 
 
