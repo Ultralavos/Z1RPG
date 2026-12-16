@@ -105,8 +105,12 @@ def main():
         # (owner 2026-12-15) extra dungeon entrances: each at a Door Repair screen, now its level's; the old man says so
         xinfo = {"want_spoiler": True}
         xo = {"dungeons": "shapes", "extra": True, "overworld": True, "majors": True}
-        x1 = build.build(src, seed=24, options=xo, info=xinfo)
-        assert x1 == build.build(src, seed=24, options=xo)
+        for xs in range(24, 40):                # (0.105: the seed mixed with the flags - the first seed with one)
+            xinfo = {"want_spoiler": True}
+            x1 = build.build(src, seed=xs, options=xo, info=xinfo)
+            if xinfo["dungeons"]["extras"]:
+                break
+        assert x1 == build.build(src, seed=xs, options=xo)
         ex = xinfo["dungeons"]["extras"]
         assert ex and all(x1[R.off(6, rando.LEVEL_BLOCK_DEST + xinfo["plan"]["where"].get(s_, s_))] >> 2 == lv
                           for s_, lv, _r in ex)
