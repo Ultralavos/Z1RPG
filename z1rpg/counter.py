@@ -17,6 +17,27 @@ CHEST = bytes.fromhex("0000000018100000007eff00e7e7ff00")      # (3Q/4Q's tile $
 SLASH, BLANK = 0x55, 0x24
 SLASH_TILE = bytes.fromhex("0102040810204000" "0000000000000000")   # (the digits' color, 1: white here)
 PPU = 0x208B
+# (owner 2026-12-16) the overworld submenu's map and compass counts: either side of the triforce (row 25)
+SUB_MAP, SUB_COMPASS = 0x2800 + 32 * 25 + 5, 0x2800 + 32 * 25 + 24
+MAP_TILE, COMPASS_TILE, TIMES = 0x56, 0x57, 0x21       # (spare common background tiles, blank; the HUD's X)
+MAP_ART = """
+11111111
+12222221
+12333321
+12222221
+12333221
+12222221
+11111111
+........"""
+COMPASS_ART = """
+..1111..
+.122221.
+12232221
+12233221
+12223321
+.122221.
+..1111..
+........"""
 HEAD = 0x2042                           # the level's name over the minimap
 ROOM_FLAGS, TAKEN = 0x06FF, 0x10
 MEM_PTR = 0x6BAF                        # the level's room memory (low, high: its info's bytes $31/$32)
@@ -78,10 +99,28 @@ def draw(a, buf: int, tmp: int, tmp2: int) -> None:
     a.b(0xA9, 0x07).abs(0x9D, buf + 2).b(0x8A, 0x18, 0x69, 0x0A, 0xAA).abs(0x4C, "hd_x")
     a.label("hd_txt").b(0x15, 0x0E, 0x1F, 0x0E, 0x15, 0x62)
     a.label("hd_x")
+    # (owner 2026-12-16) the overworld's submenu ($10 0, $E1 set): the maps and compasses Link has (levels 1-9) on
+    # each side of the triforce - a map and "X n" left, a compass and "X n" right (nametable SUB_MAP / SUB_COMPASS)
+    a.b(0xA5, 0x10).br(0xD0, "sm_x").b(0xA5, 0xE1).br(0xF0, "sm_x")
+    for k, (have, nine, ppu, tile) in enumerate(((0x0668, 0x066A, SUB_MAP, MAP_TILE),
+                                                 (0x0667, 0x0669, SUB_COMPASS, COMPASS_TILE))):
+        a.abs(0xAD, have).abs(0x20, "sm_pop").abs(0x8D, tmp2).abs(0xAD, nine).b(0x29, 0x01, 0x18).abs(0x6D, tmp2)
+        a.abs(0x9D, buf + 5).b(0xA9, ppu >> 8).abs(0x9D, buf).b(0xA9, ppu & 0xFF).abs(0x9D, buf + 1)
+        a.b(0xA9, 0x03).abs(0x9D, buf + 2).b(0xA9, tile).abs(0x9D, buf + 3).b(0xA9, TIMES).abs(0x9D, buf + 4)
+        a.b(0x8A, 0x18, 0x69, 0x06, 0xAA)
+    a.abs(0x4C, "sm_x")
+    # SM_POP: A = the set bits of A (TMP lost)
+    a.label("sm_pop").abs(0x8D, tmp).b(0xA9, 0x00, 0xA0, 0x08)
+    a.label("sm_pl").abs(0x4E, tmp).b(0x69, 0x00, 0x88).br(0xD0, "sm_pl").b(0x60)
+    a.label("sm_x")
 
 
 def apply(rom: bytearray) -> None:
-    from .stats import COMMON_BG
+    from .stats import COMMON_BG, _tile
+    for t, art in ((MAP_TILE, MAP_ART), (COMPASS_TILE, COMPASS_ART)):     # (owner 2026-12-16: the submenu's)
+        o = COMMON_BG + 16 * t
+        assert all(x == 0 for x in rom[o:o + 16]), f"counter: tile {t:#x} is not blank"
+        rom[o:o + 16] = _tile(art.strip("\n").split("\n"))
     o = COMMON_BG + 16 * CHEST_TILE
     assert all(x == 0 for x in rom[o:o + 16]), "counter: the chest's tile is not blank"
     rom[o:o + 16] = CHEST
