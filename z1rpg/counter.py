@@ -44,6 +44,10 @@ def draw(a, buf: int, tmp: int, tmp2: int) -> None:
     """In stats' DRAW, X the tile buffer's next record: the counter's record (4 tiles); X past it."""
     from .stats import CTX, NUML
     a.abs(0x8E, CTX)                                                        # (the record's place)
+    from . import bonus
+    if bonus.CUR:
+        a.abs(0xAD, bonus.ACTIVE).br(0xF0, "ct_nb").abs(0x4C, "ct_b")
+        a.label("ct_nb")
     if SUBMENU:
         a.b(0xA5, 0x10).br(0xD0, "ct_go").b(0xA5, 0xE1).br(0xF0, "ct_go").abs(0x4C, "ct_e")   # (the submenu: room)
         a.label("ct_go")
@@ -77,12 +81,17 @@ def draw(a, buf: int, tmp: int, tmp2: int) -> None:
     a.label("ct_e")
     # (owner 2026-12-14) the level's name over the minimap ("LEVEL-N", nametable $2042-$2048): blank in a level
     # until Link has its map ($0668's bit (level - 1); Level 9's: $066A bit 0)
-    a.abs(0x8E, CTX).b(0xA5, 0x10).br(0xF0, "hd_x").b(0xC9, 10).br(0xB0, "hd_x").b(0xA8, 0xC0, 9).br(0xD0, "hd_8")
+    a.abs(0x8E, CTX).b(0xA5, 0x10).br(0xF0, "hd_x")
+    if bonus.CUR:
+        a.abs(0xAD, bonus.ACTIVE).br(0xF0, "hd_nb").b(0xA9, bonus.HEART_TILE).br(0xD0, "hd_nm")
+        a.label("hd_nb")
+    a.b(0xA5, 0x10).b(0xC9, 10).br(0xB0, "hd_x").b(0xA8, 0xC0, 9).br(0xD0, "hd_8")
     a.abs(0xAD, 0x066A).b(0x29, 0x01).br(0xD0, "hd_s").br(0xF0, "hd_b")
     a.label("hd_8").abs(0xB9, "ct_bit").abs(0x2D, 0x0668).br(0xF0, "hd_b")
-    a.label("hd_s").b(0xA0, 0x00)
+    a.label("hd_s").b(0xA5, 0x10)
+    a.label("hd_nm").b(0x48, 0xA0, 0x00)                    # (the level's mark: its number, or the bonus' heart)
     a.label("hd_l").abs(0xB9, "hd_txt").abs(0x9D, buf + 3).b(0xE8, 0xC8, 0xC0, 0x06).br(0xD0, "hd_l")
-    a.b(0xA5, 0x10).abs(0x9D, buf + 3).br(0x10, "hd_h")
+    a.b(0x68).abs(0x9D, buf + 3).abs(0x4C, "hd_h")
     a.label("hd_b").b(0xA0, 0x07, 0xA9, BLANK)
     a.label("hd_k").abs(0x9D, buf + 3).b(0xE8, 0x88).br(0xD0, "hd_k")
     a.label("hd_h").abs(0xAE, CTX).b(0xA9, HEAD >> 8).abs(0x9D, buf).b(0xA9, HEAD & 0xFF).abs(0x9D, buf + 1)

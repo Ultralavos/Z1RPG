@@ -180,6 +180,8 @@ def routines(a) -> None:
         a.label(f"tc_n{k}")
     from . import cavequote                             # (owner 2026-12-16) the wood sword and letter caves' words
     cavequote.tcave(a)
+    from . import bonus
+    bonus.shop_words(a)
     a.label("tc_x").abs(0x20, "TP").b(0xA5, 0x03, 0x0A, 0x2A, 0x2A, 0xBA).abs(0x9D, ARG).b(0x60)
 
 

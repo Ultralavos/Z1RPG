@@ -175,7 +175,11 @@ def routines(a) -> None:
     a.label("RCATCH").b(0xBA).abs(0xBD, ARG).b(0xAA)
     a.b(0xA5, 0x84, 0x18, 0x69, 0x03, 0x38, 0xF5, 0x84).abs(0x20, 0x701F).b(0xC9, 0x09)
     a.br(0xB0, "rc_b").b(0xA5, 0x70, 0x38, 0xF5, 0x70).abs(0x20, 0x701F).b(0xC9, 0x09).br(0xB0, "rc_b")
-    a.label("rc_y").b(0x8A).br(0x10, "rc_r")             # (touched: the slot)
+    from . import bonus
+    a.label("rc_y")
+    if bonus.CUR:
+        a.abs(0x4C, "bn_ct")                             # (the dock's heart: out of line)
+    a.b(0x8A).br(0x10, "rc_r")                           # (touched: the slot)
     a.label("rc_b")
     if k == "boomerang":
         a.b(0xE0, 0x13).br(0xD0, "rc_no")
@@ -188,6 +192,10 @@ def routines(a) -> None:
         a.b(0xA5, 0x70 + BOOM_SLOT, 0x38, 0xE5, 0x83).abs(0x20, 0x701F).b(0xC9, 0x09).br(0x90, "rc_y")
     a.label("rc_no").b(0x8A, 0x09, 0x80)
     a.label("rc_r").b(0xBA).abs(0x9D, ARG).b(0x60)
+    if bonus.CUR:
+        a.label("bn_ct")
+        bonus.catch(a)
+        a.b(0x8A).abs(0x4C, "rc_r")
 
 
 def quest_cost(a, normal: str) -> None:

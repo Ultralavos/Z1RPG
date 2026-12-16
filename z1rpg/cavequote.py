@@ -79,6 +79,9 @@ def text(src, out, plan, d) -> str:
     from .abilities import COSTS
     from .spoiler import SCREEN_ROWS
     it = _item(src, out, plan, d)
+    from . import bonus
+    if bonus.CUR and it == bonus.HEART:
+        return bonus.WORDS[0][0]
     if isinstance(it, tuple):
         kind, n = it
         if kind == "map":

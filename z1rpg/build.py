@@ -162,7 +162,7 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
         # (0.108) the game the dungeon plan reads: no enemy shuffle yet - it was there, so the plan's rooms held
         # monsters already dealt (Moblins and Lynels in levels), and the final build's deal took those for overworld
         # monsters and drew the overworld group's (Darknuts, Wizzrobes) in levels that don't load their pictures
-        base0 = _build(src, layout, seed, ow=dict(ow, enemies=False))
+        base0 = _build(src, layout, seed, ow=dict(ow, enemies=False), final=False)
         dp = dshuffle.plan(src, base0, d, random.Random(f"z1rpg-dungeons-{seed}"), roll(seed)["sword_pieces"])
         if info is not None:
             info["dungeons"] = dp
@@ -173,7 +173,7 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
         if not (o["overworld"] or o["majors"] or o["mapcomp"] != "no" or o["hearts"] != "no" or ow["armos"]):
             return done(_build(src, layout, seed, player=player, dungeons=dp, ow=ow))
         import random
-        base = _build(src, layout, seed, dungeons=dp, ow=ow)
+        base = _build(src, layout, seed, dungeons=dp, ow=ow, final=False)
         p = rando.plan(src, base, o, random.Random(f"z1rpg-rando-{seed}"), roll(seed)["sword_pieces"])
         if info is not None:
             info["plan"] = p
@@ -188,7 +188,7 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
 
 
 def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, player=(), dungeons: dict = None,
-           ow: dict = None) -> bytes:
+           ow: dict = None, final: bool = True) -> bytes:
     R.version(src)
     choices = roll(seed)
     if dungeons is not None:                    # (z1rpg.dshuffle) the stat old men follow their rooms
@@ -201,11 +201,18 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     # (owner 2026-12-16) the overworld submenu's maps and compasses: only with maps and compasses shuffled
     counter.SUBMENU = bool(plan and plan.get("options", {}).get("mapcomp", "no") != "no")
     upgrade.setup(seed)                         # (owner 2026-12-15: the upgrade woman's item and price)
+    from . import bonus
+    bonus.plan(seed, dungeons["used"] if dungeons is not None and "used" in dungeons
+               else {1: range(128), 2: range(128)})
+    if bonus.CUR:                               # (the shops selling a heart container)
+        bonus.CUR["shops"] = [sp[1] for sp, it in (plan or {}).get("items", {}).items()
+                              if sp[0] == "shop" and it == bonus.HEART]
     trade.quotes_for(out, choices["sword_pieces"])
     from . import cavequote
     cavequote.reserve(out)                      # (owner 2026-12-16: the wood sword and letter caves' words)
     from . import l9hints
     l9hints.reserve(out)                        # (owner 2026-12-16: Level 9's old men's words)
+    bonus.quotes(out)
     upgrade.CUR["quote"] = upgrade.quotes(out)                               # (the trades' quote numbers: TCAVE's, bank 8)
     g = gate.Gate()
     code = stats.build(out, g, choices["gains"], choices["statmen"]["amounts"], choices["luck"]["gains"])   # bank 8's routines (registered in g)
@@ -228,6 +235,8 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
         dshuffle.exit_hook(out, bool(dungeons.get("extras")))
     else:                                       # (owner 2026-12-15) Ganon's roar in the game's own dungeons too
         dshuffle.vanilla_roar(out, src)
+        if bonus.CUR:
+            dshuffle.exit_hook(out, False)
     drops.apply(out)
     redbomb.apply(out)
     counter.apply(out)
@@ -238,6 +247,10 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     enemies.apply(out, choices["health"])
     banksafe.apply(out, abilities.STUBS, enemies.STUBS)
     levels.apply(out, layout)
+    if final:                                   # (the shuffles' own builds read the grids: not there)
+        bonus.rooms(out, src)
+        bonus.apply(out)
+        bonus.person(out)
     if plan is not None:
         rando.write(out, plan)
     if dungeons is not None:

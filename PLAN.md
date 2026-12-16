@@ -240,3 +240,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - 0.128: Level 9's guardian says "USUALLY I'M NOT HERE. MOST WAIT UNTIL THEY HAVE 8 TRIFORCES." (owner 2026-12-16; the owner's words but "TO COME HERE" - three rows of 24; l9hints.NINE_PIECES for a later triforce requirement flag).
 - 0.129: with Shuffle Armos and the overworld shuffle, the caves under the Armos (C5, D5, D14, E15, B13 - all but the item's) join the entrance shuffle (owner 2026-12-16; ZORA enrols them too). Checked: a level under an Armos is entered by its stairs.
 - 0.130: fix (owner 2026-12-16) Bubbles hit Link for 1 HP: a hit worth 0 (the game's damage 0 - Bubbles only stop the sword) does nothing (it was made a tenth of itself, at least 1).
+- 0.131: internal changes (level loads; the free run of bank 6 mapped in z1rpg.space).

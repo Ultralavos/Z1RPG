@@ -917,6 +917,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
              "extras": extras, "tri": {n: v["tri"] for n, v in starts.items()}, "where": where,
              "options": o, "ways": ways, "stairs": stairs, "layout": layout,
              "chaos": dict(shapes.LAST_CHAOS) if o["dungeons"] == "mixed" else None,
+             "used": _used(world, layout),
              "sizes": {lv.level_num: len(lv.room_nums) for lv in world.levels},
              "items": {k: v for k, v in (items or {}).items() if v is not None}, "foreign": foreign}
         # beatable with the seed's own items (z1rpg.rando's logic)
@@ -944,6 +945,16 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         if _swap_fix(src, out, p, layout, set(left) - left0, left0, pieces):
             return p
     raise RuntimeError("dshuffle: no deal passed the logic check")
+
+
+def _used(world, layout) -> dict:
+    """{grid: the squares its levels' rooms and cellars take}."""
+    from . import levels as LV
+    out = {g: set() for g in (1, 2, 3, 4)}
+    for lv in world.levels:
+        g = (layout or LV.FIRST_QUEST)[lv.level_num]
+        out[g] |= set(lv.room_nums) | {s.room_num for s in lv.staircase_rooms}
+    return {g: sorted(v) for g, v in out.items()}
 
 
 # (owner 2026-12-16) where a stuck level item may go, in order: the shops' pool items (shop D's two, C's, B's, A's),

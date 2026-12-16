@@ -378,7 +378,10 @@ def _routines(a: Asm, g: Gate):
     a.label("he_s").b(0xA9, SMALL_HEART_HP)
     a.label("he_a").abs(0x20, "hpadd").abs(0x4C, "sync")
     # ---- CONT: a heart container: max HP + CONTAINER, HP too
-    a.label("CONT").b(0xA9, CONTAINER, 0x18).abs(0x6D, MHL).abs(0x8D, MHL).b(0x90, 0x03).abs(0xEE, MHH)
+    from . import bonus as _bn
+    a.label("CONT")
+    _bn.cont(a, MHL, MHH, HPL, HPH, TMP)
+    a.b(0xA9, CONTAINER, 0x18).abs(0x6D, MHL).abs(0x8D, MHL).b(0x90, 0x03).abs(0xEE, MHH)
     a.abs(0x20, "mcap").b(0xA9, CONTAINER).abs(0x20, "hpadd").abs(0x4C, "sync")
     # MCAP: max HP at most MAX_HP
     a.label("mcap").abs(0xAD, MHL).b(0xC9, (MAX_HP + 1) & 0xFF).abs(0xAD, MHH).b(0xE9, (MAX_HP + 1) >> 8)
@@ -508,7 +511,10 @@ def _routines(a: Asm, g: Gate):
     at(0)
     a.b(0x98).br(0xD0, "rw_1")
     icon(0); a.abs(0xAD, HPL).abs(0x8D, NUML).abs(0xAD, HPH).abs(0x8D, NUMH).abs(0x20, "putr")
-    a.b(0xA9, SLASH).abs(0x20, "putc"); num16(MHL, MHH); a.b(0x60)
+    a.b(0xA9, SLASH).abs(0x20, "putc"); num16(MHL, MHH)
+    from . import bonus as _bn
+    _bn.hud(a)
+    a.b(0x60)
     a.label("rw_1").b(0xC0, 0x01).br(0xD0, "rw_2")
     icon(1); a.abs(0xAD, MP).abs(0x8D, NUML).b(0xA9, 0x00).abs(0x8D, NUMH).abs(0x20, "putr")
     a.b(0xA9, SLASH).abs(0x20, "putc"); num8(MMP); a.b(0x60)
@@ -601,7 +607,10 @@ def _routines(a: Asm, g: Gate):
     a.label("dw_ra").b(0x18).abs(0x6D, MP).br(0xB0, "dw_rc").abs(0xCD, MMP).br(0x90, "dw_rw")
     a.label("dw_rc").abs(0xAD, MMP)
     a.label("dw_rw").abs(0x8D, MP)
+    from . import bonus as _bn
+    _bn.regen(a)
     a.label("dw_rx")
+    _bn.show(a)
     # (owner 2026-12-14) a bomb's damage: BOMB_BASE + INT / 4 (rounded down; WRAM $7CFA, its LDA #$40's operand);
     # with the red bomb upgrade (z1rpg.redbomb's RED) RED_BASE + INT / 2, and the bombs red (palette 2, else 1)
     from .redbomb import RED, RED_BASE, BOMB_PAL

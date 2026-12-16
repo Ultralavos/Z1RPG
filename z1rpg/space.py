@@ -7,6 +7,7 @@ used); a region belongs to one purpose, and nothing is placed anywhere else.
   bank 5 $B8A0-$BF4F (1712 bytes)  "bank5": code run with bank 5 in (z1rpg.roomext: a room's item)
   bank 2 $B100-$BF2E (3631 bytes)  "bank2": the file menus' and the save's code (z1rpg.save)
   bank 4 $B480-$BEFF (2688 bytes)  "bank4": code run with bank 4 in (z1rpg.enemies' health at a spawn)
+  bank 6 $AE00-$BF2E (4399 bytes)  "bank6": code run with bank 6 in (the level loads)
   bank 7 $FF42-$FF4F, $FFC0-$FFEA, $ED94-$ED9F, $FAE4-$FAEF  "fixed1", "fixed2": the fixed bank's (z1rpg.banksafe: bank-safe stubs)
   banks 8-14 $8000-$BF4F           the 256 KB build's new banks (z1rpg.rom; bank 8: the gate's routines)
 """
@@ -19,6 +20,7 @@ REGIONS = {
     "bank2": (2, 0xB100, 0xBF2F),
     "bank5": (5, 0xB8A0, 0xBF50),
     "bank4": (4, 0xB480, 0xBF00),
+    "bank6": (6, 0xAE00, 0xBF2F),       # (bank 6's free run past what the builds write: code run with bank 6 in)
     "fixed1": (7, 0xFF42, 0xFF50),      # (the fixed bank's free runs: z1rpg.banksafe's stubs)
     "fixed2": (7, 0xFFC0, 0xFFEB),
     "fixed3": (7, 0xED94, 0xEDA0),      # (padding between routines in both PRGs)
