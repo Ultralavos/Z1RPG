@@ -38,7 +38,8 @@ Tests: `Z1RPG_PRG1=path/to/zelda.nes python tests/test_build.py`
   half heart is 8) minus DEF, at least 1; the blue ring doubles DEF, the red multiplies it by 2.5
   (3 once upgraded). A hidden luck stat (1-5, + 0-1 a level, + 1 a quest item traded, + 10 while holding the
   letter) gives sword and rod stabs a critical hit chance (double damage, about 1% a point) and raises enemies'
-  drop chance. A start or continue gives half max HP, at least 50. Hearts, fairies, potions and
+  drop chance. A start or continue gives half max HP, at least 50. The rods' shots do 16 (32 with the book) +
+  INT x LV / 4; a rod's stab 16 + (STR + INT) / 2. Hearts, fairies, potions and
   heart containers heal or raise HP (16 a heart). Kills give XP (the enemy's health plus its damage / 8); a level
   is reached at 6 x (L^2 - 1) XP, up to 30. Levels don't raise stats yet. The game's hearts bytes mirror HP, so the
   sword beam at full health and the low-health beep work as before.

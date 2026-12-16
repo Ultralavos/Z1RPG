@@ -4,8 +4,8 @@ picture in the A box and its own swings, vertical and horizontal; no beam.
 Weapon tiers (owner 2026-12-14; stats' byte 13, saved): 0 the stick, 1 a blue stick, 2 the wood sword, 3 the white,
 4 the magical, 5 the blood sword (the magical recolored); their damage: WEAPONS (owner 2026-12-15). A new
 file starts at tier 0. The rods (owner 2026-12-14, not progressive): the Ice Rod (blue; the game's wand, item $10) and
-the Fire Rod (red; its item comes with the item placing) share the wand's slot; their shots do the same, base + INT
-(WAND_BASES; DRAW writes it into the shot's damage, WRAM $7CB1). B in the submenu with the rod chosen switches the rod
+the Fire Rod (red; its item comes with the item placing) share the wand's slot; their shots do the same, base (x 2 with the book) + INT x LV / 4
+(owner 2026-12-16; WAND_BASES; DRAW writes it into the shot's damage, WRAM $7CB1). B in the submenu with the rod chosen switches the rod
 in use once both are owned (WSEL); its palette follows (the weapon draw's ORA #$01 for a non-sword, fixed bank $F7E6,
 reads WPAL; the B box's, WRAM $72F4). The book (z1rpg.rods): the Fire Rod's shot makes the book's flame; the Ice Rod's
 freezes the monster it hits and dungeon water it crosses. Link's own flames never burn him. Sword beams (owner 2026-12-14): the sword's base + INT (WRAM $7CBA/C3/C9).
@@ -48,7 +48,8 @@ WEAPONS = (((4, 2, 0), (0, 0, 0)),      # 0 the stick: 4 + STR / 2
 BASES = tuple(w[0][0] for w in WEAPONS)  # (the tiers' melee bases; len: the tiers)
 SLOTS = (1, 1, 1, 2, 3, 3)              # the game's sword level for each tier
 WAND = STATS + 14                       # (owner 2026-12-14) the rods owned (saved): bit 0 the Ice Rod, bit 1 the Fire Rod
-WAND_BASES = (16, 16)                   # the shot's damage = base + INT: the same for both rods (owner 2026-12-14: 16)
+WAND_BASES = (16, 16)                   # (owner 2026-12-16) the shot's damage = base (x 2 with the book) + INT x LV / 4
+ROD_STAB, ROD_MELEE = 0x7D6D, 16        # (owner 2026-12-16; WRAM: the rod's hit check's LDA #$20 operand) a stab 16 + (STR + INT) / 2
 ICE_ROD_ITEM = 0x10                     # the game's wand item is the Ice Rod
 FIRE_ROD_ITEM = 0x24                    # (owner 2026-12-14) the Fire Rod: an item code of its own past the game's $23
 #   (drawn as the wand in red: z1rpg.quest's FD; any cave or shop can hold it - a level room's item has 5 bits: later)

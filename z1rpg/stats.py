@@ -541,6 +541,7 @@ def _routines(a: Asm, g: Gate):
     # ---- DRAW: two rows after the counts' records; $FF ends the buffer
     a.label("DRAW")
     from .stick import TIER, DMG_TABLE as SWD, BASES, SLOTS, WAND, WSEL, WAND_BASES, WAND_SHOT, BEAM_DMG, WPAL, WAND_ATTR
+    from .stick import ROD_STAB, ROD_MELEE
     # (owner 2026-12-15) the weapons' damage, melee and beam, by tier: base + STR x s/4 + INT x i/4 (rounded down
     # once, at most 255) - z1rpg.stick's WEAPONS; the melee in the game's table at the sword slot's level, the beam in
     # every level's operand (only the slot's is used)
@@ -650,9 +651,20 @@ def _routines(a: Asm, g: Gate):
     # the book's flame: the book and the Fire Rod in use
     a.b(0xA9, 0x00).abs(0xAC, 0x0661).br(0xF0, "dw_bf").abs(0xAC, WSEL).b(0xC0, 0x02).br(0xD0, "dw_bf").b(0xA9, 0x01)
     a.label("dw_bf").abs(0x8D, BOOKF)
-    # the wand's shot: the wand in use's base + INT
+    # (owner 2026-12-16) a rod's stab: ROD_MELEE + (STR + INT) / 2, rounded down, at most 255 (WRAM ROD_STAB, the
+    # rod's hit check's LDA #$20 operand; book or no book)
+    a.abs(0xAD, STR).b(0x18).abs(0x6D, INT).b(0x6A, 0x18, 0x69, ROD_MELEE).br(0x90, "dw_rs").b(0xA9, 0xFF)
+    a.label("dw_rs").abs(0x8D, ROD_STAB)
+    # (owner 2026-12-16) the rods' shot: WAND_BASES (x 2 with the book) + INT x LV / 4, rounded down, at most 255
     a.label("dw_w2").abs(0xAC, WSEL).br(0xF0, "dw_r").b(0xC0, len(WAND_BASES) + 1).br(0xB0, "dw_r")
-    a.abs(0xB9, "wbases").b(0x18).abs(0x6D, INT).br(0x90, "dw_wc").b(0xA9, 0xFF)
+    a.b(0x8A, 0x48).abs(0xAD, LV).abs(0x8D, TMP2).b(0xA9, 0x00, 0xA2, 0x08)       # A:TMP = INT x LV
+    a.label("dw_ml").abs(0x4E, TMP2).br(0x90, "dw_m0").b(0x18).abs(0x6D, INT)
+    a.label("dw_m0").b(0x6A).abs(0x6E, TMP).b(0xCA).br(0xD0, "dw_ml")
+    a.b(0x4A).abs(0x6E, TMP).b(0x4A).abs(0x6E, TMP).abs(0x8D, TMP2)                # / 4 (TMP2 the high byte)
+    a.b(0x68, 0xAA).abs(0xAD, TMP2).br(0xD0, "dw_wf")
+    a.abs(0xAC, WSEL).abs(0xB9, "wbases").abs(0xAC, 0x0661).br(0xF0, "dw_wb").b(0x0A)
+    a.label("dw_wb").b(0x18).abs(0x6D, TMP).br(0x90, "dw_wc")
+    a.label("dw_wf").b(0xA9, 0xFF)
     a.label("dw_wc").abs(0x8D, WAND_SHOT).abs(0x4C, "dw_r")
     a.label("wbases").b(0, *WAND_BASES)
     a.label("bases").b(*BASES)
@@ -741,6 +753,8 @@ GLYPHS = [bytes(8)] * 9                       # (the build sets the HUD's digits
 
 def build(rom: bytearray, g: Gate, gains=None, boosts=None, luck_gains=None) -> Asm:
     global GAINS, BOOSTS, GLYPHS, LUCK_GAINS
+    from .stick import ROD_STAB
+    assert rom[R.off(1, ROD_STAB - 1 + 0x3870)] == 0xA9 and rom[R.off(1, ROD_STAB + 0x3870)] == 0x20, "stats: the rod's stab"
     if luck_gains is not None:
         assert len(luck_gains) == MAX_LV - 1
         LUCK_GAINS = list(luck_gains)
