@@ -82,11 +82,11 @@ def text(src, out, plan, d) -> str:
     if isinstance(it, tuple):
         kind, n = it
         if kind == "map":
-            dests = {s: out[R.off(6, rando.LEVEL_BLOCK_DEST + s)] >> 2 for s in range(128)}
-            ways = sorted(s for s, v in dests.items() if v == n and s not in rando.STARTS) or \
-                sorted(s for s, v in dests.items() if v == n)
-            if ways:
-                row, col = divmod(ways[0], 16)
+            from .l9hints import entrance, _SRC
+            _SRC[:] = [src]
+            way = entrance(out, n, plan)
+            if way is not None:
+                row, col = divmod(way, 16)
                 return f"LEVEL {n} IS AT {SCREEN_ROWS[row]}{col + 1}."
         elif kind == "compass":
             k = len(counter.ROOMS.get(n, ()))             # (the item counter's total: major items, no hearts)

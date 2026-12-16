@@ -113,6 +113,8 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
         economy.write(out, said)
         from . import cavequote
         cave_said = cavequote.write(out, src, plan)
+        from . import l9hints
+        l9_said = l9hints.write(out, src, plan)
         out = bytes(out)
         if info is not None:
             info["hints"] = said
@@ -134,6 +136,8 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
             info["spoiler_text"] += economy.spoiler(out, seed, said)
             info["spoiler_text"] += "".join(f"\n  {n}: {cave_said[d]}" for d, n in ((0x10, "Wood Sword Cave"),
                                                                                 (0x18, "Letter Cave")) if d in cave_said)
+            info["spoiler_text"] += "".join(f"\n  Level 9 old man ({n}): {l9_said[t]}" for t, n in
+                                            ((0x4C, "Ganon"), (0x4D, "Zelda"), (0x4E, "arrows")) if t in l9_said)
         return out
     # (owner 2026-12-15) the overworld's own shuffles, in every build of the seed (ZORA's): the Armos, the any roads
     ow = {"armos": bool(o["armos"]), "anyroads": bool(o["anyroads"] and o["overworld"]), "seed": seed,
@@ -186,6 +190,8 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     trade.quotes_for(out, choices["sword_pieces"])
     from . import cavequote
     cavequote.reserve(out)                      # (owner 2026-12-16: the wood sword and letter caves' words)
+    from . import l9hints
+    l9hints.reserve(out)                        # (owner 2026-12-16: Level 9's old men's words)
     upgrade.CUR["quote"] = upgrade.quotes(out)                               # (the trades' quote numbers: TCAVE's, bank 8)
     g = gate.Gate()
     code = stats.build(out, g, choices["gains"], choices["statmen"]["amounts"], choices["luck"]["gains"])   # bank 8's routines (registered in g)
