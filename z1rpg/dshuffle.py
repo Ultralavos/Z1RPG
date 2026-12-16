@@ -938,7 +938,69 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         # deals that only a trade made whole)
         if not (set(left) - left0) and logic.zelda:
             return p
+        # (owner 2026-12-16) a needed item out of reach (behind itself, or a chain of such): swap it with the shops'
+        # pool items - shop D's, C's, B's, A's - then the Armos', and check again
+        if _swap_fix(src, out, p, layout, set(left) - left0, left0, pieces):
+            return p
     raise RuntimeError("dshuffle: no deal passed the logic check")
+
+
+# (owner 2026-12-16) where a stuck level item may go, in order: the shops' pool items (shop D's two, C's, B's, A's),
+# then the Armos' item
+SWAP_ORDER = (("shop", 0x20, 1), ("shop", 0x20, 2), ("shop", 0x1F, 0), ("shop", 0x1E, 2), ("shop", 0x1D, 2), ("armos",))
+
+
+def _trial(out, p, layout):
+    trial = bytearray(out)
+    install(trial, p)
+    if layout is not None:
+        from . import levels as LV
+        for n, g in layout.items():
+            LV.set_grid(trial, n, g)
+    return trial
+
+
+def _swap_fix(src, out, p, layout, stuck, left0, pieces) -> bool:
+    """A deal the logic check failed: a level room's or cellar's item it left out of reach (its own code in the
+    room's table 4, not z1rpg.roomext's) swapped with the first spot of SWAP_ORDER (a ware or the Armos' item under
+    $20) that makes the deal pass. On success p carries the swap (install's "wares" / "armos")."""
+    from . import rando, roomext
+    saved = setup(p)
+    try:
+        trial = _trial(out, p, layout)
+        movable = sorted(sp for sp in stuck if sp[0] in ("room", "cellar") and (sp[1], sp[2]) not in roomext.EXTRA
+                         and (trial[rando.t4(sp[1], sp[2])] & 0x1F) in rando.MAJOR)
+        armos = rando.armos_hook(src)
+        for sp in movable:
+            at = rando.t4(sp[1], sp[2])
+            code = trial[at] & 0x1F
+            for tgt in SWAP_ORDER:
+                if tgt[0] == "shop":
+                    wa = rando.WARES + 3 * (tgt[1] - 0x10) + tgt[2]
+                    other = trial[R.off(6, wa)] & 0x3F
+                else:
+                    other = trial[R.off(4, armos)]
+                if other >= 0x20 or other == code:
+                    continue
+                t2 = bytearray(trial)
+                t2[at] = (t2[at] & 0xE0) | other
+                if tgt[0] == "shop":
+                    t2[R.off(6, wa)] = (t2[R.off(6, wa)] & 0xC0) | code
+                else:
+                    t2[R.off(4, armos)] = code
+                lg = rando.Logic(rando.Game(src, bytes(t2)))
+                left, _win = lg.check(dict(lg.g.items), dict(lg.g.dests), pieces)
+                if not (set(left) - left0) and lg.zelda:
+                    p["bank6"].append((at - R.off(6, 0x8000) + 0x8000, bytes([t2[at]])))   # (the room's own byte)
+                    if tgt[0] == "shop":
+                        p.setdefault("wares", []).append((wa, code))
+                    else:
+                        p["armos"] = (armos, code)
+                    p.setdefault("swaps", []).append((sp, code, tgt, other))
+                    return True
+        return False
+    finally:
+        restore(saved)
 
 
 def _shuffle_bosses(world, rng) -> dict:
@@ -1058,6 +1120,13 @@ def install(rom: bytearray, p: dict) -> None:
         rom[R.off(6, a):R.off(6, a) + len(data)] = data
     for a, data in p.get("bank3", ()):
         rom[R.off(3, a):R.off(3, a) + len(data)] = data
+    from .rando import price
+    for a, code in p.get("wares", ()):                  # (owner 2026-12-16: _swap_fix's - at the item's base price,
+        rom[R.off(6, a)] = (rom[R.off(6, a)] & 0xC0) | code     # z1rpg.rando's; z1rpg.economy's +-20% after)
+        rom[R.off(6, a) + 0x3C] = price(code)
+    if p.get("armos"):
+        a, code = p["armos"]
+        rom[R.off(4, a)] = code
 
 
 def move(p: dict, lv: int, room: int) -> int:
