@@ -44,7 +44,7 @@ stat old men).
 """
 from . import rom as R
 
-MODES = ("off", "within", "full", "shapes")
+MODES = ("off", "within", "full", "shapes", "mixed")   # (mixed: owner 2026-12-16, mixed chaos)
 DRAW_ORDER = (7, 6, 4, 8, 3, 1, 2, 5, 9)     # (owner 2026-12-15) the full shuffle's draws; 9 takes what's left
 OPTIONS = {"dungeons": "off", "pushq": False, "extra": False, "bosses": False, "ganonzelda": "no"}
 GZ_MODES = ("no", "linked", "unlinked")     # (owner 2026-12-15, ZORA's: Shuffle Ganon and Zelda; linked: Ganon
@@ -842,18 +842,18 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
     left0 = set(rando.Logic(game0).check(dict(game0.items), dict(game0.dests), pieces)[0])
     from zora.rom.layout import LEVEL_INFO_ADDRESS, LEVEL_INFO_SIZE, LEVEL_1_6_DATA_ADDRESS
     from zora.rom.serialize.levels import encode_level_block, _serialize_level_info
-    for attempt in range(TRIES):
+    for attempt in range(TRIES * (3 if o["dungeons"] == "mixed" else 1)):     # (mixed chaos: more tries)
         world = D.parse(rando.hybrid(src, out))
         where, ways, stairs, items, foreign = {}, {}, {}, None, {}
         layout = None
         starts = {}
-        if o["dungeons"] == "shapes":
+        if o["dungeons"] in ("shapes", "mixed"):
             from . import shapes, roomext, trade
             try:
                 layout, where_s, items, geo, starts = shapes.make(
                     world, rng, o["pushq"], D,
                     (dict(roomext.EXTRA), {(lv, rm) for lv, rm, _n in trade.FLOOR_QUEST}),
-                    len(doors) if o["extra"] else 0)
+                    len(doors) if o["extra"] else 0, chaos=o["dungeons"] == "mixed")
             except shapes.Retry:
                 continue
             where = {k: v for k, v in where_s.items()}
@@ -916,6 +916,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
              "bank3": boss_ptrs, "tiers": tiers,
              "extras": extras, "tri": {n: v["tri"] for n, v in starts.items()}, "where": where,
              "options": o, "ways": ways, "stairs": stairs, "layout": layout,
+             "chaos": dict(shapes.LAST_CHAOS) if o["dungeons"] == "mixed" else None,
              "sizes": {lv.level_num: len(lv.room_nums) for lv in world.levels},
              "items": {k: v for k, v in (items or {}).items() if v is not None}, "foreign": foreign}
         # beatable with the seed's own items (z1rpg.rando's logic)

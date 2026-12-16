@@ -32,16 +32,19 @@ def roll(seed: int) -> dict:
 
 
 FLAGS = ("overworld", "armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
-         "bosses", "ganonzelda")
+         "bosses", "ganonzelda", "chaos")
+# (owner 2026-12-16) "chaos": the dungeon rooms' mixed chaos (options' dungeons "mixed") - in the flagset dungeons'
+# random shapes with this last flag set, so the codes before it keep their meaning
 
 
 def flags(options: dict = None) -> dict:
     """The randomizer's options as they take effect (a flag that does nothing - any roads without the overworld
     shuffle, extra entrances without random shapes - as off)."""
     o = {**rando.OPTIONS, **dshuffle.OPTIONS, **(options or {})}
-    out = {k: o[k] for k in FLAGS}
+    out = {k: o.get(k, False) for k in FLAGS}
+    out["chaos"] = out["dungeons"] == "mixed"
     out["anyroads"] = bool(out["anyroads"] and out["overworld"])
-    out["extra"] = bool(out["extra"] and out["dungeons"] == "shapes")
+    out["extra"] = bool(out["extra"] and out["dungeons"] in ("shapes", "mixed"))
     return out
 
 
@@ -51,12 +54,15 @@ def flags(options: dict = None) -> dict:
 FLAG_VALUES = {"overworld": (False, True), "armos": (False, True), "anyroads": (False, True), "extra": (False, True),
                "majors": (False, True), "mapcomp": ("no", "yes", "inside"), "hearts": ("no", "yes", "inside"),
                "dungeons": ("off", "within", "full", "shapes"), "pushq": (False, True), "enemies": (False, True),
-               "bosses": (False, True), "ganonzelda": ("no", "linked", "unlinked")}
+               "bosses": (False, True), "ganonzelda": ("no", "linked", "unlinked"), "chaos": (False, True)}
 DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
 def flagset(options: dict = None) -> str:
     o = {**rando.OPTIONS, **dshuffle.OPTIONS, **(options or {})}
+    o["chaos"] = o["dungeons"] == "mixed"
+    if o["chaos"]:
+        o["dungeons"] = "shapes"
     n = 0
     for k in reversed(FLAGS):
         vals = FLAG_VALUES[k]
@@ -79,6 +85,8 @@ def from_flagset(code: str) -> dict:
         out[k] = vals[r]
     if n:
         raise ValueError(f"flagset {code!r}: not one of this version's")
+    if out.pop("chaos") and out["dungeons"] == "shapes":
+        out["dungeons"] = "mixed"
     return out
 
 
@@ -86,7 +94,8 @@ def mixed(seed: int, options: dict = None) -> int:
     """(owner 2026-12-15) The seed every roll uses: the seed number and the flags together - any flag changed, a
     different game from the same number."""
     import hashlib
-    key = f"{seed}|" + ",".join(f"{k}={flags(options)[k]}" for k in FLAGS)
+    f = flags(options)
+    key = f"{seed}|" + ",".join(f"{k}={f[k]}" for k in FLAGS if k != "chaos")     # (chaos: in dungeons' value)
     return int(hashlib.sha256(key.encode()).hexdigest()[:8], 16) & 0x7FFFFFFF
 
 
@@ -129,13 +138,17 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
                          "shuffle Armos": yn(o["armos"]), "enemy shuffle": yn(o["enemies"]), "shuffle any roads": yn(bool(o["anyroads"] and o["overworld"])),
                          "dungeon rooms": d["dungeons"], "2Q push block rooms": yn(d["pushq"]),
                          "boss shuffle": yn(d["bosses"]), "shuffle Ganon and Zelda": d["ganonzelda"],
-                         **({"extra dungeon entrances": "yes"} if d["extra"] and d["dungeons"] == "shapes" else {})},
+                         **({"extra dungeon entrances": "yes"} if d["extra"] and d["dungeons"] in ("shapes", "mixed") else {})},
                 start={"HP": ch["start_hp"], "MP": ch["start_mp"], "STR": ch["str"], "INT": ch["int"],
                        "DEF": ch["def"], "luck (hidden)": ch["luck"]["start"],
                        "luck gains (levels 2-30)": "".join(str(x) for x in ch["luck"]["gains"])})
             info["spoiler_text"] += economy.spoiler(out, seed, said)
             info["spoiler_text"] += "".join(f"\n  {n}: {cave_said[d]}" for d, n in ((0x10, "Wood Sword Cave"),
                                                                                 (0x18, "Letter Cave")) if d in cave_said)
+            if dp is not None and dp.get("chaos"):     # (owner 2026-12-16: mixed chaos's shapes)
+                info["spoiler_text"] += "\n  Mixed chaos shapes: " + "; ".join(
+                    f"Level {n}: " + (f"{pk[0]} Level {pk[1]}" if pk else "random shape")
+                    for n, pk in sorted(dp["chaos"].items()))
             info["spoiler_text"] += "".join(f"\n  Level 9 old man ({n}): {l9_said[t]}" for t, n in
                                             ((0x4C, "Ganon"), (0x4D, "Zelda"), (0x4E, "arrows")) if t in l9_said)
         return out

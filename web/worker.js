@@ -1,6 +1,6 @@
 // The Z1RPG build, run in the browser (Pyodide in a web worker).
 // In:  {type: "build", rom: ArrayBuffer (a clean PRG0 or PRG1 ROM), seed: number, overworld, majors ("no" / "yes"),
-//       mapcomp, hearts ("no" / "yes" / "inside"), dungeons ("off" / "within" / "full" / "shapes"), pushq ("no" / "yes"), extra ("no" / "yes": random shapes only), armos, anyroads, enemies, bosses ("no" / "yes"), ganonzelda ("no" / "linked" / "unlinked"), spoiler ("off" / "on"), player: [names]}
+//       mapcomp, hearts ("no" / "yes" / "inside"), dungeons ("off" / "within" / "full" / "shapes" / "mixed"), pushq ("no" / "yes"), extra ("no" / "yes": random shapes only), armos, anyroads, enemies, bosses ("no" / "yes"), ganonzelda ("no" / "linked" / "unlinked"), spoiler ("off" / "on"), player: [names]}
 // Out: {type: "status", text} while loading; {type: "ready", version}; {type: "result", rom, ips, log, spoiler}
 //      or {type: "error", text}
 "use strict";
@@ -32,7 +32,7 @@ def run_build(rom_bytes, seed, overworld, majors, mapcomp, hearts, spoiler, play
     info = {"want_spoiler": spoiler == "on"}
     options = {"overworld": overworld == "yes", "majors": majors == "yes", "mapcomp": mapcomp, "hearts": hearts,
                "dungeons": dungeons, "pushq": pushq == "yes",
-               "extra": extra == "yes" and dungeons == "shapes", "armos": armos == "yes",
+               "extra": extra == "yes" and dungeons in ("shapes", "mixed"), "armos": armos == "yes",
                "anyroads": anyroads == "yes" and overworld == "yes", "enemies": enemies == "yes",
                "bosses": bosses == "yes", "ganonzelda": ganonzelda}
     out = B.build(src, seed=seed, options=options, info=info, player=player)

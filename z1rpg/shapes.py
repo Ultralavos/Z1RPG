@@ -179,6 +179,136 @@ def geometry(rng):
     raise RuntimeError("shapes: no geometry")
 
 
+# ---- (owner 2026-12-16) mixed chaos: each level rolls 1-3 - 1 a first quest level's shape, 2 a second quest
+# level's, 3 a random shape; Level 9 first (1Q: Level 7 or 9; 2Q: 5, 7 or 9; random: 32-60 rooms), then 1-8, each 1
+# or 2 a level of that quest (1-9, each at most once; 15-40 rooms a random one). The vanilla shapes go down first,
+# where they were when that square is free (two from the same vanilla grid together), else moved along their rows
+# or into another grid; then the random shapes - Level 9's first, then the others from the largest down.
+LAST_CHAOS = {}                         # level -> ("1Q" / "2Q", level) or None (a random shape): the last make's
+CHAOS_SPARE = 0                         # (a vanilla shape's rooms past what the level must hold)
+NINE_FROM = {"1Q": (7, 9), "2Q": (5, 7, 9)}     # (owner 2026-12-16) the vanilla levels Level 9 may take
+NINE_SIZE, OTHER_SIZE = (32, 60), (15, 40)      # (owner 2026-12-16) mixed chaos's random shapes' rooms
+
+
+def chaos_roll(rng, sizes=None, need=None) -> dict:
+    """(owner 2026-12-16) Level 9 first: 1 a first quest Level 7 or 9, 2 a second quest Level 5, 7 or 9, 3 a random
+    shape; then levels 1-8, each 1-3, a vanilla level 1-9 of that quest not yet drawn (sizes / need: one too small
+    for the level's people and stairs is not drawn for it - none left: a random shape)."""
+    out, left = {}, {"1Q": list(range(1, 10)), "2Q": list(range(1, 10))}
+    r = rng.randint(1, 3)
+    if r == 3:
+        out[9] = None
+    else:
+        q = "1Q" if r == 1 else "2Q"
+        k = rng.choice(NINE_FROM[q])
+        left[q].remove(k)
+        out[9] = (q, k)
+    for n in range(1, 9):
+        r = rng.randint(1, 3)
+        if r == 3:
+            out[n] = None
+            continue
+        q = "1Q" if r == 1 else "2Q"
+        ok = [k for k in left[q] if not sizes or sizes[(q, k)] >= need.get(n, 0)]
+        if not ok:
+            out[n] = None
+            continue
+        k = rng.choice(ok)
+        left[q].remove(k)
+        out[n] = (q, k)
+    return dict(sorted(out.items()))
+
+
+def _segments(cells, ent):
+    """A vanilla shape's parts (squares joined side to side), the way in's first and the way in first in it."""
+    left, out = set(cells), []
+    while left:
+        c = ent if ent in left else min(left)
+        todo, part = [c], []
+        while todo:
+            q = todo.pop(0)
+            if q in part or q not in left:
+                continue
+            part.append(q)
+            todo += sorted(_nb(q).values())
+        left -= set(part)
+        out.append(part)
+    return out
+
+
+def geometry_mixed(rng, world, picks):
+    """Mixed chaos's nine shapes: {level: (grid, [segments])}."""
+    src = {("1Q", lv.level_num): lv for lv in world.levels}
+    src.update({("2Q", lv.level_num): lv for lv in getattr(world, "levels_2q", [])})
+    vanilla = {n: pk for n, pk in picks.items() if pk is not None}
+    randoms = sorted(n for n, pk in picks.items() if pk is None)
+    for attempt in range(400):
+        try:
+            taken = {g: set() for g in GRIDS}
+            home = {}                               # (quest, vanilla grid) -> the grid its shapes went into
+            out = {}
+            order = list(vanilla)
+            rng.shuffle(order)
+            for n in order:
+                q, k = vanilla[n]
+                lv = src[(q, k)]
+                cells, ent = sorted(lv.room_nums), lv.entrance_room
+                vg = (q, 0 if k <= 6 else 1)
+                cols = [c & 15 for c in cells]
+                shifts = [d for d in range(-min(cols), 16 - max(cols))]
+                tries = []
+                grids = list(GRIDS)
+                rng.shuffle(grids)
+                if vg in home:
+                    grids.remove(home[vg])
+                    grids.insert(0, home[vg])
+                for g in grids:                     # (where it was first, then moved along its rows)
+                    tries.append((g, 0))
+                for g in grids:
+                    sh = [d for d in shifts if d]
+                    rng.shuffle(sh)
+                    tries += [(g, d) for d in sh]
+                for g, d in tries:
+                    moved = [c + d for c in cells]
+                    if not any(c in taken[g] for c in moved) and 128 - len(taken[g]) - len(moved) >= 12:
+                        break
+                else:
+                    raise Retry
+                home.setdefault(vg, g)
+                taken[g] |= set(moved)
+                out[n] = (g, _segments(moved, ent + d))
+            # the random shapes (owner 2026-12-16): Level 9's 32-60 rooms, built first; the others 15-40 each, its
+            # own roll, built from the largest down
+            plan_ = [(n, rng.randint(*OTHER_SIZE)) for n in randoms if n != 9]
+            plan_.sort(key=lambda t: -t[1])
+            if 9 in randoms:
+                plan_.insert(0, (9, rng.randint(*NINE_SIZE)))
+            for n, size in plan_:
+                for _try in range(30):
+                    g = rng.choice(GRIDS)
+                    if 128 - len(taken[g]) < size + 20:
+                        continue
+                    try:
+                        seg = grow(size, taken[g], rng)
+                    except Retry:
+                        continue
+                    break
+                else:
+                    raise Retry
+                for s_ in seg:
+                    taken[g] |= set(s_)
+                out[n] = (g, seg)
+            for g in GRIDS:                         # (room for the cellars, as geometry's)
+                need = sum(len(seg) - 1 + (STAIRS[lv] + 1) // 2 + (1 if lv in (8, 9) else 0)
+                           for lv, (gg, seg) in out.items() if gg == g) + 2
+                if 128 - len(taken[g]) < need:
+                    raise Retry
+            return out, taken
+        except Retry:
+            continue
+    raise Retry
+
+
 def _holes_first(g, taken, rng):
     """The grid's free squares, the holes (pockets of fewer than 3 free squares, or squares against the map's edge
     beside a level) first."""
@@ -206,7 +336,7 @@ def _holes_first(g, taken, rng):
 
 
 # ---- the plan ---------------------------------------------------------------------------------------------------
-def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0):
+def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: bool = False):
     """Build the nine levels into world (four new blocks). base_tables: (EXTRA, FLOOR_QUEST rooms).
     more_ways: how many more ways in the levels may have in all (0: none - the extra dungeon entrances option off).
     Returns (layout {level: grid}, where {(level, old room): new room} for people, items {(level, old room): new
@@ -289,7 +419,16 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0):
     colors = None
     from zora.generate.steps.shuffle_dungeon_palettes import color_candidates
     colors = color_candidates(world)            # (from the levels' own, before any change)
-    geo, taken = geometry(rng)
+    if chaos:                                   # (owner 2026-12-16: mixed chaos)
+        LAST_CHAOS.clear()
+        sizes = {("1Q", lv.level_num): len(lv.room_nums) for lv in world.levels}
+        sizes.update({("2Q", lv.level_num): len(lv.room_nums) for lv in getattr(world, "levels_2q", [])})
+        need = {n: 1 + len(base[n]["people"]) + (1 if base[n]["goriya"] else 0) + (2 if base[n]["zelda"] else 0)
+                + STAIRS[n] + CHAOS_SPARE for n in lvls}      # (way in, people, stairs, and some to spare)
+        LAST_CHAOS.update(chaos_roll(rng, sizes, need))
+        geo, taken = geometry_mixed(rng, world, LAST_CHAOS)
+    else:
+        geo, taken = geometry(rng)
     layout = {n: geo[n][0] for n in lvls}
     blocks = {g: LevelBlock([Room.blank(i) for i in range(128)]) for g in GRIDS}
     for b in blocks.values():                   # (an unused square holds no item)

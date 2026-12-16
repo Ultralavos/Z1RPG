@@ -119,7 +119,7 @@ try {
 } catch (e) { /* no storage: the defaults */ }
 // extra dungeon entrances: random shapes only
 const extraOk = () => {
-  $("extra").disabled = $("dungeons").value !== "shapes";
+  $("extra").disabled = !["shapes", "mixed"].includes($("dungeons").value);
   $("anyroads").disabled = $("overworld").value !== "yes";      // (any roads: with the overworld shuffle)
 };
 $("dungeons").addEventListener("change", extraOk);
@@ -133,27 +133,35 @@ optionBoxes.forEach((s) => s.addEventListener("change", () => {
 // (owner 2026-12-15) the flagset: the options as one alphanumeric code (z1rpg.build's flagset: each option's place in
 // its values, the first option the lowest digit of a mixed-radix number, base 36, at least 3 digits)
 const FLAGS = ["overworld", "armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
-  "bosses", "ganonzelda"];
+  "bosses", "ganonzelda", "chaos"];
+// (owner 2026-12-16) "chaos": mixed chaos - the dungeon rooms' last choice, coded as random shapes with this last flag
+// set (codes from before it keep their meaning). [radix, index] of each flag:
+function flagPick(id) {
+  if (id === "chaos") return [2, $("dungeons").value === "mixed" ? 1 : 0];
+  if (id === "dungeons") return [4, Math.min($("dungeons").selectedIndex, 3)];
+  return [$(id).options.length, $(id).selectedIndex];
+}
 function flagCode() {
   let n = 0;
-  for (const id of [...FLAGS].reverse()) n = n * $(id).options.length + $(id).selectedIndex;
+  for (const id of [...FLAGS].reverse()) { const [k, i] = flagPick(id); n = n * k + i; }
   return n.toString(36).toUpperCase().padStart(3, "0");
 }
 function setFlags(code) {
   if (!/^[0-9A-Za-z]{1,12}$/.test(code)) return false;
   let n = parseInt(code, 36);
   const picks = [];
-  for (const id of FLAGS) { const k = $(id).options.length; picks.push(n % k); n = Math.floor(n / k); }
+  for (const id of FLAGS) { const k = flagPick(id)[0]; picks.push(n % k); n = Math.floor(n / k); }
   if (n) return false;
-  FLAGS.forEach((id, i) => { $(id).selectedIndex = picks[i]; });
+  FLAGS.forEach((id, i) => { if (id !== "chaos") $(id).selectedIndex = picks[i]; });
+  if (picks[FLAGS.length - 1] && $("dungeons").value === "shapes") $("dungeons").value = "mixed";
   typing = true;                                    // (the box keeps what is being typed)
-  FLAGS.forEach((id) => $(id).dispatchEvent(new Event("change")));
+  FLAGS.forEach((id) => { if (id !== "chaos") $(id).dispatchEvent(new Event("change")); });
   typing = false;
   return true;
 }
 let typing = false;
 const showFlags = () => { if (typing) return; $("flags").value = flagCode(); $("flags").classList.remove("bad"); };
-FLAGS.forEach((id) => $(id).addEventListener("change", showFlags));
+FLAGS.forEach((id) => { if (id !== "chaos") $(id).addEventListener("change", showFlags); });
 $("flags").addEventListener("input", () => {
   const v = $("flags").value.trim();
   const ok = setFlags(v);
