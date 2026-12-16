@@ -180,18 +180,18 @@ def geometry(rng):
 
 
 # ---- (owner 2026-12-16) mixed chaos: each level rolls 1-3 - 1 a first quest level's shape, 2 a second quest
-# level's, 3 a random shape; Level 9 first (1Q: Level 7 or 9; 2Q: 5, 7 or 9; random: 32-60 rooms), then 1-8, each 1
+# level's, 3 a random shape; Level 9 first (1Q: Level 6, 7, 8 or 9; 2Q: 5, 7 or 9; random: 32-60 rooms), then 1-8, each 1
 # or 2 a level of that quest (1-9, each at most once; 15-40 rooms a random one). The vanilla shapes go down first,
 # where they were when that square is free (two from the same vanilla grid together), else moved along their rows
-# or into another grid; then the random shapes - Level 9's first, then the others from the largest down.
+# or into another grid, each with its way in a random room of it with none of its rooms south; then the random shapes - Level 9's first, then the others from the largest down.
 LAST_CHAOS = {}                         # level -> ("1Q" / "2Q", level) or None (a random shape): the last make's
 CHAOS_SPARE = 0                         # (a vanilla shape's rooms past what the level must hold)
-NINE_FROM = {"1Q": (7, 9), "2Q": (5, 7, 9)}     # (owner 2026-12-16) the vanilla levels Level 9 may take
+NINE_FROM = {"1Q": (6, 7, 8, 9), "2Q": (5, 7, 9)}     # (owner 2026-12-16) the vanilla levels Level 9 may take
 NINE_SIZE, OTHER_SIZE = (32, 60), (15, 40)      # (owner 2026-12-16) mixed chaos's random shapes' rooms
 
 
 def chaos_roll(rng, sizes=None, need=None) -> dict:
-    """(owner 2026-12-16) Level 9 first: 1 a first quest Level 7 or 9, 2 a second quest Level 5, 7 or 9, 3 a random
+    """(owner 2026-12-16) Level 9 first: 1 a first quest Level 6, 7, 8 or 9, 2 a second quest Level 5, 7 or 9, 3 a random
     shape; then levels 1-8, each 1-3, a vanilla level 1-9 of that quest not yet drawn (sizes / need: one too small
     for the level's people and stairs is not drawn for it - none left: a random shape)."""
     out, left = {}, {"1Q": list(range(1, 10)), "2Q": list(range(1, 10))}
@@ -276,7 +276,9 @@ def geometry_mixed(rng, world, picks):
                     raise Retry
                 home.setdefault(vg, g)
                 taken[g] |= set(moved)
-                out[n] = (g, _segments(moved, ent + d))
+                # (owner 2026-12-16) the way in: a random room of the shape with none of its rooms south of it
+                ways = [c for c in moved if c + 16 not in set(moved)]
+                out[n] = (g, _segments(moved, rng.choice(ways)))
             # the random shapes (owner 2026-12-16): Level 9's 32-60 rooms, built first; the others 15-40 each, its
             # own roll, built from the largest down
             plan_ = [(n, rng.randint(*OTHER_SIZE)) for n in randoms if n != 9]
