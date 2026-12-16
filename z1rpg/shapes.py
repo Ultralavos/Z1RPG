@@ -2,7 +2,7 @@
 
 Nine shapes across the four grids (z1rpg.levels: any level in any grid):
   each shape: a random grid and starting square (its way in) and a size class rolled 1-4 from those left -
-  1: 15-30 rooms, 2: 25-40, 3: 35-50, 4: 40-64 (4 once, 3 twice, 1 and 2 three times each: nine in all).
+  1: 15-25 rooms, 2: 20-30, 3: 25-35, 4: 30-60 (1 three times, 2, 3 and 4 twice each: nine in all; 0.111).
   It grows from the way in: the way in rolls 1-x (x: its empty neighbors, its south never - the way out), every
   other room 0-x, in the order they were placed, until the shape has its rooms; a shape that runs out of rooms to
   grow from starts a new segment on an empty square of the grid on the other side of it, within the 8 columns the
@@ -41,7 +41,7 @@ import copy
 
 GRIDS = (1, 2, 3, 4)
 FILL_MAX = 2                            # (0.110) a drawn group's count index at most (the counts 3, 5, 6, 8: 6)
-CLASSES = {1: (15, 30, 3), 2: (25, 40, 3), 3: (35, 50, 2), 4: (40, 64, 1)}    # (fewest, most, times)
+CLASSES = {1: (15, 25, 3), 2: (20, 30, 2), 3: (25, 35, 2), 4: (30, 60, 2)}    # (fewest, most, times; owner 2026-12-15)
 WIDTH = 8                                   # (the level map's window)
 MAX_SEGMENTS = 3                            # (a level's stairways: at most 10)
 STAIRS = {1: 1, 2: 1, 3: 1, 4: 1, 5: 3, 6: 3, 7: 3, 8: 4, 9: 14}
