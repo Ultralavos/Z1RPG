@@ -343,6 +343,9 @@ def _routines(a: Asm, g: Gate):
     a.abs(0xAD, NUML).b(0x18, 0x69, 0x01).abs(0x8D, NUML).br(0x90, "dm_m1").abs(0xEE, NUMH)
     a.label("dm_m1").abs(0x4E, NUMH).abs(0x6E, NUML)
     a.label("dm_m")
+    # (owner 2026-12-16) a hit of 0 (Bubbles: the game's damage 0 - they only stop the sword) does nothing
+    a.abs(0xAD, NUML).abs(0x0D, NUMH).br(0xD0, "dm_nz").b(0x60)
+    a.label("dm_nz")
     # (owner 2026-12-15) the least a hit does: a tenth of it before DEF (rounded up, at least 1) - DG + 2/3 (the
     # HUD's digits: scratch here)
     a.abs(0xAD, NUML).abs(0x8D, DG).abs(0xAD, NUMH).abs(0x8D, DG + 1).b(0xA9, 0x00).abs(0x8D, DG + 2).abs(0x8D, DG + 3)
