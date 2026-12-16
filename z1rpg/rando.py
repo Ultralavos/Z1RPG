@@ -18,7 +18,8 @@ north from a dock); a screen's way in needs what its secret needs (a bush a cand
 lake the recorder; bomb walls bombs, which are always to be had); a level's rooms as ZORA's walk reaches them with
 what Link holds (Gohma the bow and arrows, Digdogger the recorder, a hungry Goriya the bait, moats the ladder,
 Ganon the bow and silver arrows; the Ice Rod with the book crosses a level's water as the ladder does, and on
-the overworld the water z1rpg.rods' OW_FREEZE names); Level 9 needs the 8 triforces; the white and magical sword caves their triforce
+the overworld the water z1rpg.rods' OW_FREEZE names); Level 9 needs the 8 triforces; a level's triforce counts once its map and compass are had, Zelda once Level 9's are
+(owner 2026-12-16); the white and magical sword caves their triforce
 pieces (the seed's); a trade its quest item; a pool shop slot any shop of its kind. Spots Link can't reach: their
 item changes places with another spot's, at random, and the check runs again (a fresh deal after FIX_TRIES).
 
@@ -325,6 +326,12 @@ class Logic:
             by_dest.setdefault(dests[s], []).append(s)
         zelda = False
         spots = list(items)
+        # (owner 2026-12-16) a level's map and compass count as needed for it: its triforce counts once both are
+        # had (Level 9's: Zelda) - those the deal holds
+        mc, mc_all = set(), {it for it in items.values() if isinstance(it, tuple) and it[0] in ("map", "compass")}
+
+        def mc_ok(n):
+            return all((k, n) in mc or (k, n) not in mc_all for k in ("map", "compass"))
         while True:
             self.ow.graphs = self.graph_sets[I.WAND in held and I.BOOK in held]
             reached = self.ow.reach(held)
@@ -343,9 +350,9 @@ class Logic:
                 for c in wk.reached:
                     if c in lvo.room_nums:
                         room = lvo.block.room(c)
-                        if room.item_info.item == I.TRIFORCE and n <= 8 and not self.blocked(room, wh):
+                        if room.item_info.item == I.TRIFORCE and n <= 8 and not self.blocked(room, wh) and mc_ok(n):
                             triforces.add(n)
-                        if room.enemy == E.THE_BEAST and not self.blocked(room, wh):
+                        if room.enemy == E.THE_BEAST and not self.blocked(room, wh) and mc_ok(9):
                             zelda = True
             new = False
             for sp in spots:
@@ -388,6 +395,8 @@ class Logic:
                     if isinstance(it, tuple):
                         if it[0] not in ("map", "compass"):
                             quest.add(it[1])
+                        else:
+                            mc.add(it)
                     elif it < 0x20:
                         for lo, hi in PROGRESSIVE:                  # (0.113, 0.114: progressive - the first
                             if it in (lo, hi):                      #  reached the lower, the second the higher)
