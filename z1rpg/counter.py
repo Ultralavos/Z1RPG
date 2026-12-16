@@ -12,32 +12,18 @@ the room's flag in the level's room memory (0.110: its grid's) + room, bit $10 (
 tweaks' swaps), to be worked out from the dungeons once they are designed. Level 9's compass: $0669 bit 0; levels
 1-8: $0667's bit (level - 1).
 """
+from . import rom as R
+
 CHEST_TILE = 0x54
 CHEST = bytes.fromhex("0000000018100000007eff00e7e7ff00")      # (3Q/4Q's tile $4E)
 SLASH, BLANK = 0x55, 0x24
 SLASH_TILE = bytes.fromhex("0102040810204000" "0000000000000000")   # (the digits' color, 1: white here)
 PPU = 0x208B
-# (owner 2026-12-16) the overworld submenu's map and compass counts: either side of the triforce (row 25)
-SUB_MAP, SUB_COMPASS = 0x2800 + 32 * 25 + 5, 0x2800 + 32 * 25 + 24
-MAP_TILE, COMPASS_TILE, TIMES = 0x56, 0x57, 0x21       # (spare common background tiles, blank; the HUD's X)
-MAP_ART = """
-11111111
-12222221
-12333321
-12222221
-12333221
-12222221
-11111111
-........"""
-COMPASS_ART = """
-..1111..
-.122221.
-12232221
-12233221
-12223321
-.122221.
-..1111..
-........"""
+# (owner 2026-12-16) the overworld submenu: the game's map sprite left of the triforce and its compass right (the
+# submenu's own level map and compass, slots $10 / $11 - drawn on the overworld too: SUBMENU), the levels Link has
+# each for (1-9) in nametable row 26 below them
+SUB_MAP, SUB_COMPASS = 0x2800 + 32 * 26 + 1, 0x2800 + 32 * 26 + 22
+SUB_MAP_X, SUB_COMPASS_X, SUB_Y = 0x28, 0xCC, 0x76     # (the sprites: the map over column 5, the compass column 26)
 HEAD = 0x2042                           # the level's name over the minimap
 ROOM_FLAGS, TAKEN = 0x06FF, 0x10
 MEM_PTR = 0x6BAF                        # the level's room memory (low, high: its info's bytes $31/$32)
@@ -57,6 +43,8 @@ def draw(a, buf: int, tmp: int, tmp2: int) -> None:
     """In stats' DRAW, X the tile buffer's next record: the counter's record (4 tiles); X past it."""
     from .stats import CTX, NUML
     a.abs(0x8E, CTX)                                                        # (the record's place)
+    a.b(0xA5, 0x10).br(0xD0, "ct_go").b(0xA5, 0xE1).br(0xF0, "ct_go").abs(0x4C, "ct_e")   # (the submenu: room for its)
+    a.label("ct_go")
     a.b(0xA5, 0x10).br(0xF0, "ct_b").b(0xC9, 10).br(0xB0, "ct_b").b(0xAA, 0xE0, 9).br(0xD0, "ct_8")
     a.abs(0xAD, 0x0669).b(0x29, 0x01).br(0xD0, "ct_s").br(0xF0, "ct_b")
     a.label("ct_8").abs(0xBD, "ct_bit").abs(0x2D, 0x0667).br(0xF0, "ct_b")
@@ -99,31 +87,54 @@ def draw(a, buf: int, tmp: int, tmp2: int) -> None:
     a.b(0xA9, 0x07).abs(0x9D, buf + 2).b(0x8A, 0x18, 0x69, 0x0A, 0xAA).abs(0x4C, "hd_x")
     a.label("hd_txt").b(0x15, 0x0E, 0x1F, 0x0E, 0x15, 0x62)
     a.label("hd_x")
-    # (owner 2026-12-16) the overworld's submenu ($10 0, $E1 set): the maps and compasses Link has (levels 1-9) on
-    # each side of the triforce - a map and "X n" left, a compass and "X n" right (nametable SUB_MAP / SUB_COMPASS)
-    a.b(0xA5, 0x10).br(0xD0, "sm_x").b(0xA5, 0xE1).br(0xF0, "sm_x")
-    for k, (have, nine, ppu, tile) in enumerate(((0x0668, 0x066A, SUB_MAP, MAP_TILE),
-                                                 (0x0667, 0x0669, SUB_COMPASS, COMPASS_TILE))):
-        a.abs(0xAD, have).abs(0x20, "sm_pop").abs(0x8D, tmp2).abs(0xAD, nine).b(0x29, 0x01, 0x18).abs(0x6D, tmp2)
-        a.abs(0x9D, buf + 5).b(0xA9, ppu >> 8).abs(0x9D, buf).b(0xA9, ppu & 0xFF).abs(0x9D, buf + 1)
-        a.b(0xA9, 0x03).abs(0x9D, buf + 2).b(0xA9, tile).abs(0x9D, buf + 3).b(0xA9, TIMES).abs(0x9D, buf + 4)
-        a.b(0x8A, 0x18, 0x69, 0x06, 0xAA)
-    a.abs(0x4C, "sm_x")
-    # SM_POP: A = the set bits of A (TMP lost)
-    a.label("sm_pop").abs(0x8D, tmp).b(0xA9, 0x00, 0xA0, 0x08)
-    a.label("sm_pl").abs(0x4E, tmp).b(0x69, 0x00, 0x88).br(0xD0, "sm_pl").b(0x60)
+    # (owner 2026-12-16) the overworld's submenu ($10 0, $E1 set): below the map and compass sprites either side of
+    # the triforce (SUBMENU's), the levels (1-9) Link has each for - one side a call, by the frame count ($15 bit 3)
+    a.b(0xA5, 0x10).br(0xD0, "sm_j").b(0xA5, 0xE1).br(0xD0, "sm_go")
+    a.label("sm_j").abs(0x4C, "sm_x")
+    a.label("sm_go").b(0xA5, 0x15, 0x29, 0x08).br(0xF0, "sm_m").abs(0x4C, "sm_c")
+    a.label("sm_m")
+    for side, (have, nine, row) in enumerate(((0x0668, 0x066A, SUB_MAP), (0x0667, 0x0669, SUB_COMPASS))):
+        if side:
+            a.label("sm_c")
+        a.b(0xA9, row >> 8).abs(0x9D, buf).b(0xA9, row & 0xFF).abs(0x9D, buf + 1).b(0xA9, 0x09).abs(0x9D, buf + 2)
+        a.abs(0xAD, have).abs(0x8D, tmp).b(0xA0, 0x01)
+        a.label(f"sm_d{side}").abs(0x4E, tmp).b(0xA9, BLANK).br(0x90, f"sm_n{side}").b(0x98)
+        a.label(f"sm_n{side}").abs(0x9D, buf + 3).b(0xE8, 0xC8, 0xC0, 0x09).br(0xD0, f"sm_d{side}")
+        a.abs(0xAD, nine).b(0x29, 0x01).br(0xF0, f"sm_9{side}").b(0xA9, 0x09).br(0xD0, f"sm_w{side}")
+        a.label(f"sm_9{side}").b(0xA9, BLANK)
+        a.label(f"sm_w{side}").abs(0x9D, buf + 3).b(0xE8, 0xE8, 0xE8, 0xE8).abs(0x4C, "sm_x")
     a.label("sm_x")
 
 
 def apply(rom: bytearray) -> None:
-    from .stats import COMMON_BG, _tile
-    for t, art in ((MAP_TILE, MAP_ART), (COMPASS_TILE, COMPASS_ART)):     # (owner 2026-12-16: the submenu's)
-        o = COMMON_BG + 16 * t
-        assert all(x == 0 for x in rom[o:o + 16]), f"counter: tile {t:#x} is not blank"
-        rom[o:o + 16] = _tile(art.strip("\n").split("\n"))
+    from .stats import COMMON_BG
     o = COMMON_BG + 16 * CHEST_TILE
     assert all(x == 0 for x in rom[o:o + 16]), "counter: the chest's tile is not blank"
     rom[o:o + 16] = CHEST
     o = COMMON_BG + 16 * SLASH
     assert all(x == 0 for x in rom[o:o + 16]), "counter: the slash's tile is not blank"
     rom[o:o + 16] = SLASH_TILE
+
+
+def submenu(rom: bytearray) -> None:
+    """(owner 2026-12-16) The submenu's level map and compass (bank 5: slots $10 / $11, drawn only in a level) drawn
+    on the overworld too, either side of the triforce: their check (LDA $10 / BEQ - none) gives "drawn" there, and
+    their place (LDA #$2C / STA $00 / LDA #$9E / CPX #$11 / BCC / LDA #$76) the overworld's."""
+    from . import space
+    from .asm import Asm
+    chk = R.find(rom, 5, bytes.fromhex("a210d002a211a510f012"), "counter: the submenu's map check") + 6
+    pos = R.find(rom, 5, bytes.fromhex("a92c8500a99ee0119002a9768501"), "counter: the submenu's map place")
+    a = Asm(space.next_free(rom, "bank5"))
+    a.label("chk").b(0xA5, 0x10).br(0xF0, "ck_o").b(0x60)          # (a level: the game's own check goes on)
+    a.label("ck_o").b(0x68, 0x68, 0xA9, 0x01, 0x60)                  # (the overworld: drawn - back to its caller)
+    a.label("pos").b(0xA5, 0x10).br(0xF0, "ps_o").b(0xA9, 0x2C, 0x85, 0x00, 0xA9, 0x9E, 0xE0, 0x11).br(0x90, "ps_r")
+    a.b(0xA9, 0x76)
+    a.label("ps_r").b(0x60)
+    a.label("ps_o").b(0xA9, SUB_COMPASS_X, 0xE0, 0x11).br(0xD0, "ps_c").b(0xA9, SUB_MAP_X)
+    a.label("ps_c").b(0x85, 0x00, 0xA9, SUB_Y, 0x60)
+    code = a.final()
+    assert space.alloc(rom, "bank5", code) == a.org
+    R.patch(rom, 5, chk, bytes.fromhex("a510f012"), bytes([0x20]) + a.labels["chk"].to_bytes(2, "little") + b"\xEA",
+            "counter: the submenu's map check")
+    R.patch(rom, 5, pos, bytes.fromhex("a92c8500a99ee0119002a976"),
+            bytes([0x20]) + a.labels["pos"].to_bytes(2, "little") + b"\xEA" * 9, "counter: the submenu's map place")

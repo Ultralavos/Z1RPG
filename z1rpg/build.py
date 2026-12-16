@@ -209,6 +209,7 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     drops.apply(out)
     redbomb.apply(out)
     counter.apply(out)
+    counter.submenu(out)                        # (owner 2026-12-16: the overworld submenu's map and compass)
     roomext.apply(out)
     abilities.apply(out)
     enemies.apply(out, choices["health"])
