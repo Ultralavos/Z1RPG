@@ -1,8 +1,8 @@
 """Random dungeon shapes (owner 2026-12-15): the build's --dungeons shapes (z1rpg.dshuffle's third choice).
 
 Nine shapes across the four grids (z1rpg.levels: any level in any grid):
-  each shape: a random grid and starting square (its way in) and a size class rolled 1-4 from those left -
-  1: 15-25 rooms, 2: 20-30, 3: 25-35, 4: 30-60 (1 three times, 2, 3 and 4 twice each: nine in all; 0.111).
+  each shape: a random grid and starting square (its way in) and a size class rolled 1-3 from those left -
+  1: 15-30 rooms, 2: 20-35, 3: 30-60 (three times each: nine in all; 0.112).
   It grows from the way in: the way in rolls 1-x (x: its empty neighbors, its south never - the way out), every
   other room 0-x, in the order they were placed, until the shape has its rooms; a shape that runs out of rooms to
   grow from starts a new segment on an empty square of the grid on the other side of it, within the 8 columns the
@@ -35,13 +35,15 @@ template variants), no two levels alike.
 The items: each level's floor majors, heart container, map, compass and triforce in random rooms (an item a push
 block's stairs room holds stands; else it drops when the room is cleared 80% of the time); then every level's minor
 items (keys, bombs, rupees) in one pool, dealt room by room from the top left - an empty room that can hold one
-takes one 75% of the time - level after level, round again until the pool is empty. The cellars keep their items.
+takes one 75% of the time - level after level, round again until the pool is empty (0.111: keys first; a level keeps
+two fifths of its empty item rooms empty, leftover bombs and rupees left out). The cellars keep their items.
 """
 import copy
 
 GRIDS = (1, 2, 3, 4)
+MINOR_RESERVE = 0.40                    # (0.111) a level's empty item rooms kept empty by the minor items' deal
 FILL_MAX = 2                            # (0.110) a drawn group's count index at most (the counts 3, 5, 6, 8: 6)
-CLASSES = {1: (15, 25, 3), 2: (20, 30, 2), 3: (25, 35, 2), 4: (30, 60, 2)}    # (fewest, most, times; owner 2026-12-15)
+CLASSES = {1: (15, 30, 3), 2: (20, 35, 3), 3: (30, 60, 3)}    # (fewest, most, times; owner 2026-12-15)
 WIDTH = 8                                   # (the level map's window)
 MAX_SEGMENTS = 3                            # (a level's stairways: at most 10)
 STAIRS = {1: 1, 2: 1, 3: 1, 4: 1, 5: 3, 6: 3, 7: 3, 8: 4, 9: 14}
@@ -466,19 +468,24 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0):
             c = rng.choice(ok)
             put(rs[c], code)
             items[tag] = c
+    # (0.111) keys dealt first; a level keeps MINOR_RESERVE of its empty item rooms empty (a room item Link cannot
+    # stand by moves to one: z1rpg.dshuffle's _access - small levels had none left); what is left over (bombs,
+    # rupees) is left out
     rng.shuffle(minors)
+    minors.sort(key=lambda code: code == int(Item.KEY))          # (popped from the end: keys first)
+    free_n = lambda n: sum(1 for c, r in rooms_of[n].items() if elig(c, r, n))
+    keep = {n: round(MINOR_RESERVE * free_n(n)) for n in lvls}
     for _round in range(200):
         if not minors:
             break
         for n in sorted(lvls):
             for c in sorted(rooms_of[n]):
-                if not minors:
+                if not minors or free_n(n) <= keep[n]:
                     break
                 r = rooms_of[n][c]
                 if elig(c, r, n) and rng.random() < 0.75:
                     put(r, minors.pop())
-    if minors:
-        raise Retry
+    minors.clear()
     # ---- into the blocks and the levels
     for n, lv in lvls.items():
         g, segs = geo[n]
