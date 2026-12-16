@@ -27,7 +27,8 @@ open door through a solid wall.
 The monsters: bosses first - levels 1-3 one more at 50%, 4 up to 2 more, 5-7 and 9 up to 3 more, 8 one to three
 more - each a boss of the level's family (the families of monsters: z1rpg.dshuffle's full shuffle), in rooms that
 can hold it; then the level's first quest monster groups, one by one, each in a random empty room that can hold it;
-then (0.109) its groups again at random until at most a tenth of its rooms are empty.
+then (0.110, as ZORA's shapes) every other room a group drawn evenly from the first quest groups of the levels
+sharing its sprite set, counts of 8 drawn as 6 (lag) - no empty rooms but the ways in and those no group fits.
 A shutter in a room left without monsters becomes an open door.
 The colors: each level one of ZORA's 23 dungeon color sets (levels 1-8's own, the first's raised clone, its 14
 template variants), no two levels alike.
@@ -39,7 +40,7 @@ takes one 75% of the time - level after level, round again until the pool is emp
 import copy
 
 GRIDS = (1, 2, 3, 4)
-EMPTY_SHARE = 0.10                      # (0.109) the rooms a level leaves without monsters, at most
+FILL_MAX = 2                            # (0.110) a drawn group's count index at most (the counts 3, 5, 6, 8: 6)
 CLASSES = {1: (15, 30, 3), 2: (25, 40, 3), 3: (35, 50, 2), 4: (40, 64, 1)}    # (fewest, most, times)
 WIDTH = 8                                   # (the level map's window)
 MAX_SEGMENTS = 3                            # (a level's stairways: at most 10)
@@ -754,18 +755,24 @@ def _monsters(n, lv, rs, ent, base, seen_e, seen_b, boss_tpl, lvls, rng, A, T, W
             continue
         c = rng.choice(ok)
         rs[c].enemy_info = ei
-    # (0.109, owner 2026-12-15: too many empty rooms - a shape can be far bigger than its level was) then the
-    # level's groups again, one at random each time, into random empty rooms until EMPTY_SHARE of its rooms are left
-    # empty (the first quest: about 8%)
-    keep = round(EMPTY_SHARE * len(rs))
-    for _ in range(4 * len(rs)):
-        left = free()
-        if len(left) <= keep or not groups:
-            break
-        ei = rng.choice(groups)
-        ok = [c for c in left if fits(rs[c], ei)]
-        if ok:
-            rs[rng.choice(ok)].enemy_info = ei
+    # (0.110, owner 2026-12-15: ZORA's shapes fill, lag in mind) then every other empty room: a group drawn evenly from
+    # the pool - every distinct group (monster and count) of the first quest levels sharing this level's sprite set
+    # (ZORA: A 1, 2, 7; B 3, 5, 8; C 4, 6, 9) - redrawn while the room can't hold it; a drawn group's count at most
+    # FILL_MAX (the 8s to 6: lag)
+    pool = []
+    for m, lm in lvls.items():
+        if lm.enemy_sprite_set == lv.enemy_sprite_set:
+            for ei in base[m]["groups"]:
+                ei = replace(ei, count_index=min(ei.count_index, FILL_MAX))
+                if ei not in pool:
+                    pool.append(ei)
+    pool.sort(key=lambda ei: (int(ei.enemy), ei.count_index))
+    for c in sorted(free()) if pool else ():
+        for _ in range(100):
+            ei = pool[rng.randrange(len(pool))]
+            if fits(rs[c], ei):
+                rs[c].enemy_info = ei
+                break
     # shutters: an empty room's are open doors; a room with monsters and shutters opens them as they die
     from zora.model.room_grid import neighbor
     for c, r in rs.items():

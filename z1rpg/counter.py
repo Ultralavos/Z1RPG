@@ -8,7 +8,7 @@ are the game's ($00-$09), the slash its own in their color (tile $55: stats' $39
 written by stats' DRAW with its rows (the tile buffer, every other frame).
 
 Major items: the levels' equipment (owner 2026-12-15: not heart containers; not keys, maps, compasses, triforces, bombs, rupees); taken:
-the room's flag $06FF + room, bit $10 (a cellar's too). ROOMS: the first quest's levels as Z1RPG has them (z1rpg.
+the room's flag in the level's room memory (0.110: its grid's) + room, bit $10 (a cellar's too). ROOMS: the first quest's levels as Z1RPG has them (z1rpg.
 tweaks' swaps), to be worked out from the dungeons once they are designed. Level 9's compass: $0669 bit 0; levels
 1-8: $0667's bit (level - 1).
 """
@@ -19,6 +19,7 @@ SLASH_TILE = bytes.fromhex("0102040810204000" "0000000000000000")   # (the digit
 PPU = 0x208B
 HEAD = 0x2042                           # the level's name over the minimap
 ROOM_FLAGS, TAKEN = 0x06FF, 0x10
+MEM_PTR = 0x6BAF                        # the level's room memory (low, high: its info's bytes $31/$32)
 # level: rooms holding a major item (Z1RPG 0.016: the first quest's levels with z1rpg.tweaks' swaps)
 ROOMS = {1: (0x44, 0x7F),               # book (was the boomerang), Ice Rod (cellar; was the bow)
          2: (0x4F, 0x15),               # a sword (was the magical boomerang), the necklace (cellar)
@@ -39,13 +40,22 @@ def draw(a, buf: int, tmp: int, tmp2: int) -> None:
     a.abs(0xAD, 0x0669).b(0x29, 0x01).br(0xD0, "ct_s").br(0xF0, "ct_b")
     a.label("ct_8").abs(0xBD, "ct_bit").abs(0x2D, 0x0667).br(0xF0, "ct_b")
     a.label("ct_s").abs(0xBC, "ct_ofs").abs(0xBD, "ct_tot").abs(0x8D, tmp).abs(0x8D, NUML).b(0xA9, 0x00).abs(0x8D, tmp2)
-    a.label("ct_l").abs(0xB9, "ct_rm").b(0xAA).abs(0xBD, ROOM_FLAGS).b(0x29, TAKEN).br(0xF0, "ct_n").abs(0xEE, tmp2)
+    a.label("ct_l").abs(0xB9, "ct_rm").b(0xAA).abs(0x20, "ct_fl").b(0x29, TAKEN).br(0xF0, "ct_n").abs(0xEE, tmp2)
     a.label("ct_n").b(0xC8).abs(0xCE, tmp).br(0xD0, "ct_l")
     a.abs(0xAE, CTX).b(0xA9, CHEST_TILE).abs(0x9D, buf + 3).abs(0xAD, tmp2).abs(0x9D, buf + 4)
     a.b(0xA9, SLASH).abs(0x9D, buf + 5).abs(0xAD, NUML).abs(0x9D, buf + 6).br(0xD0, "ct_h")
     a.label("ct_b").abs(0xAE, CTX).b(0xA9, BLANK).abs(0x9D, buf + 3).abs(0x9D, buf + 4).abs(0x9D, buf + 5).abs(0x9D, buf + 6)
     a.label("ct_h").b(0xA9, PPU >> 8).abs(0x9D, buf).b(0xA9, PPU & 0xFF).abs(0x9D, buf + 1).b(0xA9, 0x04)
     a.abs(0x9D, buf + 2).b(0x8A, 0x18, 0x69, 0x07, 0xAA).abs(0x4C, "ct_e")
+    # (0.110) the room's flags in the level's own room memory (its grid's: z1rpg.levels' MEMORY - the level's info
+    # pointer, copied to $6BAF/$6BB0): it read grid 1's ($06FF) always, so a level in another grid counted wrong
+    from .levels import MEMORY
+    m = MEMORY
+    assert m[1] >> 8 != m[2] >> 8 and m[3] >> 8 == m[4] >> 8 and m[3] & 0xFF != m[4] & 0xFF
+    a.label("ct_fl").abs(0xAD, MEM_PTR + 1).b(0xC9, m[1] >> 8).br(0xD0, "cf_2").abs(0xBD, m[1]).b(0x60)
+    a.label("cf_2").b(0xC9, m[2] >> 8).br(0xD0, "cf_3").abs(0xBD, m[2]).b(0x60)
+    a.label("cf_3").abs(0xAD, MEM_PTR).b(0xC9, m[3] & 0xFF).br(0xD0, "cf_4").abs(0xBD, m[3]).b(0x60)
+    a.label("cf_4").abs(0xBD, m[4]).b(0x60)
     a.label("ct_bit").b(0, *[1 << (lv - 1) for lv in range(1, 9)])
     ofs, rooms = [0], []
     for lv in range(1, 10):
