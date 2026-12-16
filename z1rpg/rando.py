@@ -107,6 +107,10 @@ def hybrid(src: bytes, out: bytes) -> bytes:
     h = bytearray(src)
     for a, n in ((0x8000, 0x14), (0x8400, 0x300), (0x8700, 0xC00), (0x9300, 0xFC * 10)):
         h[R.off(6, a):R.off(6, a) + n] = out[R.off(6, a):R.off(6, a) + n]
+    # (0.106) the Armos table too (bank 4 $8CB2: seven screens, their Xs - Shuffle Armos changes it): without it the
+    # logic saw the old Armos, and the cave moved to C5 under one of them had no way in
+    o = R.off(4, 0x8CB2)
+    h[o:o + 14] = out[o:o + 14]
     return bytes(h)
 
 

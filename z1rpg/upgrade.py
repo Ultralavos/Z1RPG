@@ -253,7 +253,9 @@ def apply(rom: bytearray, g) -> None:
         a.label("at").abs(0xAD, UPGF).br(0xD0, "at_x").abs(0xEE, 0x067E)
         a.label("at_x").b(0x60)
         assert space.alloc(rom, "bank5", a.final()) == a.org
-        for at, was, lab in ((ARROW_AT, ARROW_WAS[:3], "ar"), (ARROW_TAKE_AT, ARROW_TAKE_WAS, "at")):
+        # (found: PRG0's code is 10 bytes before PRG1's) LDA $066D / BEQ ... INC $067E
+        at0 = R.find(rom, 5, bytes.fromhex("ad6d06f021a902"), "upgrade: the arrow's rupee test")
+        for at, was, lab in ((at0, ARROW_WAS[:3], "ar"), (at0 + 10, ARROW_TAKE_WAS, "at")):
             o = R.off(5, at)
             assert bytes(rom[o:o + 3]) == was, f"upgrade: the arrow's rupee ({at:#x})"
             t = a.labels[lab]

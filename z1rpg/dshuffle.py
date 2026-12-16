@@ -932,7 +932,11 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             left, win = logic.check(dict(game.items), dict(game.dests), pieces)
         finally:
             restore(saved)
-        if not (set(left) - left0) and _zelda(logic, game, pieces):
+        # (0.106, owner 2026-12-15) the trades in the logic as everywhere: a trade counts once its wanted quest item
+        # can be had (z1rpg.rando's check); a deal fails only on a spot it leaves out of reach, or Zelda not reached
+        # - something needed behind itself or a chain of such (the old second check, the trades left out, threw out
+        # deals that only a trade made whole)
+        if not (set(left) - left0) and logic.zelda:
             return p
     raise RuntimeError("dshuffle: no deal passed the logic check")
 
@@ -1023,13 +1027,6 @@ def _no_empty_drops(world) -> None:
             r = rooms.get(c)
             if r is not None and r.room_action == A.ALL_DEAD_ITEM and r.item_info.item == Item.NOTHING:
                 r.secret_info = replace(r.secret_info, trigger=A.ALL_DEAD)
-
-
-def _zelda(logic, game, pieces) -> bool:
-    """Ganon beaten with the seed's items (the trades aside: z1rpg.rando's check wants their quest items too)."""
-    items = {sp: it for sp, it in game.items.items() if sp[0] != "trade"}
-    left, win = logic.check(items, dict(game.dests), pieces)
-    return win
 
 
 def spoiler(p: dict) -> list:
