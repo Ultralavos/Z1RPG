@@ -4,7 +4,7 @@
   broom (2)            35 MP  every monster in the room the Ice Rod can freeze (z1rpg.rods' FREEZE_TYPES: no boss),
                               alive, frozen (its stun $3D := FROST_T) - Darknuts too, whose shields the rod's shot
                               can't get past
-  necklace (3)         45 MP  DEF doubled for the room (stats' DEFT: DEF + the ring's, x 2 at most 255; NECK cleared by
+  necklace (3)         45 MP  DEF doubled for the room (stats' DEFT: DEF with the ring's, x 2 at most 255; NECK cleared by
                               DRAW at the next room or screen)
   pineapple (4)        35 MP  HP + 50 (at most max HP)
   hibiscus (5)         50 MP  every monster's health in the room halved, rounded up - bosses' too (types $01-$4A with

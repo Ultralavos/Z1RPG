@@ -12,7 +12,7 @@ is drawn in that palette everywhere and does more:
   raft       every level's map (bought: $0668 all, $066A bit 0)
   boomerang  the magical boomerang takes the room's item (one left for clearing the room: slot $13) when it is a key,
              bombs or 5 rupees (WRAM $7346: the room item's touch, Link's or now the boomerang's - slot $0F)
-  red ring   its DEF doubled (30 -> 60)
+  red ring   DEF x 3 instead of x 2.5
   wand       both rods' shots cost no MP (z1rpg.stick's MPCK)
   candle     its flames cost no MP and the blue one burns any number of times a screen (z1rpg.abilities' CCOST)
 
@@ -203,12 +203,12 @@ def quest_cost(a, normal: str) -> None:
 
 
 def ring_def(a) -> None:
-    """In stats' DEFT (A the DEF so far, carry clear): the upgraded red ring's 30 again."""
+    """In stats' DEFT, the red ring worn (A = DEF): upgraded, DEF + DEF here and + DEF again at df_b (x 3);
+    else on to rd_n (x 2.5)."""
     if kind() != "ring":
         return
-    a.abs(0xAC, UPGF).br(0xF0, "rd_n").abs(0xAC, 0x0662).b(0xC0, 0x02).br(0xD0, "rd_n").b(0x18, 0x69, 30)
-    a.br(0xB0, "df_c")
-    a.label("rd_n")
+    from .stats import DEF
+    a.abs(0xAC, UPGF).br(0xF0, "rd_n").b(0x18).abs(0x6D, DEF).br(0xB0, "df_c").br(0x90, "df_b")
 
 
 def candle(b) -> None:

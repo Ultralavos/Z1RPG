@@ -5,8 +5,8 @@ Units: 1 HP = 1/16 of a heart; 1 ATK = 1/16 of a wood-sword hit (an enemy's heal
   HP / max HP   16 bits each (a new file: the seed's roll of 1-16 for both, owner 2026-12-14; max HP at most 999)      MP / max MP   8 bits (a new file: the seed's roll of 1-16 for both, owner 2026-12-14; magic later)
   LV            1-30 (start 1)                                   XP            16 bits
   STR, INT, DEF a new file: the seed's roll of 1-5 each (owner 2026-12-14). STR isn't in the sword's damage yet.
-                DEF: +15 the blue ring, +30 the red, +5 the magic shield (owner 2026-12-15; rings no longer halve
-                damage)
+                DEF: x 2 the blue ring, x 2.5 the red, x 3 the upgraded red, then +5 the magic shield
+                (owner 2026-12-16; rings no longer halve damage)
 
 The file's stats: STATS (save RAM, working) and SAVED (its saved copy; z1rpg.save copies them with the grids' room
 memory: load, save, a new file's defaults).
@@ -270,11 +270,14 @@ def _routines(a: Asm, g: Gate):
     # ---- DEFT: A = DEF + the ring's (owner 2026-12-14: blue 5, red 10 - the ring's level x 5)
     # (owner 2026-12-14: z1rpg.abilities' necklace) doubled for the room while NECK is set (at most 255)
     from .abilities import NECK as _NECK
-    # (owner 2026-12-15) the rings +15 each (blue 15, red 30), the magic shield ($0676) +5; at most 255
-    a.label("deft").abs(0xAD, 0x0662).b(0x0A, 0x0A, 0x0A, 0x0A, 0x38).abs(0xED, 0x0662).b(0x18).abs(0x6D, DEF)
-    a.br(0xB0, "df_c")
+    # (owner 2026-12-16) the rings multiply DEF: blue x 2, red x 2.5 (rounded down), the upgraded red x 3;
+    # then the magic shield ($0676) +5; at most 255
+    a.label("deft").abs(0xAD, DEF).abs(0xAC, 0x0662).br(0xF0, "df_sh").b(0xC0, 0x02).br(0xD0, "df_b")
     from . import upgrade
-    upgrade.ring_def(a)                         # (owner 2026-12-15: the upgrade woman's red ring: x 2)
+    upgrade.ring_def(a)                         # (owner 2026-12-16: the upgrade woman's red ring: x 3)
+    a.label("rd_n").b(0x4A, 0x18).abs(0x6D, DEF).br(0xB0, "df_c")      # red: DEF / 2 + DEF ...
+    a.label("df_b").b(0x18).abs(0x6D, DEF).br(0xB0, "df_c")            # ... + DEF (blue: DEF + DEF)
+    a.label("df_sh").b(0x18)
     a.abs(0xAC, 0x0676).br(0xF0, "df_n").b(0x69, SHIELD_DEF).br(0xB0, "df_c")
     a.label("df_n").abs(0xAC, _NECK).br(0xF0, "df_r")
     a.b(0x0A).br(0x90, "df_r")
