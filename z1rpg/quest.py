@@ -34,6 +34,7 @@ HELPERS2 = 0x7F00                       # (save RAM $7F00-$7FFE: past the game's
                                         #  file's load)
 LETTER_TILE_AT, LETTER_PAL_AT = 0x78DC + 0x17, 0x72EC + LETTER     # (WRAM)
 LETTER_TILE, LETTER_PAL = 0x4C, 0x01                               # the game's
+LETTER_ITEM = 0x15                      # (the letter's item code)
 FIRST_TILE = 0x3C
 # (owner 2026-12-14) the items past the game's $23, from $24: (sprite tile byte, palette). The Fire Rod: the wand's
 # picture ($4A) in red; the stat boosts (z1rpg.statmen, $25-$29): their HUD names over a plus, white (z1rpg.statmen
@@ -244,7 +245,15 @@ def upkeep(a: Asm) -> None:
     a.label("qk_l").abs(0x20, "q_own").br(0xD0, "qk_s").b(0xE8, 0xE0, NQ).br(0x90, "qk_l").b(0xA2, 0x00)
     a.label("qk_s").abs(0x8E, QSEL)
     a.label("qk_t").abs(0xAE, QSEL).b(0xA9, LETTER_TILE, 0xA0, LETTER_PAL, 0xE0, 0x02).br(0x90, "qk_w")
-    a.abs(0xBD, "q_tile").abs(0xBC, "q_pal")
+    # (owner 2026-12-16) the letter lying here - the room's item ($AB) or a cave's ware ($0422-$0424, a cave
+    # person in slot 1) - shares these entries: the letter's own picture while it is (seed 414405961: the letter
+    # cave showed the necklace in use)
+    a.b(0xA5, 0xAB, 0xC9, LETTER_ITEM).br(0xF0, "qk_lt").b(0xA5, 0x10).br(0xD0, "qk_q")
+    a.abs(0xAD, 0x0350).b(0xC9, 0x6A).br(0x90, "qk_q")
+    for k in range(3):
+        a.abs(0xAD, 0x0422 + k).b(0xC9, LETTER_ITEM).br(0xF0, "qk_lt")
+    a.label("qk_q").abs(0xBD, "q_tile").abs(0xBC, "q_pal").abs(0x4C, "qk_w")
+    a.label("qk_lt").b(0xA9, LETTER_TILE, 0xA0, LETTER_PAL).br(0xD0, "qk_w")
     a.label("qk_w").abs(0x8D, LETTER_TILE_AT).abs(0x8C, LETTER_PAL_AT).abs(0x4C, "qk_e")
     # q_own: X the quest item -> A non-zero (Z clear) when owned; X, Y kept
     a.label("q_own").b(0xE0, 0x00).br(0xD0, "qo_1").abs(0xAD, 0x065D).b(0x60)
