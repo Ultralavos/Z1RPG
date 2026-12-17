@@ -137,8 +137,8 @@ namespace Z1RPGTracker
             else Text(g, "Z", f16, S.Level(9) == 2 ? Gold : Dim, new RectangleF(x + 6, iy, 28, 26));
             var mr = new RectangleF(x + 2, iy + 30, 18, 22);
             var cr = new RectangleF(x + 20, iy + 30, 18, 22);
-            Pic(g, "map", mr, S.Maps.Contains(lv));
-            Pic(g, "compass", cr, S.Compasses.Contains(lv));
+            Pic(g, "map", mr, S.Maps.Contains(lv) || S.Got("map" + lv) > 0);
+            Pic(g, "compass", cr, S.Compasses.Contains(lv) || S.Got("comp" + lv) > 0);
             Add(mr, () => { Toggle(S.Maps, l); Done(); }, () => { S.Maps.Remove(l); Done(); }, "Level " + lv + "'s map");
             Add(cr, () => { Toggle(S.Compasses, l); Done(); }, () => { S.Compasses.Remove(l); Done(); }, "Level " + lv + "'s compass");
             string kinds = Data.Boxes(lv, S.HeartMode, S.MapMode);
@@ -207,10 +207,10 @@ namespace Z1RPGTracker
                     Add(r, () => { if (S.Hearts < 16) S.Hearts++; Done(); }, () => { if (S.Hearts > 1) S.Hearts--; Done(); }, "Heart containers: " + S.Hearts);
                     continue;
                 }
-                int lvl = S.Get(d.Key);
+                int lvl = S.Shown(d);
                 Pic(g, d.Pic(lvl), Shrink(r, 2), lvl > 0);
                 var dd = d;
-                Add(r, () => { int v = S.Get(dd.Key); S.Items[dd.Key] = v >= dd.Max ? 0 : v + 1; Done(); },
+                Add(r, () => { int v = S.Shown(dd); S.Items[dd.Key] = v >= dd.Max ? 0 : v + 1; Done(); },
                     () => { int v = S.Get(dd.Key); S.Items[dd.Key] = v > 0 ? v - 1 : 0; Done(); }, d.LevelName(Math.Max(lvl, 1)));
             }
         }

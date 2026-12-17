@@ -52,6 +52,32 @@ namespace Z1RPGTracker
             return l;
         }
 
+        /// <summary>(owner 2026-12-17) How many of a find Link has by the boxes: a level's box (found there), a trade
+        /// done, the coast's taken. The inventory and the levels' maps and compasses light up from it.</summary>
+        public int Got(string key)
+        {
+            int n = 0;
+            foreach (var kv in LevelItems)
+            {
+                var p = kv.Key.Split('_');
+                int lv, slot;
+                if (p.Length != 2 || !int.TryParse(p[0], out lv) || !int.TryParse(p[1], out slot)) continue;
+                string b = Data.Boxes(lv, HeartMode, MapMode);
+                if (slot >= b.Length || b[slot] == 'H') continue;
+                if (kv.Value == key) n++;
+            }
+            foreach (var kv in TradeGives) { bool d; TradeDone.TryGetValue(kv.Key, out d); if (d && kv.Value == key) n++; }
+            if (CoastGot && Coast == key) n++;
+            return n;
+        }
+
+        /// <summary>An inventory item's level shown: as marked, or as the boxes say if more.</summary>
+        public int Shown(ItemDef d)
+        {
+            int got = d.Key == "bomb" ? (Got("redbomb") > 0 ? 2 : 0) : Got(d.Key);
+            return Math.Max(Get(d.Key), Math.Min(got, d.Max));
+        }
+
         public int Count(string key) { int n = 0; foreach (var k in Placed()) if (k == key) n++; return n; }
 
         public static string Folder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Z1RPGTracker"); } }
