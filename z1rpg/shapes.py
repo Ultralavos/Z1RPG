@@ -456,8 +456,11 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
         def free_cells(pred=lambda c: True):
             return [c for c in cells if c not in rs and pred(c)]
         nb = lambda c: {k: q for k, q in _nb(c).items() if q in cellset}
+        from zora.model.levels import L9_ENTRY_PERSON
         for old, r in base[n]["people"]:
             ok = free_cells(lambda c: any(k in nb(c) for k in "EWS"))
+            if n == 9 and r.enemy == L9_ENTRY_PERSON:   # (0.135, owner 2026-12-17: directly north of the way in)
+                ok = [c for c in ok if c == ent - 16 and ent >= 16]
             if not ok:
                 raise Retry
             c = rng.choice(ok)
@@ -584,6 +587,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
                              lambda c, n=n: _way_in(base[n]["entrance"], c))
     ways = {n: set(sections[n]) for n in lvls}
     _guardian(lvls, rooms_of, sections, special, where, rng, A, T, WT, Side)
+    _guardian_north(lvls, rooms_of, sections, special, where, A, T, WT, Side)
     # ---- the monsters
     for n in sorted(lvls):
         _monsters(n, lvls[n], rooms_of[n], ways[n], base, seen_e, seen_b, boss_tpl, lvls, rng, A, T, WT,
@@ -688,7 +692,11 @@ def _guardian(lvls, rooms_of, sections, special, where, rng, A, T, WT, Side):
           and any(rs[c].walls[sd] != WT.SOLID_WALL for sd in (Side.SOUTH, Side.EAST, Side.WEST))]
     if not ok:
         raise Retry
-    c = rng.choice(ok)
+    _swap_person(rs, g, rng.choice(ok), where, WT, Side)
+
+
+def _swap_person(rs, g, c, where, WT, Side):
+    """Level 9's person in g and the room in c change places, each keeping its cell's walls."""
     a, b = rs[g], rs[c]
     wa, wb = {sd: a.walls[sd] for sd in Side}, {sd: b.walls[sd] for sd in Side}
     rs[g], rs[c] = b, a
@@ -700,6 +708,39 @@ def _guardian(lvls, rooms_of, sections, special, where, rng, A, T, WT, Side):
     for k, v in list(where.items()):
         if k[0] == 9 and v == g:
             where[k] = c
+
+
+def _guardian_north(lvls, rooms_of, sections, special, where, A, T, WT, Side):
+    """(0.135, owner 2026-12-17) Level 9's triforce guardian stands directly north of his section's way in (Ganon's
+    section with more than one): his room changes places with the room there (the way in's north opened if it was
+    a wall); his room's other doors (up to 3) are shutters, opened when he is gone (ALL_DEAD: the game leaves him
+    out once Link has the 8 triforces - nothing left to kill). No room there (or stairs, a person, Ganon or Zelda,
+    another way in): Retry."""
+    from dataclasses import replace
+    from zora.model.levels import L9_ENTRY_PERSON
+    from zora.model.room_grid import neighbor
+    if 9 not in lvls:
+        return
+    rs, secs = rooms_of[9], sections.get(9, {})
+    g = next((c for c, r in rs.items() if r.is_person and r.enemy == L9_ENTRY_PERSON), None)
+    w = next((w for w, cs in secs.items() if g in cs), None)
+    if g is None or w is None:
+        return
+    c = neighbor(w, Side.NORTH)
+    if c != g:
+        r = rs.get(c)
+        if c is None or r is None or c not in secs[w] or c in secs or (c in special.get(9, ()) and c != g) \
+                or r.is_person or r.room_action in (A.BLOCK_STAIRS, A.BLOCK_DOOR) \
+                or r.room_type in (T.ZELDA_ROOM, T.GANON_ROOM):
+            raise Retry
+        _swap_person(rs, g, c, where, WT, Side)
+    r = rs[c]
+    if r.walls[Side.SOUTH] == WT.SOLID_WALL or rs[w].walls[Side.NORTH] == WT.SOLID_WALL:
+        r.walls[Side.SOUTH] = rs[w].walls[Side.NORTH] = WT.OPEN_DOOR
+    for sd in (Side.NORTH, Side.EAST, Side.WEST):
+        if r.walls[sd] != WT.SOLID_WALL:
+            r.walls[sd] = WT.SHUTTER_DOOR
+    r.secret_info = replace(r.secret_info, trigger=A.ALL_DEAD)
 
 
 def _way_in(tpl, c):
