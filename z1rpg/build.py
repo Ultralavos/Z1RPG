@@ -277,6 +277,8 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
         rando.write(out, plan)
     if dungeons is not None:
         dshuffle.entrances(out, dungeons, plan)
+    if final and plan is not None:              # (0.141: the whirlwind's drop where Link can stand and walk in)
+        rando.recorder_safe(out)
     if ow and ow.get("enemies"):                # (owner 2026-12-15: the enemy shuffle, ZORA's groups)
         from . import enemymix
         enemymix.apply(out, src, ow["seed"])

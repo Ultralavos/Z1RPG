@@ -1269,7 +1269,11 @@ def entrances(rom: bytearray, p: dict, plan: dict = None) -> None:
     assert len(new) == len(RETURN_NEW), new.hex()
     R.patch(rom, 7, RETURN_AT, RETURN_NEW, new, "dshuffle: a level's way in")
     # the recorder
-    dests = {s: rom[R.off(6, rando.LEVEL_BLOCK_DEST + s)] >> 2 for s in range(128)}
+    # (0.141, owner 2026-12-17: the whirlwind took Link to D1 and B12, second quest screens) the first quest's
+    # entrances only (gambit.overworld.ways_in: none on a second quest screen)
+    rando._paths()
+    from gambit import overworld as O
+    dests = {s: rom[R.off(6, rando.LEVEL_BLOCK_DEST + s)] >> 2 for s in range(128) if O.ways_in(rom, s, 1, True)}
     more = {s: r for s, n, r in final}
     for lvl in range(1, 9):
         screens = [s for s, d in dests.items() if d == lvl]

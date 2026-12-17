@@ -42,7 +42,7 @@ def helpers3() -> Asm:
     from .stick import V_TILE
     a.label("x_tile").b(*[t for t, _ in NEW_ITEMS], V_TILE)
     a.label("x_pal").b(*[p for _, p in NEW_ITEMS], 0x01)
-    assert a.org + len(a.final()) <= 0x6092, "mapcomp: helpers 3 run into file 1's room memory ($6092)"
+    assert a.org + len(a.final()) <= 0x608F, "mapcomp: helpers 3 run into stats' DTIER ($608F; file 1's room memory $6092)"
     return a
 
 

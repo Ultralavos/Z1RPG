@@ -664,6 +664,38 @@ def recorder(rom: bytearray, dests: dict) -> None:
         rom[R.off(1, RECORDER_YS_AT + lvl - 1)] = y
 
 
+def recorder_safe(rom: bytearray) -> dict:
+    """(0.141, owner 2026-12-17: the whirlwind set Link down in odd places) Where the recorder's warps go (levels 1-8:
+    the screen its table scrolls in to), the drop row the Gambitomizer's way (gambit.overworld.fix_recorder): the
+    row the table has if Link can stand there and walk to the level's entrance, else the nearest such row (else the
+    nearest he can leave the screen from). Returns {level: (screen, row)}."""
+    _paths()
+    from gambit import overworld as O
+    w = O.walk(rom)
+    out = {}
+    for lv in range(1, 9):
+        prev = rom[R.off(1, RECORDER_ROOMS + lv - 1)]
+        d = (prev + 1) & 0xFF
+        s = next((a for a, b in O.RECORDER_BELOW.items() if b == d and rom[O.B + a] >> 2 == lv), d)
+        rg = w["regions"][d]
+        target = O._secret_nodes(rom, w, s)
+        leaves = {r for side in rg.edges.values() for r in side.values() if r is not None}
+        want = (rom[R.off(1, RECORDER_YS_AT + lv - 1)] - 13) // 16
+
+        def ok(row, need_target):
+            r = rg.positions.get((2 * (row - 3) + 1, O.RECORDER_COLUMN))
+            if r is None:
+                return False
+            return bool(O.reach(w, (d, r)) & target) if need_target else r in leaves
+        rows = sorted(range(3, 14), key=lambda r: (abs(r - want), r))
+        row = next((r for r in rows if ok(r, True)), None) if target else None
+        if row is None:
+            row = next((r for r in rows if ok(r, False)), want)
+        rom[R.off(1, RECORDER_YS_AT + lv - 1)] = (16 * row + 13) & 0xFF
+        out[lv] = (d, row)
+    return out
+
+
 def spot_name(sp) -> str:
     from .trade import TRADES
     _paths()

@@ -6,10 +6,9 @@ hilt orange (color 2) - the owner's pick "B" of the pictures shown.
 The pictures: the sprite table's sword tiles (TILES: the swing's upright and level ones, the item's), shared by every
 sword - so written while Link has the blood sword, the game's back otherwise. z1rpg.mapcomp's refresh writes one
 tile in its third slot's turn (every 8 frames; all eight in 64): the redrawn one at tier 5, else the game's (a file
-with the blood sword left for one without). REFRESH's helper byte KTILE: the tile next.
+with the blood sword left for one without). The tile: TOGGLE / 8 (0.141: no byte of its own - $6513 was file 2's active flag).
 """
 TILES = (0x20, 0x21, 0x82, 0x83, 0x84, 0x85, 0x48, 0x49)    # (the swing upright, level (and the beam's), the item)
-KTILE = 0x6513                          # (save RAM, free past z1rpg.stats' DTIER)
 ORIG = [bytes(16)] * len(TILES)         # (stats' build: the ROM's own)
 
 
@@ -35,8 +34,9 @@ def refresh(a, buf: int) -> None:
     from .stick import TIER
     from .mapcomp import RFO, RFC
     n = len(TILES)
-    a.label("bl_go").abs(0xAC, KTILE).b(0xC8, 0xC0, n).br(0x90, "bl_k").b(0xA0, 0x00)
-    a.label("bl_k").abs(0x8C, KTILE)
+    from .mapcomp import TOGGLE
+    assert n == 8
+    a.label("bl_go").abs(0xAD, TOGGLE).b(0x4A, 0x4A, 0x4A, 0x29, 0x07, 0xA8)     # (the tile: TOGGLE / 8 - one a turn)
     a.abs(0xB9, "bl_hi").abs(0x9D, buf).abs(0xB9, "bl_lo").abs(0x9D, buf + 1).b(0xA9, 0x10).abs(0x9D, buf + 2)
     a.b(0x98, 0x0A, 0x0A, 0x0A, 0x0A).abs(0x8D, RFO)
     a.abs(0xAD, TIER).b(0xC9, 0x05).br(0xD0, "bl_o").abs(0xAD, RFO).b(0x18, 0x69, 16 * n).abs(0x8D, RFO)

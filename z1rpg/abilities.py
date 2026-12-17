@@ -141,7 +141,8 @@ MAGIC_BOOM_DIV = 10                     # (owner 2026-12-14) its hit: INT / 10 (
 # mask, bank 4 $9C31: LDA #$FE - its fire bit $20 off)
 CANDLE_MP = {1: 5, 2: 3}
 BOOKING = 0x6011                        # (save RAM, free) set while the book's flame starts (the candle's MP not paid)
-FLAMEBK = 0x601A                          # (0.140; save RAM, free) + 0 / + 1: the flame in slot $10 / $11 the book's (1)
+FLAMEBK = 0x6090                        # (0.140; save RAM: file 3's items' last bytes, free - 0.141: was $601A, file 1's
+                                        #  saved items) + 0 / + 1: the flame in slot $10 / $11 the book's (not 0)
 CANDLE_SELF = 1                         # (0.140, owner 2026-12-17) a candle's flame on Link: base damage (the book's 0)
 STUBS = {}                              # (z1rpg.banksafe: the hit routines' bank-4 addresses, their JSRs made safe)
 CANDLE_BASE = {1: 1, 2: 5}

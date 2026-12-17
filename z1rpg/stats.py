@@ -77,7 +77,8 @@ LASTRM, LASTLV = T + 26, T + 27         # the room and level DRAW saw last (the 
 CTX = T + 28                            # (z1rpg.counter: the record's place)
 SAVX2 = T + 29                          # (z1rpg.roomext: X kept)
 SCRATCH_END = T + 30                    # (save RAM free after this)
-DTIER = 0x6512                          # (0.134; save RAM, free past luck's) the weapon tier the pictures show (DRAW)
+DTIER = 0x608F                          # (0.134; save RAM: file 3's items' last bytes, free - 0.141: was $6512, file 1's
+                                        #  active flag, so RETRY erased the file) the weapon tier the pictures show (DRAW)
 DEFAULTS = {0: 48, 1: 0, 2: 48, 3: 0, 4: 0, 5: 0, 6: 1, 7: 0, 8: 0, 9: 16, 10: 0, 11: 0, 13: 0}   # (13: the weapon tier, 0 the stick)
 MAX_LV = 30
 MAX_HP = 999                            # (owner 2026-12-14: 999 for now)

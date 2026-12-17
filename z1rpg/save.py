@@ -12,6 +12,9 @@ the first file's extra room:
     $6412-$6421  the stats, working copy (z1rpg.stats)   $6422-$6431  their saved copy   $6432-$6445  stats scratch
     $6446-$6511  FREE (204 bytes): kept for quests
   file 2's / 3's items $6042-$6091 (80 bytes), names $600A-$6019 (16 bytes): FREE (the menus never show them)
+  NOT free (0.141): file 1's name $6002-$6009, its items $601A-$6041, and the files' tables past luck - $6512-$6514
+  the active flags (0: the menu erases the file, as RETRY did with stats' DTIER there), then $6515, $6518 and $651B
+  (three bytes each)
 
 Grids 1 and 2 keep the game's own room memory (RAM $06FF / $077F, saved with the file by the game). Grids 3 and 4's
 working copies live in save RAM: a load copies saved -> working (a new file clears both first), a save copies
