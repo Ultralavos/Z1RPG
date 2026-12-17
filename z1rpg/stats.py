@@ -292,7 +292,15 @@ def _routines(a: Asm, g: Gate):
     a.label("hpmax").abs(0xAD, MHL).abs(0x8D, HPL).abs(0xAD, MHH).abs(0x8D, HPH)
     a.label("hc_r").b(0x60)
     # ---- DMG
-    a.label("DMG").b(0xBA).abs(0xBD, ARG).b(0xAA).abs(0xBC, 0x034F)
+    a.label("DMG").b(0xBA).abs(0xBD, ARG).b(0xAA)
+    # (0.140, owner 2026-12-17) Link's own flames (slots $10/$11): a candle's CANDLE_SELF, the book's (z1rpg.abilities'
+    # FLAMEBK) nothing
+    from .abilities import FLAMEBK, CANDLE_SELF
+    a.b(0xE0, 0x10).br(0x90, "dm_nf").b(0xE0, 0x12).br(0xB0, "dm_nf")
+    a.abs(0xBD, FLAMEBK - 0x10).br(0xF0, "dm_cf").b(0xA9, 0x00).br(0xF0, "dm_fs")
+    a.label("dm_cf").b(0xA9, CANDLE_SELF)
+    a.label("dm_fs").abs(0x8D, TMP).abs(0x4C, "dm_d0")
+    a.label("dm_nf").abs(0xBC, 0x034F)
     # (owner 2026-12-14) a Gleeok's neck or head on its neck (slots 2-6, type 0) touching Link: the two-headed Gleeok's
     a.br(0xD0, "dm_t").abs(0xAD, 0x0350).b(0xC9, 0x42).br(0x90, "dm_t").b(0xC9, 0x46).br(0xB0, "dm_t").b(0xA8)
     a.label("dm_t").b(0xC0, DMG_TYPES).br(0x90, "dm_t2").abs(0x4C, "dm_g")

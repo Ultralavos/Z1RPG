@@ -97,11 +97,6 @@
           <option value="no" selected>No</option>
           <option value="yes">Yes</option>
         </select></label>
-      <label data-tip="Random shapes only: a part of a dungeon cut off from its entrance gets an entrance of its own (up to one more for levels 1-6, two more for 7-9), on a Door Repair cave's screen, instead of a door opened into it. The recorder takes you to the entrance the triforce is reached from; the Lost Hills old man (B13) names the dungeons with more than one.">Extra dungeon entrances
-        <select id="extra" data-option>
-          <option value="no" selected>No</option>
-          <option value="yes">Yes</option>
-        </select></label>
     </div>
     <div id="panel-dg" role="tabpanel" hidden>
       <label data-tip="Every major item changes places with another: the levels' items, the caves', the trades' rewards, the Armos', the coast's heart container and the shop items in the pool.">Shuffle major items
@@ -128,6 +123,23 @@
           <option value="full">Full dungeon shuffle</option>
           <option value="shapes">Random shapes</option>
           <option value="mixed">Mixed chaos</option>
+        </select></label>
+      <label data-tip="Random shapes only: a part of a dungeon cut off from its entrance gets an entrance of its own (up to one more for levels 1-6, two more for 7-9), on a Door Repair cave's screen, instead of a door opened into it. The recorder takes you to the entrance the triforce is reached from; the Lost Hills old man (B13) names the dungeons with more than one.">Extra dungeon entrances
+        <select id="extra" data-option>
+          <option value="no" selected>No</option>
+          <option value="yes">Yes</option>
+        </select></label>
+      <label data-tip="On: a level's item count (the chest and found/total on the HUD) shows once Link has that level's compass. Off: no item count. Random: on or off, by seed.">Compass shows item count
+        <select id="compass" data-option>
+          <option value="off" selected>Off</option>
+          <option value="on">On</option>
+          <option value="random">Random</option>
+        </select></label>
+      <label data-tip="On: a level's name (LEVEL-N over the minimap) shows only once Link has that level's map. Off: always shown. Random: on or off, by seed.">Map needed to show level number
+        <select id="mapname" data-option>
+          <option value="off" selected>Off</option>
+          <option value="on">On</option>
+          <option value="random">Random</option>
         </select></label>
       <label data-tip="With the dungeon room shuffle: push block rooms and stair rooms take the second quest's push block layouts (single block, double block, reverse C, five pairs, Gohma, spike trap, maze, grid, three rows; stair rooms also the diamond, corridor and spiral stair rooms).">2Q push block rooms
         <select id="pushq" data-option>

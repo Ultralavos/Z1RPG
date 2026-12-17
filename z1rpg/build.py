@@ -9,6 +9,7 @@ The seed decides the randomized parts (so far Link's start: HP 1-16, MP 1-16, ST
 """
 import argparse
 import random
+from random import Random as _Random
 import sys
 
 from . import economy, upgrade, luck
@@ -32,7 +33,10 @@ def roll(seed: int) -> dict:
 
 
 FLAGS = ("overworld", "armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
-         "bosses", "ganonzelda", "chaos")
+         "bosses", "ganonzelda", "chaos", "compass", "mapname")
+# (0.140, owner 2026-12-17) "compass": a level's compass shows its item count on the HUD (off: no count); "mapname":
+# its map needed for the level's name over the minimap (off: always shown) - each "off", "on" or "random" (by seed)
+HUD_FLAGS = ("compass", "mapname")
 # (owner 2026-12-16) "chaos": the dungeon rooms' mixed chaos (options' dungeons "mixed") - in the flagset dungeons'
 # random shapes with this last flag set, so the codes before it keep their meaning
 
@@ -41,7 +45,7 @@ def flags(options: dict = None) -> dict:
     """The randomizer's options as they take effect (a flag that does nothing - any roads without the overworld
     shuffle, extra entrances without random shapes - as off)."""
     o = {**rando.OPTIONS, **dshuffle.OPTIONS, **(options or {})}
-    out = {k: o.get(k, False) for k in FLAGS}
+    out = {k: o.get(k, "off" if k in HUD_FLAGS else False) for k in FLAGS}
     out["chaos"] = out["dungeons"] == "mixed"
     out["anyroads"] = bool(out["anyroads"] and out["overworld"])
     out["extra"] = bool(out["extra"] and out["dungeons"] in ("shapes", "mixed"))
@@ -54,7 +58,8 @@ def flags(options: dict = None) -> dict:
 FLAG_VALUES = {"overworld": (False, True), "armos": (False, True), "anyroads": (False, True), "extra": (False, True),
                "majors": (False, True), "mapcomp": ("no", "yes", "inside"), "hearts": ("no", "yes", "inside"),
                "dungeons": ("off", "within", "full", "shapes"), "pushq": (False, True), "enemies": (False, True),
-               "bosses": (False, True), "ganonzelda": ("no", "linked", "unlinked"), "chaos": (False, True)}
+               "bosses": (False, True), "ganonzelda": ("no", "linked", "unlinked"), "chaos": (False, True),
+               "compass": ("off", "on", "random"), "mapname": ("off", "on", "random")}
 DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
@@ -63,6 +68,8 @@ def flagset(options: dict = None) -> str:
     o["chaos"] = o["dungeons"] == "mixed"
     if o["chaos"]:
         o["dungeons"] = "shapes"
+    for k in HUD_FLAGS:
+        o.setdefault(k, "off")
     n = 0
     for k in reversed(FLAGS):
         vals = FLAG_VALUES[k]
@@ -95,7 +102,8 @@ def mixed(seed: int, options: dict = None) -> int:
     different game from the same number."""
     import hashlib
     f = flags(options)
-    key = f"{seed}|" + ",".join(f"{k}={f[k]}" for k in FLAGS if k != "chaos")     # (chaos: in dungeons' value)
+    key = f"{seed}|" + ",".join(f"{k}={f[k]}" for k in FLAGS if k != "chaos"     # (chaos: in dungeons' value)
+                                and not (k in HUD_FLAGS and f[k] == "off"))     # (0.140: off, the codes before them)
     return int(hashlib.sha256(key.encode()).hexdigest()[:8], 16) & 0x7FFFFFFF
 
 
@@ -109,6 +117,11 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
         info["mixed_seed"] = seed
     o = dict(rando.OPTIONS, **(options or {}))
     d = {k: o.pop(k, v) for k, v in dshuffle.OPTIONS.items()}
+    hud = {k: o.pop(k, "off") for k in HUD_FLAGS}
+    hr = _Random(f"z1rpg-hud-{seed}")             # (0.140: "random", its own stream)
+    rolls = [hr.random() < 0.5 for _ in HUD_FLAGS]
+    hud_on = {k: hud[k] == "on" or (hud[k] == "random" and r) for k, r in zip(HUD_FLAGS, rolls)}
+    counter.COMPASS_COUNT, counter.MAP_NAME = hud_on["compass"], hud_on["mapname"]
 
     def done(out, plan=None):
         """(owner 2026-12-15) info["want_spoiler"]: the spoiler log (z1rpg.spoiler) into info["spoiler_text"],
@@ -138,7 +151,9 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
                          "shuffle Armos": yn(o["armos"]), "enemy shuffle": yn(o["enemies"]), "shuffle any roads": yn(bool(o["anyroads"] and o["overworld"])),
                          "dungeon rooms": d["dungeons"], "2Q push block rooms": yn(d["pushq"]),
                          "boss shuffle": yn(d["bosses"]), "shuffle Ganon and Zelda": d["ganonzelda"],
-                         **({"extra dungeon entrances": "yes"} if d["extra"] and d["dungeons"] in ("shapes", "mixed") else {})},
+                         **({"extra dungeon entrances": "yes"} if d["extra"] and d["dungeons"] in ("shapes", "mixed") else {}),
+                         "compass shows item count": hud["compass"] + (f" ({yn(hud_on['compass'])})" if hud["compass"] == "random" else ""),
+                         "map needed to show level number": hud["mapname"] + (f" ({yn(hud_on['mapname'])})" if hud["mapname"] == "random" else "")},
                 start={"HP": ch["start_hp"], "MP": ch["start_mp"], "STR": ch["str"], "INT": ch["int"],
                        "DEF": ch["def"], "luck (hidden)": ch["luck"]["start"],
                        "luck gains (levels 2-30)": "".join(str(x) for x in ch["luck"]["gains"])})
@@ -295,6 +310,8 @@ def main(argv=None) -> int:
                    "bosses again (ZORA's Shuffle Bosses)")
     p.add_argument("--ganonzelda", choices=dshuffle.GZ_MODES, default="no", help="shuffle Ganon and Zelda in Level 9 "
                    "(ZORA's): linked, Ganon must be beaten to reach Zelda; unlinked, not")
+    p.add_argument("--compass", choices=("off", "on", "random"), default="off", help="a level's compass shows its item count on the HUD")
+    p.add_argument("--mapname", choices=("off", "on", "random"), default="off", help="a level's map needed for its name over the minimap")
     p.add_argument("--spoiler", action="store_true", help="print where everything went")
     p.add_argument("--flags", help="the page's flagset (its options as one code): instead of the option flags")
     p.add_argument("--player", default="", help="player options, comma-separated: noflash, ctrl1, selectswap, "
@@ -305,7 +322,8 @@ def main(argv=None) -> int:
     info = {"want_spoiler": a.spoiler}
     opts = {"overworld": a.overworld, "majors": a.majors, "mapcomp": a.mapcomp, "hearts": a.hearts,
             "dungeons": a.dungeons, "pushq": a.pushq, "extra": a.extra_entrances, "armos": a.armos,
-            "anyroads": a.anyroads, "enemies": a.enemies, "bosses": a.bosses, "ganonzelda": a.ganonzelda}
+            "anyroads": a.anyroads, "enemies": a.enemies, "bosses": a.bosses, "ganonzelda": a.ganonzelda,
+            "compass": a.compass, "mapname": a.mapname}
     if a.flags:
         opts = from_flagset(a.flags)
     out = build(src, seed=seed, options=opts, info=info,

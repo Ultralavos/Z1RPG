@@ -110,10 +110,18 @@ def apply(rom: bytearray, g) -> None:
     # the item $20's picture, $48): palette 2 or more (tier 5's 3 too)
     c = R.find(rom, 7, bytes.fromhex("e000d0f0c902d0eca020"), "stick: the A box's magical sword")
     R.patch(rom, 7, c + 6, bytes.fromhex("d0ec"), bytes.fromhex("90ec"), "stick: the A box's magical sword")
-    # (owner 2026-12-14) Link's own flames never burn him: the flame's touch on Link (fixed bank $F8D9: LDA $04F0 /
-    # BNE - the touch) returns at once
+    # (0.140, owner 2026-12-17; was: never) Link's own flames: a candle's burns him (its base damage z1rpg.stats'
+    # DMG's: z1rpg.abilities' CANDLE_SELF - the candle boost kept), the book's never: the flame's touch on Link
+    # (fixed bank $F8D9: LDA $04F0 / BNE - the touch) asks a stub (wram1: any bank in) first: the game's $04F0 ORA the flame's FLAMEBK
+    # byte - the book's (not 0) past the touch
+    from .abilities import FLAMEBK
+    from .asm import Asm as _A
+    t = _A(space.next_free(rom, "wram1") - 0x3870)      # (its WRAM address)
+    t.label("ft").abs(0xAD, 0x04F0).abs(0x1D, FLAMEBK - 0x10).b(0x60)      # (not 0: past the touch)
+    tc = t.final()
+    assert space.alloc(rom, "wram1", tc) - 0x3870 == t.org
     c = R.find(rom, 7, bytes.fromhex("adf004d03f8600"), "stick: the flame's touch on Link")
-    R.patch(rom, 7, c, bytes.fromhex("adf004d03f"), b"\x60", "stick: the flame's touch on Link")
+    R.patch(rom, 7, c, bytes.fromhex("adf004"), bytes([0x20, t.org & 0xFF, t.org >> 8]), "stick: the flame's touch on Link")
     # the swing's and the A box's draws: JMP to the helpers (save RAM, copied there by every file's load)
     sw = R.find(rom, 7, bytes.fromhex("a000e00df002a008201579"), "stick: the swing's draw")
     h = helpers(sw + 11)

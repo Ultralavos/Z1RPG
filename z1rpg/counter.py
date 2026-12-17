@@ -1,4 +1,4 @@
-"""The item counter (owner 2026-12-14): in a level, once Link has its compass, the HUD row between the rupees and
+"""The item counter (owner 2026-12-14; 0.140: with the "compass" flag only - COMPASS_COUNT): in a level, once Link has its compass, the HUD row between the rupees and
 the keys shows a treasure chest and found/total: the level's major items taken and how many it has. Elsewhere (the
 overworld, a level without its compass) the row stays blank.
 
@@ -23,6 +23,11 @@ PPU = 0x208B
 # submenu's own level map and compass, slots $10 / $11 - drawn on the overworld too: SUBMENU), the levels Link has
 # each for (1-9) in nametable row 26 below them
 SUBMENU = False                         # (the build sets it: maps and compasses shuffled)
+# (0.140, owner 2026-12-17; the build sets them: its "compass" and "mapname" flags) COMPASS_COUNT: the item count
+# shown, once Link has the level's compass (else never); MAP_NAME: the level's name shown once he has its map (else
+# always)
+COMPASS_COUNT = False
+MAP_NAME = False
 SUB_MAP, SUB_COMPASS = 0x2800 + 32 * 26 + 1, 0x2800 + 32 * 26 + 22
 SUB_MAP_X, SUB_COMPASS_X, SUB_Y = 0x28, 0xCC, 0x76     # (the sprites: the map over column 5, the compass column 26)
 HEAD = 0x2042                           # the level's name over the minimap
@@ -51,6 +56,8 @@ def draw(a, buf: int, tmp: int, tmp2: int) -> None:
     if SUBMENU:
         a.b(0xA5, 0x10).br(0xD0, "ct_go").b(0xA5, 0xE1).br(0xF0, "ct_go").abs(0x4C, "ct_e")   # (the submenu: room)
         a.label("ct_go")
+    if not COMPASS_COUNT:
+        a.abs(0x4C, "ct_b")
     a.b(0xA5, 0x10).br(0xF0, "ct_b").b(0xC9, 10).br(0xB0, "ct_b").b(0xAA, 0xE0, 9).br(0xD0, "ct_8")
     a.abs(0xAD, 0x0669).b(0x29, 0x01).br(0xD0, "ct_s").br(0xF0, "ct_b")
     a.label("ct_8").abs(0xBD, "ct_bit").abs(0x2D, 0x0667).br(0xF0, "ct_b")
@@ -79,13 +86,16 @@ def draw(a, buf: int, tmp: int, tmp2: int) -> None:
     a.label("ct_tot").b(0, *[len(ROOMS[lv]) for lv in range(1, 10)])
     a.label("ct_rm").b(*rooms)
     a.label("ct_e")
-    # (owner 2026-12-14) the level's name over the minimap ("LEVEL-N", nametable $2042-$2048): blank in a level
-    # until Link has its map ($0668's bit (level - 1); Level 9's: $066A bit 0)
+    # (owner 2026-12-14) the level's name over the minimap ("LEVEL-N", nametable $2042-$2048): (0.140: with the
+    # "mapname" flag - MAP_NAME; else always shown) blank in a level until Link has its map ($0668's bit (level - 1); Level 9's: $066A bit 0)
     a.abs(0x8E, CTX).b(0xA5, 0x10).br(0xF0, "hd_x")
     if bonus.CUR:
         a.abs(0xAD, bonus.ACTIVE).br(0xF0, "hd_nb").b(0xA9, bonus.HEART_TILE).br(0xD0, "hd_nm")
         a.label("hd_nb")
-    a.b(0xA5, 0x10).b(0xC9, 10).br(0xB0, "hd_x").b(0xA8, 0xC0, 9).br(0xD0, "hd_8")
+    a.b(0xA5, 0x10).b(0xC9, 10).br(0xB0, "hd_x")
+    if not MAP_NAME:
+        a.abs(0x4C, "hd_s")
+    a.b(0xA8, 0xC0, 9).br(0xD0, "hd_8")
     a.abs(0xAD, 0x066A).b(0x29, 0x01).br(0xD0, "hd_s").br(0xF0, "hd_b")
     a.label("hd_8").abs(0xB9, "ct_bit").abs(0x2D, 0x0668).br(0xF0, "hd_b")
     a.label("hd_s").b(0xA5, 0x10)

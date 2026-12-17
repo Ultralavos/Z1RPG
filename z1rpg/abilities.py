@@ -9,7 +9,7 @@
   pineapple (4)        35 MP  HP + 50 (at most max HP)
   hibiscus (5)         50 MP  every monster's health in the room halved, rounded up - bosses' too (types $01-$4A with
                               health 1-$EF: every part of a boss that has its own)
-  magnifying lens (6)  20 MP  (in a level) the room's bomb walls not yet blown show grey and its walk-through walls
+  magnifying lens (6)   5 MP  (in a level) the room's bomb walls not yet blown show grey and its walk-through walls
                               orange (the Gambitomizer's Glasses of True Sight: the door sides' attribute bytes), till
                               Link leaves the room - DRAW writes one side a call (LENS: the sides left), on the calls
                               that write one row (the tile buffer stays below $0340)
@@ -18,7 +18,7 @@ Each use: Link holds the item over his head for 30 frames (owner 2026-12-15). Wi
 """
 from .stats import MP, QSEL, TMP, TMP2
 
-COSTS = {2: 35, 3: 45, 4: 35, 5: 50, 6: 20}
+COSTS = {2: 35, 3: 45, 4: 35, 5: 50, 6: 5}       # (0.140, owner 2026-12-17: the lens 5, was 20)
 LIFT_ITEM, LIFT_TIMER, LETTER_CODE, HOLD = 0x0505, 0x0506, 0x15, 30   # (owner 2026-12-15: held up 30 frames)
 LIFTF, LIFTX, LIFTY = 0x6013, 0x6014, 0x6015   # (save RAM: file 2's name, free) the room item's place before the lift
 ITEM_X, ITEM_Y = 0x0083, 0x0097                 # (object slot $13: the room's item - the lift moves it to Link's hands)
@@ -141,6 +141,8 @@ MAGIC_BOOM_DIV = 10                     # (owner 2026-12-14) its hit: INT / 10 (
 # mask, bank 4 $9C31: LDA #$FE - its fire bit $20 off)
 CANDLE_MP = {1: 5, 2: 3}
 BOOKING = 0x6011                        # (save RAM, free) set while the book's flame starts (the candle's MP not paid)
+FLAMEBK = 0x601A                          # (0.140; save RAM, free) + 0 / + 1: the flame in slot $10 / $11 the book's (1)
+CANDLE_SELF = 1                         # (0.140, owner 2026-12-17) a candle's flame on Link: base damage (the book's 0)
 STUBS = {}                              # (z1rpg.banksafe: the hit routines' bank-4 addresses, their JSRs made safe)
 CANDLE_BASE = {1: 1, 2: 5}
 FIRE_WEAK = (0x2A, 0x30, 0x21, 0x22, 0x1A, 0x16)   # Stalfos, Gibdo, Ghini (2), Peahat, Pols Voice: flames x2
@@ -202,6 +204,7 @@ def apply(rom: bytearray) -> None:
     # CCOST (a flame's start, WRAM $7166: LDA #1 / STA $0513 - the blue candle's once a screen): the candle's MP;
     # without it, no flame
     b.label("ccost")
+    b.b(0xA9, 0x00).abs(0x9D, FLAMEBK - 0x10)    # (0.140: the slot's flame a candle's - X the slot, $10/$11)
     from . import upgrade
     upgrade.candle(b)                           # (owner 2026-12-15: the upgrade woman's candle)
     b.abs(0xAC, 0x065B).abs(0xAD, MP).abs(0xD9, "cc_mp").br(0x90, "mb_no").abs(0xF9, "cc_mp")
@@ -214,8 +217,9 @@ def apply(rom: bytearray) -> None:
     # hit a monster) - so the start's JSR goes to a fixed-bank stub: in the book's flame (BOOKING, set around that
     # JSR) nothing (the caller restores $0513 itself); else, the candle (bank 5 in), CCOST
     k = Asm(space.next_free(rom, "fixed4"))
-    k.label("cs").abs(0xAD, BOOKING).br(0xD0, "cs_r").abs(0x4C, b.labels["ccost"])
-    k.label("cs_r").b(0x60)
+    # (0.140) the book's: BOOKING's (not 0) kept in the slot's FLAMEBK byte - its flame the book's
+    k.label("cs").abs(0xAD, BOOKING).br(0xF0, "cs_c").abs(0x9D, FLAMEBK - 0x10).b(0x60)
+    k.label("cs_c").abs(0x4C, b.labels["ccost"])
     kc = k.final()
     assert space.alloc(rom, "fixed4", kc) == k.org
     w = Asm(space.next_free(rom, "fixed3"))

@@ -5,8 +5,8 @@ item's picture in the monsters' palette (3); once bought (UPGF, an inventory byt
 is drawn in that palette everywhere and does more:
 
   bracelet   STR + 20 in all (+ 15 more)                book       INT + 20, max MP and MP + 30 in all (+ 10, + 15)
-  quest item (the seed's: broom, necklace, pineapple, hibiscus or lens) half its MP (rounded down); it can still be
-             traded away
+  quest item (the seed's: broom, necklace, pineapple, hibiscus or lens) half its MP (rounded down; the lens none,
+             0.140); it can still be traded away
   recorder   takes Link to the levels whose triforce he does not have (bank 1 $A0BC: LDA $0671 - the bits flipped)
   bow        arrows cost no rupees (bank 5 $8E8A: LDA $066D, $8E94: INC $067E)
   raft       every level's map (bought: $0668 all, $066A bit 0)
@@ -199,12 +199,12 @@ def routines(a) -> None:
 
 
 def quest_cost(a, normal: str) -> None:
-    """In z1rpg.abilities' QAB (Y the quest item, A MP): the upgraded quest item's half cost; else on to normal."""
+    """In z1rpg.abilities' QAB (Y the quest item, A MP): the upgraded quest item's half cost (the lens: none); else on to normal."""
     if kind() != "quest":
         return
     from .stats import MP
     from .abilities import COSTS
-    half = COSTS[CUR["quest"]] // 2
+    half = 0 if CUR["quest"] == 6 else COSTS[CUR["quest"]] // 2    # (0.140, owner 2026-12-17: the lens free)
     a.b(0xC0, CUR["quest"]).br(0xD0, normal).abs(0xAD, UPGF).br(0xF0, normal)
     a.abs(0xAD, MP).b(0xC9, half).br(0x90, "qa_xh").b(0xE9, half).abs(0x8D, MP).abs(0x4C, "qa_paid")
     a.label("qa_xh").abs(0x4C, "qa_x")

@@ -1,6 +1,6 @@
 // The Z1RPG build, run in the browser (Pyodide in a web worker).
 // In:  {type: "build", rom: ArrayBuffer (a clean PRG0 or PRG1 ROM), seed: number, overworld, majors ("no" / "yes"),
-//       mapcomp, hearts ("no" / "yes" / "inside"), dungeons ("off" / "within" / "full" / "shapes" / "mixed"), pushq ("no" / "yes"), extra ("no" / "yes": random shapes only), armos, anyroads, enemies, bosses ("no" / "yes"), ganonzelda ("no" / "linked" / "unlinked"), spoiler ("off" / "on"), player: [names]}
+//       mapcomp, hearts ("no" / "yes" / "inside"), dungeons ("off" / "within" / "full" / "shapes" / "mixed"), pushq ("no" / "yes"), extra ("no" / "yes": random shapes only), armos, anyroads, enemies, bosses ("no" / "yes"), ganonzelda ("no" / "linked" / "unlinked"), compass, mapname ("off" / "on" / "random"), spoiler ("off" / "on"), player: [names]}
 // Out: {type: "status", text} while loading; {type: "ready", version}; {type: "result", rom, ips, log, spoiler}
 //      or {type: "error", text}
 "use strict";
@@ -20,7 +20,8 @@ def _b(x):
     return x.to_bytes() if hasattr(x, "to_bytes") else bytes(x)
 
 def run_build(rom_bytes, seed, overworld, majors, mapcomp, hearts, spoiler, player, dungeons="off", pushq="no",
-              extra="no", armos="no", anyroads="no", enemies="no", bosses="no", ganonzelda="no"):
+              extra="no", armos="no", anyroads="no", enemies="no", bosses="no", ganonzelda="no", compass="off",
+              mapname="off"):
     player = list(player.to_py()) if hasattr(player, "to_py") else list(player or [])
     # every build starts from fresh module state - the package too: its attributes would keep the last build's
     # submodules, and "from . import x" would take those while "from .x import y" makes new ones (two states)
@@ -34,11 +35,12 @@ def run_build(rom_bytes, seed, overworld, majors, mapcomp, hearts, spoiler, play
                "dungeons": dungeons, "pushq": pushq == "yes",
                "extra": extra == "yes" and dungeons in ("shapes", "mixed"), "armos": armos == "yes",
                "anyroads": anyroads == "yes" and overworld == "yes", "enemies": enemies == "yes",
-               "bosses": bosses == "yes", "ganonzelda": ganonzelda}
+               "bosses": bosses == "yes", "ganonzelda": ganonzelda, "compass": compass, "mapname": mapname}
     out = B.build(src, seed=seed, options=options, info=info, player=player)
     log = (f"Z1RPG {VERSION}: {R.version(src)}, seed {seed}, flags {B.flagset(options)}, overworld {overworld}, major items {majors}, "
            f"maps and compasses {mapcomp}, heart containers {hearts}, dungeon rooms {dungeons}, 2Q push blocks {pushq}, "
-           f"extra dungeon entrances {extra if dungeons == 'shapes' else 'no'}, Armos {armos}, any roads {anyroads}, enemies {enemies}, bosses {bosses}, Ganon and Zelda {ganonzelda}, "
+           f"extra dungeon entrances {extra if dungeons in ('shapes', 'mixed') else 'no'}, Armos {armos}, any roads {anyroads}, enemies {enemies}, bosses {bosses}, Ganon and Zelda {ganonzelda}, "
+           f"compass shows item count {compass}, map needed to show level number {mapname}, "
            f"spoiler log {spoiler}, "
            f"player {','.join(player) or '-'}")
     text = info.get("spoiler_text", "")
@@ -69,7 +71,7 @@ onmessage = async (ev) => {
                     msg.hearts || "no", msg.spoiler || "off", msg.player || [],
                     msg.dungeons || "off", msg.pushq || "no", msg.extra || "no",
                     msg.armos || "no", msg.anyroads || "no", msg.enemies || "no",
-                    msg.bosses || "no", msg.ganonzelda || "no");
+                    msg.bosses || "no", msg.ganonzelda || "no", msg.compass || "off", msg.mapname || "off");
     const [rom, ips, log, spoiler] = res.toJs();
     res.destroy();
     const romBytes = new Uint8Array(rom), ipsBytes = new Uint8Array(ips);

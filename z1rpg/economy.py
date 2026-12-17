@@ -19,6 +19,8 @@ $1C): a kind at random (of those with something true to say), then one of its tr
                                                     reach Zelda (z1rpg.rando's logic, its reward left out)
   trade       "A GOOD TRADE CAN GET YOU A <item>."  (the look items) a trade's reward
   no trade    "YOU WON'T GET A <item> BY TRADING."  (the not here items) no trade's reward
+  horseshoe   "DID YOU FIND THE LUCK HORSESHOE IN LEVEL <n>?"  (0.140, owner 2026-12-17) the hidden horseshoe room's
+                                                    level (z1rpg.horseshoe); its price always HORSESHOE_PRICE
 Their words are known only once the build's items are (the shuffles): six quotes are kept (RESERVE, the most a
 quote can hold) while the game is built, and filled at the end (write).
 """
@@ -35,6 +37,9 @@ BOMB_COST, BOMB_COUNT, SPACE = (75, 125), (2, 6), 0x24
 HINT_CAVES, HINT_PRICE = (0x1B, 0x1C), (1, 60)
 PAY_TABLE, PAY_WAS = 0x893B, bytes.fromhex("14141614181a")
 N_HINTS = 6
+HORSESHOE_HINT = "DID YOU FIND THE LUCK HORSESHOE IN LEVEL {}?"
+HORSESHOE_CHANCE = 0.25                 # (owner 2026-12-17: the seeds whose hints may say it)
+HORSESHOE_PRICE = 75                    # (0.140, owner 2026-12-17: that hint's price, whatever was rolled)
 
 # the hints' items: (codes - z1rpg.rando's, every sword item "a sword" 1), words)
 ITEMS = {"weapon": ({0x01, 0x02, 0x03}, "A WEAPON"), "candle": ({0x06, 0x07}, "A CANDLE"),
@@ -143,6 +148,9 @@ def statements(game, items: dict, logic, ldests: dict, pieces) -> dict:
     for k in NOT_HERE:
         if k not in traded:
             out["no trade"].append(f"YOU WON'T GET {ITEMS[k][1]} BY TRADING.")
+    from . import horseshoe                     # (0.140, owner 2026-12-17: the hidden horseshoe's level)
+    if horseshoe.CUR:
+        out["horseshoe"] = [HORSESHOE_HINT.format(horseshoe.CUR["level"])]
     logic.check(items, ldests, pieces)
     if logic.zelda:
         for k, t in enumerate(TRADES):
@@ -161,6 +169,8 @@ def pick(said: dict, seed) -> list:
     """Six hints: a kind at random (one with something left to say), then one of its statements."""
     rng = random.Random(f"z1rpg-hints-{seed}")
     left = {k: list(v) for k, v in said.items() if v}
+    if "horseshoe" in left and random.Random(f"z1rpg-hs-hint-{seed}").random() >= HORSESHOE_CHANCE:
+        del left["horseshoe"]                   # (owner 2026-12-17: a lower chance - in the pool only so often)
     out = []
     while len(out) < N_HINTS and left:
         k = rng.choice(sorted(left))
@@ -191,8 +201,11 @@ def hints(src: bytes, out: bytes, plan: dict, seed, pieces) -> list:
 
 
 def write(rom: bytearray, said: list) -> None:
-    """The hints' words into the kept quotes."""
+    """The hints' words into the kept quotes; the horseshoe's hint at HORSESHOE_PRICE."""
     from .trade import words, wrap
+    for i, text in enumerate(said):
+        if text.startswith(HORSESHOE_HINT.split("{")[0]):
+            rom[_price_at(HINT_CAVES[i // 3], i % 3)] = HORSESHOE_PRICE
     for at, text in zip(_kept["at"], said):
         rows = wrap(text)
         assert len(rows) <= 3, text
