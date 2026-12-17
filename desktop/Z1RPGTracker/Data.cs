@@ -45,7 +45,7 @@ namespace Z1RPGTracker
             new ItemDef("icerod", "Ice Rod", "icerod", "icerod"),
             new ItemDef("firerod", "Fire Rod", "firerod", "firerod"),
             new ItemDef("shield", "Magic Shield", "shield", "shield"),
-            new ItemDef("redbomb", "Red Bomb Upgrade", "redbomb", "redbomb"),
+            new ItemDef("bomb", "Bombs", "bomb", "bomb", "redbomb") { Names = new[] { "Bombs", "Red Bombs (upgrade)" } },
             new ItemDef("letter", "Letter", "letter", "letter"),
             new ItemDef("bait", "Bait", "bait", "bait"),
             new ItemDef("potion", "Potion", "potion1", "potion1", "potion2") { Names = new[] { "Blue Potion", "Red Potion" } },
