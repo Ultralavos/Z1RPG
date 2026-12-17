@@ -825,7 +825,9 @@ def hooks(rom: bytearray, g: Gate) -> None:
     gk = bytes([0x8A, 0x48, 0x8A]) + call(f("KILL")) + bytes([0x68, 0xAA, 0x60])
     at_gk = space.alloc(rom, "bank4", gk)
     c, old = at(4, "b58485 97 ee4f03 60".replace(" ", ""), "stats: Ganon's death")
-    R.patch(rom, 4, c + 4, old[4:], bytes([0x4C]) + at_gk.to_bytes(2, "little"), "stats: Ganon's death")
+    # (0.133: the RTS at $AD94 kept - the routine's other branch ends there; without it the game froze as the triforce
+    # dropped, by where Ganon died)
+    R.patch(rom, 4, c + 4, old[4:7], bytes([0x4C]) + at_gk.to_bytes(2, "little"), "stats: Ganon's death")
     c, old = at(7, "bd4f03c911f003ee4f03", "stats: a kill")
     R.patch(rom, 7, c, old, bytes([0x8A]) + call(f("KILL")) + bytes([0xAA]), "stats: a kill")
     # the status record: the counts' three records first (their digits' offsets moved), our rows after
