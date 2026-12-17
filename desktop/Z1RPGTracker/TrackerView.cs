@@ -17,7 +17,7 @@ namespace Z1RPGTracker
         public const float W = 1000, H = 980;
         public State S;
         public event Action Changed;
-        public RectangleF NotesRect = new RectangleF(486, 644, 506, 328);
+        public RectangleF NotesRect = new RectangleF(486, 760, 506, 212);
 
         class Hit
         {
@@ -393,6 +393,7 @@ namespace Z1RPGTracker
             float gy = BY + 52;
             var area = new RectangleF(BX - 3, gy - 3, 8 * (RW + DG) - DG + 6, 8 * (RH + DG) - DG + 6);
             Box(g, area, Color.FromArgb(10, 10, 14), Edge);
+            Blockers(g);
             Box(g, new RectangleF(area.Right + 8, BY + 24, LW + 6, 8 * (RH + DG) + 28), Panel, Edge);
             LevelColumn(g, S.Cur, area.Right + 14, BY + 28);
             for (int rm = 0; rm < 64; rm++)
@@ -423,6 +424,48 @@ namespace Z1RPGTracker
                 // its doors: east and south
                 if (c < 7) Door(g, "h" + key, new RectangleF(r.Right, r.Y + 3, DG, RH - 6), true);
                 if (rw < 7) Door(g, "v" + key, new RectangleF(r.X + 3, r.Bottom, RW - 6, DG), false);
+            }
+        }
+
+        // (owner 2026-12-17) what blocks each level: three boxes a level, three levels a row, above the notes
+        static readonly string[,] BlockBy =
+        {
+            { "key", "key", "A key" }, { "bomb", "bomb", "Bombs" }, { "sword", "sword1", "A sword" }, { "ladder", "ladder", "The ladder" },
+            { "recorder", "recorder", "The recorder" }, { "bow", "bow", "The bow" }, { "bait", "bait", "The bait" },
+        };
+
+        void Blockers(Graphics g)
+        {
+            float x0 = 486, y0 = 644;
+            Box(g, new RectangleF(x0, y0, 506, 110), Panel, Edge);
+            Text(g, "BLOCKERS", f11, Dim, new RectangleF(x0 + 6, y0 + 2, 100, 14), StringAlignment.Near);
+            for (int lv = 1; lv <= 9; lv++)
+            {
+                float x = x0 + 10 + ((lv - 1) % 3) * 166, y = y0 + 18 + ((lv - 1) / 3) * 30;
+                Text(g, lv.ToString(), f16, S.Level(lv) == 2 ? Green : Ink, new RectangleF(x, y, 18, 28));
+                for (int n = 0; n < 3; n++)
+                {
+                    var r = new RectangleF(x + 22 + n * 34, y + 1, 30, 26);
+                    string key = lv + "_" + n, b;
+                    S.Blockers.TryGetValue(key, out b);
+                    Box(g, r, Color.FromArgb(34, 36, 46), b != null ? Gold : Edge);
+                    string pic = null, name = null;
+                    for (int i = 0; i < BlockBy.GetLength(0); i++) if (BlockBy[i, 0] == b) { pic = BlockBy[i, 1]; name = BlockBy[i, 2]; }
+                    Pic(g, pic, Shrink(r, 3));
+                    string k2 = key; int l = lv;
+                    Add(r, () =>
+                    {
+                        var picks = new List<Pick>();
+                        for (int i = 0; i < BlockBy.GetLength(0); i++)
+                        {
+                            string v = BlockBy[i, 0];
+                            picks.Add(new Pick { Pic = BlockBy[i, 1], Name = BlockBy[i, 2], Do = () => { S.Blockers[k2] = v; Done(); } });
+                        }
+                        var box = new PickBox("Level " + l + " is blocked by", picks);
+                        box.Cleared = () => { S.Blockers.Remove(k2); Done(); };
+                        box.Show();
+                    }, () => { S.Blockers.Remove(k2); Done(); }, name == null ? "Level " + lv + ": what blocks it" : "Level " + lv + ": blocked by " + name.ToLower());
+                }
             }
         }
 

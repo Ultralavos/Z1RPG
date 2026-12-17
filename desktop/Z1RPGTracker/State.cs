@@ -26,6 +26,7 @@ namespace Z1RPGTracker
         public Dictionary<string, int> Rooms = new Dictionary<string, int>();      // "lv_room" -> 1 seen, 2 cleared
         public Dictionary<string, string> RoomMark = new Dictionary<string, string>();
         public Dictionary<string, string> RoomEnemy = new Dictionary<string, string>(), RoomItem = new Dictionary<string, string>();
+        public Dictionary<string, string> Blockers = new Dictionary<string, string>();   // "lv_n" (n 0-2) -> what blocks
         public Dictionary<string, int> Doors = new Dictionary<string, int>();     // "h|v lv_room" -> Data.DoorNames index
         public int Cur = 1;                                                        // the level on the board
         public long TimerMs;

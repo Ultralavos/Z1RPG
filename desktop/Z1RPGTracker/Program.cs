@@ -87,6 +87,7 @@ namespace Z1RPGTracker
             s.RoomEnemy["1_58"] = "stalfos"; s.RoomEnemy["1_50"] = "keese"; s.RoomEnemy["1_42"] = "goriya_r"; s.RoomEnemy["1_28"] = "aquamentus";
             s.RoomEnemy["1_35"] = "gel"; s.RoomItem["1_58"] = "key"; s.RoomItem["1_42"] = "boom"; s.RoomItem["1_36"] = "compass"; s.RoomItem["1_28"] = "heart";
             s.Doors["v1_51"] = 1; s.Doors["h1_58"] = 2; s.Doors["h1_57"] = 1; s.Doors["v1_43"] = 3; s.Doors["h1_42"] = 4; s.Doors["v1_35"] = 5; s.Doors["h1_50"] = 6;
+            s.Blockers["3_0"] = "ladder"; s.Blockers["5_0"] = "recorder"; s.Blockers["7_0"] = "bait"; s.Blockers["7_1"] = "key";
             s.Notes = "Shop A (A14): book 161.\r\nHint: no recorder in level 1.";
             s.TimerMs = 1000L * (53 * 60 + 18);
             return s;
