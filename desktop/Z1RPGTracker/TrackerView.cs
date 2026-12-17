@@ -17,7 +17,7 @@ namespace Z1RPGTracker
         public const float W = 1000, H = 980;
         public State S;
         public event Action Changed;
-        public RectangleF NotesRect = new RectangleF(448, 644, 544, 328);
+        public RectangleF NotesRect = new RectangleF(486, 644, 506, 328);
 
         class Hit
         {
@@ -108,70 +108,73 @@ namespace Z1RPGTracker
         void Levels(Graphics g)
         {
             Box(g, new RectangleF(LX - 4, LY - 4, LW * 9 + 4, 284), Panel, Edge);
-            for (int lv = 1; lv <= 9; lv++)
+            for (int lv = 1; lv <= 9; lv++) LevelColumn(g, lv, LX + (lv - 1) * LW, LY);
+        }
+
+        /// <summary>A level's column (its number, triforce, map, compass, found boxes) at x, y: the levels' panel's, and
+        /// the board's beside its rooms (owner 2026-12-17) - the same marks.</summary>
+        void LevelColumn(Graphics g, int lv, float x, float y)
+        {
+            int l = lv;
+            int st = S.Level(lv);
+            int scr = -1;
+            for (int s = 0; s < 128; s++) if (S.LevelAt(s) == lv) { scr = s; break; }
+            var nr = new RectangleF(x, y, LW - 6, 28);
+            Color fill = st == 2 ? Color.FromArgb(30, 110, 40) : scr >= 0 ? Color.FromArgb(120, 100, 10) : Color.FromArgb(34, 36, 46);
+            Box(g, nr, fill, st == 2 ? Green : scr >= 0 ? Gold : Edge, 1.5f);
+            Text(g, lv.ToString(), f22, st == 2 ? Color.White : scr >= 0 ? Color.White : Dim, nr);
+            Add(nr, () => { S.LevelState[l.ToString()] = S.Level(l) == 2 ? 0 : 2; Done(); },
+                () => { S.LevelState[l.ToString()] = 0; Done(); }, "Level " + lv + ": click when beaten");
+            Text(g, scr >= 0 ? Data.ScreenName(scr) : "", f11, Gold, new RectangleF(x, y + 29, LW - 6, 14));
+            float iy = y + 46;
+            if (lv <= 8)
             {
-                int l = lv;
-                float x = LX + (lv - 1) * LW;
-                int st = S.Level(lv);
-                int scr = -1;
-                for (int s = 0; s < 128; s++) if (S.LevelAt(s) == lv) { scr = s; break; }
-                var nr = new RectangleF(x, LY, LW - 6, 28);
-                Color fill = st == 2 ? Color.FromArgb(30, 110, 40) : scr >= 0 ? Color.FromArgb(120, 100, 10) : Color.FromArgb(34, 36, 46);
-                Box(g, nr, fill, st == 2 ? Green : scr >= 0 ? Gold : Edge, 1.5f);
-                Text(g, lv.ToString(), f22, st == 2 ? Color.White : scr >= 0 ? Color.White : Dim, nr);
-                Add(nr, () => { S.LevelState[l.ToString()] = S.Level(l) == 2 ? 0 : 2; Done(); },
-                    () => { S.LevelState[l.ToString()] = 0; Done(); }, "Level " + lv + ": click when beaten");
-                Text(g, scr >= 0 ? Data.ScreenName(scr) : "", f11, Gold, new RectangleF(x, LY + 29, LW - 6, 14));
-                float iy = LY + 46;
-                if (lv <= 8)
+                var tr = new RectangleF(x + 6, iy, 28, 26);
+                bool has = S.Tri.Contains(lv);
+                Pic(g, "triforce", tr, has);
+                Add(tr, () => { Toggle(S.Tri, l); Done(); }, () => { S.Tri.Remove(l); Done(); }, "Level " + lv + "'s triforce");
+            }
+            else Text(g, "Z", f16, S.Level(9) == 2 ? Gold : Dim, new RectangleF(x + 6, iy, 28, 26));
+            var mr = new RectangleF(x + 2, iy + 30, 18, 22);
+            var cr = new RectangleF(x + 20, iy + 30, 18, 22);
+            Pic(g, "map", mr, S.Maps.Contains(lv));
+            Pic(g, "compass", cr, S.Compasses.Contains(lv));
+            Add(mr, () => { Toggle(S.Maps, l); Done(); }, () => { S.Maps.Remove(l); Done(); }, "Level " + lv + "'s map");
+            Add(cr, () => { Toggle(S.Compasses, l); Done(); }, () => { S.Compasses.Remove(l); Done(); }, "Level " + lv + "'s compass");
+            string kinds = Data.Boxes(lv, S.HeartMode, S.MapMode);
+            // (hearts inside their level) the last box left empty is the level's heart container
+            int autoHeart = -1;
+            if (S.HeartMode == "inside" && lv <= 8)
+            {
+                int empty = 0, last = -1; bool heart = false;
+                for (int sl = 0; sl < kinds.Length; sl++)
                 {
-                    var tr = new RectangleF(x + 6, iy, 28, 26);
-                    bool has = S.Tri.Contains(lv);
-                    Pic(g, "triforce", tr, has);
-                    Add(tr, () => { Toggle(S.Tri, l); Done(); }, () => { S.Tri.Remove(l); Done(); }, "Level " + lv + "'s triforce");
+                    string v; S.LevelItems.TryGetValue(l + "_" + sl, out v);
+                    if (v == null) { empty++; last = sl; } else if (v == "heart") heart = true;
                 }
-                else Text(g, "Z", f16, S.Level(9) == 2 ? Gold : Dim, new RectangleF(x + 6, iy, 28, 26));
-                var mr = new RectangleF(x + 2, iy + 30, 18, 22);
-                var cr = new RectangleF(x + 20, iy + 30, 18, 22);
-                Pic(g, "map", mr, S.Maps.Contains(lv));
-                Pic(g, "compass", cr, S.Compasses.Contains(lv));
-                Add(mr, () => { Toggle(S.Maps, l); Done(); }, () => { S.Maps.Remove(l); Done(); }, "Level " + lv + "'s map");
-                Add(cr, () => { Toggle(S.Compasses, l); Done(); }, () => { S.Compasses.Remove(l); Done(); }, "Level " + lv + "'s compass");
-                string kinds = Data.Boxes(lv, S.HeartMode, S.MapMode);
-                // (hearts inside their level) the last box left empty is the level's heart container
-                int autoHeart = -1;
-                if (S.HeartMode == "inside" && lv <= 8)
+                if (empty == 1 && !heart) autoHeart = last;
+            }
+            for (int slot = 0; slot < kinds.Length; slot++)
+            {
+                var br = new RectangleF(x, iy + 58 + slot * 34, LW - 6, 32);
+                string key = l + "_" + slot, it;
+                S.LevelItems.TryGetValue(key, out it);
+                char kind = kinds[slot];
+                string k2 = key;
+                Box(g, br, Color.FromArgb(40, 12, 14), it != null ? Color.FromArgb(150, 60, 60) : Color.FromArgb(96, 24, 28), 1.5f);
+                if (kind == 'H' || slot == autoHeart)
                 {
-                    int empty = 0, last = -1; bool heart = false;
-                    for (int sl = 0; sl < kinds.Length; sl++)
-                    {
-                        string v; S.LevelItems.TryGetValue(l + "_" + sl, out v);
-                        if (v == null) { empty++; last = sl; } else if (v == "heart") heart = true;
-                    }
-                    if (empty == 1 && !heart) autoHeart = last;
+                    bool got = it == "heart";
+                    Images.Draw(g, got ? Images.Get("heart") : Images.Silhouette("heart"), Shrink(br, 5));
+                    Add(br, () => { if (S.LevelItems.ContainsKey(k2)) S.LevelItems.Remove(k2); else S.LevelItems[k2] = "heart"; Done(); },
+                        () => { S.LevelItems.Remove(k2); Done(); }, "Level " + lv + "'s heart container: click when taken");
+                    continue;
                 }
-                for (int slot = 0; slot < kinds.Length; slot++)
-                {
-                    var br = new RectangleF(x, iy + 58 + slot * 34, LW - 6, 32);
-                    string key = l + "_" + slot, it;
-                    S.LevelItems.TryGetValue(key, out it);
-                    char kind = kinds[slot];
-                    string k2 = key;
-                    Box(g, br, Color.FromArgb(40, 12, 14), it != null ? Color.FromArgb(150, 60, 60) : Color.FromArgb(96, 24, 28), 1.5f);
-                    if (kind == 'H' || slot == autoHeart)
-                    {
-                        bool got = it == "heart";
-                        Images.Draw(g, got ? Images.Get("heart") : Images.Silhouette("heart"), Shrink(br, 5));
-                        Add(br, () => { if (S.LevelItems.ContainsKey(k2)) S.LevelItems.Remove(k2); else S.LevelItems[k2] = "heart"; Done(); },
-                            () => { S.LevelItems.Remove(k2); Done(); }, "Level " + lv + "'s heart container: click when taken");
-                        continue;
-                    }
-                    FindPic(g, it, Shrink(br, 3));
-                    Text(g, kind == 'S' ? "S" : "F", f9, Color.FromArgb(150, 120, 120), new RectangleF(br.Right - 9, br.Bottom - 11, 9, 11));
-                    string where = kind == 'S' ? "a stair item" : "a floor item";
-                    Add(br, () => PickFind("Level " + l + ": " + where, l, it, v => { if (v == null) S.LevelItems.Remove(k2); else S.LevelItems[k2] = v; }),
-                        () => { S.LevelItems.Remove(k2); Done(); }, it == null ? "Level " + lv + ": " + where : Data.FindName(it));
-                }
+                FindPic(g, it, Shrink(br, 3));
+                Text(g, kind == 'S' ? "S" : "F", f9, Color.FromArgb(150, 120, 120), new RectangleF(br.Right - 9, br.Bottom - 11, 9, 11));
+                string where = kind == 'S' ? "a stair item" : "a floor item";
+                Add(br, () => PickFind("Level " + l + ": " + where, l, it, v => { if (v == null) S.LevelItems.Remove(k2); else S.LevelItems[k2] = v; }),
+                    () => { S.LevelItems.Remove(k2); Done(); }, it == null ? "Level " + lv + ": " + where : Data.FindName(it));
             }
         }
 
@@ -390,6 +393,8 @@ namespace Z1RPGTracker
             float gy = BY + 52;
             var area = new RectangleF(BX - 3, gy - 3, 8 * (RW + DG) - DG + 6, 8 * (RH + DG) - DG + 6);
             Box(g, area, Color.FromArgb(10, 10, 14), Edge);
+            Box(g, new RectangleF(area.Right + 8, BY + 24, LW + 6, 8 * (RH + DG) + 28), Panel, Edge);
+            LevelColumn(g, S.Cur, area.Right + 14, BY + 28);
             for (int rm = 0; rm < 64; rm++)
             {
                 int c = rm % 8, rw = rm / 8;
