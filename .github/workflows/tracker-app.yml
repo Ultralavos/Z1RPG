@@ -1,0 +1,60 @@
+name: Build the Windows tracker
+
+# (owner 2026-12-17) The Z1RPG tracker as a Windows program (desktop/Z1RPGTracker): built on each push that changes it,
+# with pictures of it running, and published as a GitHub release - "tracker-app" from main (the site's download),
+# "tracker-app-BRANCH" from any other branch (to try before it goes live).
+
+on:
+  push:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/tracker-app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tracker-app-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        shell: bash
+        run: |
+          set -o pipefail
+          if ! dotnet build desktop/Z1RPGTracker/Z1RPGTracker.csproj -c Release -o out 2>&1 | tee build.log; then
+            grep -E " error [A-Z]+[0-9]+" build.log | sort -u | head -30 | while read -r l; do echo "::error::${l//\\/\/}"; done
+            exit 1
+          fi
+      - name: Pictures of it running
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          New-Item -ItemType Directory -Force shots | Out-Null
+          $exe = "out\Z1RPGTracker.exe"
+          & $exe --shot shots\tracker-empty.png | Out-Null
+          & $exe --shot shots\tracker-demo.png demo | Out-Null
+          & $exe --shot shots\tracker-small.png demo 700x660 | Out-Null
+          Get-ChildItem shots
+          if (Test-Path shot-error.txt) { Get-Content shot-error.txt | Select-Object -First 8 | ForEach-Object { Write-Output "::error::$_" }; exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: shots/*.png
+      - name: Publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${GITHUB_REF_NAME}" = "main" ]; then TAG=tracker-app; TITLE="Z1RPG Tracker for Windows (BETA)";
+          else TAG="tracker-app-${GITHUB_REF_NAME}"; TITLE="Z1RPG Tracker for Windows (${GITHUB_REF_NAME}, testing)"; fi
+          cp out/Z1RPGTracker.exe Z1RPGTracker.exe
+          gh release delete "$TAG" -y --cleanup-tag || true
+          gh release create "$TAG" --prerelease --target "$GITHUB_SHA" --title "$TITLE" \
+            --notes "BETA. Built from ${GITHUB_SHA::7} (${GITHUB_REF_NAME}). Download Z1RPGTracker.exe and run it: nothing to install. Windows may ask before running a downloaded program: More info, then Run anyway. Your run is saved in %APPDATA%\\Z1RPGTracker." \
+            Z1RPGTracker.exe shots/*.png

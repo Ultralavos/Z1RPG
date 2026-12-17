@@ -1,0 +1,75 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Web.Script.Serialization;
+
+namespace Z1RPGTracker
+{
+    /// <summary>A run: everything marked. Saved as JSON in %APPDATA%\Z1RPGTracker\run.json after each change.</summary>
+    class State
+    {
+        public Dictionary<string, int> Items = new Dictionary<string, int>();      // item key -> level had (0 none)
+        public int Hearts = 3;
+        public bool Horseshoe;
+        public List<int> Tri = new List<int>();                                   // levels whose triforce is had
+        public List<int> Maps = new List<int>(), Compasses = new List<int>();
+        public Dictionary<string, int> LevelState = new Dictionary<string, int>(); // "1".."9" -> 0 none, 1 found, 2 beaten
+        public Dictionary<string, string> LevelItems = new Dictionary<string, string>();   // "lv_slot" -> find key
+        public Dictionary<string, string> Ow = new Dictionary<string, string>();   // screen -> spot key
+        public Dictionary<string, bool> OwX = new Dictionary<string, bool>();      // screen -> nothing (more) there
+        public Dictionary<string, string> TradeGives = new Dictionary<string, string>();   // trade (wanted) -> find key
+        public Dictionary<string, bool> TradeDone = new Dictionary<string, bool>();
+        public string Upgrade;                                                     // her item (Data.Upgrades key)
+        public bool UpgradeBought;
+        public Dictionary<string, int> Rooms = new Dictionary<string, int>();      // "lv_room" -> 1 seen, 2 cleared
+        public Dictionary<string, string> RoomMark = new Dictionary<string, string>();
+        public int Cur = 1;                                                        // the level on the board
+        public long TimerMs;
+        public string Notes = "";
+        public bool OnTop;
+
+        public static string Folder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Z1RPGTracker"); } }
+        static string FilePath { get { return Path.Combine(Folder, "run.json"); } }
+
+        public int Get(string item) { int v; return Items.TryGetValue(item, out v) ? v : 0; }
+        public int Level(int lv) { int v; return LevelState.TryGetValue(lv.ToString(), out v) ? v : 0; }
+
+        /// <summary>The level a screen holds, 0 none.</summary>
+        public int LevelAt(int screen)
+        {
+            string k;
+            if (Ow.TryGetValue(screen.ToString(), out k) && k != null && k.Length == 2 && k[0] == 'L') return k[1] - '0';
+            return 0;
+        }
+
+        /// <summary>The screen marked as a spot, -1 none.</summary>
+        public int ScreenOf(string spot)
+        {
+            foreach (var kv in Ow) if (kv.Value == spot) return int.Parse(kv.Key);
+            return -1;
+        }
+
+        public static State Load()
+        {
+            try
+            {
+                if (File.Exists(FilePath)) return new JavaScriptSerializer().Deserialize<State>(File.ReadAllText(FilePath)) ?? new State();
+            }
+            catch (Exception) { }
+            return new State();
+        }
+
+        public void Save()
+        {
+            try
+            {
+                Directory.CreateDirectory(Folder);
+                var tmp = FilePath + ".tmp";
+                File.WriteAllText(tmp, new JavaScriptSerializer().Serialize(this));
+                if (File.Exists(FilePath)) File.Delete(FilePath);
+                File.Move(tmp, FilePath);
+            }
+            catch (Exception) { }
+        }
+    }
+}

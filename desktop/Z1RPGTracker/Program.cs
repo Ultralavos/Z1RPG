@@ -1,0 +1,85 @@
+using System;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Windows.Forms;
+
+namespace Z1RPGTracker
+{
+    static class Program
+    {
+        /// <summary>
+        /// Z1RPGTracker.exe: the tracker. Z1RPGTracker.exe --shot FILE.png [demo] [WIDTHxHEIGHT]: a picture of it (the
+        /// build's checks; "demo" a run with things marked), nothing kept.
+        /// </summary>
+        [STAThread]
+        static int Main(string[] args)
+        {
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            if (args.Length >= 2 && args[0] == "--shot")
+            {
+                Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
+                try { return Shot(args); }
+                catch (Exception e) { Console.Error.WriteLine(e); System.IO.File.WriteAllText("shot-error.txt", e.ToString()); return 1; }
+            }
+            Application.ThreadException += (o, e) =>
+            {
+                try { System.IO.Directory.CreateDirectory(State.Folder); System.IO.File.AppendAllText(System.IO.Path.Combine(State.Folder, "error.log"), DateTime.Now + " " + e.Exception + "\r\n"); } catch (Exception) { }
+            };
+            Application.Run(new MainForm(State.Load()));
+            return 0;
+        }
+
+        static int Shot(string[] args)
+        {
+            var s = Array.IndexOf(args, "demo") >= 0 ? Demo() : new State();
+            int w = 1000, h = 934;
+            foreach (var a in args)
+            {
+                var p = a.Split('x');
+                int pw, ph;
+                if (p.Length == 2 && int.TryParse(p[0], out pw) && int.TryParse(p[1], out ph)) { w = pw; h = ph; }
+            }
+            using (var f = new MainForm(s))
+            {
+                f.StartPosition = FormStartPosition.Manual; f.Location = new Point(-20000, -20000);
+                f.ClientSize = new Size(w, h);
+                f.Show();
+                Application.DoEvents();
+                using (var b = new Bitmap(f.Width, f.Height))
+                {
+                    f.DrawToBitmap(b, new Rectangle(0, 0, f.Width, f.Height));
+                    b.Save(args[1], ImageFormat.Png);
+                }
+                f.Hide();
+            }
+            return 0;
+        }
+
+        /// <summary>A run part way through, for the build's pictures (never saved).</summary>
+        static State Demo()
+        {
+            var s = new State();
+            s.Items["sword"] = 3; s.Items["boom"] = 1; s.Items["bow"] = 1; s.Items["arrow"] = 1; s.Items["candle"] = 1;
+            s.Items["raft"] = 1; s.Items["ring"] = 1; s.Items["icerod"] = 1; s.Items["broom"] = 1; s.Items["book"] = 1;
+            s.Hearts = 7; s.Horseshoe = true;
+            s.Tri.AddRange(new[] { 1, 2, 4 }); s.Maps.AddRange(new[] { 1, 2, 8 }); s.Compasses.AddRange(new[] { 1, 3 });
+            s.LevelState["1"] = 2; s.LevelState["2"] = 2; s.LevelState["4"] = 2;
+            s.LevelItems["1_0"] = "bow"; s.LevelItems["1_1"] = "candle"; s.LevelItems["2_0"] = "sword"; s.LevelItems["2_1"] = "heart";
+            s.LevelItems["3_0"] = "raft"; s.LevelItems["4_0"] = "arrow"; s.LevelItems["8_0"] = "map";
+            s.Ow["5"] = "L1"; s.Ow["86"] = "L2"; s.Ow["33"] = "L3"; s.Ow["3"] = "L4"; s.Ow["119"] = "L6";
+            s.Ow["117"] = "wood"; s.Ow["100"] = "t_broom"; s.Ow["10"] = "t_pineapple"; s.Ow["117"] = "upgrade"; s.Ow["4"] = "letter";
+            s.Ow["13"] = "shopA"; s.Ow["116"] = "shopC"; s.Ow["120"] = "hint2"; s.Ow["113"] = "sec3"; s.Ow["22"] = "take"; s.Ow["16"] = "road";
+            s.OwX["113"] = true; s.OwX["22"] = true; s.OwX["70"] = true; s.OwX["71"] = true;
+            s.TradeGives["broom"] = "firerod"; s.TradeDone["broom"] = true; s.TradeGives["hibiscus"] = "map";
+            s.Upgrade = "raft"; s.UpgradeBought = true;
+            int[] rooms = { 115, 114, 113, 99, 98, 97, 83, 82, 84, 67, 68 };
+            foreach (var r in rooms) s.Rooms["1_" + r] = 2;
+            s.Rooms["1_51"] = 1; s.Rooms["1_52"] = 1;
+            s.RoomMark["1_115"] = "door"; s.RoomMark["1_97"] = "stair"; s.RoomMark["1_68"] = "item"; s.RoomMark["1_52"] = "boss"; s.RoomMark["1_83"] = "oldman";
+            s.Notes = "Shop A (A14): book 161.\r\nHint: no recorder in level 1.";
+            s.TimerMs = 1000L * (53 * 60 + 18);
+            return s;
+        }
+    }
+}

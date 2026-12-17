@@ -1,0 +1,464 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Windows.Forms;
+
+namespace Z1RPGTracker
+{
+    /// <summary>
+    /// The tracker, drawn on a 1000 x 900 page scaled to the window:
+    ///   the levels (number, triforce, map, compass, the items found there) | the inventory, the trades | the timer,
+    ///   the horseshoe, the upgrade woman; the overworld (what each screen holds); a level's rooms beside the notes.
+    /// Left click marks, right click takes back.
+    /// </summary>
+    class TrackerView : Control
+    {
+        public const float W = 1000, H = 900;
+        public State S;
+        public event Action Changed;
+        public RectangleF NotesRect = new RectangleF(580, 668, 412, 224);
+
+        class Hit
+        {
+            public RectangleF R; public Action L, Rt; public string Tip;
+        }
+        readonly List<Hit> hits = new List<Hit>();
+        readonly ToolTip tip = new ToolTip { InitialDelay = 400, ReshowDelay = 100 };
+        string tipNow;
+        float k = 1, ox, oy;
+
+        static readonly Color Bg = Color.FromArgb(14, 15, 20), Panel = Color.FromArgb(24, 26, 34), Edge = Color.FromArgb(58, 62, 78),
+            Ink = Color.FromArgb(226, 228, 235), Dim = Color.FromArgb(110, 114, 130), Gold = Color.FromArgb(240, 200, 40),
+            Green = Color.FromArgb(70, 200, 90), Red = Color.FromArgb(200, 40, 40);
+
+        public TrackerView()
+        {
+            DoubleBuffered = true;
+            SetStyle(ControlStyles.ResizeRedraw | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
+            BackColor = Bg;
+        }
+
+        public RectangleF ToScreen(RectangleF r) { return new RectangleF(ox + r.X * k, oy + r.Y * k, r.Width * k, r.Height * k); }
+
+        void Fit()
+        {
+            k = Math.Min(Width / W, Height / H);
+            if (k <= 0) k = 0.01f;
+            ox = (Width - W * k) / 2; oy = 0;
+        }
+
+        void Done() { if (Changed != null) Changed(); Invalidate(); }
+
+        Hit Add(RectangleF r, Action l, Action rt, string tipText)
+        {
+            var h = new Hit { R = r, L = l, Rt = rt, Tip = tipText };
+            hits.Add(h);
+            return h;
+        }
+
+        // ---- drawing helpers
+        static Font F(float size, FontStyle st = FontStyle.Bold) { return new Font("Segoe UI", size, st, GraphicsUnit.Pixel); }
+        readonly Font f9 = F(9), f11 = F(11), f13 = F(13), f16 = F(16), f22 = F(22), f30 = F(30);
+
+        static void Box(Graphics g, RectangleF r, Color fill, Color edge, float w = 1)
+        {
+            using (var b = new SolidBrush(fill)) g.FillRectangle(b, r);
+            using (var p = new Pen(edge, w)) g.DrawRectangle(p, r.X, r.Y, r.Width, r.Height);
+        }
+
+        static void Text(Graphics g, string s, Font f, Color c, RectangleF r, StringAlignment h = StringAlignment.Center)
+        {
+            using (var b = new SolidBrush(c))
+            using (var sf = new StringFormat { Alignment = h, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.None, FormatFlags = StringFormatFlags.NoWrap })
+                g.DrawString(s, f, b, r, sf);
+        }
+
+        static void Pic(Graphics g, string name, RectangleF r, bool had = true)
+        {
+            if (name == null) return;
+            Images.Draw(g, had ? Images.Get(name) : Images.Grey(name), r);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(Bg);
+            if (S == null) return;
+            Fit();
+            hits.Clear();
+            g.TranslateTransform(ox, oy);
+            g.ScaleTransform(k, k);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            Levels(g);
+            Inventory(g);
+            Side(g);
+            Trades(g);
+            Overworld(g);
+            Board(g);
+        }
+
+        // ---- the levels: number (found / beaten), triforce, map, compass, five boxes for what was found there
+        const float LX = 8, LY = 8, LW = 46;
+        void Levels(Graphics g)
+        {
+            Box(g, new RectangleF(LX - 4, LY - 4, LW * 9 + 4, 284), Panel, Edge);
+            for (int lv = 1; lv <= 9; lv++)
+            {
+                int l = lv;
+                float x = LX + (lv - 1) * LW;
+                int st = S.Level(lv);
+                int scr = -1;
+                for (int s = 0; s < 128; s++) if (S.LevelAt(s) == lv) { scr = s; break; }
+                var nr = new RectangleF(x, LY, LW - 6, 28);
+                Color fill = st == 2 ? Color.FromArgb(30, 110, 40) : scr >= 0 ? Color.FromArgb(120, 100, 10) : Color.FromArgb(34, 36, 46);
+                Box(g, nr, fill, st == 2 ? Green : scr >= 0 ? Gold : Edge, 1.5f);
+                Text(g, lv.ToString(), f22, st == 2 ? Color.White : scr >= 0 ? Color.White : Dim, nr);
+                Add(nr, () => { S.LevelState[l.ToString()] = S.Level(l) == 2 ? 0 : 2; Done(); },
+                    () => { S.LevelState[l.ToString()] = 0; Done(); }, "Level " + lv + ": click when beaten");
+                Text(g, scr >= 0 ? Data.ScreenName(scr) : "", f11, Gold, new RectangleF(x, LY + 29, LW - 6, 14));
+                float iy = LY + 46;
+                if (lv <= 8)
+                {
+                    var tr = new RectangleF(x + 6, iy, 28, 26);
+                    bool has = S.Tri.Contains(lv);
+                    Pic(g, "triforce", tr, has);
+                    Add(tr, () => { Toggle(S.Tri, l); Done(); }, () => { S.Tri.Remove(l); Done(); }, "Level " + lv + "'s triforce");
+                }
+                else Text(g, "Z", f16, S.Level(9) == 2 ? Gold : Dim, new RectangleF(x + 6, iy, 28, 26));
+                var mr = new RectangleF(x + 2, iy + 30, 18, 22);
+                var cr = new RectangleF(x + 20, iy + 30, 18, 22);
+                Pic(g, "map", mr, S.Maps.Contains(lv));
+                Pic(g, "compass", cr, S.Compasses.Contains(lv));
+                Add(mr, () => { Toggle(S.Maps, l); Done(); }, () => { S.Maps.Remove(l); Done(); }, "Level " + lv + "'s map");
+                Add(cr, () => { Toggle(S.Compasses, l); Done(); }, () => { S.Compasses.Remove(l); Done(); }, "Level " + lv + "'s compass");
+                for (int slot = 0; slot < 5; slot++)
+                {
+                    var br = new RectangleF(x, iy + 58 + slot * 34, LW - 6, 32);
+                    string key = l + "_" + slot, it;
+                    S.LevelItems.TryGetValue(key, out it);
+                    Box(g, br, Color.FromArgb(40, 12, 14), it != null ? Color.FromArgb(150, 60, 60) : Color.FromArgb(96, 24, 28), 1.5f);
+                    Pic(g, Data.FindPic(it), Shrink(br, 3));
+                    string k2 = key;
+                    Add(br, () => PickFind("Level " + l + ": found here", v => { if (v == null) S.LevelItems.Remove(k2); else S.LevelItems[k2] = v; }),
+                        () => { S.LevelItems.Remove(k2); Done(); }, it == null ? "Level " + lv + ": an item found here" : Data.FindName(it));
+                }
+            }
+        }
+
+        static RectangleF Shrink(RectangleF r, float d) { return new RectangleF(r.X + d, r.Y + d, r.Width - 2 * d, r.Height - 2 * d); }
+        static void Toggle(List<int> l, int v) { if (l.Contains(v)) l.Remove(v); else l.Add(v); }
+
+        // ---- the inventory: click the next level of an item, right click back
+        const float IX = 432, IY = 8, IC = 36;
+        void Inventory(Graphics g)
+        {
+            Box(g, new RectangleF(IX - 4, IY - 4, IC * 10 + 4, IC * 3 + 4), Panel, Edge);
+            for (int i = 0; i < Data.Items.Length; i++)
+            {
+                var d = Data.Items[i];
+                var r = new RectangleF(IX + (i % 10) * IC, IY + (i / 10) * IC, IC - 4, IC - 4);
+                if (d.Key == "heart")
+                {
+                    Pic(g, "heart", Shrink(r, 4));
+                    Text(g, S.Hearts.ToString(), f13, Color.White, new RectangleF(r.X, r.Bottom - 14, r.Width, 14));
+                    Add(r, () => { if (S.Hearts < 16) S.Hearts++; Done(); }, () => { if (S.Hearts > 1) S.Hearts--; Done(); }, "Heart containers: " + S.Hearts);
+                    continue;
+                }
+                int lvl = S.Get(d.Key);
+                Pic(g, d.Pic(lvl), Shrink(r, 2), lvl > 0);
+                var dd = d;
+                Add(r, () => { int v = S.Get(dd.Key); S.Items[dd.Key] = v >= dd.Max ? 0 : v + 1; Done(); },
+                    () => { int v = S.Get(dd.Key); S.Items[dd.Key] = v > 0 ? v - 1 : 0; Done(); }, d.LevelName(Math.Max(lvl, 1)));
+            }
+        }
+
+        // ---- the trades: the quest item each wants, what it gives (click the wanted item when done)
+        void Trades(Graphics g)
+        {
+            float x0 = IX - 4, y0 = IY + IC * 3 + 8;
+            Box(g, new RectangleF(x0, y0, IC * 10 + 4, 84), Panel, Edge);
+            Text(g, "TRADES", f11, Dim, new RectangleF(x0 + 6, y0 + 2, 100, 14), StringAlignment.Near);
+            for (int t = 0; t < Data.Trades.GetLength(0); t++)
+            {
+                string want = Data.Trades[t, 0], name = Data.Trades[t, 1], gives;
+                S.TradeGives.TryGetValue(want, out gives);
+                bool done; S.TradeDone.TryGetValue(want, out done);
+                float x = x0 + 8 + t * 72, y = y0 + 20;
+                var wr = new RectangleF(x, y, 28, 30);
+                var gr = new RectangleF(x + 36, y, 30, 30);
+                Box(g, gr, Color.FromArgb(40, 30, 10), gives != null ? Gold : Color.FromArgb(110, 80, 20));
+                Pic(g, want, wr, !done);
+                if (done) using (var p = new Pen(Green, 2.5f)) { g.DrawLine(p, wr.X + 4, wr.Y + 16, wr.X + 11, wr.Y + 24); g.DrawLine(p, wr.X + 11, wr.Y + 24, wr.Right - 2, wr.Y + 4); }
+                Text(g, ">", f13, Dim, new RectangleF(x + 27, y, 10, 30));
+                Pic(g, Data.FindPic(gives), Shrink(gr, 3));
+                int scr = S.ScreenOf("t_" + want);
+                Text(g, scr >= 0 ? Data.ScreenName(scr) : "", f11, Gold, new RectangleF(x, y + 32, 66, 14));
+                string w2 = want, nm = name;
+                Add(wr, () => { bool v; S.TradeDone.TryGetValue(w2, out v); S.TradeDone[w2] = !v; Done(); },
+                    () => { S.TradeDone[w2] = false; Done(); }, name + ": click when traded");
+                Add(gr, () => PickFind(nm + ": it gives", v => { if (v == null) S.TradeGives.Remove(w2); else S.TradeGives[w2] = v; }),
+                    () => { S.TradeGives.Remove(w2); Done(); }, gives == null ? name + ": what it gives" : nm + ": " + Data.FindName(gives));
+            }
+        }
+
+        // ---- the timer, the horseshoe, the upgrade woman
+        public bool Running;
+        public long Elapsed() { return S.TimerMs + (Running ? (long)(DateTime.UtcNow - started).TotalMilliseconds : 0); }
+        DateTime started;
+        public void StartStop()
+        {
+            if (Running) { S.TimerMs = Elapsed(); Running = false; }
+            else { started = DateTime.UtcNow; Running = true; }
+            Done();
+        }
+
+        void Side(Graphics g)
+        {
+            float x0 = 800, y0 = 4;
+            var tr = new RectangleF(x0, y0, 192, 44);
+            long ms = Elapsed();
+            string t = string.Format("{0}:{1:00}:{2:00}", ms / 3600000, ms / 60000 % 60, ms / 1000 % 60);
+            Text(g, t, f30, Running ? Green : Ink, tr);
+            Add(tr, StartStop, () => { if (!Running) { S.TimerMs = 0; Done(); } }, "Timer: click to start or pause; right click (paused) to reset");
+            // the upgrade woman: her item, bought or not
+            var ur = new RectangleF(x0, y0 + 52, 192, 56);
+            Box(g, ur, Panel, Edge);
+            Pic(g, "oldman", new RectangleF(ur.X + 4, ur.Y + 6, 28, 28));
+            Text(g, "UPGRADE", f11, Dim, new RectangleF(ur.X + 2, ur.Y + 38, 40, 14));
+            string up = S.Upgrade, upPic = null, upName = "Which item does she upgrade?";
+            for (int i = 0; i < Data.Upgrades.GetLength(0); i++) if (Data.Upgrades[i, 0] == up) { upPic = Data.Upgrades[i, 1]; upName = Data.Upgrades[i, 2]; }
+            var ir = new RectangleF(ur.X + 46, ur.Y + 6, 34, 34);
+            Box(g, ir, Color.FromArgb(40, 30, 10), up != null ? Gold : Color.FromArgb(110, 80, 20));
+            Pic(g, upPic, Shrink(ir, 3), true);
+            Text(g, up == null ? "" : upName, f9, Ink, new RectangleF(ur.X + 84, ur.Y + 2, 106, 24), StringAlignment.Near);
+            var bb = new RectangleF(ur.X + 86, ur.Y + 30, 100, 20);
+            Box(g, bb, S.UpgradeBought ? Color.FromArgb(30, 110, 40) : Color.FromArgb(34, 36, 46), S.UpgradeBought ? Green : Edge);
+            Text(g, S.UpgradeBought ? "BOUGHT" : "not bought", f11, S.UpgradeBought ? Color.White : Dim, bb);
+            Add(ir, PickUpgrade, () => { S.Upgrade = null; S.UpgradeBought = false; Done(); }, upName);
+            Add(bb, () => { S.UpgradeBought = !S.UpgradeBought; Done(); }, () => { S.UpgradeBought = false; Done(); }, "Her upgrade bought");
+            int us = S.ScreenOf("upgrade");
+            Text(g, us >= 0 ? Data.ScreenName(us) : "", f11, Gold, new RectangleF(ur.X + 2, ur.Y + 26, 40, 14));
+            // the horseshoe, off to the side
+            var hr = new RectangleF(x0, y0 + 116, 40, 40);
+            Box(g, hr, Panel, Edge);
+            Pic(g, "horseshoe", Shrink(hr, 5), S.Horseshoe);
+            Add(hr, () => { S.Horseshoe = !S.Horseshoe; Done(); }, () => { S.Horseshoe = false; Done(); }, "The horseshoe (+10 luck)");
+            // counts
+            int tri = S.Tri.Count, beaten = 0;
+            for (int lv = 1; lv <= 9; lv++) if (S.Level(lv) == 2) beaten++;
+            Text(g, tri + "/8 triforce", f13, Gold, new RectangleF(x0 + 48, y0 + 118, 144, 18), StringAlignment.Near);
+            Text(g, beaten + "/9 levels beaten", f13, Ink, new RectangleF(x0 + 48, y0 + 138, 144, 18), StringAlignment.Near);
+            int marked = S.Ow.Count, x = 0;
+            foreach (var kv in S.OwX) if (kv.Value) x++;
+            Text(g, marked + " screens marked, " + x + " checked", f11, Dim, new RectangleF(x0, y0 + 164, 192, 16), StringAlignment.Near);
+            Text(g, "Left click: mark    Right click: take back", f11, Dim, new RectangleF(x0 - 368, y0 + 226, 560, 16), StringAlignment.Near);
+            Text(g, "Overworld: click a screen for what's there, right click: nothing (more) there", f11, Dim, new RectangleF(x0 - 368, y0 + 244, 560, 16), StringAlignment.Near);
+        }
+
+        // ---- the overworld: 16 x 8 screens over the map
+        const float OY = 292, OH = 344;
+        void Overworld(Graphics g)
+        {
+            float cw = W / Data.OwCols, ch = OH / Data.OwRows;
+            var map = Images.Get("overworld_1q");
+            if (map != null)
+            {
+                var im = g.InterpolationMode; g.InterpolationMode = InterpolationMode.HighQualityBilinear;
+                g.DrawImage(map, new RectangleF(0, OY, W, OH));
+                g.InterpolationMode = im;
+            }
+            using (var dark = new SolidBrush(Color.FromArgb(150, 0, 0, 0)))
+            using (var grid = new Pen(Color.FromArgb(60, 0, 0, 0)))
+                for (int s = 0; s < 128; s++)
+                {
+                    var r = new RectangleF((s % 16) * cw, OY + (s / 16) * ch, cw, ch);
+                    g.DrawRectangle(grid, r.X, r.Y, r.Width, r.Height);
+                    bool x; S.OwX.TryGetValue(s.ToString(), out x);
+                    string spot; S.Ow.TryGetValue(s.ToString(), out spot);
+                    if (x) g.FillRectangle(dark, r);
+                    if (spot != null) Marker(g, Data.SpotOf(spot), r, x);
+                    int sc = s;
+                    Add(r, () => PickSpot(sc), () => { bool v; S.OwX.TryGetValue(sc.ToString(), out v); S.OwX[sc.ToString()] = !v; Done(); },
+                        Data.ScreenName(s) + (spot != null && Data.SpotOf(spot) != null ? ": " + Data.SpotOf(spot).Name : ""));
+                }
+        }
+
+        void Marker(Graphics g, Spot sp, RectangleF cell, bool done)
+        {
+            if (sp == null) return;
+            var r = new RectangleF(cell.X + cell.Width / 2 - 15, cell.Y + cell.Height / 2 - 14, 30, 28);
+            bool lvl = sp.Key[0] == 'L' && sp.Key.Length == 2;
+            Color fill = lvl ? (S.Level(sp.Key[1] - '0') == 2 ? Color.FromArgb(40, 150, 60) : sp.Color) : Color.FromArgb(done ? 150 : 225, 16, 18, 26);
+            Box(g, r, fill, lvl ? Color.Black : sp.Color, 2);
+            if (lvl) Text(g, sp.Short, f22, Color.Black, r);
+            else if (sp.Pic != null)
+            {
+                Pic(g, sp.Pic, Shrink(r, 3));
+                if (sp.Key.StartsWith("t_")) Text(g, "T", f11, sp.Color, new RectangleF(r.Right - 9, r.Y - 2, 12, 12));
+            }
+            else Text(g, sp.Short, sp.Short.Length > 2 ? f11 : f16, sp.Color, r);
+        }
+
+        // ---- a level's rooms: click seen / cleared, right click a mark; the tabs choose the level
+        const float BY = 642, BX = 8, RW = 35, RH = 26;
+        void Board(Graphics g)
+        {
+            for (int lv = 1; lv <= 9; lv++)
+            {
+                var tr = new RectangleF(BX + (lv - 1) * 40, BY, 36, 22);
+                bool cur = S.Cur == lv;
+                Box(g, tr, cur ? Color.FromArgb(70, 60, 10) : Panel, cur ? Gold : Edge, cur ? 2 : 1);
+                Text(g, lv.ToString(), f16, cur ? Color.White : Dim, tr);
+                int l = lv;
+                Add(tr, () => { S.Cur = l; Done(); }, null, "Show level " + lv + "'s rooms");
+            }
+            Text(g, "LEVEL " + S.Cur + " ROOMS   click: seen, cleared   right click: mark", f11, Dim, new RectangleF(BX + 364, BY + 2, 210, 18), StringAlignment.Near);
+            var area = new RectangleF(BX - 2, BY + 26, RW * 16 + 4, RH * 8 + 4);
+            Box(g, area, Color.FromArgb(10, 10, 14), Edge);
+            for (int rm = 0; rm < 128; rm++)
+            {
+                var r = new RectangleF(BX + (rm % 16) * RW, BY + 28 + (rm / 16) * RH, RW - 3, RH - 3);
+                string key = S.Cur + "_" + rm;
+                int st; S.Rooms.TryGetValue(key, out st);
+                string mk; S.RoomMark.TryGetValue(key, out mk);
+                Color fill = st == 2 ? Color.FromArgb(40, 120, 60) : st == 1 ? Color.FromArgb(50, 70, 130) : Color.FromArgb(26, 28, 36);
+                using (var b = new SolidBrush(fill)) g.FillRectangle(b, r);
+                if (mk != null) MarkPic(g, mk, r);
+                string k2 = key;
+                Add(r, () => { int v; S.Rooms.TryGetValue(k2, out v); v = (v + 1) % 3; if (v == 0) S.Rooms.Remove(k2); else S.Rooms[k2] = v; Done(); },
+                    () =>
+                    {
+                        string m; S.RoomMark.TryGetValue(k2, out m);
+                        int i = Array.IndexOf(Data.Marks, m);
+                        string n = Data.Marks[(i + 1) % Data.Marks.Length];
+                        if (n == null) S.RoomMark.Remove(k2); else S.RoomMark[k2] = n;
+                        Done();
+                    }, mk == null ? null : Data.MarkNames[Array.IndexOf(Data.Marks, mk)]);
+            }
+        }
+
+        void MarkPic(Graphics g, string mk, RectangleF r)
+        {
+            var c = Shrink(r, 3);
+            switch (mk)
+            {
+                case "item": Pic(g, "rupee", c); break;
+                case "oldman": Pic(g, "oldman", c); break;
+                case "tri": Pic(g, "triforce", c); break;
+                case "stair":
+                    using (var p = new Pen(Ink, 2)) for (int i = 0; i < 3; i++) g.DrawLine(p, c.X + 4, c.Y + 4 + i * 6, c.Right - 4, c.Y + 4 + i * 6);
+                    break;
+                case "boss": Text(g, "B", f16, Color.FromArgb(255, 90, 90), r); break;
+                case "door": Text(g, "IN", f11, Gold, r); break;
+            }
+        }
+
+        // ---- pickers
+        ContextMenuStrip menu;
+        Point lastClick;
+
+        void Show(ContextMenuStrip m)
+        {
+            if (menu != null) menu.Dispose();
+            menu = m;
+            m.ShowImageMargin = true;
+            m.ImageScalingSize = new Size(24, 24);
+            m.Show(this, lastClick);
+        }
+
+        ToolStripMenuItem Entry(string text, string pic, Action a)
+        {
+            var it = new ToolStripMenuItem(text, pic == null ? null : Images.Menu(pic));
+            it.Click += (o, e) => { a(); Done(); };
+            return it;
+        }
+
+        void PickFind(string title, Action<string> set)
+        {
+            var m = new ContextMenuStrip();
+            m.Items.Add(new ToolStripLabel(title) { ForeColor = Color.Gray });
+            for (int i = 0; i < Data.Finds.GetLength(0); i++)
+            {
+                string key = Data.Finds[i, 0];
+                m.Items.Add(Entry(Data.Finds[i, 2], Data.Finds[i, 1], () => set(key)));
+            }
+            m.Items.Add(new ToolStripSeparator());
+            m.Items.Add(Entry("Clear", null, () => set(null)));
+            Show(m);
+        }
+
+        void PickUpgrade()
+        {
+            var m = new ContextMenuStrip();
+            m.Items.Add(new ToolStripLabel("The upgrade woman upgrades") { ForeColor = Color.Gray });
+            for (int i = 0; i < Data.Upgrades.GetLength(0); i++)
+            {
+                string key = Data.Upgrades[i, 0];
+                m.Items.Add(Entry(Data.Upgrades[i, 2], Data.Upgrades[i, 1], () => S.Upgrade = key));
+            }
+            m.Items.Add(new ToolStripSeparator());
+            m.Items.Add(Entry("Clear", null, () => { S.Upgrade = null; S.UpgradeBought = false; }));
+            Show(m);
+        }
+
+        void PickSpot(int screen)
+        {
+            var m = new ContextMenuStrip();
+            m.Items.Add(new ToolStripLabel(Data.ScreenName(screen)) { ForeColor = Color.Gray });
+            string sk = screen.ToString();
+            Action<string> set = key =>
+            {
+                if (key == null) { S.Ow.Remove(sk); return; }
+                // a level, a trade, the upgrade woman: one screen only
+                if (key[0] == 'L' || key.StartsWith("t_") || key == "upgrade" || key == "wood" || key == "white" || key == "magic" || key == "letter")
+                    foreach (var kv in new List<KeyValuePair<string, string>>(S.Ow)) if (kv.Value == key) S.Ow.Remove(kv.Key);
+                S.Ow[sk] = key;
+            };
+            var groups = new[] { "Levels", "Sword caves, letter, upgrade", "Trades", "Shops", "Rupees and hints", "Other" };
+            var subs = new ToolStripMenuItem[groups.Length];
+            for (int i = 0; i < groups.Length; i++) { subs[i] = new ToolStripMenuItem(groups[i]); m.Items.Add(subs[i]); }
+            foreach (var sp in Data.Spots)
+            {
+                int gi = sp.Key[0] == 'L' && sp.Key.Length == 2 ? 0 : sp.Key.StartsWith("t_") ? 2 :
+                    sp.Key == "wood" || sp.Key == "white" || sp.Key == "magic" || sp.Key == "letter" || sp.Key == "upgrade" ? 1 :
+                    sp.Key.StartsWith("shop") || sp.Key == "potion" ? 3 :
+                    sp.Key.StartsWith("sec") || sp.Key == "door" || sp.Key == "money" || sp.Key.StartsWith("hint") || sp.Key == "lost" ? 4 : 5;
+                string key = sp.Key;
+                var en = Entry(sp.Name, sp.Pic, () => set(key));
+                if (gi == 0) m.Items.Insert(m.Items.IndexOf(subs[0]), en); else subs[gi].DropDownItems.Add(en);
+            }
+            m.Items.Remove(subs[0]);
+            m.Items.Add(new ToolStripSeparator());
+            m.Items.Add(Entry("Clear", null, () => set(null)));
+            Show(m);
+        }
+
+        // ---- the mouse
+        Hit At(Point p)
+        {
+            var q = new PointF((p.X - ox) / k, (p.Y - oy) / k);
+            for (int i = hits.Count - 1; i >= 0; i--) if (hits[i].R.Contains(q)) return hits[i];
+            return null;
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            lastClick = e.Location;
+            var h = At(e.Location);
+            if (h == null) return;
+            if (e.Button == MouseButtons.Left && h.L != null) h.L();
+            else if (e.Button == MouseButtons.Right && h.Rt != null) h.Rt();
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            var h = At(e.Location);
+            string t = h == null ? null : h.Tip;
+            if (t != tipNow) { tipNow = t; tip.SetToolTip(this, t ?? ""); }
+        }
+    }
+}

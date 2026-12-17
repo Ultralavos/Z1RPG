@@ -1,0 +1,154 @@
+using System.Collections.Generic;
+using System.Drawing;
+
+namespace Z1RPGTracker
+{
+    /// <summary>An item on the tracker: its key, name, and the pictures of its levels (index 1.. : had at that level).</summary>
+    class ItemDef
+    {
+        public string Key, Name;
+        public string[] Pics;           // Pics[0]: the picture shown greyed while not had
+        public string[] Names;          // a name per level (null: Name)
+        public ItemDef(string key, string name, params string[] pics) { Key = key; Name = name; Pics = pics; }
+        public int Max { get { return Pics.Length - 1; } }
+        public string Pic(int level) { return level <= 0 ? Pics[0] : Pics[System.Math.Min(level, Max)]; }
+        public string LevelName(int level) { return Names != null && level > 0 && level <= Names.Length ? Names[level - 1] : Name; }
+    }
+
+    /// <summary>A thing that can stand on an overworld screen.</summary>
+    class Spot
+    {
+        public string Key, Name, Short, Pic;
+        public Color Color;
+        public Spot(string key, string name, string shrt, Color color, string pic = null) { Key = key; Name = name; Short = shrt; Color = color; Pic = pic; }
+    }
+
+    static class Data
+    {
+        // the inventory, in its grid's order (progressive items: one box, its levels)
+        public static readonly ItemDef[] Items =
+        {
+            new ItemDef("sword", "Weapon", "sword1", "sword0", "sword1", "sword2", "sword3", "sword4")
+                { Names = new[] { "Blue Stick", "Wood Sword", "White Sword", "Magical Sword", "Blood Sword" } },
+            new ItemDef("boom", "Boomerang", "boom1", "boom1", "boom2") { Names = new[] { "Boomerang", "Magical Boomerang" } },
+            new ItemDef("bow", "Bow", "bow", "bow"),
+            new ItemDef("arrow", "Arrows", "arrow1", "arrow1", "arrow2") { Names = new[] { "Wooden Arrow", "Silver Arrow" } },
+            new ItemDef("candle", "Candle", "candle1", "candle1", "candle2") { Names = new[] { "Blue Candle", "Red Candle" } },
+            new ItemDef("recorder", "Recorder", "recorder", "recorder"),
+            new ItemDef("raft", "Raft", "raft", "raft"),
+            new ItemDef("ladder", "Ladder", "ladder", "ladder"),
+            new ItemDef("bracelet", "Power Bracelet", "bracelet", "bracelet"),
+            new ItemDef("magickey", "Magical Key", "magickey", "magickey"),
+
+            new ItemDef("ring", "Ring", "ring1", "ring1", "ring2") { Names = new[] { "Blue Ring", "Red Ring" } },
+            new ItemDef("book", "Book", "book1", "book1"),
+            new ItemDef("icerod", "Ice Rod", "icerod", "icerod"),
+            new ItemDef("firerod", "Fire Rod", "firerod", "firerod"),
+            new ItemDef("shield", "Magic Shield", "shield", "shield"),
+            new ItemDef("redbomb", "Red Bomb Upgrade", "redbomb", "redbomb"),
+            new ItemDef("letter", "Letter", "letter", "letter"),
+            new ItemDef("bait", "Bait", "bait", "bait"),
+            new ItemDef("potion", "Potion", "potion1", "potion1", "potion2") { Names = new[] { "Blue Potion", "Red Potion" } },
+            new ItemDef("heart", "Heart Containers", "heart", "heart"),
+
+            new ItemDef("broom", "Broom", "broom", "broom"),
+            new ItemDef("necklace", "Necklace", "necklace", "necklace"),
+            new ItemDef("pineapple", "Pineapple", "pineapple", "pineapple"),
+            new ItemDef("hibiscus", "Hibiscus", "hibiscus", "hibiscus"),
+            new ItemDef("lens", "Magnifying Lens", "lens", "lens"),
+        };
+
+        public static ItemDef Item(string key)
+        {
+            foreach (var d in Items) if (d.Key == key) return d;
+            return null;
+        }
+
+        /// <summary>What a found box (a level's, a trade's) can hold: (key, picture, name).</summary>
+        public static readonly string[,] Finds =
+        {
+            { "sword", "sword2", "Sword (next)" }, { "boom", "boom1", "Boomerang" }, { "boom2", "boom2", "Magical Boomerang" },
+            { "bow", "bow", "Bow" }, { "arrow", "arrow1", "Arrow" }, { "arrow2", "arrow2", "Silver Arrow" },
+            { "candle", "candle1", "Candle" }, { "candle2", "candle2", "Red Candle" }, { "recorder", "recorder", "Recorder" },
+            { "raft", "raft", "Raft" }, { "ladder", "ladder", "Ladder" }, { "bracelet", "bracelet", "Power Bracelet" },
+            { "magickey", "magickey", "Magical Key" }, { "ring", "ring1", "Ring" }, { "ring2", "ring2", "Red Ring" },
+            { "book", "book1", "Book" }, { "icerod", "icerod", "Ice Rod" }, { "firerod", "firerod", "Fire Rod" },
+            { "shield", "shield", "Magic Shield" }, { "redbomb", "redbomb", "Red Bomb Upgrade" }, { "letter", "letter", "Letter" },
+            { "bait", "bait", "Bait" }, { "potion", "potion2", "Potion" }, { "heart", "heart", "Heart Container" },
+            { "broom", "broom", "Broom" }, { "necklace", "necklace", "Necklace" }, { "pineapple", "pineapple", "Pineapple" },
+            { "hibiscus", "hibiscus", "Hibiscus" }, { "lens", "lens", "Magnifying Lens" },
+            { "map", "map", "A Map" }, { "compass", "compass", "A Compass" }, { "key", "key", "Key" }, { "rupee", "rupee", "Rupees" },
+            { "horseshoe", "horseshoe", "Horseshoe" },
+        };
+
+        public static string FindPic(string key)
+        {
+            if (key == null) return null;
+            for (int i = 0; i < Finds.GetLength(0); i++) if (Finds[i, 0] == key) return Finds[i, 1];
+            return null;
+        }
+
+        public static string FindName(string key)
+        {
+            for (int i = 0; i < Finds.GetLength(0); i++) if (Finds[i, 0] == key) return Finds[i, 2];
+            return key;
+        }
+
+        // the trades: the quest item each wants (its picture) - the Z1RPG trade caves
+        public static readonly string[,] Trades =
+        {
+            { "broom", "Broom trade" }, { "pineapple", "Pineapple trade" }, { "hibiscus", "Hibiscus trade" },
+            { "lens", "Magnifying Lens trade" }, { "necklace", "Necklace trade" },
+        };
+
+        // what the upgrade woman can upgrade (key, picture, name)
+        public static readonly string[,] Upgrades =
+        {
+            { "bracelet", "bracelet", "Power Bracelet: +15 STR" }, { "book", "book1", "Book: +10 INT, +15 max MP" },
+            { "broom", "broom", "Broom: half MP" }, { "necklace", "necklace", "Necklace: half MP" },
+            { "pineapple", "pineapple", "Pineapple: half MP" }, { "hibiscus", "hibiscus", "Hibiscus: half MP" },
+            { "lens", "lens", "Magnifying Lens: no MP" }, { "recorder", "recorder", "Recorder: unbeaten levels" },
+            { "bow", "bow", "Bow: arrows free" }, { "raft", "raft", "Raft: every map" },
+            { "boom2", "boom2", "Magical Boomerang: fetches" }, { "ring2", "ring2", "Red Ring: DEF x 3" },
+            { "wand", "icerod", "Wand: shots free" }, { "candle", "candle1", "Candle: flames free" },
+        };
+
+        static readonly Color Lv = Color.FromArgb(240, 220, 40), Shop = Color.FromArgb(120, 200, 255),
+            Cave = Color.FromArgb(240, 240, 240), Sec = Color.FromArgb(110, 220, 110), Hint = Color.FromArgb(230, 150, 255),
+            Trade = Color.FromArgb(255, 160, 60);
+
+        public static readonly List<Spot> Spots = new List<Spot>
+        {
+            new Spot("L1", "Level 1", "1", Lv), new Spot("L2", "Level 2", "2", Lv), new Spot("L3", "Level 3", "3", Lv),
+            new Spot("L4", "Level 4", "4", Lv), new Spot("L5", "Level 5", "5", Lv), new Spot("L6", "Level 6", "6", Lv),
+            new Spot("L7", "Level 7", "7", Lv), new Spot("L8", "Level 8", "8", Lv), new Spot("L9", "Level 9", "9", Lv),
+            new Spot("wood", "Wood Sword Cave", "W", Cave, "sword1"), new Spot("white", "White Sword Cave", "w", Cave, "sword2"),
+            new Spot("magic", "Magical Sword Cave", "M", Cave, "sword3"), new Spot("letter", "Letter Cave", "L", Cave, "letter"),
+            new Spot("upgrade", "Upgrade Woman", "U", Trade, "oldman"),
+            new Spot("t_broom", "Broom trade", "T", Trade, "broom"), new Spot("t_pineapple", "Pineapple trade", "T", Trade, "pineapple"),
+            new Spot("t_hibiscus", "Hibiscus trade", "T", Trade, "hibiscus"), new Spot("t_lens", "Magnifying Lens trade", "T", Trade, "lens"),
+            new Spot("t_necklace", "Necklace trade", "T", Trade, "necklace"),
+            new Spot("potion", "Potion Shop", "P", Shop, "potion2"), new Spot("shopA", "Shop A", "A", Shop),
+            new Spot("shopB", "Shop B", "B", Shop), new Spot("shopC", "Shop C", "C", Shop), new Spot("shopD", "Shop D", "D", Shop),
+            new Spot("take", "Take Any", "T", Cave, "heart"), new Spot("road", "Any Road", "R", Cave),
+            new Spot("sec1", "Small Secret", "$", Sec, "rupee"), new Spot("sec2", "Medium Secret", "$$", Sec, "rupee"),
+            new Spot("sec3", "Large Secret", "$$$", Sec, "rupee"), new Spot("door", "Door Repair", "-$", Sec),
+            new Spot("money", "Money Making Game", "MG", Sec), new Spot("hint1", "Hint Shop 1", "H1", Hint),
+            new Spot("hint2", "Hint Shop 2", "H2", Hint), new Spot("lost", "Lost Hills Hint", "LH", Hint),
+            new Spot("armos", "Armos item", "AR", Cave), new Spot("other", "Something else", "?", Cave),
+        };
+
+        public static Spot SpotOf(string key)
+        {
+            foreach (var s in Spots) if (s.Key == key) return s;
+            return null;
+        }
+
+        public const int OwCols = 16, OwRows = 8;
+        public static string ScreenName(int s) { return (char)('A' + s / 16) + (s % 16 + 1).ToString(); }
+
+        // the room marks on the level board, right click in turn
+        public static readonly string[] Marks = { null, "item", "stair", "oldman", "boss", "door", "tri" };
+        public static readonly string[] MarkNames = { "Nothing", "An item", "Stairs", "An old man", "The boss", "Way in", "Triforce" };
+    }
+}
