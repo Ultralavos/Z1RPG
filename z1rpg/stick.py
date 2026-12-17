@@ -60,8 +60,8 @@ from .stats import WPAL_S as WPAL       # the wand's palette for its swing now (
 LEECHF, LASTSW = 0x6017, 0x6018         # (save RAM, free) the blood sword's swing armed; the sword's state last seen
 LEECHD = 0x6019                         # (save RAM, free) a hit's damage in full (z1rpg.enemies' DH)
 SWPAL = 0x6016                          # (save RAM: file 2's name, free) the sword's palette now (DRAW's, by tier)
-SW_PALS = (0, 1, 0, 1, 2, 3)            # (owner 2026-12-15) stick brown, blue stick blue, wood, white, magical; tier 5
-                                        #  the monsters' palette
+SW_PALS = (0, 1, 0, 1, 2, 2)            # (owner 2026-12-15) stick brown, blue stick blue, wood, white, magical; tier 5
+                                        #  red too (0.139: z1rpg.blood redraws its pictures; was the monsters' 3)
 WAND_ATTR = 0x72EC + 8                  # (WRAM) the inventory's palette for the wand's slot (the B box)
 SPRITE_PATTERNS = 32911                 # (file) Link's and the items' sprite patterns, tile 0
 MASK_TILE = 0x5B                        # (an 8x16 sprite's odd tile: the background table's $5A/$5B, z1rpg.mapcomp's third slot, freed)

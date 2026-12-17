@@ -86,7 +86,8 @@ def refresh(a: Asm, buf: int, glyphs) -> None:
     from . import horseshoe
     horseshoe.refresh(a, buf)                           # (owner 2026-12-16: the horseshoe's picture in slot 1)
     a.abs(0xAD, TOGGLE).b(0x4A).b(0x29, 0x03).b(0xC9, 0x03).br(0x90, "rf_k").b(0xA9, 0x00)
-    a.label("rf_k").b(0xA8).abs(0xB9, SLOTD).b(0xC9, 0x09).br(0xB0, "rf_q")
+    a.label("rf_k").b(0xA8).b(0xC0, 0x02).br(0xD0, "rf_kk").abs(0x4C, "bl_go")     # (0.139: z1rpg.blood's turn)
+    a.label("rf_kk").abs(0xB9, SLOTD).b(0xC9, 0x09).br(0xB0, "rf_q")
     a.b(0x0A, 0x0A, 0x0A).abs(0x8D, RFO)                                              # (the glyph's offset)
     a.abs(0xB9, "rf_hi").abs(0x9D, buf).abs(0xB9, "rf_lo").abs(0x9D, buf + 1).b(0xA9, 0x10).abs(0x9D, buf + 2)
     a.abs(0xAC, RFO).b(0xA9, 0x08).abs(0x8D, RFC)
@@ -98,6 +99,8 @@ def refresh(a: Asm, buf: int, glyphs) -> None:
     a.label("rf_g")
     for g in glyphs:
         a.b(*g)
+    from . import blood
+    blood.refresh(a, buf)
     a.label("rf_x")
 
 

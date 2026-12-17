@@ -654,7 +654,7 @@ def _routines(a: Asm, g: Gate):
     a.abs(0xAD, LIFT_TIMER).br(0xD0, "dw_dt").abs(0xAD, TIER).abs(0x8D, DTIER)
     a.label("dw_dt").abs(0xAC, TIER).abs(0xB9, "sw_pals").abs(0x8D, SWPAL)
     a.abs(0xAC, DTIER)
-    a.b(0xA9, 0xFF).b(0xC0, 0x05).br(0x90, "dw_s5").b(0xA9, 0x00)
+    a.b(0xA9, 0xFF).b(0xC0, 0x05).br(0x90, "dw_s5").b(0xA9, 0xFF)     # (0.139: tier 5 too - z1rpg.blood's red)
     a.label("dw_s5").abs(0x8D, 0x72EC).b(0xA9, 0x03, 0xC0, 0x04).br(0xD0, "dw_s4").b(0xA9, 0x04)
     a.label("dw_s4").abs(0x8D, 0x72C8 + 3).abs(0x4C, "dw_s6")
     a.label("sw_pals").b(*SW_PALS)
@@ -788,6 +788,8 @@ def build(rom: bytearray, g: Gate, gains=None, boosts=None, luck_gains=None) -> 
         LUCK_GAINS = list(luck_gains)
     from .mapcomp import glyphs
     GLYPHS = glyphs(rom)
+    from . import blood
+    blood.load(rom)
     if gains is not None:
         assert len(gains) == MAX_LV - 1
         GAINS = [tuple(r) for r in gains]

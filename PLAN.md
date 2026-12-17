@@ -248,3 +248,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - 0.136: every boss damage of 64 and more (no other enemy reaches 64) x 0.85, rounded (owner 2026-12-17): blue Lanmola 64 -> 54, Patra 65 -> 55, blue Gohma 75 -> 64, Ganon 98 -> 83; fireballs unchanged.
 - 0.137: blade traps hit for 25 (owner 2026-12-17; were 31).
 - 0.138: sword beams cost no MP (owner 2026-12-17): the blood sword's swing at full HP (the beam's) is free - its heal not armed then (nothing to heal).
+- 0.139: the blood sword looks the same everywhere (owner 2026-12-17, pick B): the red palette (2) with its pictures redrawn - blade red, hilt orange - z1rpg.blood writes the sword tiles ($20/$21, $82-$85, $48/$49) in z1rpg.mapcomp refresh's spare turn (the game's back below tier 5); was the monsters' palette 3, which every level sets its own way.
