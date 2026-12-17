@@ -314,7 +314,7 @@ namespace Z1RPGTracker
                 int l = lv;
                 Add(tr, () => { S.Cur = l; Done(); }, null, "Show level " + lv + "'s rooms");
             }
-            Text(g, "LEVEL " + S.Cur + "   click: seen / cleared, right: mark", f11, Dim, new RectangleF(BX + 364, BY + 2, 210, 18), StringAlignment.Near);
+            Text(g, "LEVEL " + S.Cur + "  click: seen/cleared  right: mark", f11, Dim, new RectangleF(BX + 362, BY + 2, 214, 18), StringAlignment.Near);
             var area = new RectangleF(BX - 2, BY + 26, RW * 16 + 4, RH * 8 + 4);
             Box(g, area, Color.FromArgb(10, 10, 14), Edge);
             for (int rm = 0; rm < 128; rm++)
