@@ -243,13 +243,16 @@ def apply(rom: bytearray, g) -> None:
     rom[o:o + 3] = bytes([0, CUR["price"], 0])
     o = R.off(1, 0x85A2 + DEST - 0x10)          # the cave quote table: flags $C0 (wares and prices shown)
     rom[o] = 0xC0 | (rom[o] & 0x3F)
-    # the room item's touch (WRAM): RCATCH through the gate
+    # the room item's touch (WRAM): RCATCH through the gate - (0.148: lag, a gate call every frame an item lies) only
+    # when it does more than the game's touch: the boomerang's upgrade, or the bonus' dock heart
     o = R.off(1, CATCH_AT + 0x3870)
     assert bytes(rom[o:o + 27]) == CATCH_WAS, "upgrade: the room item's touch"
+    from . import bonus
+    if kind() == "boomerang" or bonus.CUR:
     # TXA / LDX #RCATCH / JSR GATE / TAX / BPL touched / TXA / AND #$7F / TAX / JMP $73B8 - X the slot both ways
-    code = bytes([0x8A, 0xA2, ROUTINES.index("RCATCH"), 0x20, GATE & 0xFF, GATE >> 8, 0xAA, 0x10, 0x07,
-                  0x8A, 0x29, 0x7F, 0xAA, 0x4C, 0xB8, 0x73])
-    rom[o:o + 27] = code + bytes([0xEA] * (27 - len(code)))
+        code = bytes([0x8A, 0xA2, ROUTINES.index("RCATCH"), 0x20, GATE & 0xFF, GATE >> 8, 0xAA, 0x10, 0x07,
+                      0x8A, 0x29, 0x7F, 0xAA, 0x4C, 0xB8, 0x73])
+        rom[o:o + 27] = code + bytes([0xEA] * (27 - len(code)))
     k = kind()
     if k == "recorder":                         # the levels without their triforce: the bits flipped
         a = Asm(space.next_free(rom, "bank1"))

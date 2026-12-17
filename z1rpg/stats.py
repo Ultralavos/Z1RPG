@@ -77,12 +77,13 @@ LASTRM, LASTLV = T + 26, T + 27         # the room and level DRAW saw last (the 
 CTX = T + 28                            # (z1rpg.counter: the record's place)
 SAVX2 = T + 29                          # (z1rpg.roomext: X kept)
 SCRATCH_END = T + 30                    # (save RAM free after this)
-# (0.145, owner 2026-12-17: draw only what changed - lag) RAM, the stack page's unused bottom (the stack never comes
+# (0.146, owner 2026-12-17: draw only what changed - lag) RAM, the stack page's unused bottom (the stack never comes
 # below $01A0; z1rpg.bonus' $0166/$0167 beside): each HUD row's signature last drawn (HSIG, 5), the weapons' (WSIG),
-# weapons unchanged this call (WSKIP), the calls (REF), the row next forced (FRW), the rows still to look at (SCN),
-# the rows still allowed this call (BUD)
-HSIG, WSIG, WSKIP, REF, FRW, SCN, BUD = 0x0156, 0x015B, 0x015C, 0x015D, 0x015E, 0x015F, 0x0160
-LASTMD = 0x0161                         # (the game's mode last seen: a change - a load, a level, a scroll - redraws all)
+# (0.148) the quest item upkeep's (QSIG), the minimap extras' (MSIG: z1rpg.counter); weapons unchanged this call
+# (WSKIP), the calls (REF), the row next forced (FRW), the rows still to look at (SCN), the rows still allowed (BUD)
+HSIG, WSIG, QSIG, MSIG = 0x0156, 0x015B, 0x015C, 0x015D
+WSKIP, REF, FRW, SCN, BUD = 0x015E, 0x015F, 0x0160, 0x0161, 0x0162
+LASTMD = 0x0163                         # (the game's mode last seen: a change - a load, a level, a scroll - redraws all)
 DTIER = 0x608F                          # (0.134; save RAM: file 3's items' last bytes, free - 0.141: was $6512, file 1's
                                         #  active flag, so RETRY erased the file) the weapon tier the pictures show (DRAW)
 DEFAULTS = {0: 48, 1: 0, 2: 48, 3: 0, 4: 0, 5: 0, 6: 1, 7: 0, 8: 0, 9: 16, 10: 0, 11: 0, 13: 0}   # (13: the weapon tier, 0 the stick)
@@ -728,16 +729,18 @@ def _routines(a: Asm, g: Gate):
     from .mapcomp import TOGGLE
     a.label("dw_r0").abs(0xEE, TOGGLE).b(0xA2, BUF_AT)
     # (0.145, owner 2026-12-17) a row drawn only when its signature (RSIG: its numbers) changed - at most two a call (one
-    # with a number slot's digit); every 4th call one row forced (FRW, in turn: the game's own repaints of the top of
-    # the screen made good within ~40 frames), every 32nd the weapons' numbers (WSIG)
-    a.b(0xA5, 0x12).abs(0xCD, LASTMD).br(0xF0, "dr_m").abs(0x8D, LASTMD).b(0xA0, 0x05)
-    a.label("dr_iv").abs(0xB9, HSIG).b(0x49, 0xFF).abs(0x99, HSIG).b(0x88).br(0x10, "dr_iv")   # (Y 5: WSIG too)
+    # with a number slot's digit; 0.148: two rows looked at a call, in turn); every 4th call one row forced (FRW, in
+    # turn: the game's own repaints of the top of the screen made good within ~40 frames), every 32nd the weapons'
+    # numbers (WSIG), the quest upkeep (QSIG) and the minimap extras (MSIG); all on a change of the game's mode
+    a.b(0xA5, 0x12).abs(0xCD, LASTMD).br(0xF0, "dr_m").abs(0x8D, LASTMD).b(0xA0, 0x07)
+    a.label("dr_iv").abs(0xB9, HSIG).b(0x49, 0xFF).abs(0x99, HSIG).b(0x88).br(0x10, "dr_iv")   # (WSIG QSIG MSIG too)
     a.label("dr_m").abs(0xEE, REF).abs(0xAD, REF).b(0x29, 0x03).br(0xD0, "dr_nf")
     a.abs(0xAC, FRW).abs(0xB9, HSIG).b(0x49, 0xFF).abs(0x99, HSIG).b(0xC8, 0xC0, 0x05).br(0x90, "dr_f").b(0xA0, 0x00)
     a.label("dr_f").abs(0x8C, FRW).abs(0xAD, REF).b(0x29, 0x1F).br(0xD0, "dr_nf")
-    a.abs(0xAD, WSIG).b(0x49, 0xFF).abs(0x8D, WSIG)
+    for sig in (WSIG, QSIG, MSIG):
+        a.abs(0xAD, sig).b(0x49, 0xFF).abs(0x8D, sig)
     a.label("dr_nf").b(0xA9, 0x02).abs(0x8D, BUD).abs(0xAD, TOGGLE).b(0x29, 0x01).br(0xF0, "dr_b2").abs(0xCE, BUD)
-    a.label("dr_b2").b(0xA9, 0x05).abs(0x8D, SCN)
+    a.label("dr_b2").b(0xA9, 0x02).abs(0x8D, SCN)                          # (0.148: two rows looked at a call)
     a.label("dr_sc").b(0x8A, 0x48).abs(0xAD, ROW).abs(0x20, "rsig").abs(0xAC, ROW).abs(0xD9, HSIG)
     a.br(0xF0, "dr_same").abs(0x99, HSIG)
     a.abs(0xAD, ROW).abs(0x20, "row")                                         # RB := row ROW

@@ -47,9 +47,20 @@ ROOMS = {1: (0x44, 0x7F),               # book (was the boomerang), Ice Rod (cel
 
 def draw(a, buf: int, tmp: int, tmp2: int) -> None:
     """In stats' DRAW, X the tile buffer's next record: the counter's record (4 tiles); X past it."""
-    from .stats import CTX, NUML
-    a.abs(0x8E, CTX)                                                        # (the record's place)
+    from .stats import CTX, NUML, MSIG
     from . import bonus
+    # (0.148: lag) the counter's and the name's records only when what they show changed (stats' MSIG: the level,
+    # the maps and compasses had, the submenu, the room and (in a level) its item taken; and DRAW's forcing)
+    a.b(0x8A, 0x48, 0xA5, 0x10, 0x18).abs(0x6D, 0x0667).b(0x2A).abs(0x6D, 0x0668).b(0x2A).abs(0x6D, 0x0669).b(0x2A)
+    a.abs(0x6D, 0x066A).b(0x2A, 0x65, 0xE1, 0x2A, 0x65, 0xEB)
+    if bonus.CUR:
+        a.b(0x2A).abs(0x6D, bonus.ACTIVE)
+    a.b(0x48, 0xA9, 0x00, 0xA4, 0x10).br(0xF0, "ms_o").b(0xC0, 10).br(0xB0, "ms_o")
+    a.b(0xA6, 0xEB).abs(0x20, "ct_fl").b(0x29, TAKEN)
+    a.label("ms_o").b(0xBA, 0x18).abs(0x7D, 0x0101).abs(0x9D, 0x0101).b(0x68, 0xA8, 0x68, 0xAA, 0x98)
+    a.abs(0xCD, MSIG).br(0xD0, "ms_go").abs(0x4C, "hd_x")
+    a.label("ms_go").abs(0x8D, MSIG)
+    a.abs(0x8E, CTX)                                                        # (the record's place)
     if bonus.CUR:
         a.abs(0xAD, bonus.ACTIVE).br(0xF0, "ct_nb").abs(0x4C, "ct_b")
         a.label("ct_nb")
