@@ -1,5 +1,5 @@
 """The upgrade woman (owner 2026-12-15): the old woman of H6's cave (dest $19 - "MEET THE OLD MAN AT THE GRAVE." in
-the game) upgrades one item, the seed's, for 75-125 rupees: "I'LL UPGRADE THAT <item> IF YOU PAY ME ENOUGH." Her one
+the game) upgrades one item, the seed's, for 75-125 rupees (0.149: her words say what it does - SAYS). Her one
 ware (shown only while Link has the item and it is not yet upgraded; bought as any shop's, rupees enough) is the
 item's picture in the monsters' palette (3); once bought (UPGF, an inventory byte the game never uses, saved) the item
 is drawn in that palette everywhere and does more:
@@ -281,4 +281,26 @@ def apply(rom: bytearray, g) -> None:
 def quotes(rom) -> int:
     from . import quotes as Q
     from .trade import wrap
-    return Q.add(rom, wrap(f"I'LL UPGRADE THAT {name()} IF YOU PAY ME ENOUGH."))
+    return Q.add(rom, wrap(said()))
+
+
+# (0.149, owner 2026-12-17) her words say what the upgrade does (at most three rows)
+SAYS = {"bracelet": "BRING ME THE POWER BRACELET AND I'LL ADD 15 STRENGTH.",
+        "book": "BRING ME THE BOOK AND I'LL ADD 10 INT AND 15 MAX MP.",
+        "quest": "BRING ME THE {} AND I'LL HALVE ITS MP COST.",
+        "lens": "BRING ME THE {} AND I'LL REMOVE ITS MP COST.",
+        "recorder": "BRING ME THE RECORDER AND IT WILL TAKE YOU TO UNBEATEN DUNGEONS.",
+        "bow": "BRING ME THE BOW AND I'LL MAKE YOUR ARROWS COST NO RUPEES.",
+        "raft": "BRING ME THE RAFT AND I'LL ENCHANT IT WITH ALL THE MAPS.",
+        "boomerang": "BRING ME THE MAGICAL BOOMERANG. IT WILL FETCH KEYS, BOMBS, RUPEES.",
+        "ring": "BRING ME THE RED RING AND I'LL MAKE IT TRIPLE YOUR DEF.",
+        "wand": "BRING ME THE WAND AND I'LL MAKE BOTH RODS' SHOTS COST NO MP.",
+        "candle": "BRING ME THE CANDLE AND I'LL MAKE ITS FLAMES FREE AND ENDLESS."}
+
+
+def said(c=None) -> str:
+    c = c or CUR
+    k = c["kind"]
+    if k == "quest":
+        return SAYS["lens" if c["quest"] == 6 else "quest"].format(name(c))
+    return SAYS[k]
