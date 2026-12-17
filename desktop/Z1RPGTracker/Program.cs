@@ -76,7 +76,8 @@ namespace Z1RPGTracker
             s.LevelItems["2_1"] = "sword"; s.LevelItems["3_1"] = "raft"; s.LevelItems["4_1"] = "arrow"; s.LevelItems["8_1"] = "ladder";
             s.Ow["5"] = "L1"; s.Ow["86"] = "L2"; s.Ow["33"] = "L3"; s.Ow["3"] = "L4"; s.Ow["119"] = "L6";
             s.Ow["117"] = "wood"; s.Ow["100"] = "t_broom"; s.Ow["10"] = "t_pineapple"; s.Ow["117"] = "upgrade"; s.Ow["4"] = "letter";
-            s.Ow["13"] = "shopA"; s.Ow["116"] = "shopC"; s.Ow["120"] = "hint2"; s.Ow["113"] = "sec3"; s.Ow["22"] = "take"; s.Ow["16"] = "road";
+            s.Ow["13"] = "shopA"; s.ShopWares["A_0"] = "mpot"; s.ShopWares["A_1"] = "bombs"; s.ShopWares["A_2"] = "book"; s.ShopBought["A_2"] = true;
+            s.ShopWares["C_0"] = "skey"; s.ShopWares["C_1"] = "bow"; s.ShopWares["C_2"] = "pheart"; s.Ow["116"] = "shopC"; s.Ow["120"] = "hint2"; s.Ow["113"] = "sec3"; s.Ow["22"] = "take"; s.Ow["16"] = "road";
             s.OwX["113"] = true; s.OwX["22"] = true; s.OwX["70"] = true; s.OwX["71"] = true;
             s.TradeGives["broom"] = "firerod"; s.TradeDone["broom"] = true; s.TradeGives["hibiscus"] = "map";
             s.Upgrade = "raft"; s.UpgradeBought = true; s.Coast = "ladder";

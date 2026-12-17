@@ -26,6 +26,8 @@ namespace Z1RPGTracker
         public Dictionary<string, int> Rooms = new Dictionary<string, int>();      // "lv_room" -> 1 seen, 2 cleared
         public Dictionary<string, string> RoomMark = new Dictionary<string, string>();
         public Dictionary<string, string> RoomEnemy = new Dictionary<string, string>(), RoomItem = new Dictionary<string, string>();
+        public Dictionary<string, string> ShopWares = new Dictionary<string, string>();  // "A_0".."D_2" -> ware key
+        public Dictionary<string, bool> ShopBought = new Dictionary<string, bool>();     // "A_0" -> bought
         public Dictionary<string, string> Blockers = new Dictionary<string, string>();   // "lv_n" (n 0-2) -> what blocks
         public Dictionary<string, int> Doors = new Dictionary<string, int>();     // "h|v lv_room" -> Data.DoorNames index
         public int Cur = 1;                                                        // the level on the board
@@ -49,6 +51,7 @@ namespace Z1RPGTracker
             }
             foreach (var kv in TradeGives) l.Add(kv.Value);
             if (Coast != null) l.Add(Coast);
+            foreach (var kv in ShopWares) if (Data.IsMajor(kv.Value)) l.Add(kv.Value);
             return l;
         }
 
@@ -68,6 +71,7 @@ namespace Z1RPGTracker
             }
             foreach (var kv in TradeGives) { bool d; TradeDone.TryGetValue(kv.Key, out d); if (d && kv.Value == key) n++; }
             if (CoastGot && Coast == key) n++;
+            foreach (var kv in ShopWares) { bool b; ShopBought.TryGetValue(kv.Key, out b); if (b && kv.Value == key) n++; }
             return n;
         }
 

@@ -23,7 +23,7 @@ namespace Z1RPGTracker
         {
             public RectangleF R; public Action L, Rt, Up, Down; public string Tip;
         }
-        readonly List<Hit> hits = new List<Hit>();
+        readonly List<Hit> hits = new List<Hit>(), later = new List<Hit>();
         readonly ToolTip tip = new ToolTip { InitialDelay = 400, ReshowDelay = 100 };
         string tipNow;
         float k = 1, ox, oy;
@@ -53,6 +53,40 @@ namespace Z1RPGTracker
         }
 
         void Done() { if (Changed != null) Changed(); Invalidate(); }
+        public void Touch() { Done(); }
+
+        /// <summary>(z1rpg's ShopForm) a shop's ware: the shops' other wares, then the major items left.</summary>
+        public void PickWare(string slot, Action after)
+        {
+            string cur; S.ShopWares.TryGetValue(slot, out cur);
+            var placed = S.Placed();
+            if (cur != null) placed.Remove(cur);
+            Func<string, int> used = key => { int n = 0; foreach (var k in placed) if (k == key) n++; return n; };
+            Action<string> put = v => { if (v == null) { S.ShopWares.Remove(slot); S.ShopBought.Remove(slot); } else S.ShopWares[slot] = v; Done(); if (after != null) after(); };
+            var picks = new List<Pick>();
+            for (int i = 0; i < Data.Minor.GetLength(0); i++)
+            {
+                string k = Data.Minor[i, 0];
+                picks.Add(new Pick { Pic = Data.Minor[i, 1], Name = Data.Minor[i, 2], Do = () => put(k) });
+            }
+            for (int i = 0; i < Data.PoolItems.GetLength(0); i++)
+            {
+                string key = Data.PoolItems[i, 0];
+                int n = int.Parse(Data.PoolItems[i, 3]);
+                if (key == "heart") n = S.HeartMode == "no" ? 1 : 9;
+                int left = n - used(key);
+                if (left <= 0) continue;
+                picks.Add(new Pick { Pic = Data.PoolItems[i, 1], Name = Data.PoolItems[i, 2], P = Data.Progressive(key),
+                    Left = Data.Progressive(key) || key == "heart" ? left : -1, Do = () => put(key) });
+            }
+            if (S.MapMode == "full")
+                foreach (var mc in new[] { "map", "comp" })
+                    for (int lv = 1; lv <= 9; lv++)
+                        if (used(mc + lv) == 0) { string k = mc + lv; picks.Add(new Pick { Pic = mc == "map" ? "map" : "compass", Text = lv.ToString(), Name = Data.FindName(k), Do = () => put(k) }); }
+            var box = new PickBox("Shop " + slot[0] + ": ware " + (slot[2] - '0' + 1), picks);
+            box.Cleared = () => put(null);
+            box.Show();
+        }
 
         Hit Add(RectangleF r, Action l, Action rt, string tipText)
         {
@@ -329,11 +363,42 @@ namespace Z1RPGTracker
                     if (x) g.FillRectangle(dark, r);
                     else if (spot == null && Array.IndexOf(Data.ArmosScreens, s) >= 0)
                         Text(g, "A", f11, Color.FromArgb(200, 255, 255, 255), new RectangleF(r.X + 1, r.Y, 12, 12), StringAlignment.Near);
-                    if (spot != null) Marker(g, Data.SpotOf(spot), r, x);
+                    if (spot != null && spot.StartsWith("shop")) ShopMarker(g, spot.Substring(4), r, x, s);
+                    else if (spot != null) Marker(g, Data.SpotOf(spot), r, x);
                     int sc = s;
                     Add(r, () => PickSpot(sc), () => { bool v; S.OwX.TryGetValue(sc.ToString(), out v); S.OwX[sc.ToString()] = !v; Done(); },
                         Data.ScreenName(s) + (spot != null && Data.SpotOf(spot) != null ? ": " + Data.SpotOf(spot).Name : ""));
+                    hits.AddRange(later); later.Clear();            // (a shop's wares over its screen)
                 }
+        }
+
+        // (owner 2026-12-17) a shop's screen: its letter and up to three wares; a major ware click: bought (a check, the
+        // inventory) - in every screen of that shop
+        void ShopMarker(Graphics g, string letter, RectangleF cell, bool done, int screen)
+        {
+            var wares = new List<int>();
+            for (int n = 0; n < 3; n++) if (S.ShopWares.ContainsKey(letter + "_" + n)) wares.Add(n);
+            using (var b = new SolidBrush(Color.FromArgb(done ? 150 : 215, 16, 18, 26)))
+                g.FillRectangle(b, cell.X + 2, cell.Y + 2, cell.Width - 4, cell.Height - 4);
+            Text(g, letter, f11, Color.FromArgb(120, 200, 255), new RectangleF(cell.X + 3, cell.Y + 2, 12, 12), StringAlignment.Near);
+            if (wares.Count == 0) { Text(g, "S", f16, Color.FromArgb(120, 200, 255), cell); return; }
+            float w = Math.Min(19, (cell.Width - 6) / wares.Count), x0 = cell.X + (cell.Width - w * wares.Count) / 2;
+            for (int i = 0; i < wares.Count; i++)
+            {
+                string slot = letter + "_" + wares[i], k = S.ShopWares[slot];
+                bool bought; S.ShopBought.TryGetValue(slot, out bought);
+                var r = new RectangleF(x0 + i * w, cell.Y + 13, w, cell.Height - 16);
+                Pic(g, Data.FindPic(k), r);
+                if (bought)
+                    using (var p = new Pen(Green, 2.5f)) { g.DrawLine(p, r.X + 2, r.Y + r.Height / 2, r.X + w / 2.5f, r.Bottom - 3); g.DrawLine(p, r.X + w / 2.5f, r.Bottom - 3, r.Right - 1, r.Y + 3); }
+                if (Data.IsMajor(k))
+                {
+                    string s2 = slot;
+                    var h = Add(r, () => { bool v; S.ShopBought.TryGetValue(s2, out v); S.ShopBought[s2] = !v; Done(); },
+                        () => { S.ShopBought.Remove(s2); Done(); }, "Shop " + letter + ": " + Data.FindName(k) + (bought ? " (bought)" : " - click when bought"));
+                    hits.Remove(h); later.Add(h);
+                }
+            }
         }
 
         // the coast heart's screen: left click picks the item and marks it taken, right click picks it as seen there
@@ -656,8 +721,14 @@ namespace Z1RPGTracker
             var groups = new[] { "Levels", "Sword caves, letter, upgrade", "Trades", "Shops", "Rupees and hints", "Other" };
             var subs = new ToolStripMenuItem[groups.Length];
             for (int i = 0; i < groups.Length; i++) { subs[i] = new ToolStripMenuItem(groups[i]); m.Items.Add(subs[i]); }
+            {
+                var shop = new ToolStripMenuItem("Shop (A-D, its wares)...");
+                shop.Click += (o, e) => new ShopForm(this, S, screen).Show(FindForm());
+                subs[3].DropDownItems.Add(shop);
+            }
             foreach (var sp in Data.Spots)
             {
+                if (sp.Key.StartsWith("shop")) continue;
                 int gi = sp.Key[0] == 'L' && sp.Key.Length == 2 ? 0 : sp.Key.StartsWith("t_") ? 2 :
                     sp.Key == "wood" || sp.Key == "white" || sp.Key == "magic" || sp.Key == "letter" || sp.Key == "upgrade" ? 1 :
                     sp.Key.StartsWith("shop") || sp.Key == "potion" ? 3 :

@@ -96,6 +96,21 @@ namespace Z1RPGTracker
             { "hibiscus", "hibiscus", "Hibiscus", "1" }, { "lens", "lens", "Magnifying Lens", "1" },
             { "heart", "heart", "Heart Container", "1" },
         };
+        public static bool IsMajor(string key)
+        {
+            if (key == null) return false;
+            if ((key.StartsWith("map") && key.Length == 4) || (key.StartsWith("comp") && key.Length == 5)) return true;
+            for (int i = 0; i < PoolItems.GetLength(0); i++) if (PoolItems[i, 0] == key) return true;
+            return false;
+        }
+
+        // (owner 2026-12-17) the shops' other wares (not major items)
+        public static readonly string[,] Minor =
+        {
+            { "mpot", "mpot", "Magic refill" }, { "pheart", "pheart", "Pity heart" }, { "skey", "key", "Small key" },
+            { "bombs", "bomb", "Bomb pack" },
+        };
+
         public static bool Progressive(string key) { return key == "sword" || key == "candle" || key == "boom" || key == "arrow" || key == "ring"; }
 
         /// <summary>A level's found boxes: H its heart container (taken or not), F a floor item, S a stair (cellar) item.
@@ -114,6 +129,7 @@ namespace Z1RPGTracker
         public static string FindPic(string key)
         {
             if (key == null) return null;
+            for (int i = 0; i < Minor.GetLength(0); i++) if (Minor[i, 0] == key) return Minor[i, 1];
             if (key.StartsWith("map") && key.Length == 4) return "map";
             if (key.StartsWith("comp") && key.Length == 5) return "compass";
             for (int i = 0; i < Finds.GetLength(0); i++) if (Finds[i, 0] == key) return Finds[i, 1];
@@ -123,6 +139,7 @@ namespace Z1RPGTracker
         public static string FindName(string key)
         {
             if (key == null) return null;
+            for (int i = 0; i < Minor.GetLength(0); i++) if (Minor[i, 0] == key) return Minor[i, 2];
             if (key.StartsWith("map") && key.Length == 4) return "Level " + key[3] + " Map";
             if (key.StartsWith("comp") && key.Length == 5) return "Level " + key[4] + " Compass";
             for (int i = 0; i < PoolItems.GetLength(0); i++) if (PoolItems[i, 0] == key) return PoolItems[i, 2];

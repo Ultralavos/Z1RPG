@@ -53,6 +53,14 @@ def main():
         stick.putpixel((8, 2 + k), BLUE[0])
     stick.putpixel((7, 13), BLUE[0]); stick.putpixel((8, 13), BLUE[0])
     stick.save(os.path.join(IMG, "sword0.png"))
+    # (shop wares) a magic refill: the potion in green; a pity heart: a small heart
+    recolor("potion1", {BLUE[0]: (0, 120, 0, 255), BLUE[1]: (88, 216, 84, 255)}).save(os.path.join(IMG, "mpot.png"))
+    heart = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    for y, r in enumerate([".11.11..", "1221221.", "1222221.", "1222221.", ".12221..", "..121...", "...1...."]):
+        for x, c in enumerate(r):
+            if c != ".":
+                heart.putpixel((x + 4, y + 5), RED[0] if c == "1" else (252, 116, 96, 255))
+    heart.save(os.path.join(IMG, "pheart.png"))
 
 
 if __name__ == "__main__":
