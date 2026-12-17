@@ -77,6 +77,12 @@ LASTRM, LASTLV = T + 26, T + 27         # the room and level DRAW saw last (the 
 CTX = T + 28                            # (z1rpg.counter: the record's place)
 SAVX2 = T + 29                          # (z1rpg.roomext: X kept)
 SCRATCH_END = T + 30                    # (save RAM free after this)
+# (0.145, owner 2026-12-17: draw only what changed - lag) RAM, the stack page's unused bottom (the stack never comes
+# below $01A0; z1rpg.bonus' $0166/$0167 beside): each HUD row's signature last drawn (HSIG, 5), the weapons' (WSIG),
+# weapons unchanged this call (WSKIP), the calls (REF), the row next forced (FRW), the rows still to look at (SCN),
+# the rows still allowed this call (BUD)
+HSIG, WSIG, WSKIP, REF, FRW, SCN, BUD = 0x0156, 0x015B, 0x015C, 0x015D, 0x015E, 0x015F, 0x0160
+LASTMD = 0x0161                         # (the game's mode last seen: a change - a load, a level, a scroll - redraws all)
 DTIER = 0x608F                          # (0.134; save RAM: file 3's items' last bytes, free - 0.141: was $6512, file 1's
                                         #  active flag, so RETRY erased the file) the weapon tier the pictures show (DRAW)
 DEFAULTS = {0: 48, 1: 0, 2: 48, 3: 0, 4: 0, 5: 0, 6: 1, 7: 0, 8: 0, 9: 16, 10: 0, 11: 0, 13: 0}   # (13: the weapon tier, 0 the stick)
@@ -575,12 +581,17 @@ def _routines(a: Asm, g: Gate):
     # every level's operand (only the slot's is used)
     a.b(0x8A, 0x48).abs(0xAC, TIER).b(0xC0, len(BASES)).br(0x90, "dw_t").b(0xA0, len(BASES) - 1)
     a.label("dw_t").abs(0xB9, "slots").abs(0x8D, 0x0657)                   # the sword slot follows the tier
+    # (0.145) the weapons' numbers only when what they come from changed (TIER STR INT LV WSEL the book; and every 64
+    # calls, DRAW's forcing): WSKIP for the rods' too
+    a.abs(0xAD, TIER).b(0x18).abs(0x6D, STR).b(0x2A).abs(0x6D, INT).b(0x2A).abs(0x6D, LV).b(0x2A).abs(0x6D, WSEL)
+    a.b(0x2A).abs(0x6D, 0x0661).abs(0xCD, WSIG).br(0xD0, "dw_wd").b(0xA9, 0x01).abs(0x8D, WSKIP).br(0xD0, "dw_wq")
+    a.label("dw_wd").abs(0x8D, WSIG).b(0xA9, 0x00).abs(0x8D, WSKIP)
     a.b(0x98, 0x0A, 0x48, 0xA8).abs(0x20, "wfm")                           # (row tier x 2: the melee)
     a.abs(0xAC, 0x0657).br(0xF0, "dw_w").b(0xC0, 0x04).br(0xB0, "dw_w").abs(0x99, SWD)
     a.label("dw_w").b(0x68, 0xA8, 0xC8).abs(0x20, "wfm")                    # (row tier x 2 + 1: the beam)
     for o_ in BEAM_DMG:
         a.abs(0x8D, o_)
-    a.b(0x68, 0xAA).abs(0x4C, "dw_wx")
+    a.label("dw_wq").b(0x68, 0xAA).abs(0x4C, "dw_wx")
     # WFM (Y the row): A = base + (STR x s + INT x i) / 4, at most 255 (NUM scratch; X used)
     a.label("wfm").b(0xA9, 0x00).abs(0x8D, NUML).abs(0x8D, NUMH)
     for stat, tab in ((STR, "wf_s"), (INT, "wf_i")):
@@ -694,7 +705,8 @@ def _routines(a: Asm, g: Gate):
     a.label("dw_bf").abs(0x8D, BOOKF)
     # (owner 2026-12-16) a rod's stab: ROD_MELEE + (STR + INT) / 2, rounded down, at most 255 (WRAM ROD_STAB, the
     # rod's hit check's LDA #$20 operand; book or no book)
-    a.abs(0xAD, STR).b(0x18).abs(0x6D, INT).b(0x6A, 0x18, 0x69, ROD_MELEE).br(0x90, "dw_rs").b(0xA9, 0xFF)
+    a.abs(0xAD, WSKIP).br(0xF0, "dw_rk").abs(0x4C, "dw_r")                 # (0.145: unchanged)
+    a.label("dw_rk").abs(0xAD, STR).b(0x18).abs(0x6D, INT).b(0x6A, 0x18, 0x69, ROD_MELEE).br(0x90, "dw_rs").b(0xA9, 0xFF)
     a.label("dw_rs").abs(0x8D, ROD_STAB)
     # (owner 2026-12-16) the rods' shot: WAND_BASES (x 2 with the book) + INT x LV / 4, rounded down, at most 255
     a.label("dw_w2").abs(0xAC, WSEL).br(0xF0, "dw_r").b(0xC0, len(WAND_BASES) + 1).br(0xB0, "dw_r")
@@ -715,16 +727,29 @@ def _routines(a: Asm, g: Gate):
     # a call with a number slot's digit (odd TOGGLE, z1rpg.mapcomp) writes one row, the others two
     from .mapcomp import TOGGLE
     a.label("dw_r0").abs(0xEE, TOGGLE).b(0xA2, BUF_AT)
-    for k in range(2):
-        if k == 1:
-            a.abs(0xAD, TOGGLE).b(0x29, 0x01).br(0xD0, "dr_one")
-        a.b(0x8A, 0x48).abs(0xAD, ROW).abs(0x20, "row")                         # RB := row ROW
-        a.b(0x68, 0xAA).abs(0xAC, ROW).b(0xA9, 0x20).abs(0x9D, BUF).abs(0xB9, "ppulo").abs(0x9D, BUF + 1)
-        a.b(0xA9, 0x0A).abs(0x9D, BUF + 2).b(0xA0, 0x00)
-        a.label(f"dr_c{k}").abs(0xB9, RB).abs(0x9D, BUF + 3).b(0xE8, 0xC8, 0xC0, 0x0A).br(0xD0, f"dr_c{k}")
-        a.b(0xE8, 0xE8, 0xE8)
-        a.abs(0xAC, ROW).b(0xC8, 0xC0, 0x05).br(0x90, f"dr_w{k}").b(0xA0, 0x00)
-        a.label(f"dr_w{k}").abs(0x8C, ROW)
+    # (0.145, owner 2026-12-17) a row drawn only when its signature (RSIG: its numbers) changed - at most two a call (one
+    # with a number slot's digit); every 4th call one row forced (FRW, in turn: the game's own repaints of the top of
+    # the screen made good within ~40 frames), every 32nd the weapons' numbers (WSIG)
+    a.b(0xA5, 0x12).abs(0xCD, LASTMD).br(0xF0, "dr_m").abs(0x8D, LASTMD).b(0xA0, 0x05)
+    a.label("dr_iv").abs(0xB9, HSIG).b(0x49, 0xFF).abs(0x99, HSIG).b(0x88).br(0x10, "dr_iv")   # (Y 5: WSIG too)
+    a.label("dr_m").abs(0xEE, REF).abs(0xAD, REF).b(0x29, 0x03).br(0xD0, "dr_nf")
+    a.abs(0xAC, FRW).abs(0xB9, HSIG).b(0x49, 0xFF).abs(0x99, HSIG).b(0xC8, 0xC0, 0x05).br(0x90, "dr_f").b(0xA0, 0x00)
+    a.label("dr_f").abs(0x8C, FRW).abs(0xAD, REF).b(0x29, 0x1F).br(0xD0, "dr_nf")
+    a.abs(0xAD, WSIG).b(0x49, 0xFF).abs(0x8D, WSIG)
+    a.label("dr_nf").b(0xA9, 0x02).abs(0x8D, BUD).abs(0xAD, TOGGLE).b(0x29, 0x01).br(0xF0, "dr_b2").abs(0xCE, BUD)
+    a.label("dr_b2").b(0xA9, 0x05).abs(0x8D, SCN)
+    a.label("dr_sc").b(0x8A, 0x48).abs(0xAD, ROW).abs(0x20, "rsig").abs(0xAC, ROW).abs(0xD9, HSIG)
+    a.br(0xF0, "dr_same").abs(0x99, HSIG)
+    a.abs(0xAD, ROW).abs(0x20, "row")                                         # RB := row ROW
+    a.b(0x68, 0xAA).abs(0xAC, ROW).b(0xA9, 0x20).abs(0x9D, BUF).abs(0xB9, "ppulo").abs(0x9D, BUF + 1)
+    a.b(0xA9, 0x0A).abs(0x9D, BUF + 2).b(0xA0, 0x00)
+    a.label("dr_c").abs(0xB9, RB).abs(0x9D, BUF + 3).b(0xE8, 0xC8, 0xC0, 0x0A).br(0xD0, "dr_c")
+    a.b(0xE8, 0xE8, 0xE8)
+    a.abs(0x20, "dr_ad").abs(0xCE, BUD).br(0xF0, "dr_one").abs(0x4C, "dr_nx")
+    a.label("dr_same").b(0x68, 0xAA).abs(0x20, "dr_ad")
+    a.label("dr_nx").abs(0xCE, SCN).br(0xF0, "dr_one").abs(0x4C, "dr_sc")
+    a.label("dr_ad").abs(0xAC, ROW).b(0xC8, 0xC0, 0x05).br(0x90, "dr_w").b(0xA0, 0x00)
+    a.label("dr_w").abs(0x8C, ROW).b(0x60)
     a.label("dr_one")
     from . import counter, mapcomp
     mapcomp.refresh(a, BUF, GLYPHS)                     # (owner 2026-12-14) every other call: a number slot's digit
@@ -734,6 +759,14 @@ def _routines(a: Asm, g: Gate):
     a.label("dw_nc")
     a.b(0xA9, 0xFF).abs(0x9D, BUF).b(0x60)
     a.label("ppulo").b(*[p & 0xFF for p in ROW_PPU])
+    # RSIG (A the row): A its signature - its numbers mixed (row 3: DEF as shown, the roar); X, Y used
+    a.label("rsig").b(0xA8).br(0xD0, "rs1").abs(0xAD, HPL).b(0x18).abs(0x6D, HPH).b(0x2A).abs(0x6D, MHL).b(0x2A)
+    a.abs(0x6D, MHH).b(0x60)
+    a.label("rs1").b(0xC0, 0x01).br(0xD0, "rs2").abs(0xAD, MP).b(0x2A).abs(0x6D, MMP).b(0x60)
+    a.label("rs2").b(0xC0, 0x02).br(0xD0, "rs3").abs(0xAD, STR).b(0x2A).abs(0x6D, LV).b(0x60)
+    a.label("rs3").b(0xC0, 0x03).br(0xD0, "rs4").abs(0x20, "deft").b(0x2A).abs(0x6D, XPL).b(0x2A).abs(0x6D, XPH)
+    a.b(0x48).abs(0x20, "roarq").b(0x68, 0x69, 0x00, 0x60)
+    a.label("rs4").abs(0xAD, INT).b(0x2A).abs(0x6D, LV).b(0x2A).abs(0x6D, XPL).b(0x2A).abs(0x6D, XPH).b(0x60)
     from . import rods, trade, mapcomp
     from .quest import helpers2
     h2 = helpers2()
