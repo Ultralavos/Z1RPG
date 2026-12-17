@@ -30,6 +30,7 @@ namespace Z1RPGTracker
         {
             new ItemDef("sword", "Weapon", "sword1", "sword0", "sword1", "sword2", "sword3", "sword4")
                 { Names = new[] { "Blue Stick", "Wood Sword", "White Sword", "Magical Sword", "Blood Sword" } },
+            new ItemDef("bomb", "Bombs", "bomb", "bomb", "redbomb") { Names = new[] { "Bombs", "Red Bombs (upgrade)" } },
             new ItemDef("boom", "Boomerang", "boom1", "boom1", "boom2") { Names = new[] { "Boomerang", "Magical Boomerang" } },
             new ItemDef("bow", "Bow", "bow", "bow"),
             new ItemDef("arrow", "Arrows", "arrow1", "arrow1", "arrow2") { Names = new[] { "Wooden Arrow", "Silver Arrow" } },
@@ -45,7 +46,6 @@ namespace Z1RPGTracker
             new ItemDef("icerod", "Ice Rod", "icerod", "icerod"),
             new ItemDef("firerod", "Fire Rod", "firerod", "firerod"),
             new ItemDef("shield", "Magic Shield", "shield", "shield"),
-            new ItemDef("bomb", "Bombs", "bomb", "bomb", "redbomb") { Names = new[] { "Bombs", "Red Bombs (upgrade)" } },
             new ItemDef("letter", "Letter", "letter", "letter"),
             new ItemDef("bait", "Bait", "bait", "bait"),
             new ItemDef("potion", "Potion", "potion1", "potion1", "potion2") { Names = new[] { "Blue Potion", "Red Potion" } },
