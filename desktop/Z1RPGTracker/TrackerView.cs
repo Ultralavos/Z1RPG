@@ -250,11 +250,15 @@ namespace Z1RPGTracker
             for (int lv = 1; lv <= 9; lv++) if (S.Level(lv) == 2) beaten++;
             Text(g, tri + "/8 triforce", f13, Gold, new RectangleF(x0 + 48, y0 + 126, 144, 18), StringAlignment.Near);
             Text(g, beaten + "/9 levels beaten", f13, Ink, new RectangleF(x0 + 48, y0 + 146, 144, 18), StringAlignment.Near);
-            int marked = S.Ow.Count, x = 0;
-            foreach (var kv in S.OwX) if (kv.Value) x++;
-            Text(g, marked + " screens marked, " + x + " checked", f11, Dim, new RectangleF(x0, y0 + 172, 192, 16), StringAlignment.Near);
+            int left = 0;
+            foreach (int s in Data.Entrances)
+            {
+                bool cx; S.OwX.TryGetValue(s.ToString(), out cx);
+                if (!cx && !S.Ow.ContainsKey(s.ToString())) left++;
+            }
+            Text(g, left + " of " + Data.Entrances.Length + " entrance screens left", f11, Dim, new RectangleF(x0, y0 + 172, 192, 16), StringAlignment.Near);
             Text(g, "Left click: mark    Right click: take back", f11, Dim, new RectangleF(x0 - 368, y0 + 226, 560, 16), StringAlignment.Near);
-            Text(g, "Overworld: click a screen for what's there, right click: nothing (more) there", f11, Dim, new RectangleF(x0 - 368, y0 + 244, 560, 16), StringAlignment.Near);
+            Text(g, "Overworld: click an entrance screen for what's there, right click: nothing there (A: an Armos screen)", f11, Dim, new RectangleF(x0 - 368, y0 + 244, 560, 16), StringAlignment.Near);
         }
 
         // ---- the overworld: 16 x 8 screens over the map
@@ -269,15 +273,19 @@ namespace Z1RPGTracker
                 g.DrawImage(map, new RectangleF(0, OY, W, OH));
                 g.InterpolationMode = im;
             }
-            using (var dark = new SolidBrush(Color.FromArgb(150, 0, 0, 0)))
+            using (var shade = new SolidBrush(Color.FromArgb(105, 0, 0, 0)))
+            using (var dark = new SolidBrush(Color.FromArgb(170, 0, 0, 0)))
             using (var grid = new Pen(Color.FromArgb(60, 0, 0, 0)))
                 for (int s = 0; s < 128; s++)
                 {
                     var r = new RectangleF((s % 16) * cw, OY + (s / 16) * ch, cw, ch);
                     g.DrawRectangle(grid, r.X, r.Y, r.Width, r.Height);
+                    if (!Data.IsEntrance(s)) { g.FillRectangle(shade, r); continue; }    // (no entrance in the first quest)
                     bool x; S.OwX.TryGetValue(s.ToString(), out x);
                     string spot; S.Ow.TryGetValue(s.ToString(), out spot);
                     if (x) g.FillRectangle(dark, r);
+                    else if (spot == null && Array.IndexOf(Data.ArmosScreens, s) >= 0)
+                        Text(g, "A", f11, Color.FromArgb(200, 255, 255, 255), new RectangleF(r.X + 1, r.Y, 12, 12), StringAlignment.Near);
                     if (spot != null) Marker(g, Data.SpotOf(spot), r, x);
                     int sc = s;
                     Add(r, () => PickSpot(sc), () => { bool v; S.OwX.TryGetValue(sc.ToString(), out v); S.OwX[sc.ToString()] = !v; Done(); },

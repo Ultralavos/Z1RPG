@@ -145,6 +145,17 @@ namespace Z1RPGTracker
         }
 
         public const int OwCols = 16, OwRows = 8;
+        // (owner 2026-12-17) the screens that can be clicked: every first quest entrance (open, bombed, burned, pushed,
+        // a gravestone, the waterfall, the Armos), and the five screens the Armos item can swap between (C5, B13, D5,
+        // D14, E15 - C5 has no entrance of its own)
+        public static readonly int[] Entrances =
+        {
+            1, 3, 4, 5, 7, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 22, 26, 28, 29, 30, 31, 33, 34, 35, 36, 37, 38, 39, 40,
+            44, 45, 47, 51, 52, 55, 60, 61, 66, 68, 69, 70, 71, 72, 73, 74, 75, 77, 78, 81, 86, 91, 94, 98, 99, 100, 102,
+            103, 104, 106, 107, 109, 111, 112, 113, 116, 117, 118, 119, 120, 121, 123, 124, 125,
+        };
+        public static readonly int[] ArmosScreens = { 36, 28, 52, 61, 78 };
+        public static bool IsEntrance(int s) { return System.Array.IndexOf(Entrances, s) >= 0; }
         public static string ScreenName(int s) { return (char)('A' + s / 16) + (s % 16 + 1).ToString(); }
 
         // the room marks on the level board, right click in turn
