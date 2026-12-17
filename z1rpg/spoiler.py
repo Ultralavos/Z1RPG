@@ -24,7 +24,7 @@ ITEM = {0x00: "Bombs", 0x01: "Sword", 0x02: "Sword", 0x03: "Sword", 0x04: "Bait"
         0x12: "Blue Ring", 0x13: "Red Ring", 0x14: "Power Bracelet", 0x15: "Letter", 0x16: "Compass",
         0x17: "Map", 0x18: "Rupee", 0x19: "Key", 0x1A: "Heart Container", 0x1B: "Triforce", 0x1C: "Magic Shield",
         0x1D: "Boomerang", 0x1E: "Magical Boomerang", 0x1F: "Blue Potion", 0x20: "Red Potion", 0x21: "Clock",
-        0x22: "Heart", 0x23: "Fairy", 0x24: "Fire Rod", 0x2A: "Mini Potion", 0x2B: "Red Bomb Upgrade"}
+        0x22: "Heart", 0x23: "Fairy", 0x24: "Fire Rod", 0x2A: "Mini Potion", 0x2B: "Red Bomb Upgrade", 0x40: "Horseshoe"}
 QUEST = {2: "Broom", 3: "Necklace", 4: "Pineapple", 5: "Hibiscus", 6: "Magnifying Lens"}
 LINES = {"Sword": "Sword", "Blue Ring": "Ring", "Red Ring": "Ring", "Boomerang": "Boomerang",
          "Magical Boomerang": "Boomerang", "Blue Candle": "Candle", "Red Candle": "Candle",

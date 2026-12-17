@@ -63,12 +63,12 @@ def _z():
     return D
 
 
-def parse_world(h: bytes, src: bytes = None):
+def parse_world(h: bytes, src: bytes = None, grids: dict = None):
     """ZORA's reading of the game, each level from the grid it lives in (z1rpg.levels: bank 6 $8000's pointers;
     ZORA itself reads levels 1-6 from one block and 7-9 from another)."""
     from . import levels as LV
     D = _z()
-    grids = {n: LV.grid_of(h, n) for n in range(1, 10)}
+    grids = grids or {n: LV.grid_of(h, n) for n in range(1, 10)}
     if all(grids[n] == LV.FIRST_QUEST[n] for n in grids) and not EXTRA_STARTS:
         return D.parse(h)
     plain = bytearray(h)                        # (ZORA's own read first: the clean ROM's levels; then each level

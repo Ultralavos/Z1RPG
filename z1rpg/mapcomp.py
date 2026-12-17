@@ -58,7 +58,12 @@ def routines(a: Asm, sd: int, fdt: int) -> None:
     a.label("MCG").b(0xBA).abs(0xBD, ARG).b(0xC9, QREWARD).br(0xD0, "mg_0").abs(0x20, "TQ")   # (Y: z1rpg.trade's TQ)
     a.abs(0xB9, "q_pal").abs(0x8D, MCK).b(0xA9, 0x00).abs(0x8D, OVT)
     a.abs(0xB9, "q_tile").b(0xBA).abs(0x9D, ARG).b(0x60)
-    a.label("mg_0").b(0x38, 0xE9, FIRST, 0xA0, 0x00, 0xC9, 0x09).br(0x90, "mg_m")
+    # (owner 2026-12-16) past QREWARD (z1rpg.quest's FD sends codes to the horseshoe's): the horseshoe - its slot's
+    # picture (z1rpg.horseshoe), its palette, no number ($3F, no ware, is never drawn)
+    from . import horseshoe
+    a.label("mg_0").b(0xC9, QREWARD + 1).br(0x90, "mg_00").b(0xA9, horseshoe.PAL).abs(0x8D, MCK)
+    a.b(0xA9, 0x00).abs(0x8D, OVT).b(0xA9, SLOT_TILES[horseshoe.SLOT] + 1).b(0xBA).abs(0x9D, ARG).b(0x60)
+    a.label("mg_00").b(0x38, 0xE9, FIRST, 0xA0, 0x00, 0xC9, 0x09).br(0x90, "mg_m")
     a.b(0xE9, 0x09, 0xC8)
     a.label("mg_m").abs(0x8D, TMP).abs(0x8C, TMP2).b(0xA9, 0x00).abs(0x8D, OVT).abs(0xAD, TMP)
     a.b(0x18, 0x69, 0x01, 0xC5, 0x10).br(0xF0, "mg_r")                               # its own level: no number
@@ -76,7 +81,10 @@ def refresh(a: Asm, buf: int, glyphs) -> None:
     """In stats' DRAW (after its one row), X the tile buffer's next record, every other call (TOGGLE odd): one
     slot's digit into CHR RAM
     (the background table: $1000 + 16 * its tile; 16 bytes, the digit in color 3: white); X past it."""
-    a.abs(0xAD, TOGGLE).b(0x29, 0x01).br(0xF0, "rf_q")                                # (DRAW counts TOGGLE)
+    a.abs(0xAD, TOGGLE).b(0x29, 0x01).br(0xD0, "rf_go").abs(0x4C, "rf_x")             # (DRAW counts TOGGLE)
+    a.label("rf_go")
+    from . import horseshoe
+    horseshoe.refresh(a, buf)                           # (owner 2026-12-16: the horseshoe's picture in slot 1)
     a.abs(0xAD, TOGGLE).b(0x4A).b(0x29, 0x03).b(0xC9, 0x03).br(0x90, "rf_k").b(0xA9, 0x00)
     a.label("rf_k").b(0xA8).abs(0xB9, SLOTD).b(0xC9, 0x09).br(0xB0, "rf_q")
     a.b(0x0A, 0x0A, 0x0A).abs(0x8D, RFO)                                              # (the glyph's offset)

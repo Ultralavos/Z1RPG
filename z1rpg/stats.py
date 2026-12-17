@@ -718,10 +718,13 @@ def _routines(a: Asm, g: Gate):
     upgrade.routines(a)
     # ---- BOOST (owner 2026-12-14: z1rpg.statmen): the argument a stat boost's item code ($25 HP, $26 MP, $27 STR,
     # $28 INT, $29 DEF): the seed's amount, as a level's gain (its own row past the levels')
-    a.label("BOOST").b(0xBA).abs(0xBD, ARG).b(0x38, 0xE9, 0x25).b(0xC9, 0x19).br(0xF0, "bo_q").b(0xC9, 0x05).br(0xF0, "bo_mp")
+    a.label("BOOST").b(0xBA).abs(0xBD, ARG).b(0x38, 0xE9, 0x25).b(0xC9, 0x19).br(0xF0, "bo_q")
+    from . import horseshoe
+    a.b(0xC9, horseshoe.ITEM - 0x25).br(0xF0, "bo_hs").b(0xC9, 0x05).br(0xF0, "bo_mp")
     a.b(0xC9, 0x06).br(0xF0, "bo_rb").br(0xB0, "bo_mcp")
     a.b(0xAA).abs(0xBD, "boosty").b(0xA8)
     a.abs(0x20, "gainy").abs(0x4C, "sync")
+    horseshoe.take(a)                                   # (owner 2026-12-16: luck + 10)
     # (owner 2026-12-14) a quest item, a trade's reward ($3E, z1rpg.trade): the trade's on this screen, owned
     from .quest import MP_UP, MP_UP_AMOUNT
     from .upgrade import UPG_Q

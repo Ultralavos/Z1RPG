@@ -211,7 +211,8 @@ def helpers2() -> Asm:
     from .mapcomp import OVT, X_OFF
     from .trade import QREWARD
     from .mapcomp import MCK
-    a.label("fd_n").b(0xE0, QREWARD + 1).br(0xB0, "fd_v").b(0xE0, FIRST).br(0x90, "fd_o").b(0x8A, 0xA2, ROUTINES.index("MCG")).abs(0x20, GATE)
+    from .horseshoe import ITEM as HORSESHOE                                # (owner 2026-12-16: MCG draws it)
+    a.label("fd_n").b(0xE0, HORSESHOE + 1).br(0xB0, "fd_v").b(0xE0, FIRST).br(0x90, "fd_o").b(0x8A, 0xA2, ROUTINES.index("MCG")).abs(0x20, GATE)
     a.abs(0x8D, "fdt").abs(0xAD, MCK).br(0x10, "SD")                       # (MCK: MCG's palette, 0-3)
     a.label("fd_o").b(0xA9, 0x00).abs(0x8D, OVT)                            # (no number)
     a.b(0x8A, 0x38, 0xE9, 0x24, 0xAA).abs(0xBD, h3["x_tile"]).abs(0x8D, "fdt").abs(0xBD, h3["x_pal"])

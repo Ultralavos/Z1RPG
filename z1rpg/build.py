@@ -143,6 +143,8 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
                        "DEF": ch["def"], "luck (hidden)": ch["luck"]["start"],
                        "luck gains (levels 2-30)": "".join(str(x) for x in ch["luck"]["gains"])})
             info["spoiler_text"] += economy.spoiler(out, seed, said)
+            from . import horseshoe
+            info["spoiler_text"] += horseshoe.spoiler()
             info["spoiler_text"] += "".join(f"\n  {n}: {cave_said[d]}" for d, n in ((0x10, "Wood Sword Cave"),
                                                                                 (0x18, "Letter Cave")) if d in cave_said)
             if dp is not None and dp.get("chaos"):     # (owner 2026-12-16: mixed chaos's shapes)
@@ -207,6 +209,11 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     if bonus.CUR:                               # (the shops selling a heart container)
         bonus.CUR["shops"] = [sp[1] for sp, it in (plan or {}).get("items", {}).items()
                               if sp[0] == "shop" and it == bonus.HEART]
+    from . import horseshoe                     # (owner 2026-12-16: the hidden room, the final build's only)
+    if final:
+        horseshoe.plan(seed, src, dungeons, layout)
+    else:
+        horseshoe.CUR.clear()
     trade.quotes_for(out, choices["sword_pieces"])
     from . import cavequote
     cavequote.reserve(out)                      # (owner 2026-12-16: the wood sword and letter caves' words)
@@ -242,7 +249,7 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     counter.apply(out)
     if counter.SUBMENU:
         counter.submenu(out)                    # (owner 2026-12-16: the overworld submenu's map and compass)
-    roomext.apply(out)
+    roomext.apply(out, {**roomext.EXTRA, **horseshoe.extra()})
     abilities.apply(out)
     enemies.apply(out, choices["health"])
     banksafe.apply(out, abilities.STUBS, enemies.STUBS)
@@ -260,6 +267,7 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
         enemymix.apply(out, src, ow["seed"])
     economy.apply(out, seed)                    # (owner 2026-12-15: secrets, door repair, shops, bomb upgrade, hints' prices)
     P.apply(out, player)
+    horseshoe.write(out)                        # (after the enemy shuffle: the room stays empty)
     return bytes(R.finish(out))
 
 
