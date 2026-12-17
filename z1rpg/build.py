@@ -169,6 +169,8 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
             info["spoiler_text"] += "".join(f"\n  Level 9 old man ({n}): {l9_said[t]}" for t, n in
                                             ((0x4B, "guardian"), (0x4C, "Ganon"), (0x4D, "Zelda"), (0x4E, "arrows"))
                                             if t in l9_said)
+            from . import damage
+            info["spoiler_text"] += damage.spoiler()
         return out
     # (owner 2026-12-15) the overworld's own shuffles, in every build of the seed (ZORA's): the Armos, the any roads
     ow = {"armos": bool(o["armos"]), "anyroads": bool(o["anyroads"] and o["overworld"]), "seed": seed,
@@ -236,6 +238,8 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     l9hints.reserve(out)                        # (owner 2026-12-16: Level 9's old men's words)
     bonus.quotes(out)
     upgrade.CUR["quote"] = upgrade.quotes(out)                               # (the trades' quote numbers: TCAVE's, bank 8)
+    from . import damage
+    damage.apply(seed)                          # (owner 2026-12-17: enemy damage rolled per seed, in its ranges)
     g = gate.Gate()
     code = stats.build(out, g, choices["gains"], choices["statmen"]["amounts"], choices["luck"]["gains"])   # bank 8's routines (registered in g)
     sw = R.find(out, 7, bytes.fromhex("a000e00df002a008201579"), "stick: the swing's draw")
