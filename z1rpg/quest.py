@@ -318,6 +318,20 @@ def apply(rom: bytearray, h: Asm) -> None:
     old = bytes.fromhex("e00fd005ad5e06d031")
     c = R.find(rom, 5, old, "quest: the submenu's items")
     R.patch(rom, 5, c, old, _jsr(h2, "QD") + bytes([0xF0, (c + 9 + 0x31) - (c + 5)]), "quest: the submenu's items")
+    # (0.134, owner 2026-12-17) the submenu's map (slots $11, $13) shares the letter's picture entry ($78DC + $17)
+    # with it - the quest item in use showed on the map too: the map drawn with the game's own picture, the entry
+    # put back after (its draw, $B81C, writes the sprite at once)
+    from . import space
+    old = bytes.fromhex("8501201cb868aa")
+    c = R.find(rom, 5, old, "quest: the submenu's map's picture")
+    draw = old[3] | old[4] << 8
+    m = Asm(space.next_free(rom, "bank5"))
+    m.label("qm").b(0xE0, 0x11).br(0xF0, "qm_m").b(0xE0, 0x13).br(0xF0, "qm_m").abs(0x4C, draw)
+    m.label("qm_m").abs(0xAD, LETTER_TILE_AT).b(0x48, 0xA9, LETTER_TILE).abs(0x8D, LETTER_TILE_AT).abs(0x20, draw)
+    m.b(0x68).abs(0x8D, LETTER_TILE_AT).b(0x60)
+    code = m.final()
+    assert space.alloc(rom, "bank5", code) == m.org
+    R.patch(rom, 5, c + 2, old[2:5], bytes([0x20]) + m.org.to_bytes(2, "little"), "quest: the submenu's map's picture")
     tab = bytes.fromhex("8098acb4c88098b0c88094a0b0c0ccb0a21e")
     c = R.find(rom, 5, tab, "quest: the items' places")
     R.patch(rom, 5, c + LETTER, bytes([tab[LETTER]]), bytes([tab[BAIT_SLOT]]), "quest: the letter's place")

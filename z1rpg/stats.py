@@ -77,6 +77,7 @@ LASTRM, LASTLV = T + 26, T + 27         # the room and level DRAW saw last (the 
 CTX = T + 28                            # (z1rpg.counter: the record's place)
 SAVX2 = T + 29                          # (z1rpg.roomext: X kept)
 SCRATCH_END = T + 30                    # (save RAM free after this)
+DTIER = 0x6512                          # (0.134; save RAM, free past luck's) the weapon tier the pictures show (DRAW)
 DEFAULTS = {0: 48, 1: 0, 2: 48, 3: 0, 4: 0, 5: 0, 6: 1, 7: 0, 8: 0, 9: 16, 10: 0, 11: 0, 13: 0}   # (13: the weapon tier, 0 the stick)
 MAX_LV = 30
 MAX_HP = 999                            # (owner 2026-12-14: 999 for now)
@@ -201,7 +202,7 @@ def _progressive(a: Asm) -> None:
     from .stick import TIER as _T
     a.label("PG").b(0xBA).abs(0xBD, ARG).abs(0x20, "pgm").abs(0x20, "pgs").abs(0x4C, "pv_x")
     a.label("PV").b(0xBA).abs(0xBD, ARG).b(0xC9, 0x04).br(0xB0, "pv_n").b(0xC9, 0x01).br(0x90, "pv_n")
-    a.abs(0xAC, _T).abs(0xB9, "pv_sw").abs(0x4C, "pv_x")
+    a.abs(0xAC, DTIER).abs(0xB9, "pv_sw").abs(0x4C, "pv_x")      # (0.134: the tier shown - kept while held up)
     a.label("pv_n").abs(0x20, "pgm")
     a.label("pv_x").b(0xBA).abs(0x9D, ARG).b(0x60)
     a.label("pv_sw").b(0xFF, 0x01, 0x02, 0x03, 0x03, 0x03)
@@ -643,7 +644,12 @@ def _routines(a: Asm, g: Gate):
     # tier 4 the magical sword's level ($72C8 + 3) reads 4 (a sword lying shows the next tier: palette 3); at tier 5
     # the base 0 (the A box's level 3: palette 3), the magical sword's level 3 again (palette 3)
     from .stick import SWPAL, SW_PALS
-    a.abs(0xAC, TIER).abs(0xB9, "sw_pals").abs(0x8D, SWPAL)
+    # (0.134, owner 2026-12-17) while Link holds an item up (the game's lift timer, $0506), the progressive pictures
+    # stay as they were: the item held shows what was taken, not the level after it (DTIER: the tier they show)
+    from .abilities import LIFT_TIMER
+    a.abs(0xAD, LIFT_TIMER).br(0xD0, "dw_dt").abs(0xAD, TIER).abs(0x8D, DTIER)
+    a.label("dw_dt").abs(0xAC, TIER).abs(0xB9, "sw_pals").abs(0x8D, SWPAL)
+    a.abs(0xAC, DTIER)
     a.b(0xA9, 0xFF).b(0xC0, 0x05).br(0x90, "dw_s5").b(0xA9, 0x00)
     a.label("dw_s5").abs(0x8D, 0x72EC).b(0xA9, 0x03, 0xC0, 0x04).br(0xD0, "dw_s4").b(0xA9, 0x04)
     a.label("dw_s4").abs(0x8D, 0x72C8 + 3).abs(0x4C, "dw_s6")
@@ -652,6 +658,8 @@ def _routines(a: Asm, g: Gate):
     # (0.113, owner 2026-12-16) progressive arrows: both arrow items (codes 8, 9) are the next arrows - their level
     # (WRAM $72C8 + code: what taking one gives, and its picture's palette) Link's arrows + 1, at most 2 (silver)
     # (0.114, owner 2026-12-16) rings ($0662; codes $12, $13) and candles ($065B; $06, $07) the same
+    a.abs(0xAD, LIFT_TIMER).br(0xF0, "dw_nl").abs(0x4C, "dw_lf")     # (0.134: held up - the pictures kept)
+    a.label("dw_nl")
     for have, codes, lab in ((0x0659, (0x08, 0x09), "dw_ar"), (0x0662, (0x12, 0x13), "dw_rg"),
                              (0x065B, (0x06, 0x07), "dw_cn")):
         a.abs(0xAD, have).b(0x18, 0x69, 0x01, 0xC9, 0x03).br(0x90, lab).b(0xA9, 0x02)
@@ -660,6 +668,7 @@ def _routines(a: Asm, g: Gate):
     # code: where taking one goes, and its picture) - the magical boomerang's once Link has the boomerang
     a.b(0xA9, 0x1D).abs(0xAC, 0x0674).br(0xF0, "dw_bm").b(0xA9, 0x1E)
     a.label("dw_bm").abs(0x8D, 0x72A4 + 0x1D).abs(0x8D, 0x72A4 + 0x1E)
+    a.label("dw_lf")
     # the book's flame: the book and the Fire Rod in use
     a.b(0xA9, 0x00).abs(0xAC, 0x0661).br(0xF0, "dw_bf").abs(0xAC, WSEL).b(0xC0, 0x02).br(0xD0, "dw_bf").b(0xA9, 0x01)
     a.label("dw_bf").abs(0x8D, BOOKF)
