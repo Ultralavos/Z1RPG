@@ -735,8 +735,43 @@ def _guardian_north(lvls, rooms_of, sections, special, where, A, T, WT, Side):
             raise Retry
         _swap_person(rs, g, c, where, WT, Side)
     r = rs[c]
-    if r.walls[Side.SOUTH] == WT.SOLID_WALL or rs[w].walls[Side.NORTH] == WT.SOLID_WALL:
-        r.walls[Side.SOUTH] = rs[w].walls[Side.NORTH] = WT.OPEN_DOOR
+    r.walls[Side.SOUTH] = rs[w].walls[Side.NORTH] = WT.OPEN_DOOR      # (0.142: open, as the game's)
+    # (0.142, owner 2026-12-17) the way in's only door the north one: east and west walled up (both sides) - every
+    # room of the section still reached through the guardian's room (a wall opened elsewhere if not; else Retry)
+    for sd in (Side.EAST, Side.WEST):
+        m = neighbor(w, sd)
+        rs[w].walls[sd] = WT.SOLID_WALL
+        if m in rs:
+            rs[m].walls[sd.opposite] = WT.SOLID_WALL
+    cells = set(secs[w])
+
+    def reached():
+        seen, todo = {w}, [w]
+        while todo:
+            x = todo.pop()
+            for sd in Side:
+                m = neighbor(x, sd)
+                if m in cells and m not in seen and rs[x].walls[sd] != WT.SOLID_WALL \
+                        and rs[m].walls[sd.opposite] != WT.SOLID_WALL:
+                    seen.add(m)
+                    todo.append(m)
+        return seen
+
+    def can_open(x, sd):                        # (not the way in's own sides; no person's north)
+        m = neighbor(x, sd)
+        return x != w and m != w and not (rs[x].is_person and sd == Side.NORTH) \
+            and not (rs[m].is_person and sd == Side.SOUTH)
+    seen = reached()
+    while not cells <= seen:                    # the rooms cut off: a wall to the reached ones opened
+        pair = next(((x, sd) for x in sorted(seen) for sd in Side
+                     if neighbor(x, sd) in cells - seen and can_open(x, sd)), None)
+        if pair is None:
+            raise Retry
+        x, sd = pair
+        m = neighbor(x, sd)
+        rs[x].walls[sd] = WT.SHUTTER_DOOR if x == c else WT.OPEN_DOOR
+        rs[m].walls[sd.opposite] = WT.SHUTTER_DOOR if m == c else WT.OPEN_DOOR
+        seen = reached()
     for sd in (Side.NORTH, Side.EAST, Side.WEST):
         if r.walls[sd] != WT.SOLID_WALL:
             r.walls[sd] = WT.SHUTTER_DOOR
