@@ -247,3 +247,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - 0.135: Level 9's triforce guardian (random shapes, mixed chaos) stands directly north of the way in (his section's, Ganon's with more than one): placed there with the people (shapes), or moved there after the doors; his room's other doors (up to 3) are shutters, opened when he is gone (ALL_DEAD: the game leaves him out once Link has the 8 triforces).
 - 0.136: every boss damage of 64 and more (no other enemy reaches 64) x 0.85, rounded (owner 2026-12-17): blue Lanmola 64 -> 54, Patra 65 -> 55, blue Gohma 75 -> 64, Ganon 98 -> 83; fireballs unchanged.
 - 0.137: blade traps hit for 25 (owner 2026-12-17; were 31).
+- 0.138: sword beams cost no MP (owner 2026-12-17): the blood sword's swing at full HP (the beam's) is free - its heal not armed then (nothing to heal).

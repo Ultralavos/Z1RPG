@@ -637,7 +637,9 @@ def _routines(a: Asm, g: Gate):
     from .stick import LEECHF, LASTSW
     a.b(0xA5, 0xAC + 0x0D, 0xC9, 0x01).br(0xD0, "lw_s").abs(0xCD, LASTSW).br(0xF0, "lw_s")
     a.b(0xA9, 0x00).abs(0x8D, LEECHF).abs(0xAD, TIER).b(0xC9, 0x05).br(0xD0, "lw_s")
-    a.abs(0xAD, MP).b(0xC9, LEECH_MP).br(0x90, "lw_s").b(0xE9, LEECH_MP).abs(0x8D, MP).b(0xA9, 0x01).abs(0x8D, LEECHF)
+    # (0.138, owner 2026-12-17: sword beams cost no MP) at full HP - the swing's beam - free (no heal to arm then)
+    a.abs(0xAD, HPL).abs(0xCD, MHL).br(0xD0, "lw_c").abs(0xAD, HPH).abs(0xCD, MHH).br(0xF0, "lw_s")
+    a.label("lw_c").abs(0xAD, MP).b(0xC9, LEECH_MP).br(0x90, "lw_s").b(0xE9, LEECH_MP).abs(0x8D, MP).b(0xA9, 0x01).abs(0x8D, LEECHF)
     a.label("lw_s").b(0xA5, 0xAC + 0x0D).abs(0x8D, LASTSW)
     a.abs(0x20, "udraw")                        # (owner 2026-12-15: z1rpg.upgrade - the upgraded item's palette)
     # (owner 2026-12-15) the top weapon (tier 5, the magical sword's upgrade) in the monsters' palette (3): its swing
