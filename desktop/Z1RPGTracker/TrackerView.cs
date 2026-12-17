@@ -381,8 +381,12 @@ namespace Z1RPGTracker
                 int l = lv;
                 Add(tr, () => { S.Cur = l; Done(); }, null, "Show level " + lv + "'s rooms");
             }
-            Text(g, "LEVEL-" + S.Cur, f22, Color.White, new RectangleF(BX, BY + 24, 200, 26), StringAlignment.Near);
-            Text(g, "wheel up: monsters  down: item  right: mark", f9, Dim, new RectangleF(BX + 170, BY + 30, 260, 16), StringAlignment.Far);
+            // (owner 2026-12-17) LEVEL-N as the HUD has it: a letter over each of the map's columns
+            string head = "LEVEL-" + S.Cur;
+            for (int i = 0; i < head.Length; i++)
+                Text(g, head[i].ToString(), f22, Color.White, new RectangleF(BX + i * (RW + DG), BY + 24, RW, 26));
+            Text(g, "wheel up: monsters", f9, Dim, new RectangleF(BX + 7 * (RW + DG) - 70, BY + 24, RW + 70, 12), StringAlignment.Far);
+            Text(g, "down: item", f9, Dim, new RectangleF(BX + 7 * (RW + DG) - 70, BY + 36, RW + 70, 12), StringAlignment.Far);
             float gy = BY + 52;
             var area = new RectangleF(BX - 3, gy - 3, 8 * (RW + DG) - DG + 6, 8 * (RH + DG) - DG + 6);
             Box(g, area, Color.FromArgb(10, 10, 14), Edge);
