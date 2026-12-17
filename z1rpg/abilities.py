@@ -168,8 +168,10 @@ def apply(rom: bytearray) -> None:
     a.label("bdmg").b(0xA9, 0x00).abs(0xAC, 0x0675).br(0xF0, "bd_s").abs(0xAC, MBF).br(0xD0, "bd_s").abs(0xAD, INT).b(0xA0, 0xFF, 0x38)
     a.label("bd_l").b(0xC8, 0xE9, MAGIC_BOOM_DIV).br(0xB0, "bd_l").b(0x98)
     a.label("bd_s").b(0x85, 0x07, 0x60)
-    # CDMG (a flame's hit, WRAM $7CE4: LDA #$10 / STA $07; X the monster; Y kept): the candle's damage
-    a.label("cdmg").b(0x98, 0x48).abs(0xAD, INT).abs(0xAC, 0x065B).b(0xC0, 0x02).br(0xF0, "cd_r")
+    # CDMG (0.145: at a flame's or bomb's hit - WRAM $7D18, its JSR $7C16, through z1rpg.banksafe's CD - not at the
+    # check's start, $7CE4, which runs for every monster and both flame slots every frame: lag; X the monster; Y
+    # kept): a flame's ($09 $20) - the candle's damage
+    a.label("cdmg").b(0xA5, 0x09, 0xC9, 0x20).br(0xD0, "cd_x").b(0x98, 0x48).abs(0xAD, INT).abs(0xAC, 0x065B).b(0xC0, 0x02).br(0xF0, "cd_r")
     a.b(0x4A, 0x4A, 0x18, 0x69, CANDLE_BASE[1]).abs(0x4C, "cd_c")
     a.label("cd_r").b(0x4A, 0x18, 0x69, CANDLE_BASE[2])
     a.label("cd_c").br(0x90, "cd_t").b(0xA9, 0xFF)
@@ -178,12 +180,13 @@ def apply(rom: bytearray) -> None:
         a.b(0xC0, t).br(0xF0, "cd_2")
     a.br(0xD0, "cd_s")
     a.label("cd_2").b(0x0A).br(0x90, "cd_s").b(0xA9, 0xFF)
-    a.label("cd_s").b(0x85, 0x07, 0x68, 0xA8, 0x60)
+    a.label("cd_s").b(0x85, 0x07, 0x68, 0xA8)
+    a.label("cd_x").b(0x60)
     code = a.final()
     assert space.alloc(rom, "bank4", code) == a.org
-    c = R.find(rom, 1, bytes.fromhex("a92085 09a9108507".replace(" ", "")), "abilities: a flame's hit") + 4
+    c = R.find(rom, 1, bytes.fromhex("20fb7df00d20167cbdb2042509"), "abilities: a flame's hit") + 5
     STUBS["cdmg"] = a.labels["cdmg"]
-    R.patch(rom, 1, c, bytes.fromhex("a9108507"), bytes([0x20]) + a.labels["cdmg"].to_bytes(2, "little"),
+    R.patch(rom, 1, c, bytes.fromhex("20167c"), bytes([0x20]) + a.labels["cdmg"].to_bytes(2, "little"),
             "abilities: a flame's hit")
     c = R.find(rom, 4, bytes.fromhex("bde40320db77a9fe9db204"), "abilities: the Pols Voice's mask") + 6
     R.patch(rom, 4, c, bytes.fromhex("a9fe"), bytes([0xA9, 0xDE]), "abilities: the Pols Voice's mask")

@@ -6,7 +6,7 @@ another bank's bytes. The stubs (the fixed bank's free runs, always mapped): eve
 number at GATE + 2 (z1rpg.gate's block: LDA #bank); with bank 4 in, JMP to the routine; else the game's own
 instructions that the JSR replaced (nothing the new code does matters there).
 
-  fixed2 ($FFC0): B4 (Z set: bank 4 in), BD (a boomerang's hit: LDA #0 / STA $07), CD (a flame's: LDA #$10 / STA $07)
+  fixed2 ($FFC0): B4 (Z set: bank 4 in), BD (a boomerang's hit: LDA #0 / STA $07), CD (0.145: a flame's or bomb's hit - JSR $7C16: CDMG first)
   fixed1 ($FF42): DH (a monster hurt: LDA $0485,X / CMP $07)
 """
 from . import space, rom as R
@@ -18,10 +18,11 @@ def stubs(rom: bytearray, bdmg: int, cdmg: int, dh: int) -> dict:
     a = Asm(space.next_free(rom, "fixed2"))
     a.label("b4").abs(0xAD, GATE + 2).b(0xC9, 0x04, 0x60)
     a.label("bd").abs(0x20, "b4").br(0xF0, "bdj").b(0xA9, 0x00).br(0xF0, "st")
-    a.label("cd").abs(0x20, "b4").br(0xF0, "cdj").b(0xA9, 0x10)
     a.label("st").b(0x85, 0x07, 0x60)
     a.label("bdj").abs(0x4C, bdmg)
-    a.label("cdj").abs(0x4C, cdmg)
+    # (0.145) CD: at a flame's or bomb's hit (its JSR $7C16): bank 4 in, CDMG first (a flame's damage); then the hit
+    a.label("cd").abs(0x20, "b4").br(0xD0, "cdo").abs(0x20, cdmg)
+    a.label("cdo").abs(0x4C, 0x7C16)
     code = a.final()
     assert space.alloc(rom, "fixed2", code) == a.org
     b = Asm(space.next_free(rom, "fixed1"))
