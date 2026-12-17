@@ -37,7 +37,7 @@ namespace Z1RPGTracker
             var p = Cursor.Position;
             var sc = Screen.FromPoint(p).WorkingArea;
             Location = new Point(Math.Max(sc.Left, Math.Min(p.X - 10, sc.Right - Width)), Math.Max(sc.Top, Math.Min(p.Y - 10, sc.Bottom - Height)));
-            Deactivate += (o, e) => Close();
+            Deactivate += (o, e) => { if (!shooting) Close(); };
             KeyDown += (o, e) => { if (e.KeyCode == Keys.Escape) Close(); };
         }
 
@@ -89,10 +89,12 @@ namespace Z1RPGTracker
         }
 
         public Action Cleared;
+        bool shooting;
 
         /// <summary>A picture of it (the build's checks).</summary>
         public void Snapshot(string path)
         {
+            shooting = true;
             Location = new Point(-20000, -20000);
             Show();
             Application.DoEvents();
