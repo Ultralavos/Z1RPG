@@ -50,6 +50,17 @@ RANGES = (
 
 CUR = []                                # (name, damage) this seed's
 
+# (0.152, owner 2026-12-17) XP rolled once per seed around each type's base (stats' XP_VALUE as written): normal
+# enemies of 1-8 +/- 1 (at least 1), 9-15 +/- 2; Moldorm and the Lanmolas +/- 5; Dodongo to the two-headed Gleeok
+# +/- 15; the three- and four-headed Gleeoks +/- 25; Patra and Ganon as they are. Kinds sharing a line share a roll.
+XP_BASE = dict(stats.XP_VALUE)
+XP_GROUPS = (((0x14, 0x15), "Gels"), ((0x1B, 0x1C, 0x1D), "Keese"), ((0x07, 0x08), "red Octorok"),
+             ((0x09, 0x0A), "blue Octorok"), ((0x21, 0x22), "Ghini"), ((0x31, 0x32), "Dodongo"),
+             ((0x47, 0x48), "Patra"))
+XP_BOSS = {0x41: 5, 0x3A: 5, 0x3B: 5, 0x31: 15, 0x3D: 15, 0x3C: 15, 0x42: 15, 0x34: 15, 0x18: 15, 0x33: 15,
+           0x43: 15, 0x44: 25, 0x45: 25, 0x47: 0, 0x3E: 0}
+XP_CUR = []                             # (name, XP) this seed's
+
 
 def roll(seed) -> list:
     rng = random.Random(f"z1rpg-dmg-{seed}")
@@ -71,6 +82,27 @@ def apply(seed) -> None:
         else:
             setattr(stats, what[0], v)
     stats.GANON_BODY = stats.DMG_HP[0x3E]
+    xp(seed)
+
+
+def xp(seed) -> None:
+    from .enemies import NAMES
+    rng = random.Random(f"z1rpg-xp-{seed}")
+    XP_CUR.clear()
+    stats.XP_VALUE.clear()
+    stats.XP_VALUE.update(XP_BASE)
+    done = set()
+    for t in sorted(XP_BASE, key=lambda t: (t in XP_BOSS, XP_BASE[t], t)):
+        if t in done:
+            continue
+        group, name = next(((g, n) for g, n in XP_GROUPS if t in g), ((t,), NAMES.get(t, f"${t:02X}")))
+        base = XP_BASE[t]
+        spread = XP_BOSS[group[0]] if group[0] in XP_BOSS else (1 if base <= 8 else 2)
+        v = max(1, min(255, base + rng.randint(-spread, spread)))
+        for g in group:
+            stats.XP_VALUE[g] = v
+            done.add(g)
+        XP_CUR.append(("Digdogger" if t == 0x18 else name.split(" (")[0] if t in XP_BOSS else name, v))
 
 
 def spoiler() -> str:
@@ -78,4 +110,6 @@ def spoiler() -> str:
         return ""
     from .spoiler import heading
     return "\n" + "\n".join(heading("Enemy damage this seed (base HP, before the multiplier and DEF)")) + "\n" + \
-        "\n".join(f"  {name}: {v}" for name, v in CUR)
+        "\n".join(f"  {name}: {v}" for name, v in CUR) + "\n" + \
+        "\n".join(heading("XP this seed (base, before the multiplier)")) + "\n" + \
+        "\n".join(f"  {name}: {v}" for name, v in XP_CUR)
