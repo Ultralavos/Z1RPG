@@ -14,14 +14,14 @@ namespace Z1RPGTracker
     /// </summary>
     class TrackerView : Control
     {
-        public const float W = 1000, H = 900;
+        public const float W = 1000, H = 980;
         public State S;
         public event Action Changed;
-        public RectangleF NotesRect = new RectangleF(580, 668, 412, 224);
+        public RectangleF NotesRect = new RectangleF(448, 644, 544, 328);
 
         class Hit
         {
-            public RectangleF R; public Action L, Rt; public string Tip;
+            public RectangleF R; public Action L, Rt, Up, Down; public string Tip;
         }
         readonly List<Hit> hits = new List<Hit>();
         readonly ToolTip tip = new ToolTip { InitialDelay = 400, ReshowDelay = 100 };
@@ -37,6 +37,10 @@ namespace Z1RPGTracker
             DoubleBuffered = true;
             SetStyle(ControlStyles.ResizeRedraw | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
             BackColor = Bg;
+            SetStyle(ControlStyles.Selectable, true);
+            // (the mouse wheel goes to the focused control: the board takes it while the mouse is over it, unless the
+            // notes are being typed in)
+            MouseEnter += (o, e) => { var f = FindForm(); if (f == null || !(f.ActiveControl is TextBox)) Focus(); };
         }
 
         public RectangleF ToScreen(RectangleF r) { Fit(); return new RectangleF(ox + r.X * k, oy + r.Y * k, r.Width * k, r.Height * k); }
@@ -363,32 +367,40 @@ namespace Z1RPGTracker
         }
 
         // ---- a level's rooms: click seen / cleared, right click a mark; the tabs choose the level
-        const float BY = 642, BX = 8, RW = 35, RH = 26;
+        // (owner 2026-12-17) 8 x 8 rooms under LEVEL-N; thin doors between them (click in turn, right click: unknown);
+        // a room: click seen / cleared, right click a mark, mouse wheel up its monsters, down its item
+        const float BY = 642, BX = 8, RW = 46, RH = 28, DG = 6;
         void Board(Graphics g)
         {
             for (int lv = 1; lv <= 9; lv++)
             {
-                var tr = new RectangleF(BX + (lv - 1) * 40, BY, 36, 22);
+                var tr = new RectangleF(BX + (lv - 1) * 44, BY, 40, 22);
                 bool cur = S.Cur == lv;
                 Box(g, tr, cur ? Color.FromArgb(70, 60, 10) : Panel, cur ? Gold : Edge, cur ? 2 : 1);
                 Text(g, lv.ToString(), f16, cur ? Color.White : Dim, tr);
                 int l = lv;
                 Add(tr, () => { S.Cur = l; Done(); }, null, "Show level " + lv + "'s rooms");
             }
-            Text(g, "LEVEL " + S.Cur + "  click: seen/cleared  right: mark", f11, Dim, new RectangleF(BX + 362, BY + 2, 214, 18), StringAlignment.Near);
-            var area = new RectangleF(BX - 2, BY + 26, RW * 16 + 4, RH * 8 + 4);
+            Text(g, "LEVEL-" + S.Cur, f22, Color.White, new RectangleF(BX, BY + 24, 200, 26), StringAlignment.Near);
+            Text(g, "wheel up: monsters  down: item  right: mark", f9, Dim, new RectangleF(BX + 170, BY + 30, 260, 16), StringAlignment.Far);
+            float gy = BY + 52;
+            var area = new RectangleF(BX - 3, gy - 3, 8 * (RW + DG) - DG + 6, 8 * (RH + DG) - DG + 6);
             Box(g, area, Color.FromArgb(10, 10, 14), Edge);
-            for (int rm = 0; rm < 128; rm++)
+            for (int rm = 0; rm < 64; rm++)
             {
-                var r = new RectangleF(BX + (rm % 16) * RW, BY + 28 + (rm / 16) * RH, RW - 3, RH - 3);
+                int c = rm % 8, rw = rm / 8;
+                var r = new RectangleF(BX + c * (RW + DG), gy + rw * (RH + DG), RW, RH);
                 string key = S.Cur + "_" + rm;
                 int st; S.Rooms.TryGetValue(key, out st);
-                string mk; S.RoomMark.TryGetValue(key, out mk);
+                string mk, en, it; S.RoomMark.TryGetValue(key, out mk); S.RoomEnemy.TryGetValue(key, out en); S.RoomItem.TryGetValue(key, out it);
                 Color fill = st == 2 ? Color.FromArgb(40, 120, 60) : st == 1 ? Color.FromArgb(50, 70, 130) : Color.FromArgb(26, 28, 36);
                 using (var b = new SolidBrush(fill)) g.FillRectangle(b, r);
-                if (mk != null) MarkPic(g, mk, r);
+                if (mk != null) MarkPic(g, mk, new RectangleF(r.X + RW / 2 - 12, r.Y, 24, RH));
+                if (en != null) Pic(g, "en_" + en, new RectangleF(r.X + 1, r.Y + 1, 18, RH - 2));
+                if (it != null) Pic(g, RoomItemPic(it), new RectangleF(r.Right - 17, r.Y + RH / 2 - 2, 16, RH / 2 + 1));
                 string k2 = key;
-                Add(r, () => { int v; S.Rooms.TryGetValue(k2, out v); v = (v + 1) % 3; if (v == 0) S.Rooms.Remove(k2); else S.Rooms[k2] = v; Done(); },
+                string tipText = (mk == null ? "" : Data.MarkNames[Array.IndexOf(Data.Marks, mk)] + ". ") + (en == null ? "" : EnemyName(en) + ". ") + (it == null ? "" : RoomItemName(it) + ".");
+                var h = Add(r, () => { int v; S.Rooms.TryGetValue(k2, out v); v = (v + 1) % 3; if (v == 0) S.Rooms.Remove(k2); else S.Rooms[k2] = v; Done(); },
                     () =>
                     {
                         string m; S.RoomMark.TryGetValue(k2, out m);
@@ -396,8 +408,84 @@ namespace Z1RPGTracker
                         string n = Data.Marks[(i + 1) % Data.Marks.Length];
                         if (n == null) S.RoomMark.Remove(k2); else S.RoomMark[k2] = n;
                         Done();
-                    }, mk == null ? null : Data.MarkNames[Array.IndexOf(Data.Marks, mk)]);
+                    }, tipText == "" ? null : tipText);
+                h.Up = () => PickEnemy(k2);
+                h.Down = () => PickRoomItem(k2);
+                // its doors: east and south
+                if (c < 7) Door(g, "h" + key, new RectangleF(r.Right, r.Y + 3, DG, RH - 6), true);
+                if (rw < 7) Door(g, "v" + key, new RectangleF(r.X + 3, r.Bottom, RW - 6, DG), false);
             }
+        }
+
+        void Door(Graphics g, string key, RectangleF r, bool east)
+        {
+            int d; S.Doors.TryGetValue(key, out d);
+            var c = r;
+            Color col = d == 1 ? Color.FromArgb(200, 200, 210) : d == 2 ? Gold : d == 3 ? Color.FromArgb(150, 150, 160) :
+                d == 4 ? Color.FromArgb(220, 60, 60) : d == 5 ? Color.FromArgb(5, 5, 8) : d == 6 ? Color.FromArgb(170, 90, 230) : Color.Empty;
+            if (d != 0)
+                using (var b = new SolidBrush(col))
+                {
+                    if (d == 3 || d == 6)       // (bombed or walked through: dashed)
+                        for (int i = 0; i < 3; i++)
+                            g.FillRectangle(b, east ? new RectangleF(c.X + 1, c.Y + i * c.Height / 3, c.Width - 2, c.Height / 3 - 2) : new RectangleF(c.X + i * c.Width / 3, c.Y + 1, c.Width / 3 - 2, c.Height - 2));
+                    else g.FillRectangle(b, east ? new RectangleF(c.X + 1, c.Y, c.Width - 2, c.Height) : new RectangleF(c.X, c.Y + 1, c.Width, c.Height - 2));
+                    if (d == 2) using (var k = new SolidBrush(Color.Black)) g.FillEllipse(k, c.X + c.Width / 2 - 1.5f, c.Y + c.Height / 2 - 1.5f, 3, 3);
+                }
+            string k2 = key;
+            var hit = new RectangleF(c.X - 1, c.Y - 1, c.Width + 2, c.Height + 2);
+            Add(hit, () => { int v; S.Doors.TryGetValue(k2, out v); v = (v + 1) % Data.DoorNames.Length; if (v == 0) S.Doors.Remove(k2); else S.Doors[k2] = v; Done(); },
+                () => { S.Doors.Remove(k2); Done(); }, "Door: " + Data.DoorNames[d]);
+        }
+
+        static string EnemyName(string k)
+        {
+            for (int i = 0; i < Data.Enemies.GetLength(0); i++) if (Data.Enemies[i, 0] == k) return Data.Enemies[i, 1];
+            return k;
+        }
+
+        static string RoomItemPic(string k)
+        {
+            for (int i = 0; i < Data.RoomItems.GetLength(0); i++) if (Data.RoomItems[i, 0] == k) return Data.RoomItems[i, 1];
+            return Data.FindPic(k);
+        }
+
+        static string RoomItemName(string k)
+        {
+            for (int i = 0; i < Data.RoomItems.GetLength(0); i++) if (Data.RoomItems[i, 0] == k) return Data.RoomItems[i, 2];
+            return Data.FindName(k);
+        }
+
+        void PickEnemy(string room)
+        {
+            var picks = new List<Pick>();
+            for (int i = 0; i < Data.Enemies.GetLength(0); i++)
+            {
+                string k = Data.Enemies[i, 0];
+                picks.Add(new Pick { Pic = "en_" + k, Name = Data.Enemies[i, 1], Do = () => { S.RoomEnemy[room] = k; Done(); } });
+            }
+            var box = new PickBox("The room's monsters", picks);
+            box.Cleared = () => { S.RoomEnemy.Remove(room); Done(); };
+            box.Show();
+        }
+
+        void PickRoomItem(string room)
+        {
+            var picks = new List<Pick>();
+            for (int i = 0; i < Data.RoomItems.GetLength(0); i++)
+            {
+                string k = Data.RoomItems[i, 0];
+                picks.Add(new Pick { Pic = Data.RoomItems[i, 1], Name = Data.RoomItems[i, 2], Do = () => { S.RoomItem[room] = k; Done(); } });
+            }
+            for (int i = 0; i < Data.PoolItems.GetLength(0); i++)
+            {
+                string k = Data.PoolItems[i, 0];
+                if (k == "heart") continue;
+                picks.Add(new Pick { Pic = Data.PoolItems[i, 1], Name = Data.PoolItems[i, 2], Do = () => { S.RoomItem[room] = k; Done(); } });
+            }
+            var box = new PickBox("The room's item", picks);
+            box.Cleared = () => { S.RoomItem.Remove(room); Done(); };
+            box.Show();
         }
 
         void MarkPic(Graphics g, string mk, RectangleF r)
@@ -542,10 +630,20 @@ namespace Z1RPGTracker
         {
             base.OnMouseDown(e);
             lastClick = e.Location;
+            Focus();
             var h = At(e.Location);
             if (h == null) return;
             if (e.Button == MouseButtons.Left && h.L != null) h.L();
             else if (e.Button == MouseButtons.Right && h.Rt != null) h.Rt();
+        }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            base.OnMouseWheel(e);
+            var h = At(e.Location);
+            if (h == null) return;
+            if (e.Delta > 0 && h.Up != null) h.Up();
+            else if (e.Delta < 0 && h.Down != null) h.Down();
         }
 
         protected override void OnMouseMove(MouseEventArgs e)

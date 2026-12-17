@@ -39,7 +39,7 @@ namespace Z1RPGTracker
                 s.LevelItems["1_0"] = "bow"; s.LevelItems["1_1"] = "candle"; s.LevelItems["1_2"] = "map3"; s.LevelItems["1_3"] = "comp1";
                 s.LevelItems["2_0"] = "sword"; s.LevelItems["2_1"] = "heart"; s.LevelItems["9_0"] = "map9";
             }
-            int w = 1000, h = 934;
+            int w = 1000, h = 1014;
             foreach (var a in args)
             {
                 var p = a.Split('x');
@@ -80,10 +80,13 @@ namespace Z1RPGTracker
             s.OwX["113"] = true; s.OwX["22"] = true; s.OwX["70"] = true; s.OwX["71"] = true;
             s.TradeGives["broom"] = "firerod"; s.TradeDone["broom"] = true; s.TradeGives["hibiscus"] = "map";
             s.Upgrade = "raft"; s.UpgradeBought = true; s.Coast = "ladder";
-            int[] rooms = { 115, 114, 113, 99, 98, 97, 83, 82, 84, 67, 68 };
+            int[] rooms = { 59, 58, 57, 51, 50, 49, 43, 42, 44, 35, 36 };
             foreach (var r in rooms) s.Rooms["1_" + r] = 2;
-            s.Rooms["1_51"] = 1; s.Rooms["1_52"] = 1;
-            s.RoomMark["1_115"] = "door"; s.RoomMark["1_97"] = "stair"; s.RoomMark["1_68"] = "item"; s.RoomMark["1_52"] = "boss"; s.RoomMark["1_83"] = "oldman";
+            s.Rooms["1_27"] = 1; s.Rooms["1_28"] = 1;
+            s.RoomMark["1_59"] = "door"; s.RoomMark["1_49"] = "stair"; s.RoomMark["1_28"] = "boss"; s.RoomMark["1_43"] = "oldman";
+            s.RoomEnemy["1_58"] = "stalfos"; s.RoomEnemy["1_50"] = "keese"; s.RoomEnemy["1_42"] = "goriya_r"; s.RoomEnemy["1_28"] = "aquamentus";
+            s.RoomEnemy["1_35"] = "gel"; s.RoomItem["1_58"] = "key"; s.RoomItem["1_42"] = "boom"; s.RoomItem["1_36"] = "compass"; s.RoomItem["1_28"] = "heart";
+            s.Doors["v1_51"] = 1; s.Doors["h1_58"] = 2; s.Doors["h1_57"] = 1; s.Doors["v1_43"] = 3; s.Doors["h1_42"] = 4; s.Doors["v1_35"] = 5; s.Doors["h1_50"] = 6;
             s.Notes = "Shop A (A14): book 161.\r\nHint: no recorder in level 1.";
             s.TimerMs = 1000L * (53 * 60 + 18);
             return s;

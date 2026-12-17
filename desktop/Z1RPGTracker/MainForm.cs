@@ -26,7 +26,7 @@ namespace Z1RPGTracker
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
             BackColor = Bg; ForeColor = Ink; Font = new Font("Segoe UI", 9f);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(1000, 900 + 34);
+            ClientSize = new Size(1000, 980 + 34);
             MinimumSize = new Size(520, 500);
 
             bar.Dock = DockStyle.Top; bar.BackColor = Bar; bar.Padding = new Padding(6, 5, 6, 4); bar.WrapContents = true;

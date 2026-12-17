@@ -195,6 +195,34 @@ namespace Z1RPGTracker
         public static bool IsEntrance(int s) { return System.Array.IndexOf(Entrances, s) >= 0; }
         public static string ScreenName(int s) { return (char)('A' + s / 16) + (s % 16 + 1).ToString(); }
 
+        // (owner 2026-12-17) a room's monsters (the board: mouse wheel up) - key (its picture en_KEY), name
+        public static readonly string[,] Enemies =
+        {
+            { "keese", "Keese" }, { "gel", "Gels" }, { "zol", "Zols" }, { "stalfos", "Stalfos" }, { "rope", "Ropes" },
+            { "goriya_r", "Red Goriyas" }, { "goriya_b", "Blue Goriyas" }, { "wallmaster", "Wallmasters" },
+            { "darknut_r", "Red Darknuts" }, { "darknut_b", "Blue Darknuts" }, { "vire", "Vires" }, { "bubble", "Bubbles" },
+            { "likelike", "Like Likes" }, { "gibdo", "Gibdos" }, { "pols", "Pols Voices" }, { "wizzrobe_r", "Red Wizzrobes" },
+            { "wizzrobe_b", "Blue Wizzrobes" }, { "trap", "Blade traps" }, { "moldorm", "Moldorms" },
+            { "lanmola_r", "Red Lanmolas" }, { "lanmola_b", "Blue Lanmolas" }, { "aquamentus", "Aquamentus" },
+            { "dodongo", "Dodongos" }, { "manhandla", "Manhandla" }, { "gleeok", "Gleeok" }, { "digdogger", "Digdogger" },
+            { "gohma", "Gohma" }, { "patra_main", "Patra" }, { "ganon", "Ganon" },
+            { "octorok_r", "Red Octoroks" }, { "octorok_b", "Blue Octoroks" }, { "moblin_r", "Red Moblins" },
+            { "moblin_b", "Blue Moblins" }, { "lynel_r", "Red Lynels" }, { "lynel_b", "Blue Lynels" },
+            { "tektite_r", "Red Tektites" }, { "tektite_b", "Blue Tektites" }, { "leever_r", "Red Leevers" },
+            { "leever_b", "Blue Leevers" }, { "peahat", "Peahats" }, { "zora", "Zora" }, { "ghini", "Ghinis" },
+        };
+
+        // a room's item (the board: mouse wheel down): the small ones, then the major items' pictures
+        public static readonly string[,] RoomItems =
+        {
+            { "key", "key", "A key" }, { "bombs", "bomb", "Bombs" }, { "rupee", "rupee", "Rupees" }, { "map", "map", "The map" },
+            { "compass", "compass", "The compass" }, { "heart", "heart", "A heart container" }, { "triforce", "triforce", "The triforce" },
+            { "fairy", "fairy", "A fairy" }, { "clock", "clock", "A clock" },
+        };
+
+        // the door between two rooms (click in turn; right click: unknown)
+        public static readonly string[] DoorNames = { "Unknown", "Open", "Locked (a key)", "Bomb a hole", "Shutter", "Wall", "Walk through" };
+
         // the room marks on the level board, right click in turn
         public static readonly string[] Marks = { null, "item", "stair", "oldman", "boss", "door", "tri" };
         public static readonly string[] MarkNames = { "Nothing", "An item", "Stairs", "An old man", "The boss", "Way in", "Triforce" };
