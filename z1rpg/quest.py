@@ -249,10 +249,11 @@ def upkeep(a: Asm) -> None:
     slot 0's type, a cave's wares)."""
     from .stats import QSIG
     a.abs(0xAD, QSEL).b(0x18).abs(0x6D, QOWN).b(0x2A).abs(0x6D, 0x065D).b(0x2A).abs(0x6D, 0x0666).b(0x2A)
-    a.b(0x65, 0xAB, 0x2A, 0x65, 0x10, 0x2A).abs(0x6D, 0x0350)
-    for k in range(3):
+    a.b(0x65, 0xAB, 0x2A, 0x65, 0x10).b(0xA4, 0x10).br(0xD0, "qk_sg")    # (0.150: slot 1 and the wares only on the
+    a.b(0x2A).abs(0x6D, 0x0350)                                             #  overworld - in a level they change all
+    for k in range(3):                                                      #  the time: the upkeep ran every call)
         a.b(0x2A).abs(0x6D, 0x0422 + k)
-    a.abs(0xCD, QSIG).br(0xD0, "qk_go").abs(0x4C, "qk_e")
+    a.label("qk_sg").abs(0xCD, QSIG).br(0xD0, "qk_go").abs(0x4C, "qk_e")
     a.label("qk_go").abs(0x8D, QSIG)
     a.abs(0xAE, QSEL).b(0xE0, NQ).br(0xB0, "qk_z").abs(0x20, "q_own").br(0xD0, "qk_t")
     a.label("qk_z").b(0xA2, 0x00)

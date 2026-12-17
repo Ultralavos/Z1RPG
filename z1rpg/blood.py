@@ -36,7 +36,9 @@ def refresh(a, buf: int) -> None:
     n = len(TILES)
     from .mapcomp import TOGGLE
     assert n == 8
-    a.label("bl_go").abs(0xAD, TOGGLE).b(0x4A, 0x4A, 0x4A, 0x29, 0x07, 0xA8)     # (the tile: TOGGLE / 8 - one a turn)
+    # (0.150: lag) only with the blood sword (tier 5): the tiles are the game's own till then
+    a.label("bl_go").abs(0xAD, TIER).b(0xC9, 0x05).br(0xF0, "bl_y").abs(0x4C, "rf_x")
+    a.label("bl_y").abs(0xAD, TOGGLE).b(0x4A, 0x4A, 0x4A, 0x29, 0x07, 0xA8)     # (the tile: TOGGLE / 8 - one a turn)
     a.abs(0xB9, "bl_hi").abs(0x9D, buf).abs(0xB9, "bl_lo").abs(0x9D, buf + 1).b(0xA9, 0x10).abs(0x9D, buf + 2)
     a.b(0x98, 0x0A, 0x0A, 0x0A, 0x0A).abs(0x8D, RFO)
     a.abs(0xAD, TIER).b(0xC9, 0x05).br(0xD0, "bl_o").abs(0xAD, RFO).b(0x18, 0x69, 16 * n).abs(0x8D, RFO)
