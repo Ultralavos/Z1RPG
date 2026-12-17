@@ -12,6 +12,8 @@ namespace Z1RPGTracker
         readonly FlowLayoutPanel bar = new FlowLayoutPanel();
         readonly Timer tick = new Timer { Interval = 250 }, saver = new Timer { Interval = 400 };
         readonly CheckBox onTop = new CheckBox();
+        readonly ComboBox hearts = new ComboBox(), maps = new ComboBox();
+        static readonly string[] Modes = { "no", "inside", "full" };
         State S;
         bool loading;
 
@@ -30,10 +32,11 @@ namespace Z1RPGTracker
             bar.Dock = DockStyle.Top; bar.BackColor = Bar; bar.Padding = new Padding(6, 5, 6, 4); bar.WrapContents = true;
             bar.AutoSize = true; bar.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             bar.Controls.Add(Btn("New run", NewRun));
+            Drop(hearts, "Heart containers", new[] { "Not shuffled", "In their own level", "Anywhere" }, v => S.HeartMode = v);
+            Drop(maps, "Maps and compasses", new[] { "Not shuffled", "In their own level", "Anywhere" }, v => S.MapMode = v);
             onTop.Text = "On top"; onTop.AutoSize = true; onTop.ForeColor = Ink; onTop.Margin = new Padding(10, 6, 4, 0);
             onTop.CheckedChanged += (o, e) => { if (loading) return; TopMost = onTop.Checked; S.OnTop = onTop.Checked; Changed(); };
             bar.Controls.Add(onTop);
-            bar.Controls.Add(new Label { Text = "Left click marks, right click takes back. Hover for names.", AutoSize = true, ForeColor = Color.FromArgb(130, 134, 150), Margin = new Padding(14, 7, 4, 0) });
 
             View.Dock = DockStyle.Fill; View.S = S;
             View.Changed += Changed;
@@ -58,6 +61,8 @@ namespace Z1RPGTracker
             loading = true;
             notes.Text = S.Notes ?? "";
             onTop.Checked = S.OnTop; TopMost = S.OnTop;
+            hearts.SelectedIndex = Math.Max(0, Array.IndexOf(Modes, S.HeartMode));
+            maps.SelectedIndex = Math.Max(0, Array.IndexOf(Modes, S.MapMode));
             View.S = S;
             loading = false;
             View.Invalidate();
@@ -75,11 +80,21 @@ namespace Z1RPGTracker
         void NewRun()
         {
             if (MessageBox.Show(this, "Clear everything for a new run?", "New run", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
-            bool top = S.OnTop;
+            bool top = S.OnTop; string hm = S.HeartMode, mm = S.MapMode;
             if (View.Running) View.StartStop();
-            S = new State { OnTop = top };
+            S = new State { OnTop = top, HeartMode = hm, MapMode = mm };
             Load_();
             S.Save();
+        }
+
+        void Drop(ComboBox c, string label, string[] items, Action<string> set)
+        {
+            bar.Controls.Add(new Label { Text = label, AutoSize = true, ForeColor = Ink, Margin = new Padding(12, 7, 2, 0) });
+            c.DropDownStyle = ComboBoxStyle.DropDownList; c.FlatStyle = FlatStyle.Flat; c.Width = 130;
+            c.BackColor = Color.FromArgb(44, 48, 60); c.ForeColor = Ink; c.Margin = new Padding(2, 3, 4, 0);
+            c.Items.AddRange(items);
+            c.SelectedIndexChanged += (o, e) => { if (loading || c.SelectedIndex < 0) return; set(Modes[c.SelectedIndex]); Changed(); View.Invalidate(); };
+            bar.Controls.Add(c);
         }
 
         Button Btn(string text, Action a)

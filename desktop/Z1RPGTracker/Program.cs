@@ -33,6 +33,12 @@ namespace Z1RPGTracker
         static int Shot(string[] args)
         {
             var s = Array.IndexOf(args, "demo") >= 0 ? Demo() : new State();
+            if (Array.IndexOf(args, "modes") >= 0)
+            {
+                s.HeartMode = "inside"; s.MapMode = "full"; s.LevelItems.Clear();
+                s.LevelItems["1_0"] = "bow"; s.LevelItems["1_1"] = "candle"; s.LevelItems["1_2"] = "map3"; s.LevelItems["1_3"] = "comp1";
+                s.LevelItems["2_0"] = "sword"; s.LevelItems["2_1"] = "heart"; s.LevelItems["9_0"] = "map9";
+            }
             int w = 1000, h = 934;
             foreach (var a in args)
             {
@@ -42,6 +48,7 @@ namespace Z1RPGTracker
             }
             using (var f = new MainForm(s))
             {
+                if (Array.IndexOf(args, "pick") >= 0) { f.Show(); f.View.PickShot(args[1]); f.Hide(); return 0; }
                 f.StartPosition = FormStartPosition.Manual; f.Location = new Point(-20000, -20000);
                 f.ClientSize = new Size(w, h);
                 f.Show();
@@ -65,8 +72,8 @@ namespace Z1RPGTracker
             s.Hearts = 7; s.Horseshoe = true;
             s.Tri.AddRange(new[] { 1, 2, 4 }); s.Maps.AddRange(new[] { 1, 2, 8 }); s.Compasses.AddRange(new[] { 1, 3 });
             s.LevelState["1"] = 2; s.LevelState["2"] = 2; s.LevelState["4"] = 2;
-            s.LevelItems["1_0"] = "bow"; s.LevelItems["1_1"] = "candle"; s.LevelItems["2_0"] = "sword"; s.LevelItems["2_1"] = "heart";
-            s.LevelItems["3_0"] = "raft"; s.LevelItems["4_0"] = "arrow"; s.LevelItems["8_0"] = "map";
+            s.LevelItems["1_0"] = "heart"; s.LevelItems["1_1"] = "bow"; s.LevelItems["1_2"] = "candle"; s.LevelItems["2_0"] = "heart";
+            s.LevelItems["2_1"] = "sword"; s.LevelItems["3_1"] = "raft"; s.LevelItems["4_1"] = "arrow"; s.LevelItems["8_1"] = "ladder";
             s.Ow["5"] = "L1"; s.Ow["86"] = "L2"; s.Ow["33"] = "L3"; s.Ow["3"] = "L4"; s.Ow["119"] = "L6";
             s.Ow["117"] = "wood"; s.Ow["100"] = "t_broom"; s.Ow["10"] = "t_pineapple"; s.Ow["117"] = "upgrade"; s.Ow["4"] = "letter";
             s.Ow["13"] = "shopA"; s.Ow["116"] = "shopC"; s.Ow["120"] = "hint2"; s.Ow["113"] = "sec3"; s.Ow["22"] = "take"; s.Ow["16"] = "road";

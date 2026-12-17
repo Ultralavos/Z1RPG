@@ -81,15 +81,51 @@ namespace Z1RPGTracker
             { "horseshoe", "horseshoe", "Horseshoe" },
         };
 
+        // (owner 2026-12-17) the major items a found box can take, with how many of each there are (the progressive
+        // ones: their upgrades; hearts and maps / compasses by the seed's options - Pool's counts)
+        public static readonly string[,] PoolItems =
+        {
+            { "sword", "sword1", "Sword Upgrade", "5" }, { "candle", "candle1", "Candle Upgrade", "2" },
+            { "boom", "boom1", "Boomerang Upgrade", "2" }, { "arrow", "arrow1", "Arrow Upgrade", "2" },
+            { "ring", "ring1", "Ring Upgrade", "2" }, { "bow", "bow", "Bow", "1" }, { "recorder", "recorder", "Recorder", "1" },
+            { "raft", "raft", "Raft", "1" }, { "ladder", "ladder", "Ladder", "1" }, { "bracelet", "bracelet", "Power Bracelet", "1" },
+            { "magickey", "magickey", "Magical Key", "1" }, { "book", "book1", "Book", "1" }, { "icerod", "icerod", "Ice Rod", "1" },
+            { "firerod", "firerod", "Fire Rod", "1" }, { "shield", "shield", "Magic Shield", "1" },
+            { "redbomb", "redbomb", "Red Bomb Upgrade", "1" }, { "letter", "letter", "Letter", "1" }, { "bait", "bait", "Bait", "1" },
+            { "broom", "broom", "Broom", "1" }, { "necklace", "necklace", "Necklace", "1" }, { "pineapple", "pineapple", "Pineapple", "1" },
+            { "hibiscus", "hibiscus", "Hibiscus", "1" }, { "lens", "lens", "Magnifying Lens", "1" },
+            { "heart", "heart", "Heart Container", "1" },
+        };
+        public static bool Progressive(string key) { return key == "sword" || key == "candle" || key == "boom" || key == "arrow" || key == "ring"; }
+
+        /// <summary>A level's found boxes: H its heart container (taken or not), F a floor item, S a stair (cellar) item.
+        /// Hearts "no": the heart box; "inside": a floor box (the last one left becomes the heart); "full": a floor box.
+        /// Maps and compasses "inside" / "full": two more floor boxes.</summary>
+        public static string Boxes(int lv, string hearts, string maps)
+        {
+            string b = "";
+            if (lv <= 8) b += hearts == "no" ? "H" : "F";
+            if (lv == 1 || lv == 2 || lv == 5 || lv == 6 || lv == 7) b += "F";
+            b += lv >= 8 ? "SS" : "S";
+            if (maps != "no") b += "FF";
+            return b;
+        }
+
         public static string FindPic(string key)
         {
             if (key == null) return null;
+            if (key.StartsWith("map") && key.Length == 4) return "map";
+            if (key.StartsWith("comp") && key.Length == 5) return "compass";
             for (int i = 0; i < Finds.GetLength(0); i++) if (Finds[i, 0] == key) return Finds[i, 1];
             return null;
         }
 
         public static string FindName(string key)
         {
+            if (key == null) return null;
+            if (key.StartsWith("map") && key.Length == 4) return "Level " + key[3] + " Map";
+            if (key.StartsWith("comp") && key.Length == 5) return "Level " + key[4] + " Compass";
+            for (int i = 0; i < PoolItems.GetLength(0); i++) if (PoolItems[i, 0] == key) return PoolItems[i, 2];
             for (int i = 0; i < Finds.GetLength(0); i++) if (Finds[i, 0] == key) return Finds[i, 2];
             return key;
         }

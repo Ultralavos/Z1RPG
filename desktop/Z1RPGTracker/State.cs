@@ -29,6 +29,27 @@ namespace Z1RPGTracker
         public long TimerMs;
         public string Notes = "";
         public bool OnTop;
+        public string HeartMode = "no", MapMode = "no";                           // the seed's heart / map and compass shuffle
+
+        /// <summary>Every placed find (levels' boxes but their own heart box, trades, the coast).</summary>
+        public List<string> Placed()
+        {
+            var l = new List<string>();
+            foreach (var kv in LevelItems)
+            {
+                var p = kv.Key.Split('_');
+                int lv, slot;
+                if (p.Length != 2 || !int.TryParse(p[0], out lv) || !int.TryParse(p[1], out slot)) continue;
+                string b = Data.Boxes(lv, HeartMode, MapMode);
+                if (slot >= b.Length || b[slot] == 'H') continue;
+                l.Add(kv.Value);
+            }
+            foreach (var kv in TradeGives) l.Add(kv.Value);
+            if (Coast != null) l.Add(Coast);
+            return l;
+        }
+
+        public int Count(string key) { int n = 0; foreach (var k in Placed()) if (k == key) n++; return n; }
 
         public static string Folder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Z1RPGTracker"); } }
         static string FilePath { get { return Path.Combine(Folder, "run.json"); } }

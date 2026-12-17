@@ -133,18 +133,52 @@ namespace Z1RPGTracker
                 Pic(g, "compass", cr, S.Compasses.Contains(lv));
                 Add(mr, () => { Toggle(S.Maps, l); Done(); }, () => { S.Maps.Remove(l); Done(); }, "Level " + lv + "'s map");
                 Add(cr, () => { Toggle(S.Compasses, l); Done(); }, () => { S.Compasses.Remove(l); Done(); }, "Level " + lv + "'s compass");
-                for (int slot = 0; slot < 5; slot++)
+                string kinds = Data.Boxes(lv, S.HeartMode, S.MapMode);
+                // (hearts inside their level) the last box left empty is the level's heart container
+                int autoHeart = -1;
+                if (S.HeartMode == "inside" && lv <= 8)
+                {
+                    int empty = 0, last = -1; bool heart = false;
+                    for (int sl = 0; sl < kinds.Length; sl++)
+                    {
+                        string v; S.LevelItems.TryGetValue(l + "_" + sl, out v);
+                        if (v == null) { empty++; last = sl; } else if (v == "heart") heart = true;
+                    }
+                    if (empty == 1 && !heart) autoHeart = last;
+                }
+                for (int slot = 0; slot < kinds.Length; slot++)
                 {
                     var br = new RectangleF(x, iy + 58 + slot * 34, LW - 6, 32);
                     string key = l + "_" + slot, it;
                     S.LevelItems.TryGetValue(key, out it);
-                    Box(g, br, Color.FromArgb(40, 12, 14), it != null ? Color.FromArgb(150, 60, 60) : Color.FromArgb(96, 24, 28), 1.5f);
-                    Pic(g, Data.FindPic(it), Shrink(br, 3));
+                    char kind = kinds[slot];
                     string k2 = key;
-                    Add(br, () => PickFind("Level " + l + ": found here", v => { if (v == null) S.LevelItems.Remove(k2); else S.LevelItems[k2] = v; }),
-                        () => { S.LevelItems.Remove(k2); Done(); }, it == null ? "Level " + lv + ": an item found here" : Data.FindName(it));
+                    Box(g, br, Color.FromArgb(40, 12, 14), it != null ? Color.FromArgb(150, 60, 60) : Color.FromArgb(96, 24, 28), 1.5f);
+                    if (kind == 'H' || slot == autoHeart)
+                    {
+                        bool got = it == "heart";
+                        Images.Draw(g, got ? Images.Get("heart") : Images.Silhouette("heart"), Shrink(br, 5));
+                        Add(br, () => { if (S.LevelItems.ContainsKey(k2)) S.LevelItems.Remove(k2); else S.LevelItems[k2] = "heart"; Done(); },
+                            () => { S.LevelItems.Remove(k2); Done(); }, "Level " + lv + "'s heart container: click when taken");
+                        continue;
+                    }
+                    FindPic(g, it, Shrink(br, 3));
+                    Text(g, kind == 'S' ? "S" : "F", f9, Color.FromArgb(150, 120, 120), new RectangleF(br.Right - 9, br.Bottom - 11, 9, 11));
+                    string where = kind == 'S' ? "a stair item" : "a floor item";
+                    Add(br, () => PickFind("Level " + l + ": " + where, l, it, v => { if (v == null) S.LevelItems.Remove(k2); else S.LevelItems[k2] = v; }),
+                        () => { S.LevelItems.Remove(k2); Done(); }, it == null ? "Level " + lv + ": " + where : Data.FindName(it));
                 }
             }
+        }
+
+        /// <summary>A placed find's picture: a progressive one with a small P, a map or compass with its level.</summary>
+        void FindPic(Graphics g, string it, RectangleF r)
+        {
+            if (it == null) return;
+            Pic(g, Data.FindPic(it), r);
+            if (Data.Progressive(it)) Text(g, "P", f9, Gold, new RectangleF(r.X - 2, r.Y - 3, 10, 11), StringAlignment.Near);
+            if ((it.StartsWith("map") && it.Length == 4) || (it.StartsWith("comp") && it.Length == 5))
+                Text(g, it.Substring(it.Length - 1), f11, Color.White, new RectangleF(r.Right - 9, r.Bottom - 12, 10, 12));
         }
 
         static RectangleF Shrink(RectangleF r, float d) { return new RectangleF(r.X + d, r.Y + d, r.Width - 2 * d, r.Height - 2 * d); }
@@ -192,13 +226,14 @@ namespace Z1RPGTracker
                 Pic(g, want, wr, !done);
                 if (done) using (var p = new Pen(Green, 2.5f)) { g.DrawLine(p, wr.X + 4, wr.Y + 16, wr.X + 11, wr.Y + 24); g.DrawLine(p, wr.X + 11, wr.Y + 24, wr.Right - 2, wr.Y + 4); }
                 Text(g, ">", f13, Dim, new RectangleF(x + 27, y, 10, 30));
-                Pic(g, Data.FindPic(gives), Shrink(gr, 3));
+                FindPic(g, gives, Shrink(gr, 3));
                 int scr = S.ScreenOf("t_" + want);
                 Text(g, scr >= 0 ? Data.ScreenName(scr) : "", f11, Gold, new RectangleF(x, y + 32, 66, 14));
                 string w2 = want, nm = name;
                 Add(wr, () => { bool v; S.TradeDone.TryGetValue(w2, out v); S.TradeDone[w2] = !v; Done(); },
                     () => { S.TradeDone[w2] = false; Done(); }, name + ": click when traded");
-                Add(gr, () => PickFind(nm + ": it gives", v => { if (v == null) S.TradeGives.Remove(w2); else S.TradeGives[w2] = v; }),
+                string gv = gives;
+                Add(gr, () => PickFind(nm + ": it gives", 0, gv, v => { if (v == null) S.TradeGives.Remove(w2); else S.TradeGives[w2] = v; }),
                     () => { S.TradeGives.Remove(w2); Done(); }, gives == null ? name + ": what it gives" : nm + ": " + Data.FindName(gives));
             }
         }
@@ -301,12 +336,12 @@ namespace Z1RPGTracker
             if (S.Coast != null)
             {
                 Box(g, r, Color.FromArgb(S.CoastGot ? 225 : 140, 16, 18, 26), S.CoastGot ? Green : Gold, 2);
-                Pic(g, Data.FindPic(S.Coast), Shrink(r, 3), S.CoastGot);
+                if (S.CoastGot) FindPic(g, S.Coast, Shrink(r, 3)); else Pic(g, Data.FindPic(S.Coast), Shrink(r, 3), false);
                 if (!S.CoastGot) Text(g, "seen", f9, Gold, new RectangleF(r.X - 4, r.Bottom - 1, 38, 11));
             }
             else Text(g, "C", f11, Color.FromArgb(200, 255, 255, 255), new RectangleF(cell.X + 1, cell.Y, 12, 12), StringAlignment.Near);
-            Add(cell, () => PickFind("The coast: got it", v => { S.Coast = v; S.CoastGot = v != null; }),
-                () => PickFind("The coast: seen, not grabbed", v => { S.Coast = v; S.CoastGot = false; }),
+            Add(cell, () => PickFind("The coast: got it", 0, S.Coast, v => { S.Coast = v; S.CoastGot = v != null; }),
+                () => PickFind("The coast: seen, not grabbed", 0, S.Coast, v => { S.Coast = v; S.CoastGot = false; }),
                 S.Coast == null ? "F16, the coast: left click the item you got, right click one seen there" :
                 "The coast: " + Data.FindName(S.Coast) + (S.CoastGot ? " (got)" : " (seen, not grabbed)"));
         }
@@ -401,18 +436,52 @@ namespace Z1RPGTracker
             return it;
         }
 
-        void PickFind(string title, Action<string> set)
+        /// <summary>The major items left to place (a box's own item counts as left): level, its level (0 none:
+        /// a map or compass then asks which level); cur, the box's item now.</summary>
+        public void PickShot(string path) { PickFind("Level 1: a floor item", 1, null, v => { }, path); }
+
+        void PickFind(string title, int level, string cur, Action<string> set, string shot = null)
         {
-            var m = new ContextMenuStrip();
-            m.Items.Add(new ToolStripLabel(title) { ForeColor = Color.Gray });
-            for (int i = 0; i < Data.Finds.GetLength(0); i++)
+            var placed = S.Placed();
+            if (cur != null) placed.Remove(cur);
+            Func<string, int> used = key => { int n = 0; foreach (var k in placed) if (k == key) n++; return n; };
+            var picks = new List<Pick>();
+            Action<string> put = v => { set(v); Done(); };
+            for (int i = 0; i < Data.PoolItems.GetLength(0); i++)
             {
-                string key = Data.Finds[i, 0];
-                m.Items.Add(Entry(Data.Finds[i, 2], Data.Finds[i, 1], () => set(key)));
+                string key = Data.PoolItems[i, 0];
+                int n = int.Parse(Data.PoolItems[i, 3]);
+                if (key == "heart") n = S.HeartMode == "no" ? 1 : 9;
+                int left = n - used(key);
+                if (left <= 0) continue;
+                picks.Add(new Pick { Pic = Data.PoolItems[i, 1], Name = Data.PoolItems[i, 2] + (left > 1 ? " (" + left + " left)" : ""),
+                    P = Data.Progressive(key), Left = Data.Progressive(key) ? left : -1, Do = () => put(key) });
             }
-            m.Items.Add(new ToolStripSeparator());
-            m.Items.Add(Entry("Clear", null, () => set(null)));
-            Show(m);
+            // maps and compasses: inside, the box's level's; full, anywhere - then which level
+            if (S.MapMode == "inside" && level > 0 || S.MapMode == "full")
+                foreach (var mc in new[] { "map", "comp" })
+                {
+                    string m = mc;
+                    var free = new List<int>();
+                    for (int lv = 1; lv <= 9; lv++)
+                        if ((S.MapMode == "full" || lv == level) && used(m + lv) == 0) free.Add(lv);
+                    if (free.Count == 0) continue;
+                    string name = m == "map" ? "Map" : "Compass";
+                    picks.Add(new Pick { Pic = m == "map" ? "map" : "compass", Name = S.MapMode == "full" ? name + " (which level next)" : "Level " + level + " " + name,
+                        Left = S.MapMode == "full" ? free.Count : -1,
+                        Do = () =>
+                        {
+                            if (S.MapMode != "full") { put(m + level); return; }
+                            var nums = new List<Pick>();
+                            foreach (int lv in free) { int l2 = lv; nums.Add(new Pick { Text = lv.ToString(), Name = "Level " + lv + " " + name, Do = () => put(m + l2) }); }
+                            var nb = new PickBox(name + ": which level?", nums, false);
+                            nb.Show();
+                        } });
+                }
+            var box = new PickBox(title, picks);
+            box.Cleared = () => put(null);
+            if (shot != null) { box.Snapshot(shot); return; }
+            box.Show();
         }
 
         void PickUpgrade()

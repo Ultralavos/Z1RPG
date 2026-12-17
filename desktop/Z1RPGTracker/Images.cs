@@ -58,7 +58,7 @@ namespace Z1RPGTracker
                 var cm = new ColorMatrix(new[]
                 {
                     new float[] { 0, 0, 0, 0, 0 }, new float[] { 0, 0, 0, 0, 0 }, new float[] { 0, 0, 0, 0, 0 },
-                    new float[] { 0, 0, 0, .9f, 0 }, new float[] { .22f, .23f, .28f, 0, 1 },
+                    new float[] { 0, 0, 0, .9f, 0 }, new float[] { .62f, .64f, .70f, 0, 1 },
                 });
                 var ia = new ImageAttributes();
                 ia.SetColorMatrix(cm);
