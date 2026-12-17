@@ -117,6 +117,27 @@ try {
   const saved = JSON.parse(localStorage.getItem(OPTIONS_KEY) || "{}");
   optionBoxes.forEach((s) => { if ([...s.options].some((o) => o.value === saved[s.id])) s.value = saved[s.id]; });
 } catch (e) { /* no storage: the defaults */ }
+// (0.143, owner 2026-12-17) the dungeon's two boxes - Dungeon (1Q / random shapes / mixed chaos) and Dungeon room
+// shuffle (off / within / across: 1Q dungeons only; the shapes always across) - kept in the hidden "dungeons" box,
+// the one the build, the flagset and the browser's memory read
+const fromDungeons = () => {
+  const v = $("dungeons").value, shaped = ["shapes", "mixed"].includes(v);
+  $("dshape").value = shaped ? v : "1q";
+  $("drooms").value = shaped ? "full" : v;
+  $("drooms").disabled = shaped;
+};
+const toDungeons = () => {
+  const v = $("dshape").value === "1q" ? $("drooms").value : $("dshape").value;
+  if ($("dungeons").value !== v) { $("dungeons").value = v; $("dungeons").dispatchEvent(new Event("change")); }
+  fromDungeons();
+};
+$("dshape").addEventListener("change", () => {
+  if ($("dshape").value === "1q" && $("drooms").disabled) $("drooms").value = "off";
+  toDungeons();
+});
+$("drooms").addEventListener("change", toDungeons);
+$("dungeons").addEventListener("change", fromDungeons);
+fromDungeons();
 // extra dungeon entrances: random shapes only
 const extraOk = () => {
   $("extra").disabled = !["shapes", "mixed"].includes($("dungeons").value);
@@ -153,7 +174,7 @@ function setFlags(code) {
   for (const id of FLAGS) { const k = flagPick(id)[0]; picks.push(n % k); n = Math.floor(n / k); }
   if (n) return false;
   FLAGS.forEach((id, i) => { if (id !== "chaos") $(id).selectedIndex = picks[i]; });
-  if (picks[FLAGS.length - 1] && $("dungeons").value === "shapes") $("dungeons").value = "mixed";
+  if (picks[FLAGS.indexOf("chaos")] && $("dungeons").value === "shapes") $("dungeons").value = "mixed";
   typing = true;                                    // (the box keeps what is being typed)
   FLAGS.forEach((id) => { if (id !== "chaos") $(id).dispatchEvent(new Event("change")); });
   typing = false;

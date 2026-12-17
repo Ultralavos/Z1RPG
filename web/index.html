@@ -68,11 +68,11 @@
 
   <section>
     <h2>Seed and options</h2>
-    <label data-tip="Blank: a random seed. The die picks one now; Copy to share it. The seed sets Link's starting stats, the old men and the enemies' health too.">Seed
+    <label data-tip="Blank for a random seed. Copy it to share.">Seed
       <div class="row nowrap"><button id="copy-seed" class="secondary copy" type="button">Copy</button>
         <input type="text" id="seed" placeholder="Blank: a random seed" autocomplete="off" inputmode="numeric">
         <button id="random-seed" class="secondary dice" type="button" title="A random seed" aria-label="A random seed"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="1.7" fill="currentColor"/><circle cx="16" cy="8" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="8" cy="16" r="1.7" fill="currentColor"/><circle cx="16" cy="16" r="1.7" fill="currentColor"/></svg></button></div></label>
-    <label data-tip="Your options as one code. Copy it to share your options (with the seed for the same game); paste or type one in to set them. Any flag changed makes a different game from the same seed.">Flags
+    <label data-tip="All your options as one code. Paste a code to load its options.">Flags
       <div class="row nowrap"><button id="copy-flags" class="secondary copy" type="button">Copy</button>
         <input type="text" id="flags" autocomplete="off" spellcheck="false" maxlength="12"></div></label>
     <div class="tabs" role="tablist">
@@ -82,83 +82,94 @@
       <button class="tab" role="tab" id="tab-player" aria-selected="false" data-panel="panel-player">Player</button>
     </div>
     <div id="panel-ow" role="tabpanel">
-      <label data-tip="Every overworld entrance (caves, shops, levels) changes places with another. The Armos at C5, D5, E15, D14 and B13 stay (with Shuffle Armos their caves are shuffled too); the any roads too unless shuffled. A screen keeps its way in (a bomb wall, a bush to burn, a rock, a lake); what is behind it moves. The recorder's whirlwind takes Link to where the levels went.">Shuffle overworld
+      <label data-tip="Caves, shops and dungeon entrances swap places.">Shuffle overworld
         <select id="overworld" data-option>
           <option value="no" selected>No</option>
           <option value="yes">Yes</option>
         </select></label>
-      <label data-tip="The Armos that hides an item moves from C5 to one of B13, D5, D14 or E15 (or stays), at a random statue there; that screen's cave moves to C5 (ZORA's Shuffle Armos). With the overworld shuffle, the caves under the Armos join it.">Shuffle Armos
+      <label data-tip="The Armos that hides an item moves to another Armos screen.">Shuffle Armos
         <select id="armos" data-option>
           <option value="no" selected>No</option>
           <option value="yes">Yes</option>
         </select></label>
-      <label data-tip="With the overworld shuffle: the four any road caves shuffle with the other entrances (ZORA's). Their stairs come up wherever they land.">Shuffle any roads
+      <label data-tip="With the overworld shuffle: the four any road caves shuffle too.">Shuffle any roads
         <select id="anyroads" data-option>
           <option value="no" selected>No</option>
           <option value="yes">Yes</option>
         </select></label>
     </div>
     <div id="panel-dg" role="tabpanel" hidden>
-      <label data-tip="Every major item changes places with another: the levels' items, the caves', the trades' rewards, the Armos', the coast's heart container and the shop items in the pool.">Shuffle major items
+      <label data-tip="Major items swap places across dungeons, caves, trades and shops.">Shuffle major items
         <select id="majors" data-option>
           <option value="no" selected>No</option>
           <option value="yes">Yes</option>
         </select></label>
-      <label data-tip="Yes: the 18 maps and compasses join the major items. Inside: each level's map, then its compass, may change places with one of that level's major items.">Maps and compasses
+      <label data-tip="Yes: shuffled with the major items. Inside: they stay in their own level.">Maps and compasses
         <select id="mapcomp" data-option>
           <option value="no" selected>No</option>
           <option value="yes">Yes</option>
           <option value="inside">Inside their level</option>
         </select></label>
-      <label data-tip="Yes: the 8 levels' heart containers join the major items. Inside: each level's heart container may change places with one of that level's major items.">Heart containers
+      <label data-tip="Yes: shuffled with the major items. Inside: they stay in their own level.">Heart containers
         <select id="hearts" data-option>
           <option value="no" selected>No</option>
           <option value="yes">Yes</option>
           <option value="inside">Inside their level</option>
         </select></label>
-      <label data-tip="Within: each level's rooms are dealt again over its own shape - layouts, monsters, items and push blocks move with their rooms; the way in, the stairs and the doors are dealt again. Full: the rooms (all but stair rooms, the way in, old men, the hungry Goriya and Ganon/Zelda) are pooled and drawn by the levels, each only rooms whose monsters it can show; each level's items are dealt again over its rooms that hold one. Random shapes: nine new dungeon shapes across the four grids, built room by room - new doors, monsters and items. Mixed chaos: each level gets a first quest level's shape, a second quest level's, or a random shape (random, by seed); the vanilla shapes are laid down first, the random ones around them (the biggest to the highest levels); then rooms, doors, monsters and items as random shapes.">Dungeon rooms
-        <select id="dungeons" data-option>
-          <option value="off" selected>Off</option>
-          <option value="within">Within each dungeon</option>
-          <option value="full">Full dungeon shuffle</option>
+      <label data-tip="1Q dungeons: dungeons use their first quest shapes. Random shapes: each level is drawn into a random shape, different each seed. Mixed chaos: every dungeon could be a 1Q shape, a 2Q shape or a random shape.">Dungeon
+        <select id="dshape">
+          <option value="1q" selected>1Q dungeons</option>
           <option value="shapes">Random shapes</option>
           <option value="mixed">Mixed chaos</option>
         </select></label>
-      <label data-tip="Random shapes only: a part of a dungeon cut off from its entrance gets an entrance of its own (up to one more for levels 1-6, two more for 7-9), on a Door Repair cave's screen, instead of a door opened into it. The recorder takes you to the entrance the triforce is reached from; the Lost Hills old man (B13) names the dungeons with more than one.">Extra dungeon entrances
+      <label data-tip="1Q dungeons: Within shuffles each dungeon's rooms inside it, Across shuffles rooms between all dungeons. Random shapes and mixed chaos always shuffle across all dungeons.">Dungeon room shuffle
+        <select id="drooms">
+          <option value="off" selected>Off</option>
+          <option value="within">Within own dungeon</option>
+          <option value="full">Across all dungeons</option>
+        </select></label>
+      <select id="dungeons" data-option hidden>
+        <option value="off" selected>Off</option>
+        <option value="within">Within</option>
+        <option value="full">Full</option>
+        <option value="shapes">Random shapes</option>
+        <option value="mixed">Mixed chaos</option>
+      </select>
+      <label data-tip="Random shapes and mixed chaos: a cut-off part of a dungeon gets its own entrance. The B13 old man names those dungeons.">Extra dungeon entrances
         <select id="extra" data-option>
           <option value="no" selected>No</option>
           <option value="yes">Yes</option>
         </select></label>
-      <label data-tip="On: a level's item count (the chest and found/total on the HUD) shows once Link has that level's compass. Off: no item count. Random: on or off, by seed.">Compass shows item count
+      <label data-tip="On: a dungeon's item count shows once you have its compass. Off: no item count.">Compass shows item count
         <select id="compass" data-option>
           <option value="off" selected>Off</option>
           <option value="on">On</option>
           <option value="random">Random</option>
         </select></label>
-      <label data-tip="On: a level's name (LEVEL-N over the minimap) shows only once Link has that level's map. Off: always shown. Random: on or off, by seed.">Map needed to show level number
+      <label data-tip="On: LEVEL-N shows only once you have that dungeon's map. Off: always shown.">Map needed to show level number
         <select id="mapname" data-option>
           <option value="off" selected>Off</option>
           <option value="on">On</option>
           <option value="random">Random</option>
         </select></label>
-      <label data-tip="With the dungeon room shuffle: push block rooms and stair rooms take the second quest's push block layouts (single block, double block, reverse C, five pairs, Gohma, spike trap, maze, grid, three rows; stair rooms also the diamond, corridor and spiral stair rooms).">2Q push block rooms
+      <label data-tip="Push block and stair rooms use second quest layouts.">2Q push block rooms
         <select id="pushq" data-option>
           <option value="no" selected>No</option>
           <option value="yes">Yes</option>
         </select></label>
     </div>
     <div id="panel-en" role="tabpanel" hidden>
-      <label data-tip="ZORA's enemy group shuffle: the monsters (Zols, Goriyas, Darknuts, Vires, Pols Voices, Like Likes, Wizzrobes, Wallmasters, Ropes, Stalfos, Gibdos, Lanmolas, Tektites, Lynels, Moblins) are dealt into the dungeons' and the overworld's groups again, and every room and screen draws its monsters from its new group. A blue Moblin in a dungeon keeps its overworld colors.">Enemy shuffle
+      <label data-tip="Enemy groups shuffle between the dungeons and the overworld.">Enemy shuffle
         <select id="enemies" data-option>
           <option value="no" selected>No</option>
           <option value="yes">Yes</option>
         </select></label>
-      <label data-tip="ZORA's Shuffle Bosses: Levels 1-8 each draw which bosses' pictures they load (Patra's rarely), and their bosses are drawn again from them. Level 9 stays.">Boss shuffle
+      <label data-tip="Levels 1-8 get random bosses.">Boss shuffle
         <select id="bosses" data-option>
           <option value="no" selected>No</option>
           <option value="yes">Yes</option>
         </select></label>
-      <label data-tip="ZORA's Shuffle Ganon and Zelda: in Level 9, Ganon and Zelda move to other rooms. Ganon must be beaten: every door into Zelda's room is a shutter that opens once Ganon's Triforce of Power is taken, and nothing Link needs is ever behind her; with extra dungeon entrances Ganon stays behind the triforce guardian, Zelda may be past any entrance. Ganon optional: Zelda's doors are open.">Shuffle Ganon and Zelda
+      <label data-tip="Ganon and Zelda move to other rooms in Level 9. Ganon must be beaten: Zelda's doors open once he falls.">Shuffle Ganon and Zelda
         <select id="ganonzelda" data-option>
           <option value="no" selected>No</option>
           <option value="linked">Yes, Ganon must be beaten</option>
@@ -167,13 +178,13 @@
     </div>
     <p class="hint">Every shuffled seed can be finished.</p>
     <div id="panel-player" role="tabpanel" hidden>
-      <label class="check" data-tip="No grey flash from bombs, no flash from the Triforce of Power, a level's end or the ending."><input type="checkbox" id="opt-noflash" data-player="noflash">
+      <label class="check" data-tip="No flashes from bombs, the triforce or the ending."><input type="checkbox" id="opt-noflash" data-player="noflash">
         <span>Reduce flashing</span></label>
-      <label class="check" data-tip="On the item screen, Up + A on controller 1 opens Continue / Save / Retry (vanilla: controller 2)."><input type="checkbox" id="opt-ctrl1" data-player="ctrl1">
+      <label class="check" data-tip="Up + A on controller 1 opens Continue / Save / Retry."><input type="checkbox" id="opt-ctrl1" data-player="ctrl1">
         <span>Up + A on controller 1</span></label>
-      <label class="check" data-tip="Select moves the B item to the next one instead of pausing."><input type="checkbox" id="opt-selectswap" data-player="selectswap">
+      <label class="check" data-tip="Select cycles the B item instead of pausing."><input type="checkbox" id="opt-selectswap" data-player="selectswap">
         <span>Select swaps the B item</span></label>
-      <label data-tip="Link's tunic for each ring. From your ROM keeps your ROM's colors (a ROM with custom colors keeps them)."><span>Link's colors</span></label>
+      <label data-tip="Link's tunic color for each ring."><span>Link's colors</span></label>
       <div class="tunics">
         <span><i id="tunic0-sw" class="sw"></i>No ring <select id="tunic0"></select></span>
         <span><i id="tunic1-sw" class="sw"></i>Blue ring <select id="tunic1"></select></span>
@@ -186,7 +197,7 @@
   </section>
 
   <section>
-    <label data-tip="Also make a spoiler log (.txt): where every entrance and item went.">Spoiler log
+    <label data-tip="Also save a log of where everything went.">Spoiler log
       <select id="spoiler" data-option>
         <option value="off" selected>Off</option>
         <option value="on">On</option>
