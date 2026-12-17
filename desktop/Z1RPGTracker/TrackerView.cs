@@ -425,8 +425,10 @@ namespace Z1RPGTracker
         {
             int d; S.Doors.TryGetValue(key, out d);
             var c = r;
-            Color col = d == 1 ? Color.FromArgb(200, 200, 210) : d == 2 ? Gold : d == 3 ? Color.FromArgb(150, 150, 160) :
-                d == 4 ? Color.FromArgb(220, 60, 60) : d == 5 ? Color.FromArgb(5, 5, 8) : d == 6 ? Color.FromArgb(170, 90, 230) : Color.Empty;
+            // (owner 2026-12-17) open green, shutter light grey, a wall a long red line
+            Color col = d == 1 ? Color.FromArgb(60, 210, 80) : d == 2 ? Gold : d == 3 ? Color.FromArgb(150, 150, 160) :
+                d == 4 ? Color.FromArgb(205, 205, 215) : d == 5 ? Color.FromArgb(225, 40, 40) : d == 6 ? Color.FromArgb(170, 90, 230) : Color.Empty;
+            if (d == 5) c = east ? new RectangleF(r.X, r.Y - 3, r.Width, r.Height + 6) : new RectangleF(r.X - 3, r.Y, r.Width + 6, r.Height);
             if (d != 0)
                 using (var b = new SolidBrush(col))
                 {
