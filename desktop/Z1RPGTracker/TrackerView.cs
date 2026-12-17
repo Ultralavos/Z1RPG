@@ -39,7 +39,7 @@ namespace Z1RPGTracker
             BackColor = Bg;
         }
 
-        public RectangleF ToScreen(RectangleF r) { return new RectangleF(ox + r.X * k, oy + r.Y * k, r.Width * k, r.Height * k); }
+        public RectangleF ToScreen(RectangleF r) { Fit(); return new RectangleF(ox + r.X * k, oy + r.Y * k, r.Width * k, r.Height * k); }
 
         void Fit()
         {
@@ -223,36 +223,36 @@ namespace Z1RPGTracker
             Text(g, t, f30, Running ? Green : Ink, tr);
             Add(tr, StartStop, () => { if (!Running) { S.TimerMs = 0; Done(); } }, "Timer: click to start or pause; right click (paused) to reset");
             // the upgrade woman: her item, bought or not
-            var ur = new RectangleF(x0, y0 + 52, 192, 56);
+            var ur = new RectangleF(x0, y0 + 50, 192, 66);
             Box(g, ur, Panel, Edge);
-            Pic(g, "oldman", new RectangleF(ur.X + 4, ur.Y + 6, 28, 28));
-            Text(g, "UPGRADE", f11, Dim, new RectangleF(ur.X + 2, ur.Y + 38, 40, 14));
+            Text(g, "UPGRADE WOMAN", f11, Dim, new RectangleF(ur.X + 6, ur.Y + 1, 120, 14), StringAlignment.Near);
+            int us = S.ScreenOf("upgrade");
+            Text(g, us >= 0 ? Data.ScreenName(us) : "", f11, Gold, new RectangleF(ur.Right - 44, ur.Y + 1, 40, 14), StringAlignment.Far);
+            Pic(g, "oldman", new RectangleF(ur.X + 4, ur.Y + 18, 30, 30));
             string up = S.Upgrade, upPic = null, upName = "Which item does she upgrade?";
             for (int i = 0; i < Data.Upgrades.GetLength(0); i++) if (Data.Upgrades[i, 0] == up) { upPic = Data.Upgrades[i, 1]; upName = Data.Upgrades[i, 2]; }
-            var ir = new RectangleF(ur.X + 46, ur.Y + 6, 34, 34);
+            var ir = new RectangleF(ur.X + 40, ur.Y + 17, 34, 34);
             Box(g, ir, Color.FromArgb(40, 30, 10), up != null ? Gold : Color.FromArgb(110, 80, 20));
             Pic(g, upPic, Shrink(ir, 3), true);
-            Text(g, up == null ? "" : upName, f9, Ink, new RectangleF(ur.X + 84, ur.Y + 2, 106, 24), StringAlignment.Near);
-            var bb = new RectangleF(ur.X + 86, ur.Y + 30, 100, 20);
+            Text(g, up == null ? "click the box" : upName, f9, up == null ? Dim : Ink, new RectangleF(ur.X + 80, ur.Y + 16, 110, 16), StringAlignment.Near);
+            var bb = new RectangleF(ur.X + 80, ur.Y + 36, 106, 22);
             Box(g, bb, S.UpgradeBought ? Color.FromArgb(30, 110, 40) : Color.FromArgb(34, 36, 46), S.UpgradeBought ? Green : Edge);
             Text(g, S.UpgradeBought ? "BOUGHT" : "not bought", f11, S.UpgradeBought ? Color.White : Dim, bb);
             Add(ir, PickUpgrade, () => { S.Upgrade = null; S.UpgradeBought = false; Done(); }, upName);
             Add(bb, () => { S.UpgradeBought = !S.UpgradeBought; Done(); }, () => { S.UpgradeBought = false; Done(); }, "Her upgrade bought");
-            int us = S.ScreenOf("upgrade");
-            Text(g, us >= 0 ? Data.ScreenName(us) : "", f11, Gold, new RectangleF(ur.X + 2, ur.Y + 26, 40, 14));
             // the horseshoe, off to the side
-            var hr = new RectangleF(x0, y0 + 116, 40, 40);
+            var hr = new RectangleF(x0, y0 + 124, 40, 40);
             Box(g, hr, Panel, Edge);
             Pic(g, "horseshoe", Shrink(hr, 5), S.Horseshoe);
             Add(hr, () => { S.Horseshoe = !S.Horseshoe; Done(); }, () => { S.Horseshoe = false; Done(); }, "The horseshoe (+10 luck)");
             // counts
             int tri = S.Tri.Count, beaten = 0;
             for (int lv = 1; lv <= 9; lv++) if (S.Level(lv) == 2) beaten++;
-            Text(g, tri + "/8 triforce", f13, Gold, new RectangleF(x0 + 48, y0 + 118, 144, 18), StringAlignment.Near);
-            Text(g, beaten + "/9 levels beaten", f13, Ink, new RectangleF(x0 + 48, y0 + 138, 144, 18), StringAlignment.Near);
+            Text(g, tri + "/8 triforce", f13, Gold, new RectangleF(x0 + 48, y0 + 126, 144, 18), StringAlignment.Near);
+            Text(g, beaten + "/9 levels beaten", f13, Ink, new RectangleF(x0 + 48, y0 + 146, 144, 18), StringAlignment.Near);
             int marked = S.Ow.Count, x = 0;
             foreach (var kv in S.OwX) if (kv.Value) x++;
-            Text(g, marked + " screens marked, " + x + " checked", f11, Dim, new RectangleF(x0, y0 + 164, 192, 16), StringAlignment.Near);
+            Text(g, marked + " screens marked, " + x + " checked", f11, Dim, new RectangleF(x0, y0 + 172, 192, 16), StringAlignment.Near);
             Text(g, "Left click: mark    Right click: take back", f11, Dim, new RectangleF(x0 - 368, y0 + 226, 560, 16), StringAlignment.Near);
             Text(g, "Overworld: click a screen for what's there, right click: nothing (more) there", f11, Dim, new RectangleF(x0 - 368, y0 + 244, 560, 16), StringAlignment.Near);
         }
@@ -314,7 +314,7 @@ namespace Z1RPGTracker
                 int l = lv;
                 Add(tr, () => { S.Cur = l; Done(); }, null, "Show level " + lv + "'s rooms");
             }
-            Text(g, "LEVEL " + S.Cur + " ROOMS   click: seen, cleared   right click: mark", f11, Dim, new RectangleF(BX + 364, BY + 2, 210, 18), StringAlignment.Near);
+            Text(g, "LEVEL " + S.Cur + "   click: seen / cleared, right: mark", f11, Dim, new RectangleF(BX + 364, BY + 2, 210, 18), StringAlignment.Near);
             var area = new RectangleF(BX - 2, BY + 26, RW * 16 + 4, RH * 8 + 4);
             Box(g, area, Color.FromArgb(10, 10, 14), Edge);
             for (int rm = 0; rm < 128; rm++)
