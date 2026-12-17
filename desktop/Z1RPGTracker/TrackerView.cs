@@ -280,6 +280,7 @@ namespace Z1RPGTracker
                 {
                     var r = new RectangleF((s % 16) * cw, OY + (s / 16) * ch, cw, ch);
                     g.DrawRectangle(grid, r.X, r.Y, r.Width, r.Height);
+                    if (s == Data.CoastScreen) { Coast(g, r); continue; }
                     if (!Data.IsEntrance(s)) { g.FillRectangle(shade, r); continue; }    // (no entrance in the first quest)
                     bool x; S.OwX.TryGetValue(s.ToString(), out x);
                     string spot; S.Ow.TryGetValue(s.ToString(), out spot);
@@ -291,6 +292,23 @@ namespace Z1RPGTracker
                     Add(r, () => PickSpot(sc), () => { bool v; S.OwX.TryGetValue(sc.ToString(), out v); S.OwX[sc.ToString()] = !v; Done(); },
                         Data.ScreenName(s) + (spot != null && Data.SpotOf(spot) != null ? ": " + Data.SpotOf(spot).Name : ""));
                 }
+        }
+
+        // the coast heart's screen: left click picks the item and marks it taken, right click picks it as seen there
+        void Coast(Graphics g, RectangleF cell)
+        {
+            var r = new RectangleF(cell.X + cell.Width / 2 - 15, cell.Y + cell.Height / 2 - 14, 30, 28);
+            if (S.Coast != null)
+            {
+                Box(g, r, Color.FromArgb(S.CoastGot ? 225 : 140, 16, 18, 26), S.CoastGot ? Green : Gold, 2);
+                Pic(g, Data.FindPic(S.Coast), Shrink(r, 3), S.CoastGot);
+                if (!S.CoastGot) Text(g, "seen", f9, Gold, new RectangleF(r.X - 4, r.Bottom - 1, 38, 11));
+            }
+            else Text(g, "C", f11, Color.FromArgb(200, 255, 255, 255), new RectangleF(cell.X + 1, cell.Y, 12, 12), StringAlignment.Near);
+            Add(cell, () => PickFind("The coast: got it", v => { S.Coast = v; S.CoastGot = v != null; }),
+                () => PickFind("The coast: seen, not grabbed", v => { S.Coast = v; S.CoastGot = false; }),
+                S.Coast == null ? "F16, the coast: left click the item you got, right click one seen there" :
+                "The coast: " + Data.FindName(S.Coast) + (S.CoastGot ? " (got)" : " (seen, not grabbed)"));
         }
 
         void Marker(Graphics g, Spot sp, RectangleF cell, bool done)

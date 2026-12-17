@@ -72,7 +72,7 @@ namespace Z1RPGTracker
             s.Ow["13"] = "shopA"; s.Ow["116"] = "shopC"; s.Ow["120"] = "hint2"; s.Ow["113"] = "sec3"; s.Ow["22"] = "take"; s.Ow["16"] = "road";
             s.OwX["113"] = true; s.OwX["22"] = true; s.OwX["70"] = true; s.OwX["71"] = true;
             s.TradeGives["broom"] = "firerod"; s.TradeDone["broom"] = true; s.TradeGives["hibiscus"] = "map";
-            s.Upgrade = "raft"; s.UpgradeBought = true;
+            s.Upgrade = "raft"; s.UpgradeBought = true; s.Coast = "ladder";
             int[] rooms = { 115, 114, 113, 99, 98, 97, 83, 82, 84, 67, 68 };
             foreach (var r in rooms) s.Rooms["1_" + r] = 2;
             s.Rooms["1_51"] = 1; s.Rooms["1_52"] = 1;

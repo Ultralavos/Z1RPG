@@ -11,6 +11,8 @@ namespace Z1RPGTracker
         public Dictionary<string, int> Items = new Dictionary<string, int>();      // item key -> level had (0 none)
         public int Hearts = 3;
         public bool Horseshoe;
+        public string Coast;                                                       // the coast heart screen's item
+        public bool CoastGot;                                                      // taken (else seen, not grabbed)
         public List<int> Tri = new List<int>();                                   // levels whose triforce is had
         public List<int> Maps = new List<int>(), Compasses = new List<int>();
         public Dictionary<string, int> LevelState = new Dictionary<string, int>(); // "1".."9" -> 0 none, 1 found, 2 beaten

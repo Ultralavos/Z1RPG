@@ -155,6 +155,7 @@ namespace Z1RPGTracker
             103, 104, 106, 107, 109, 111, 112, 113, 116, 117, 118, 119, 120, 121, 123, 124, 125,
         };
         public static readonly int[] ArmosScreens = { 36, 28, 52, 61, 78 };
+        public const int CoastScreen = 95;      // F16: the coast heart's item (left click: got it; right click: seen)
         public static bool IsEntrance(int s) { return System.Array.IndexOf(Entrances, s) >= 0; }
         public static string ScreenName(int s) { return (char)('A' + s / 16) + (s % 16 + 1).ToString(); }
 
