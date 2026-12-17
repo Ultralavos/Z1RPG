@@ -49,6 +49,7 @@ namespace Z1RPGTracker
             using (var f = new MainForm(s))
             {
                 if (Array.IndexOf(args, "pick") >= 0) { f.Show(); f.View.PickShot(args[1]); f.Hide(); return 0; }
+                if (Array.IndexOf(args, "shop") >= 0) { f.Show(); new ShopForm(f.View, s, 13).Snapshot(args[1]); f.Hide(); return 0; }
                 f.StartPosition = FormStartPosition.Manual; f.Location = new Point(-20000, -20000);
                 f.ClientSize = new Size(w, h);
                 f.Show();

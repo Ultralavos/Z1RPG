@@ -42,6 +42,7 @@ jobs:
           & $exe --shot shots\tracker-small.png demo 700x660 | Out-Null
           & $exe --shot shots\tracker-modes.png demo modes | Out-Null
           & $exe --shot shots\tracker-pick.png demo modes pick | Out-Null
+          & $exe --shot shots\tracker-shop.png demo shop | Out-Null
           Get-ChildItem shots
           if (Test-Path shot-error.txt) { Get-Content shot-error.txt | Select-Object -First 8 | ForEach-Object { Write-Output "::error::$_" }; exit 1 }
       - uses: actions/upload-artifact@v4

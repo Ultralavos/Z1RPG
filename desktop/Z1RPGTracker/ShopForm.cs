@@ -43,6 +43,20 @@ namespace Z1RPGTracker
 
         readonly Button OkButton;
 
+        /// <summary>A picture of it (the build's checks).</summary>
+        public void Snapshot(string path)
+        {
+            Location = new Point(-20000, -20000);
+            Show();
+            Application.DoEvents();
+            using (var b = new Bitmap(Width, Height))
+            {
+                DrawToBitmap(b, new Rectangle(0, 0, Width, Height));
+                b.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+            }
+            Hide();
+        }
+
         void Place()
         {
             string k = "shop" + sel;
