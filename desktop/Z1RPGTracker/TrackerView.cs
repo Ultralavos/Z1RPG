@@ -455,7 +455,7 @@ namespace Z1RPGTracker
                 int left = n - used(key);
                 if (left <= 0) continue;
                 picks.Add(new Pick { Pic = Data.PoolItems[i, 1], Name = Data.PoolItems[i, 2] + (left > 1 ? " (" + left + " left)" : ""),
-                    P = Data.Progressive(key), Left = Data.Progressive(key) ? left : -1, Do = () => put(key) });
+                    P = Data.Progressive(key), Left = Data.Progressive(key) || key == "heart" ? left : -1, Do = () => put(key) });
             }
             // maps and compasses: inside, the box's level's; full, anywhere - then which level
             if (S.MapMode == "inside" && level > 0 || S.MapMode == "full")
