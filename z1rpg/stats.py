@@ -385,7 +385,9 @@ def _routines(a: Asm, g: Gate):
     a.abs(0x20, 0xEBA3).abs(0x8D, 0x0670).b(0x85, 0xAC, 0xA9, 0x11, 0x85, 0x12, 0xA9, 0x04, 0x85, 0x98, 0x60)
     # ---- HSTEP: one HP of a refill; the result 0 once full
     # (owner 2026-12-14) a fairy fountain's refill ($63 $40) fills MP too
-    a.label("HSTEP").b(0xA5, 0x63, 0xC9, 0x40).br(0xD0, "hs_h").abs(0xAD, MMP).abs(0x8D, MP)
+    # (0.158, owner 2026-12-18) every refill fills MP at once too - potions as the fairy fountain (was the fountain
+    # only: $63 = $40); the triforce's refill with them
+    a.label("HSTEP").abs(0xAD, MMP).abs(0x8D, MP)
     a.label("hs_h").b(0xA9, 0x01).abs(0x20, "hpadd").abs(0x20, "sync")
     a.abs(0xAD, HPL).abs(0xCD, MHL).br(0xD0, "hs_n").abs(0xAD, HPH).abs(0xCD, MHH).br(0xD0, "hs_n")
     a.b(0xA9, 0x00).br(0xF0, "hs_r")
@@ -393,7 +395,9 @@ def _routines(a: Asm, g: Gate):
     a.label("hs_r").b(0xBA).abs(0x9D, ARG).b(0x60)
     # ---- HEART: (the argument + 1) hearts
     # (owner 2026-12-14) a small heart (the argument 0) HP + SMALL_HEART_HP; a fairy (2) HP + FAIRY_HP
-    a.label("HEART").b(0xBA).abs(0xBD, ARG).br(0xF0, "he_s").b(0xA9, FAIRY_HP).br(0xD0, "he_a")
+    # (0.158, owner 2026-12-18) a fairy: HP and MP full, as a potion or the fountain
+    a.label("HEART").b(0xBA).abs(0xBD, ARG).br(0xF0, "he_s").abs(0xAD, MMP).abs(0x8D, MP)
+    a.abs(0xAD, MHL).abs(0x8D, HPL).abs(0xAD, MHH).abs(0x8D, HPH).abs(0x4C, "sync")
     a.label("he_s").b(0xA9, SMALL_HEART_HP)
     a.label("he_a").abs(0x20, "hpadd").abs(0x4C, "sync")
     # ---- CONT: a heart container: max HP + CONTAINER, HP too

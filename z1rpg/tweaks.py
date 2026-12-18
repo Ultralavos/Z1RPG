@@ -36,9 +36,10 @@ SWORD_SHOPS = ((0x5E, 0x1E, 0x12), (0x46, 0x1F, 0x13))
 LEVEL_BLOCK_DEST = 0x8480
 # (owner 2026-12-14) shops (the cave wares, bank 6 $8600 + 3 x (dest - $10); prices + $3C): the shield / bombs /
 # arrows shops and the shield / key / blue candle shops sell the mini potion (z1rpg.drops: MP + MINI_MP) for 5
-# rupees in place of the shield; the shield / bait / heart shops sell bombs (20 rupees) in place of the bait
+# rupees in place of the shield (0.158, owner 2026-12-18: shop B - the key / blue candle one - the blue potion, 60
+# rupees); the shield / bait / heart shops sell bombs (20 rupees) in place of the bait
 WARES = 0x8600
-SHOP_SETS = ((0x1D, 0, 0x1C, 0x2A, 5), (0x1E, 0, 0x1C, 0x2A, 5), (0x1F, 1, 0x04, 0x00, 20))   # (dest, slot, was, now, price)
+SHOP_SETS = ((0x1D, 0, 0x1C, 0x2A, 5), (0x1E, 0, 0x1C, 0x1F, 60), (0x1F, 1, 0x04, 0x00, 20))   # (dest, slot, was, now, price)
 # (owner 2026-12-14) Level 5's hidden old man (grid 1's $15, behind a bomb wall north of $25, off the map) is gone:
 # $25's north wall solid; his room's slot becomes Level 2's item cellar holding the necklace (z1rpg.roomext's EXTRA:
 # the quest reward code, z1rpg.trade's tq tables naming it), reached by a push block in Level 2's $5E (the five

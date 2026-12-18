@@ -108,7 +108,7 @@ namespace Z1RPGTracker
         public static readonly string[,] Minor =
         {
             { "mpot", "mpot", "Magic refill" }, { "pheart", "pheart", "Pity heart" }, { "skey", "key", "Small key" },
-            { "bombs", "bomb", "Bomb pack" },
+            { "bombs", "bomb", "Bomb pack" }, { "bpot", "potion1", "Blue potion" },
         };
 
         public static bool Progressive(string key) { return key == "sword" || key == "candle" || key == "boom" || key == "arrow" || key == "ring"; }
