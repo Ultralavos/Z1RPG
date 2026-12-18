@@ -245,7 +245,7 @@ def _progressive(a: Asm) -> None:
 
 def _routines(a: Asm, g: Gate):
     _progressive(a)
-    from .drops import MINI_MP, SMALL_HEART_HP, FAIRY_HP
+    from .drops import MINI_MP, SMALL_HEART_HP, FAIRY_HP, FAIRY_MP
     # ---- SYNC: the hearts mirror from HP / max HP
     a.label("sync").abs(0xAD, MHH).br(0xF0, "sy_s")
     # max HP over 255: sixteen containers, HP scaled to 256ths of max HP (full only when HP = max HP)
@@ -395,9 +395,11 @@ def _routines(a: Asm, g: Gate):
     a.label("hs_r").b(0xBA).abs(0x9D, ARG).b(0x60)
     # ---- HEART: (the argument + 1) hearts
     # (owner 2026-12-14) a small heart (the argument 0) HP + SMALL_HEART_HP; a fairy (2) HP + FAIRY_HP
-    # (0.158, owner 2026-12-18) a fairy: HP and MP full, as a potion or the fountain
-    a.label("HEART").b(0xBA).abs(0xBD, ARG).br(0xF0, "he_s").abs(0xAD, MMP).abs(0x8D, MP)
-    a.abs(0xAD, MHL).abs(0x8D, HPL).abs(0xAD, MHH).abs(0x8D, HPH).abs(0x4C, "sync")
+    # (0.159, owner 2026-12-18) a fairy: HP + FAIRY_HP and MP + FAIRY_MP (at most max MP)
+    a.label("HEART").b(0xBA).abs(0xBD, ARG).br(0xF0, "he_s")
+    a.abs(0xAD, MP).b(0x18, 0x69, FAIRY_MP).br(0xB0, "he_m").abs(0xCD, MMP).br(0x90, "he_p")
+    a.label("he_m").abs(0xAD, MMP)
+    a.label("he_p").abs(0x8D, MP).b(0xA9, FAIRY_HP).br(0xD0, "he_a")
     a.label("he_s").b(0xA9, SMALL_HEART_HP)
     a.label("he_a").abs(0x20, "hpadd").abs(0x4C, "sync")
     # ---- CONT: a heart container: max HP + CONTAINER, HP too

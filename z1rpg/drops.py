@@ -6,13 +6,14 @@
                 hearts (the money group: Wallmasters, Ghini, blue Tektites, red Leevers, Zols, Ropes, Stalfos, Pols
                 Voice) and one of group D's (the blue Darknuts' group) drop it instead (bank 4 $B042: four tables of
                 ten).
-  small heart   HP + 10; a fairy HP + 50 (stats' HEART); a fairy fountain fills HP and MP (stats' HSTEP).
+  small heart   HP + 10; a fairy HP + 50 and MP + 50 (stats' HEART); a fairy fountain fills HP and MP (stats' HSTEP).
 """
 from . import rom as R
 
 MINI_POTION = 0x2A
 MINI_MP = 10                            # (owner 2026-12-14: drops and the shops alike)
 SMALL_HEART_HP, FAIRY_HP = 10, 50
+FAIRY_MP = 50                           # (0.159, owner 2026-12-18) a fairy's MP too
 TILE = 0x50
 DROPS = 0xB042                          # bank 4: the drop tables, A-D, ten each
 RUPEE, HEART = 0x18, 0x22
