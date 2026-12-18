@@ -283,3 +283,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - 0.159: a fairy heals HP + 50 and MP + 50 (not full).
 - 0.160: mixed chaos Level 9 - any 1Q or 2Q level; a small one (1Q 1-5, 2Q 1-4, 6) takes a partner: a small shape that fits beside it (8 columns, not touching, the shorter slid up or down) or a random shape making 30-60 rooms; its way in a room with one north (the guardian) that leaves its piece whole; the guardian's section reached within the way in's own piece (fixes multi-piece Level 9s).
 - 0.160: the manual (web/manual.html, made by scripts/gen_manual.py), linked from the page (opens in a new window).
+- 0.161: fix - the last bomb thrown moved B to the quest item in the same frame, and that press fired its power (now: the quest slot must have been in use before the press); fix - a shop's letter showed as the quest item in use (its ware's flag bits masked). Seed 1878101329, 1JVB.

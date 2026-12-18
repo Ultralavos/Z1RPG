@@ -632,6 +632,8 @@ def _routines(a: Asm, g: Gate):
     from . import quest
     quest.draw(a, "dw_qb", "dw_sn", "dw_nb")
     a.label("dw_nb").abs(0xAD, TMP).abs(0x8D, WLAST)
+    from .abilities import QPREV
+    a.abs(0xAD, 0x0656).abs(0x8D, QPREV)                # (0.161) the B item in use, for the next call's quest press
     quest.upkeep(a)                                     # QSEL kept to an owned one; its picture in the letter's entries
     from .abilities import lift_upkeep
     lift_upkeep(a)                                      # (owner 2026-12-15) a quest item's lift over: the room's item back

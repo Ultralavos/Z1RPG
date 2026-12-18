@@ -191,7 +191,9 @@ def trade(a, done: str, sound: str) -> None:
     a.b(0xA5, 0x10).br(0xD0, "tr_q").b(0xA5, 0x12, 0xC9, 0x0B).br(0xD0, "tr_q")
     a.abs(0xAD, 0x0656).b(0xC9, BAIT_SLOT).br(0xF0, "tr_go")
     a.label("tr_x").abs(0x4C, done)
-    a.label("tr_q").abs(0x4C, "qab")                    # (not in a trade cave: the quest item's power, z1rpg.abilities)
+    from .abilities import QPREV
+    a.label("tr_q").abs(0xAD, 0x0656).abs(0xCD, QPREV).br(0xD0, "tr_x")   # (0.161: B was another item till now)
+    a.abs(0x4C, "qab")                                  # (not in a trade cave: the quest item's power, z1rpg.abilities)
     a.label("tr_go")
     for k, (screen, _, want, (flag, bit), item, _, _) in enumerate(TRADES):
         own = 1 << want

@@ -20,6 +20,7 @@ from .stats import MP, QSEL, TMP, TMP2
 
 COSTS = {2: 35, 3: 45, 4: 35, 5: 50, 6: 5}       # (0.140, owner 2026-12-17: the lens 5, was 20)
 LIFT_ITEM, LIFT_TIMER, LETTER_CODE, HOLD = 0x0505, 0x0506, 0x15, 30   # (owner 2026-12-15: held up 30 frames)
+QPREV = 0x0164                          # (0.161; RAM, the stack page's unused bottom) $0656 at DRAW's last call
 LIFTF, LIFTX, LIFTY = 0x6013, 0x6014, 0x6015   # (save RAM: file 2's name, free) the room item's place before the lift
 ITEM_X, ITEM_Y = 0x0083, 0x0097                 # (object slot $13: the room's item - the lift moves it to Link's hands)
 PINEAPPLE_HP = 50
@@ -62,6 +63,9 @@ def routines(a, done: str, sound: str) -> None:
     """Bank 8: QAB (DRAW's B press out of a trade: the power), LSTEP (DRAW: one lens side; X the buffer's end, kept
     as the new end)."""
     from .rods import FROST_T, FREEZE_TYPES
+    # (0.161, owner 2026-12-18: seed 1878101329) the quest slot in use before this B press too: the last bomb's
+    # throw moves B on to the next item (the game's) in the same frame - that press is not the quest item's (QPREV,
+    # set by DRAW each call; checked by z1rpg.trade's tr_q before QAB)
     a.label("qab").b(0xA5, 0x12, 0xC9, 0x05).br(0xD0, "qa_x").abs(0xAD, 0x0656).b(0xC9, 0x06).br(0xD0, "qa_x")
     a.abs(0xAC, QSEL).b(0xC0, 0x02).br(0x90, "qa_x").b(0xC0, 0x07).br(0xB0, "qa_x")
     from . import upgrade

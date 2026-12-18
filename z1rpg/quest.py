@@ -273,7 +273,9 @@ def upkeep(a: Asm) -> None:
     a.label("qk_lt").b(0xA9, LETTER_TILE, 0xA0, LETTER_PAL).br(0xD0, "qk_w")
     a.label("qk_w").abs(0x8D, LETTER_TILE_AT).abs(0x8C, LETTER_PAL_AT).abs(0x4C, "qk_e")
     # q_lm: A an item code -> Z set for the letter or the game's map (drawn from the letter's entry)
-    a.label("q_lm").b(0xC9, LETTER_ITEM).br(0xF0, "ql_r").b(0xC9, 0x17)
+    # (0.161, owner 2026-12-18: seed 1878101329, shop B's letter showed as the pineapple in use) a shop's ware keeps
+    # flags in its top two bits: masked first
+    a.label("q_lm").b(0x29, 0x3F, 0xC9, LETTER_ITEM).br(0xF0, "ql_r").b(0xC9, 0x17)
     a.label("ql_r").b(0x60)
     # q_own: X the quest item -> A non-zero (Z clear) when owned; X, Y kept
     a.label("q_own").b(0xE0, 0x00).br(0xD0, "qo_1").abs(0xAD, 0x065D).b(0x60)
