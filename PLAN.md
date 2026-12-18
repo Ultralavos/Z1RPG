@@ -282,3 +282,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - 0.158: shop B (the key / blue candle shop) sells the blue potion (60 rupees, +-20%) in place of the mini potion; potions, the triforce and fairies refill HP and MP to full (fairies were HP + 50). Tracker: the blue potion as a shop ware.
 - 0.159: a fairy heals HP + 50 and MP + 50 (not full).
 - 0.160: mixed chaos Level 9 - any 1Q or 2Q level; a small one (1Q 1-5, 2Q 1-4, 6) takes a partner: a small shape that fits beside it (8 columns, not touching, the shorter slid up or down) or a random shape making 30-60 rooms; its way in a room with one north (the guardian) that leaves its piece whole; the guardian's section reached within the way in's own piece (fixes multi-piece Level 9s).
+- 0.160: the manual (web/manual.html, made by scripts/gen_manual.py), linked from the page (opens in a new window).
