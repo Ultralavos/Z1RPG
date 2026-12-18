@@ -263,13 +263,18 @@ def upkeep(a: Asm) -> None:
     # (owner 2026-12-16) the letter lying here - the room's item ($AB) or a cave's ware ($0422-$0424, a cave
     # person in slot 1) - shares these entries: the letter's own picture while it is (seed 414405961: the letter
     # cave showed the necklace in use)
-    a.b(0xA5, 0xAB, 0xC9, LETTER_ITEM).br(0xF0, "qk_lt").b(0xA5, 0x10).br(0xD0, "qk_q")
+    # (0.153, owner 2026-12-17: seed 453834874, Level 1's map showed as the broom in use) the game's map ($17) lying
+    # here is drawn from the same entry: the letter's own picture too (Q_LM; mapcomp's maps have their own)
+    a.b(0xA5, 0xAB).abs(0x20, "q_lm").br(0xF0, "qk_lt").b(0xA5, 0x10).br(0xD0, "qk_q")
     a.abs(0xAD, 0x0350).b(0xC9, 0x6A).br(0x90, "qk_q")
     for k in range(3):
-        a.abs(0xAD, 0x0422 + k).b(0xC9, LETTER_ITEM).br(0xF0, "qk_lt")
+        a.abs(0xAD, 0x0422 + k).abs(0x20, "q_lm").br(0xF0, "qk_lt")
     a.label("qk_q").abs(0xBD, "q_tile").abs(0xBC, "q_pal").abs(0x4C, "qk_w")
     a.label("qk_lt").b(0xA9, LETTER_TILE, 0xA0, LETTER_PAL).br(0xD0, "qk_w")
     a.label("qk_w").abs(0x8D, LETTER_TILE_AT).abs(0x8C, LETTER_PAL_AT).abs(0x4C, "qk_e")
+    # q_lm: A an item code -> Z set for the letter or the game's map (drawn from the letter's entry)
+    a.label("q_lm").b(0xC9, LETTER_ITEM).br(0xF0, "ql_r").b(0xC9, 0x17)
+    a.label("ql_r").b(0x60)
     # q_own: X the quest item -> A non-zero (Z clear) when owned; X, Y kept
     a.label("q_own").b(0xE0, 0x00).br(0xD0, "qo_1").abs(0xAD, 0x065D).b(0x60)
     a.label("qo_1").b(0xE0, 0x01).br(0xD0, "qo_2").abs(0xAD, 0x0666).b(0x29, 0x01, 0x60)   # (2: given away)
