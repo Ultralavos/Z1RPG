@@ -361,8 +361,8 @@ namespace Z1RPGTracker
                     bool x; S.OwX.TryGetValue(s.ToString(), out x);
                     string spot; S.Ow.TryGetValue(s.ToString(), out spot);
                     if (x) g.FillRectangle(dark, r);
-                    else if (spot == null)          // (owner 2026-12-17) a screen still to check: outlined
-                        using (var hl = new Pen(Color.FromArgb(235, 255, 230, 60), 2f)) g.DrawRectangle(hl, r.X + 1.5f, r.Y + 1.5f, r.Width - 3, r.Height - 3);
+                    else if (spot == null)          // (owner 2026-12-17) a screen still to check: outlined, pastel blue
+                        using (var hl = new Pen(Color.FromArgb(230, 150, 200, 255), 2f)) g.DrawRectangle(hl, r.X + 1.5f, r.Y + 1.5f, r.Width - 3, r.Height - 3);
                     else if (spot == null && Array.IndexOf(Data.ArmosScreens, s) >= 0)
                         Text(g, "A", f11, Color.FromArgb(200, 255, 255, 255), new RectangleF(r.X + 1, r.Y, 12, 12), StringAlignment.Near);
                     if (spot != null && spot.StartsWith("shop")) ShopMarker(g, spot.Substring(4), r, x, s);
