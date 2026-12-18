@@ -14,7 +14,7 @@ items=[
   ('sword1','Wood Sword','The second. 12 + STR.'),
   ('sword2','White Sword','The third. 16 + 1¼ STR, and it fires beams.'),
   ('sword3','Magical Sword','The fourth. 20 + 1¼ STR + ½ INT.'),
-  ('sword4','Blood Sword','The fifth. 25 + 1½ STR + INT. A critical hit costs 2 MP and heals you for a tenth of it.'),
+  ('sword4','Blood Sword','The fifth. 25 + 1½ STR + INT. A critical hit costs 10 MP and heals you for a tenth of it.'),
   ('bow','Bow','Shoots arrows; each arrow costs a rupee.'),
   ('arrow1','Arrows','Wooden first (16 + STR ÷ 2), then silver (40 + INT). Silver arrows finish Ganon.'),
   ('boom1','Boomerangs','Stun enemies and grab items. The magical one costs 2 MP a throw and hurts a little.'),
