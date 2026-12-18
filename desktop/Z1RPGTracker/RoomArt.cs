@@ -81,7 +81,7 @@ namespace Z1RPGTracker
                         break;
                     case "sitem":
                         Steps(g, 4, 5, Color.FromArgb(230, 230, 240));
-                        Num(g, "I", 22, 1, Color.FromArgb(240, 200, 40));
+                        Num(g, "I", 22, 1, Color.FromArgb(60, 62, 70));
                         break;
                     default:
                         if (t.Length == 2 && t[0] == 's')
