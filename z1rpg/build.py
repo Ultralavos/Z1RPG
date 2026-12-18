@@ -283,6 +283,8 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
         dshuffle.entrances(out, dungeons, plan)
     if final and plan is not None:              # (0.141: the whirlwind's drop where Link can stand and walk in)
         rando.recorder_safe(out)
+    rando.whirl_mazes(out)                      # (0.155: the whirlwind through the Lost Hills)
+    rando.push_again(out)                       # (0.155: the any roads' rocks move every visit)
     if ow and ow.get("enemies"):                # (owner 2026-12-15: the enemy shuffle, ZORA's groups)
         from . import enemymix
         enemymix.apply(out, src, ow["seed"])

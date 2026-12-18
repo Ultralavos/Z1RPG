@@ -664,6 +664,46 @@ def recorder(rom: bytearray, dests: dict) -> None:
         rom[R.off(1, RECORDER_YS_AT + lvl - 1)] = y
 
 
+def whirl_mazes(rom: bytearray) -> None:
+    """(0.155, owner 2026-12-18: the whirlwind to a level at B13 set Link down at B12) The mazes' check (bank 5 $B540:
+    JSR $752F - the Lost Hills and Lost Woods) skipped while the recorder's whirlwind carries Link ($0522): it starts a
+    screen west of the level and scrolls east, which the Lost Hills sent back to their own screen."""
+    from . import space
+    from .asm import Asm
+    at = R.find(rom, 5, bytes.fromhex("202f75"), "rando: the mazes' check")
+    a = Asm(space.next_free(rom, "bank5"))
+    a.abs(0xAD, 0x0522).br(0xD0, "wm_x").abs(0x4C, 0x752F)
+    a.label("wm_x").b(0x60)
+    assert space.alloc(rom, "bank5", a.final()) == a.org
+    R.patch(rom, 5, at, bytes.fromhex("202f75"), bytes([0x20, a.org & 0xFF, a.org >> 8]), "rando: the mazes' check")
+
+
+def push_again(rom: bytearray) -> list:
+    """(0.155, owner 2026-12-18: H10's rock would not move again after Link went down to Level 2) The Gambitomizer's
+    push_again in our own space: on the four any road screens with a rock or a gravestone to push (and any push whose
+    stairs the found look boxes in), as each loads, its found bit ($20) off - the block to push again, every visit,
+    as the game does. The screens."""
+    _paths()
+    from gambit import overworld as O
+    from . import space
+    from .asm import Asm
+    roads = {O.screen(n) for n in ANY_ROADS}
+    pushes = {s for s in roads if set(O.ways_in(rom, s, 1, True)) & {"bracelet", "grave"}}
+    screens = sorted(pushes | set(O.boxed_pushes(rom, 1)))
+    if not screens:
+        return []
+    a = Asm(space.next_free(rom, "bank5"))
+    a.b(0xA5, 0xEB)
+    for sc in screens:
+        a.b(0xC9, sc).br(0xF0, "pa_c")
+    a.abs(0x4C, O.ROOM_FLAGS_AT)
+    a.label("pa_c").abs(0x20, O.ROOM_FLAGS_AT).b(0x29, 0xDF, 0x91, 0x00, 0x60)
+    assert space.alloc(rom, "bank5", a.final()) == a.org
+    R.patch(rom, 5, O.OW_FOUND_TEST, bytes([0x20, O.ROOM_FLAGS_AT & 0xFF, O.ROOM_FLAGS_AT >> 8]),
+            bytes([0x20, a.org & 0xFF, a.org >> 8]), "rando: a screen's found test")
+    return screens
+
+
 def recorder_safe(rom: bytearray) -> dict:
     """(0.141, owner 2026-12-17: the whirlwind set Link down in odd places) Where the recorder's warps go (levels 1-8:
     the screen its table scrolls in to), the drop row the Gambitomizer's way (gambit.overworld.fix_recorder): the

@@ -272,3 +272,5 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - Tracker (owner 2026-12-17): 'Hidden level numbers' - columns 1-8 lettered A-H with the full set of boxes (a middle click turns one floor / stair); click a letter for its number, its items then move to that level's boxes (mode changes move them too).
 - 0.153: fix - a map lying in a room or for sale (the game's $17) showed as the quest item in use (it shares the letter's picture entry; seed 453834874: Level 1's map as the broom): drawn as itself, the letter's picture, while it lies there.
 - 0.154: fix - rings now recolor Link's tunic when taken (the progressive ring's level lost the game's class bits, so TakeItem's ring branch - the palette update - never ran).
+- 0.155: fix - the recorder's whirlwind to a level at B13 set Link down at B12 (it starts a screen west and scrolls east; the Lost Hills sent it back): the mazes' check is skipped while the whirlwind carries Link (seed 1408982864, 5Q4F).
+- 0.155: fix - the four any road screens' rocks (B14, C4, E10, H10) move every visit, as in the game (once found, H10's diamond kept its stairs boxed in and the rock fixed).
