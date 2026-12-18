@@ -485,8 +485,8 @@ namespace Z1RPGTracker
             string head = "LEVEL-" + S.Name(S.Cur);
             for (int i = 0; i < head.Length; i++)
                 Text(g, head[i].ToString(), f22, Color.White, new RectangleF(BX + i * (RW + DG), BY + 24, RW, 26));
-            Text(g, "right click: room, wheel up: monsters", f9, Dim, new RectangleF(BX + 7 * (RW + DG) - 150, BY + 24, RW + 150, 12), StringAlignment.Far);
-            Text(g, "down: item", f9, Dim, new RectangleF(BX + 7 * (RW + DG) - 150, BY + 36, RW + 150, 12), StringAlignment.Far);
+            Text(g, "wheel up: monsters", f9, Dim, new RectangleF(BX + 7 * (RW + DG) - 70, BY + 24, RW + 70, 12), StringAlignment.Far);
+            Text(g, "down: item", f9, Dim, new RectangleF(BX + 7 * (RW + DG) - 70, BY + 36, RW + 70, 12), StringAlignment.Far);
             float gy = BY + 52;
             var area = new RectangleF(BX - 3, gy - 3, 8 * (RW + DG) - DG + 6, 8 * (RH + DG) - DG + 6);
             Box(g, area, Color.FromArgb(10, 10, 14), Edge);

@@ -57,7 +57,7 @@ namespace Z1RPGTracker
                         break;
                     case "plain": break;
                     case "push":                                                                 // two blocks, side by side
-                        Blk(g, 5, 3); Blk(g, 6, 3);
+                        Big(g, 15, 10); Big(g, 25, 10);
                         break;
                     case "vmoat": Wet(g, Water, 5, 0, 2, 7); break;
                     case "hmoat": Wet(g, Water, 0, 3, 12, 1); break;
@@ -82,7 +82,7 @@ namespace Z1RPGTracker
                             int n = t[1] - '1';
                             using (var br = new SolidBrush(Stair[n])) g.FillRectangle(br, 3, 2, 42, 24);
                             using (var p = new Pen(Color.FromArgb(20, 20, 26))) g.DrawRectangle(p, 3, 2, 41, 23);
-                            Num(g, t.Substring(1), 13, 1, n == 2 || n == 4 ? Color.Black : Color.White);
+                            Num(g, t.Substring(1), 17, 1, n == 2 || n == 4 ? Color.Black : Color.White);
                         }
                         break;
                 }
@@ -94,6 +94,12 @@ namespace Z1RPGTracker
         {
             using (var b = new SolidBrush(Block)) g.FillRectangle(b, x * 4, y * 4, 4, 4);
             using (var h = new SolidBrush(BlockHi)) { g.FillRectangle(h, x * 4, y * 4, 4, 1); g.FillRectangle(h, x * 4, y * 4, 1, 4); }
+        }
+
+        static void Big(Graphics g, int x, int y)
+        {
+            using (var b = new SolidBrush(Block)) g.FillRectangle(b, x, y, 8, 8);
+            using (var h = new SolidBrush(BlockHi)) { g.FillRectangle(h, x, y, 8, 2); g.FillRectangle(h, x, y, 2, 8); }
         }
 
         static void Wet(Graphics g, Color c, int x, int y, int w, int h)
