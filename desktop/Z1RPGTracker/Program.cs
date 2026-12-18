@@ -33,6 +33,15 @@ namespace Z1RPGTracker
         static int Shot(string[] args)
         {
             var s = Array.IndexOf(args, "demo") >= 0 ? Demo() : new State();
+            if (Array.IndexOf(args, "hidden") >= 0)
+            {
+                string[] b = new string[10];
+                for (int c = 1; c <= 9; c++) b[c] = s.Kinds(c);
+                s.Hidden = true; s.MapMode = "inside";
+                for (int c = 1; c <= 9; c++) s.Repack(c, b[c]);
+                string k2 = s.Kinds(2); s.Assign["2"] = 5; s.Repack(2, k2);
+                s.HidKinds["3_2"] = "F"; s.HidKinds["4_1"] = "S";
+            }
             if (Array.IndexOf(args, "modes") >= 0)
             {
                 s.HeartMode = "inside"; s.MapMode = "full"; s.LevelItems.Clear();

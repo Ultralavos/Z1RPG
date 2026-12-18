@@ -269,3 +269,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - Tracker (owner 2026-12-17): the board shows the level's column (number, triforce, map, compass, found boxes) beside its rooms - the same marks as the levels' panel's.
 - Tracker (owner 2026-12-17): blockers - three boxes a level (key, bombs, sword, ladder, recorder, bow, bait), three levels a row above the notes.
 - Tracker (owner 2026-12-17): shops - 'Shop (A-D, its wares)' opens the four shops, three wares each (the major items left, magic refill, pity heart, small key, bomb pack); OK places the chosen one; the map shows its wares, a major one clicked bought (a check on every screen of that shop) counts in the inventory.
+- Tracker (owner 2026-12-17): 'Hidden level numbers' - columns 1-8 lettered A-H with the full set of boxes (a middle click turns one floor / stair); click a letter for its number, its items then move to that level's boxes (mode changes move them too).

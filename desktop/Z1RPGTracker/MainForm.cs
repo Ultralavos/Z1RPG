@@ -11,7 +11,7 @@ namespace Z1RPGTracker
         readonly TextBox notes = new TextBox();
         readonly FlowLayoutPanel bar = new FlowLayoutPanel();
         readonly Timer tick = new Timer { Interval = 250 }, saver = new Timer { Interval = 400 };
-        readonly CheckBox onTop = new CheckBox();
+        readonly CheckBox onTop = new CheckBox(), hidden = new CheckBox();
         readonly ComboBox hearts = new ComboBox(), maps = new ComboBox();
         static readonly string[] Modes = { "no", "inside", "full" };
         State S;
@@ -34,6 +34,9 @@ namespace Z1RPGTracker
             bar.Controls.Add(Btn("New run", NewRun));
             Drop(hearts, "Heart containers", new[] { "Not shuffled", "In their own level", "Anywhere" }, v => S.HeartMode = v);
             Drop(maps, "Maps and compasses", new[] { "Not shuffled", "In their own level", "Anywhere" }, v => S.MapMode = v);
+            hidden.Text = "Hidden level numbers"; hidden.AutoSize = true; hidden.ForeColor = Ink; hidden.Margin = new Padding(12, 6, 4, 0);
+            hidden.CheckedChanged += (o, e) => { if (loading) return; Reshape(() => S.Hidden = hidden.Checked); };
+            bar.Controls.Add(hidden);
             onTop.Text = "On top"; onTop.AutoSize = true; onTop.ForeColor = Ink; onTop.Margin = new Padding(10, 6, 4, 0);
             onTop.CheckedChanged += (o, e) => { if (loading) return; TopMost = onTop.Checked; S.OnTop = onTop.Checked; Changed(); };
             bar.Controls.Add(onTop);
@@ -63,6 +66,7 @@ namespace Z1RPGTracker
             onTop.Checked = S.OnTop; TopMost = S.OnTop;
             hearts.SelectedIndex = Math.Max(0, Array.IndexOf(Modes, S.HeartMode));
             maps.SelectedIndex = Math.Max(0, Array.IndexOf(Modes, S.MapMode));
+            hidden.Checked = S.Hidden;
             View.S = S;
             loading = false;
             View.Invalidate();
@@ -80,9 +84,9 @@ namespace Z1RPGTracker
         void NewRun()
         {
             if (MessageBox.Show(this, "Clear everything for a new run?", "New run", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
-            bool top = S.OnTop; string hm = S.HeartMode, mm = S.MapMode;
+            bool top = S.OnTop, hd = S.Hidden; string hm = S.HeartMode, mm = S.MapMode;
             if (View.Running) View.StartStop();
-            S = new State { OnTop = top, HeartMode = hm, MapMode = mm };
+            S = new State { OnTop = top, HeartMode = hm, MapMode = mm, Hidden = hd };
             Load_();
             S.Save();
         }
@@ -93,8 +97,18 @@ namespace Z1RPGTracker
             c.DropDownStyle = ComboBoxStyle.DropDownList; c.FlatStyle = FlatStyle.Flat; c.Width = 130;
             c.BackColor = Color.FromArgb(44, 48, 60); c.ForeColor = Ink; c.Margin = new Padding(2, 3, 4, 0);
             c.Items.AddRange(items);
-            c.SelectedIndexChanged += (o, e) => { if (loading || c.SelectedIndex < 0) return; set(Modes[c.SelectedIndex]); Changed(); View.Invalidate(); };
+            c.SelectedIndexChanged += (o, e) => { if (loading || c.SelectedIndex < 0) return; Reshape(() => set(Modes[c.SelectedIndex])); };
             bar.Controls.Add(c);
+        }
+
+        /// <summary>A change to the levels' boxes (a mode, hidden numbers): each column's found items moved to its new boxes.</summary>
+        void Reshape(Action change)
+        {
+            var before = new string[10];
+            for (int c = 1; c <= 9; c++) before[c] = S.Kinds(c);
+            change();
+            for (int c = 1; c <= 9; c++) S.Repack(c, before[c]);
+            Changed(); View.Invalidate();
         }
 
         Button Btn(string text, Action a)

@@ -21,7 +21,7 @@ namespace Z1RPGTracker
 
         class Hit
         {
-            public RectangleF R; public Action L, Rt, Up, Down; public string Tip;
+            public RectangleF R; public Action L, Rt, Up, Down, Mid; public string Tip;
         }
         readonly List<Hit> hits = new List<Hit>(), later = new List<Hit>();
         readonly ToolTip tip = new ToolTip { InitialDelay = 400, ReshowDelay = 100 };
@@ -156,9 +156,15 @@ namespace Z1RPGTracker
             var nr = new RectangleF(x, y, LW - 6, 28);
             Color fill = st == 2 ? Color.FromArgb(30, 110, 40) : scr >= 0 ? Color.FromArgb(120, 100, 10) : Color.FromArgb(34, 36, 46);
             Box(g, nr, fill, st == 2 ? Green : scr >= 0 ? Gold : Edge, 1.5f);
-            Text(g, lv.ToString(), f22, st == 2 ? Color.White : scr >= 0 ? Color.White : Dim, nr);
-            Add(nr, () => { S.LevelState[l.ToString()] = S.Level(l) == 2 ? 0 : 2; Done(); },
-                () => { S.LevelState[l.ToString()] = 0; Done(); }, "Level " + lv + ": click when beaten");
+            string nm = S.Name(lv);
+            Text(g, nm, f22, st == 2 ? Color.White : scr >= 0 ? Color.White : Dim, nr);
+            bool hid = S.Hidden && lv <= 8;
+            if (hid && S.LevelNum(lv) == 0)
+                Add(nr, () => PickNumber(l), null, "Level " + nm + ": click when you know its number");
+            else
+                Add(nr, () => { S.LevelState[l.ToString()] = S.Level(l) == 2 ? 0 : 2; Done(); },
+                    () => { if (hid) PickNumber(l); else { S.LevelState[l.ToString()] = 0; Done(); } },
+                    "Level " + nm + ": click when beaten" + (hid ? "; right click: its number" : ""));
             Text(g, scr >= 0 ? Data.ScreenName(scr) : "", f11, Gold, new RectangleF(x, y + 29, LW - 6, 14));
             float iy = y + 46;
             if (lv <= 8)
@@ -175,7 +181,9 @@ namespace Z1RPGTracker
             Pic(g, "compass", cr, S.Compasses.Contains(lv) || S.Got("comp" + lv) > 0);
             Add(mr, () => { Toggle(S.Maps, l); Done(); }, () => { S.Maps.Remove(l); Done(); }, "Level " + lv + "'s map");
             Add(cr, () => { Toggle(S.Compasses, l); Done(); }, () => { S.Compasses.Remove(l); Done(); }, "Level " + lv + "'s compass");
-            string kinds = Data.Boxes(lv, S.HeartMode, S.MapMode);
+            string kinds = S.Kinds(lv);
+            bool unknown = S.Hidden && lv <= 8 && S.LevelNum(lv) == 0;
+            float pitch = kinds.Length > 5 ? 170f / kinds.Length : 34;
             // (hearts inside their level) the last box left empty is the level's heart container
             int autoHeart = -1;
             if (S.HeartMode == "inside" && lv <= 8)
@@ -190,7 +198,7 @@ namespace Z1RPGTracker
             }
             for (int slot = 0; slot < kinds.Length; slot++)
             {
-                var br = new RectangleF(x, iy + 58 + slot * 34, LW - 6, 32);
+                var br = new RectangleF(x, iy + 58 + slot * pitch, LW - 6, pitch - 2);
                 string key = l + "_" + slot, it;
                 S.LevelItems.TryGetValue(key, out it);
                 char kind = kinds[slot];
@@ -207,8 +215,10 @@ namespace Z1RPGTracker
                 FindPic(g, it, Shrink(br, 3));
                 Text(g, kind == 'S' ? "S" : "F", f9, Color.FromArgb(150, 120, 120), new RectangleF(br.Right - 9, br.Bottom - 11, 9, 11));
                 string where = kind == 'S' ? "a stair item" : "a floor item";
-                Add(br, () => PickFind("Level " + l + ": " + where, l, it, v => { if (v == null) S.LevelItems.Remove(k2); else S.LevelItems[k2] = v; }),
-                    () => { S.LevelItems.Remove(k2); Done(); }, it == null ? "Level " + lv + ": " + where : Data.FindName(it));
+                var bh = Add(br, () => PickFind("Level " + nm + ": " + where, S.LevelNum(l), it, v => { if (v == null) S.LevelItems.Remove(k2); else S.LevelItems[k2] = v; }),
+                    () => { S.LevelItems.Remove(k2); Done(); }, (it == null ? "Level " + nm + ": " + where : Data.FindName(it)) + (unknown ? " (middle click: floor / stair)" : ""));
+                int sl2 = slot;
+                if (unknown) bh.Mid = () => { string hk = l + "_" + sl2; if (S.HidKinds.ContainsKey(hk)) S.HidKinds.Remove(hk); else S.HidKinds[hk] = "S"; Done(); };
             }
         }
 
@@ -220,6 +230,26 @@ namespace Z1RPGTracker
             if (Data.Progressive(it)) Text(g, "P", f9, Gold, new RectangleF(r.X - 2, r.Y - 3, 10, 11), StringAlignment.Near);
             if ((it.StartsWith("map") && it.Length == 4) || (it.StartsWith("comp") && it.Length == 5))
                 Text(g, it.Substring(it.Length - 1), f11, Color.White, new RectangleF(r.Right - 9, r.Bottom - 12, 10, 12));
+        }
+
+        string SpotName(Spot sp) { return sp.Key.Length == 2 && sp.Key[0] == 'L' ? "Level " + S.Name(sp.Key[1] - '0') : sp.Name; }
+
+        /// <summary>(hidden level numbers) a column's number, once known: the numbers no other column has, or back to
+        /// its letter; its found items move to its boxes as they become.</summary>
+        void PickNumber(int c)
+        {
+            var picks = new List<Pick>();
+            for (int n = 1; n <= 8; n++)
+            {
+                bool taken = false;
+                for (int o = 1; o <= 8; o++) if (o != c && S.LevelNum(o) == n) taken = true;
+                if (taken) continue;
+                int nn = n;
+                picks.Add(new Pick { Text = n.ToString(), Name = "Level " + n, Do = () => { string b = S.Kinds(c); S.Assign[c.ToString()] = nn; S.Repack(c, b); Done(); } });
+            }
+            var box = new PickBox("Level " + S.Name(c) + " is level", picks);
+            box.Cleared = () => { string b = S.Kinds(c); S.Assign.Remove(c.ToString()); S.Repack(c, b); Done(); };
+            box.Show();
         }
 
         static RectangleF Shrink(RectangleF r, float d) { return new RectangleF(r.X + d, r.Y + d, r.Width - 2 * d, r.Height - 2 * d); }
@@ -369,7 +399,7 @@ namespace Z1RPGTracker
                     else if (spot != null) Marker(g, Data.SpotOf(spot), r, x);
                     int sc = s;
                     Add(r, () => PickSpot(sc), () => { bool v; S.OwX.TryGetValue(sc.ToString(), out v); S.OwX[sc.ToString()] = !v; Done(); },
-                        Data.ScreenName(s) + (spot != null && Data.SpotOf(spot) != null ? ": " + Data.SpotOf(spot).Name : ""));
+                        Data.ScreenName(s) + (spot != null && Data.SpotOf(spot) != null ? ": " + SpotName(Data.SpotOf(spot)) : ""));
                     hits.AddRange(later); later.Clear();            // (a shop's wares over its screen)
                 }
         }
@@ -427,7 +457,7 @@ namespace Z1RPGTracker
             bool lvl = sp.Key[0] == 'L' && sp.Key.Length == 2;
             Color fill = lvl ? (S.Level(sp.Key[1] - '0') == 2 ? Color.FromArgb(40, 150, 60) : sp.Color) : Color.FromArgb(done ? 150 : 225, 16, 18, 26);
             Box(g, r, fill, lvl ? Color.Black : sp.Color, 2);
-            if (lvl) Text(g, sp.Short, f22, Color.Black, r);
+            if (lvl) Text(g, S.Name(sp.Key[1] - '0'), f22, Color.Black, r);
             else if (sp.Pic != null)
             {
                 Pic(g, sp.Pic, Shrink(r, 3));
@@ -447,12 +477,12 @@ namespace Z1RPGTracker
                 var tr = new RectangleF(BX + (lv - 1) * 44, BY, 40, 22);
                 bool cur = S.Cur == lv;
                 Box(g, tr, cur ? Color.FromArgb(70, 60, 10) : Panel, cur ? Gold : Edge, cur ? 2 : 1);
-                Text(g, lv.ToString(), f16, cur ? Color.White : Dim, tr);
+                Text(g, S.Name(lv), f16, cur ? Color.White : Dim, tr);
                 int l = lv;
                 Add(tr, () => { S.Cur = l; Done(); }, null, "Show level " + lv + "'s rooms");
             }
             // (owner 2026-12-17) LEVEL-N as the HUD has it: a letter over each of the map's columns
-            string head = "LEVEL-" + S.Cur;
+            string head = "LEVEL-" + S.Name(S.Cur);
             for (int i = 0; i < head.Length; i++)
                 Text(g, head[i].ToString(), f22, Color.White, new RectangleF(BX + i * (RW + DG), BY + 24, RW, 26));
             Text(g, "wheel up: monsters", f9, Dim, new RectangleF(BX + 7 * (RW + DG) - 70, BY + 24, RW + 70, 12), StringAlignment.Far);
@@ -509,7 +539,7 @@ namespace Z1RPGTracker
             for (int lv = 1; lv <= 9; lv++)
             {
                 float x = x0 + 10 + ((lv - 1) % 3) * 166, y = y0 + 18 + ((lv - 1) / 3) * 30;
-                Text(g, lv.ToString(), f16, S.Level(lv) == 2 ? Green : Ink, new RectangleF(x, y, 18, 28));
+                Text(g, S.Name(lv), f16, S.Level(lv) == 2 ? Green : Ink, new RectangleF(x, y, 18, 28));
                 for (int n = 0; n < 3; n++)
                 {
                     var r = new RectangleF(x + 22 + n * 34, y + 1, 30, 26);
@@ -736,7 +766,7 @@ namespace Z1RPGTracker
                     sp.Key.StartsWith("shop") || sp.Key == "potion" ? 3 :
                     sp.Key.StartsWith("sec") || sp.Key == "door" || sp.Key == "money" || sp.Key.StartsWith("hint") || sp.Key == "lost" ? 4 : 5;
                 string key = sp.Key;
-                var en = Entry(sp.Name, sp.Pic, () => set(key));
+                var en = Entry(SpotName(sp), sp.Pic, () => set(key));
                 if (gi == 0) m.Items.Insert(m.Items.IndexOf(subs[0]), en); else subs[gi].DropDownItems.Add(en);
             }
             m.Items.Remove(subs[0]);
@@ -762,6 +792,7 @@ namespace Z1RPGTracker
             if (h == null) return;
             if (e.Button == MouseButtons.Left && h.L != null) h.L();
             else if (e.Button == MouseButtons.Right && h.Rt != null) h.Rt();
+            else if (e.Button == MouseButtons.Middle && h.Mid != null) h.Mid();
         }
 
         protected override void OnMouseWheel(MouseEventArgs e)

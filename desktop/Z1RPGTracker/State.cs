@@ -35,6 +35,73 @@ namespace Z1RPGTracker
         public string Notes = "";
         public bool OnTop;
         public string HeartMode = "no", MapMode = "no";                           // the seed's heart / map and compass shuffle
+        // (owner 2026-12-17) hidden level numbers: columns 1-8 are A-H until each is given its number (Assign); its
+        // boxes then the full set, a middle click turning one into a stair box (HidKinds "c_slot" -> "S")
+        public bool Hidden;
+        public Dictionary<string, int> Assign = new Dictionary<string, int>();
+        public Dictionary<string, string> HidKinds = new Dictionary<string, string>();
+
+        /// <summary>The level a column is (its number; hidden and not yet known: 0).</summary>
+        public int LevelNum(int c)
+        {
+            if (!Hidden || c == 9) return c;
+            int v; return Assign.TryGetValue(c.ToString(), out v) ? v : 0;
+        }
+
+        /// <summary>A column's name: its letter while hidden and not known, else its number.</summary>
+        public string Name(int c)
+        {
+            int n = LevelNum(c);
+            return n == 0 ? ((char)('A' + c - 1)).ToString() : n.ToString();
+        }
+
+        /// <summary>A column's boxes (Data.Boxes): its level's, or hidden and not known the full set (H or F, F, S, S,
+        /// and two F for maps and compasses), each turned F/S by a middle click.</summary>
+        public string Kinds(int c)
+        {
+            int n = LevelNum(c);
+            if (n > 0) return Data.Boxes(n, HeartMode, MapMode);
+            var b = (HeartMode == "no" ? "H" : "F") + "FSS" + (MapMode != "no" ? "FF" : "");
+            var k = b.ToCharArray();
+            for (int i = 0; i < k.Length; i++)
+            {
+                string v;
+                if (k[i] != 'H' && HidKinds.TryGetValue(c + "_" + i, out v)) k[i] = v[0];
+            }
+            return new string(k);
+        }
+
+        /// <summary>A column's found items moved to its boxes as they are now: stair items to stair boxes, the heart to
+        /// the heart box, floor items to floor boxes, what is left to any box free.</summary>
+        public void Repack(int c, string before)
+        {
+            string after = Kinds(c);
+            var items = new List<KeyValuePair<char, string>>();
+            for (int i = 0; i < before.Length; i++)
+            {
+                string v;
+                if (LevelItems.TryGetValue(c + "_" + i, out v)) { items.Add(new KeyValuePair<char, string>(before[i], v)); LevelItems.Remove(c + "_" + i); }
+            }
+            for (int i = before.Length; i < 8; i++) LevelItems.Remove(c + "_" + i);
+            var free = new List<int>();
+            for (int i = 0; i < after.Length; i++) free.Add(i);
+            var rest = new List<KeyValuePair<char, string>>();
+            foreach (var it in items)
+            {
+                char want = it.Key == 'H' ? 'H' : it.Key;
+                int at = free.FindIndex(i => after[i] == want);
+                if (at < 0 && it.Value == "heart") at = free.FindIndex(i => after[i] == 'H');
+                if (at < 0) { rest.Add(it); continue; }
+                LevelItems[c + "_" + free[at]] = it.Value; free.RemoveAt(at);
+            }
+            foreach (var it in rest)
+            {
+                int at = free.FindIndex(i => after[i] != 'H');
+                if (at < 0 && free.Count > 0) at = 0;
+                if (at < 0) break;          // (more items than boxes: dropped)
+                LevelItems[c + "_" + free[at]] = it.Value; free.RemoveAt(at);
+            }
+        }
 
         /// <summary>Every placed find (levels' boxes but their own heart box, trades, the coast).</summary>
         public List<string> Placed()
@@ -45,7 +112,7 @@ namespace Z1RPGTracker
                 var p = kv.Key.Split('_');
                 int lv, slot;
                 if (p.Length != 2 || !int.TryParse(p[0], out lv) || !int.TryParse(p[1], out slot)) continue;
-                string b = Data.Boxes(lv, HeartMode, MapMode);
+                string b = Kinds(lv);
                 if (slot >= b.Length || b[slot] == 'H') continue;
                 l.Add(kv.Value);
             }
@@ -65,7 +132,7 @@ namespace Z1RPGTracker
                 var p = kv.Key.Split('_');
                 int lv, slot;
                 if (p.Length != 2 || !int.TryParse(p[0], out lv) || !int.TryParse(p[1], out slot)) continue;
-                string b = Data.Boxes(lv, HeartMode, MapMode);
+                string b = Kinds(lv);
                 if (slot >= b.Length || b[slot] == 'H') continue;
                 if (kv.Value == key) n++;
             }
