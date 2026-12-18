@@ -162,6 +162,13 @@ ARROW_BASE, SILVER_BASE = 16, 40         # (owner 2026-12-14) the wood sword's a
 ARROW_DMG = 0x600A                      # (save RAM: file 2's name, free) the wood arrow's damage, then the silver's
 MOBLIN_ARROW = (12, 10)                 # (owner 2026-12-14) red Moblin's (red Darknut x 0.9), blue's (blue Goriya x 0.9)
 LYNEL_SWORD = (29, 50)                  # (owner 2026-12-14) red Lynel's (blue Darknut x 1.1), blue's (the red's x 1.75)
+# (0.163, owner 2026-12-18) INT: every MP cost 1 less for each 10 INT (at least 1; a free one stays free), and 1 MP
+# more back a room for each 10 INT. RAM (the stack page's unused bottom): the costs DRAW works out each call for the
+# other banks' payers, and scratch
+CRITF = 0x0168                          # z1rpg.enemies' DH: this hit a critical one (the blood sword's heal and MP)
+CCOSTS = 0x0169                         # the candles' MP by level (0, blue, red) for z1rpg.abilities' CCOST
+BCOST = 0x016C                          # the magical boomerang's throw for its MBT
+MPS, MPT = 0x016D, 0x016E               # INT10's X, MPD's scratch
 GFLAG = 0x0165                          # (0.162; RAM, the stack page's unused bottom) DMG: Ganon's hit (no multiplier, 20%)
 GANON_XP_MULT = 10                      # (0.162, owner 2026-12-18) Ganon's XP: his base x 5, whatever the triforce pieces
 GANON_BODY = 83                         # (owner 2026-12-14) the red Wizzrobe's spell as it was then (65) x 1.5 (98)
@@ -225,7 +232,10 @@ def _progressive(a: Asm) -> None:
     a.label("pg_x").b(0x60)
     # LEECH (owner 2026-12-15; z1rpg.enemies' DH, a blood sword's armed hit): HP + the argument (the hit, in full) /
     # LEECH_DIV, rounded down (at most max HP)
-    a.label("LEECH").b(0xBA).abs(0xBD, ARG).b(0xA0, 0xFF, 0x38)
+    # (0.163, owner 2026-12-18) only a critical hit's (z1rpg.enemies), and only with LEECH_MP (less by INT) to pay
+    a.label("LEECH").b(0xA9, LEECH_MP).abs(0x20, "mpd").abs(0x8D, MPT).abs(0xAD, MP).abs(0xCD, MPT).br(0xB0, "le_p").b(0x60)
+    a.label("le_p").abs(0xED, MPT).abs(0x8D, MP)
+    a.b(0xBA).abs(0xBD, ARG).b(0xA0, 0xFF, 0x38)
     a.label("le_l").b(0xC8, 0xE9, LEECH_DIV).br(0xB0, "le_l").b(0x98).br(0xF0, "le_r").abs(0x20, "hpadd").abs(0x4C, "sync")
     a.label("le_r").b(0x60)
     # PGS (owner 2026-12-15; A the item taken, kept): the power bracelet ($14) STR + 5, the book ($11) INT + 10 and
@@ -392,6 +402,14 @@ def _routines(a: Asm, g: Gate):
     # (owner 2026-12-14) a fairy fountain's refill ($63 $40) fills MP too
     # (0.158, owner 2026-12-18) every refill fills MP at once too - potions as the fairy fountain (was the fountain
     # only: $63 = $40); the triforce's refill with them
+    # INT10 (0.163): A = INT / 10 (X, Y kept); MPD: A an MP cost -> less INT / 10, at least 1 (0 stays 0; X, Y kept)
+    a.label("int10").abs(0x8E, MPS).b(0xA2, 0x00).abs(0xAD, INT)
+    a.label("i10l").b(0xC9, 0x0A).br(0x90, "i10d").b(0xE9, 0x0A, 0xE8).br(0xD0, "i10l")
+    a.label("i10d").b(0x8A).abs(0xAE, MPS).b(0x60)
+    a.label("mpd").b(0xC9, 0x00).br(0xF0, "mpd_r").b(0x48).abs(0x20, "int10").abs(0x8D, MPS).b(0x68, 0x38).abs(0xED, MPS)
+    a.br(0xF0, "mpd_1").br(0xB0, "mpd_r")
+    a.label("mpd_1").b(0xA9, 0x01)
+    a.label("mpd_r").b(0x60)
     # GMUL (0.162): DMG's multiplier - Ganon's hits x1 (GFLAG), else MULT's
     a.label("gmul").abs(0xAD, GFLAG).br(0xD0, "gm_g").abs(0x4C, "mult")
     a.label("gm_g").b(0xA9, 0x02, 0x60)
@@ -656,7 +674,8 @@ def _routines(a: Asm, g: Gate):
     a.b(0xA9, 0x00).abs(0x8D, _NK).abs(0x8D, _LS).abs(0x8D, _DK).abs(0x8D, _BK).abs(0x8D, _LF)   # (BOOKING: never left set; owner 2026-12-14: the necklace's, the lens', the broom's room ends)
     # (owner 2026-12-15) with the magical sword (tier 4) MAGIC_SWORD_MP more
     a.b(0xA9, MP_A_ROOM).abs(0xAC, TIER).b(0xC0, 0x04).br(0xD0, "dw_ra").b(0xA9, MP_A_ROOM + MAGIC_SWORD_MP)
-    a.label("dw_ra").b(0x18).abs(0x6D, MP).br(0xB0, "dw_rc").abs(0xCD, MMP).br(0x90, "dw_rw")
+    a.label("dw_ra").abs(0x8D, MPT).abs(0x20, "int10").b(0x18).abs(0x6D, MPT)     # (0.163: + INT / 10)
+    a.b(0x18).abs(0x6D, MP).br(0xB0, "dw_rc").abs(0xCD, MMP).br(0x90, "dw_rw")
     a.label("dw_rc").abs(0xAD, MMP)
     a.label("dw_rw").abs(0x8D, MP)
     from . import bonus as _bn
@@ -687,9 +706,17 @@ def _routines(a: Asm, g: Gate):
     a.b(0xA5, 0xAC + 0x0D, 0xC9, 0x01).br(0xD0, "lw_s").abs(0xCD, LASTSW).br(0xF0, "lw_s")
     a.b(0xA9, 0x00).abs(0x8D, LEECHF).abs(0xAD, TIER).b(0xC9, 0x05).br(0xD0, "lw_s")
     # (0.138, owner 2026-12-17: sword beams cost no MP) at full HP - the swing's beam - free (no heal to arm then)
-    a.abs(0xAD, HPL).abs(0xCD, MHL).br(0xD0, "lw_c").abs(0xAD, HPH).abs(0xCD, MHH).br(0xF0, "lw_s")
-    a.label("lw_c").abs(0xAD, MP).b(0xC9, LEECH_MP).br(0x90, "lw_s").b(0xE9, LEECH_MP).abs(0x8D, MP).b(0xA9, 0x01).abs(0x8D, LEECHF)
+    # (0.163, owner 2026-12-18) armed with no MP: a critical hit pays and heals (LEECH)
+    a.b(0xA9, 0x01).abs(0x8D, LEECHF)
     a.label("lw_s").b(0xA5, 0xAC + 0x0D).abs(0x8D, LASTSW)
+    # (0.163) the MP costs by INT: the rods' (MPCK's operands - the upgrade woman's wand zeroes them after), the
+    # candles', the magical boomerang's
+    from .stick import helpers as _sh
+    from .abilities import CANDLE_MP, MAGIC_BOOM_MP
+    _mpck = _sh(0).labels["MPCK"]
+    a.b(0xA9, WAND_MP).abs(0x20, "mpd").abs(0x8D, _mpck + 4).abs(0x8D, _mpck + 8)
+    a.b(0xA9, 0x00).abs(0x8D, CCOSTS).b(0xA9, CANDLE_MP[1]).abs(0x20, "mpd").abs(0x8D, CCOSTS + 1)
+    a.b(0xA9, CANDLE_MP[2]).abs(0x20, "mpd").abs(0x8D, CCOSTS + 2).b(0xA9, MAGIC_BOOM_MP).abs(0x20, "mpd").abs(0x8D, BCOST)
     a.abs(0x20, "udraw")                        # (owner 2026-12-15: z1rpg.upgrade - the upgraded item's palette)
     # (owner 2026-12-15) the top weapon (tier 5, the magical sword's upgrade) in the monsters' palette (3): its swing
     # (SWPAL by tier: z1rpg.stick's weapon palette), the A box and a sword lying anywhere (their palette: the sword

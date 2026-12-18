@@ -14,7 +14,7 @@ items=[
   ('sword1','Wood Sword','The second. 12 + STR.'),
   ('sword2','White Sword','The third. 16 + 1¼ STR, and it fires beams.'),
   ('sword3','Magical Sword','The fourth. 20 + 1¼ STR + ½ INT.'),
-  ('sword4','Blood Sword','The fifth. 25 + 1½ STR + INT. Critical hits heal you a little.'),
+  ('sword4','Blood Sword','The fifth. 25 + 1½ STR + INT. A critical hit costs 2 MP and heals you for a tenth of it.'),
   ('bow','Bow','Shoots arrows; each arrow costs a rupee.'),
   ('arrow1','Arrows','Wooden first (16 + STR ÷ 2), then silver (40 + INT). Silver arrows finish Ganon.'),
   ('boom1','Boomerangs','Stun enemies and grab items. The magical one costs 2 MP a throw and hurts a little.'),
@@ -32,7 +32,7 @@ items=[
   ('necklace','Necklace','45 MP: double DEF for the room.'),
   ('pineapple','Pineapple','35 MP: heal 50 HP.'),
   ('hibiscus','Hibiscus','50 MP: halve every enemy\'s health in the room.'),
-  ('lens','Magnifying Lens','5 MP: see bomb walls (grey) and walk-through walls (orange).'),
+  ('lens','Magnifying Lens','10 MP: see bomb walls (grey) and walk-through walls (orange).'),
  ]),
  ('Tools',[
   ('raft','Raft','Sail from docks.'),('ladder','Ladder','Cross one square of water.'),
@@ -99,7 +99,7 @@ body=f'''
 <p>The right side of the status bar shows <b>HP</b> and <b>MP</b> (now / max), and <b>ST</b> (strength), <b>DF</b> (defense), <b>IN</b> (intelligence), <b>LV</b> (level), <b>XP</b> and <b>NX</b> (the XP still needed for the next level).</p>
 <ul>
 <li>You start with a stick and stats the seed rolls: <b>HP 1-16, MP 1-16, STR, INT and DEF 1-5 each</b>. When you continue, you start with half your max HP (at least 50, but never more than your max).</li>
-<li>You get 1 MP back each time you enter a new room or screen.</li>
+<li>You get 1 MP back each time you enter a new room or screen, plus 1 for every 10 INT.</li>
 <li>With both rods, press B in the submenu to switch between them.</li>
 <li>Choose a quest item in the submenu, then press B to use its power.</li>
 </ul><div class="box"><b>Caution!</b> Hyrule gets tougher as you collect triforce pieces. Enemies hit harder, have more health and give more XP. In dungeons this starts at ×1.5 with no pieces and climbs to ×5 with all eight. The overworld stays at ×1 until you have 3 pieces.</div></section>
@@ -108,7 +108,7 @@ body=f'''
 <div class="cols"><div>
 <p><b>HP</b> is your life. Damage is the enemy's hit minus your DEF, but at least a tenth of the hit always gets through.</p>
 <p><b>MP</b> powers rods, candles, the magical boomerang and quest items.</p>
-<p><b>STR</b> makes your sword (and rod stabs) hit harder. <b>INT</b> powers rods, beams, bombs and silver arrows. <b>DEF</b> lowers the damage you take, and rings multiply it.</p>
+<p><b>STR</b> makes your sword (and rod stabs) hit harder. <b>INT</b> powers rods, beams, bombs and silver arrows. Every 10 INT also takes 1 MP off every MP cost (never below 1) and gives you 1 more MP back each room. <b>DEF</b> lowers the damage you take, and rings multiply it.</p>
 <p>Defeat enemies to earn <b>XP</b>. XP starts from 0 again at each new level. Each level up raises your stats by an amount the seed decides: <b>HP 4-16, MP 2-6, STR 1-4, INT 1-4, DEF 1-4</b>. The top level is 30.</p>
 <p>You can also raise stats with the old men you rescue in dungeons, the Power Bracelet, the Book, heart containers and MP Ups.</p>
 </div><div>{xp}</div></div></section>

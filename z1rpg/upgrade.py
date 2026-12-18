@@ -206,7 +206,9 @@ def quest_cost(a, normal: str) -> None:
     from .abilities import COSTS
     half = 0 if CUR["quest"] == 6 else COSTS[CUR["quest"]] // 2    # (0.140, owner 2026-12-17: the lens free)
     a.b(0xC0, CUR["quest"]).br(0xD0, normal).abs(0xAD, UPGF).br(0xF0, normal)
-    a.abs(0xAD, MP).b(0xC9, half).br(0x90, "qa_xh").b(0xE9, half).abs(0x8D, MP).abs(0x4C, "qa_paid")
+    from .stats import MPT                      # (0.163: less INT / 10 too)
+    a.b(0xA9, half).abs(0x20, "mpd").abs(0x8D, MPT).abs(0xAD, MP).abs(0xCD, MPT).br(0x90, "qa_xh")
+    a.abs(0xED, MPT).abs(0x8D, MP).abs(0x4C, "qa_paid")
     a.label("qa_xh").abs(0x4C, "qa_x")
 
 

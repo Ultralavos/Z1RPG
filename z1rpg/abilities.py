@@ -18,7 +18,7 @@ Each use: Link holds the item over his head for 30 frames (owner 2026-12-15). Wi
 """
 from .stats import MP, QSEL, TMP, TMP2
 
-COSTS = {2: 35, 3: 45, 4: 35, 5: 50, 6: 5}       # (0.140, owner 2026-12-17: the lens 5, was 20)
+COSTS = {2: 35, 3: 45, 4: 35, 5: 50, 6: 10}      # (0.163, owner 2026-12-18: the lens 10; 0.140: 5, was 20)
 LIFT_ITEM, LIFT_TIMER, LETTER_CODE, HOLD = 0x0505, 0x0506, 0x15, 30   # (owner 2026-12-15: held up 30 frames)
 QPREV = 0x0164                          # (0.161; RAM, the stack page's unused bottom) $0656 at DRAW's last call
 LIFTF, LIFTX, LIFTY = 0x6013, 0x6014, 0x6015   # (save RAM: file 2's name, free) the room item's place before the lift
@@ -66,11 +66,16 @@ def routines(a, done: str, sound: str) -> None:
     # (0.161, owner 2026-12-18: seed 1878101329) the quest slot in use before this B press too: the last bomb's
     # throw moves B on to the next item (the game's) in the same frame - that press is not the quest item's (QPREV,
     # set by DRAW each call; checked by z1rpg.trade's tr_q before QAB)
-    a.label("qab").b(0xA5, 0x12, 0xC9, 0x05).br(0xD0, "qa_x").abs(0xAD, 0x0656).b(0xC9, 0x06).br(0xD0, "qa_x")
-    a.abs(0xAC, QSEL).b(0xC0, 0x02).br(0x90, "qa_x").b(0xC0, 0x07).br(0xB0, "qa_x")
+    a.label("qa_xt").abs(0x4C, "qa_x")         # (0.163: the head's way out, near it)
+    a.label("qab").b(0xA5, 0x12, 0xC9, 0x05).br(0xD0, "qa_xt").abs(0xAD, 0x0656).b(0xC9, 0x06).br(0xD0, "qa_xt")
+    a.abs(0xAC, QSEL).b(0xC0, 0x02).br(0x90, "qa_xt").b(0xC0, 0x07).br(0xB0, "qa_xt")
     from . import upgrade
     upgrade.quest_cost(a, "qa_nm")              # (owner 2026-12-15: the upgrade woman's quest item, half)
-    a.label("qa_nm").abs(0xAD, MP).abs(0xD9, "qa_cost").br(0x90, "qa_x").abs(0xF9, "qa_cost").abs(0x8D, MP)
+    # (0.163) the cost less INT / 10 (stats' MPD)
+    from .stats import MPT
+    a.label("qa_nm").abs(0xB9, "qa_cost").abs(0x20, "mpd").abs(0x8D, MPT).abs(0xAD, MP).abs(0xCD, MPT)
+    a.br(0xB0, "qa_np").abs(0x4C, "qa_x")
+    a.label("qa_np").abs(0xED, MPT).abs(0x8D, MP)
     a.label("qa_paid")
     # (owner 2026-12-15) Link holds the item over his head for HOLD frames (the game's lift: ItemTypeToLift $0505,
     # ItemLiftTimer $0506; the letter's code - its picture and palette are the quest item's while one is in use)
@@ -205,7 +210,8 @@ def apply(rom: bytearray) -> None:
     b = Asm(space.next_free(rom, "bank5"))
     # (owner 2026-12-14) under MAGIC_BOOM_MP it still flies, free, but its hit does 0 (it only stuns): MBF
     b.label("mbt").b(0xA9, 0x00).abs(0x8D, MBF).abs(0xAD, 0x0675).br(0xF0, "mb_ok").abs(0xAD, MP)
-    b.b(0xC9, MAGIC_BOOM_MP).br(0x90, "mb_f").b(0xE9, MAGIC_BOOM_MP).abs(0x8D, MP).abs(0x4C, "mb_ok")
+    from .stats import BCOST, CCOSTS                # (0.163: the costs less INT / 10, stats' DRAW)
+    b.abs(0xCD, BCOST).br(0x90, "mb_f").abs(0xED, BCOST).abs(0x8D, MP).abs(0x4C, "mb_ok")
     b.label("mb_f").abs(0xEE, MBF)
     b.label("mb_ok").b(0xA9, 0x10, 0x95, 0xAC, 0x60)
     b.label("mb_no").b(0x68, 0x68, 0x60)
@@ -215,7 +221,7 @@ def apply(rom: bytearray) -> None:
     b.b(0xA9, 0x00).abs(0x9D, FLAMEBK - 0x10)    # (0.140: the slot's flame a candle's - X the slot, $10/$11)
     from . import upgrade
     upgrade.candle(b)                           # (owner 2026-12-15: the upgrade woman's candle)
-    b.abs(0xAC, 0x065B).abs(0xAD, MP).abs(0xD9, "cc_mp").br(0x90, "mb_no").abs(0xF9, "cc_mp")
+    b.abs(0xAC, 0x065B).abs(0xAD, MP).abs(0xD9, CCOSTS).br(0x90, "mb_no").abs(0xF9, CCOSTS)
     b.abs(0x8D, MP).b(0xA9, 0x01).abs(0x8D, 0x0513).b(0x60)
     b.label("cc_mp").b(0, CANDLE_MP[1], CANDLE_MP[2])
     code = b.final()

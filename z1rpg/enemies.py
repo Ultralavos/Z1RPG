@@ -180,7 +180,8 @@ def apply(rom: bytearray, health: dict) -> None:
     # 2026-12-14: a deadly stab - it can only be stabbed stunned - sets the bomb drop, $50 / $51 $0A, as the game's
     # stab death does).
     from .stick import LEECHF, LEECHD
-    a.label("dh").b(0x98, 0x48).abs(0x20, "elem").abs(0x20, "crit").b(0xA5, 0x07).abs(0x8D, LEECHD)
+    from .stats import CRITF
+    a.label("dh").b(0x98, 0x48, 0xA9, 0x00).abs(0x8D, CRITF).abs(0x20, "elem").abs(0x20, "crit").b(0xA5, 0x07).abs(0x8D, LEECHD)
     a.abs(0x20, "kfor").b(0xC0, 0x00).br(0xF0, "dn")
     a.label("ds").b(0x46, 0x07).br(0x90, "dc").b(0xE6, 0x07)
     a.label("dc").b(0x88).br(0xD0, "ds")
@@ -188,7 +189,8 @@ def apply(rom: bytearray, health: dict) -> None:
     a.label("dd").b(0xA5, 0x07).abs(0xDD, 0x0485).br(0x90, "dn2")
     a.b(0xA9, 0x0A, 0x85, 0x50, 0x85, 0x51)                      # (a deadly stab: the bomb drop, as the game's stab death)
     # (owner 2026-12-15) a sword's hit (the weapon's slot $0D) with the blood sword's swing armed: LEECH heals
-    a.label("dn2").b(0x68, 0xA8, 0xC0, 0x0D).br(0xD0, "dn3").abs(0xAD, LEECHF).br(0xF0, "dn3")
+    # (0.163, owner 2026-12-18) and the hit a critical one (CRITF)
+    a.label("dn2").b(0x68, 0xA8, 0xC0, 0x0D).br(0xD0, "dn3").abs(0xAD, LEECHF).br(0xF0, "dn3").abs(0xAD, CRITF).br(0xF0, "dn3")
     from .gate import GATE
     from .stats import ROUTINES
     a.b(0x98, 0x48, 0x8A, 0x48).abs(0xAD, LEECHD).b(0xA2, ROUTINES.index("LEECH")).abs(0x20, GATE)
@@ -235,7 +237,7 @@ def apply(rom: bytearray, health: dict) -> None:
     a.label("cr_y").b(0xA5, 0x07).br(0xF0, "cr_r").abs(0x20, "lucke").abs(0x8D, LTMP).b(0x4A, 0x18).abs(0x6D, LTMP)
     a.br(0xB0, "cr_c").abs(0x6D, LTMP).br(0xB0, "cr_c").abs(0x8D, LTMP)
     a.b(0xA5, 0x18, 0x45, 0x15).abs(0xCD, LTMP).br(0xB0, "cr_r")
-    a.label("cr_c").b(0x06, 0x07).br(0x90, "cr_r").b(0xA9, 0xFF, 0x85, 0x07)
+    a.label("cr_c").abs(0xEE, CRITF).b(0x06, 0x07).br(0x90, "cr_r").b(0xA9, 0xFF, 0x85, 0x07)
     a.label("cr_r").b(0x60)
     # LUCKD (bank 4 $B0DF, the drop roll: A the random byte, Y the drop class; was CMP $B03E,Y - carry set, no
     # drop): the class's chance + the luck x DROP_PER_LUCK, at most 255
