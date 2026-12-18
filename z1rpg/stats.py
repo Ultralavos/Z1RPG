@@ -698,7 +698,10 @@ def _routines(a: Asm, g: Gate):
     for have, codes, lab in ((0x0659, (0x08, 0x09), "dw_ar"), (0x0662, (0x12, 0x13), "dw_rg"),
                              (0x065B, (0x06, 0x07), "dw_cn")):
         a.abs(0xAD, have).b(0x18, 0x69, 0x01, 0xC9, 0x03).br(0x90, lab).b(0xA9, 0x02)
-        a.label(lab).abs(0x8D, 0x72C8 + codes[0]).abs(0x8D, 0x72C8 + codes[1])
+        a.label(lab)
+        if have == 0x0662:      # (0.154, owner 2026-12-18) the game's class bits ($2x): TakeItem's ring branch recolors Link
+            a.b(0x09, 0x20)
+        a.abs(0x8D, 0x72C8 + codes[0]).abs(0x8D, 0x72C8 + codes[1])
     # (0.114) boomerangs ($1D, $1E - their own slots, $0674 and $0675): both codes the next one's slot (WRAM $72A4 +
     # code: where taking one goes, and its picture) - the magical boomerang's once Link has the boomerang
     a.b(0xA9, 0x1D).abs(0xAC, 0x0674).br(0xF0, "dw_bm").b(0xA9, 0x1E)
