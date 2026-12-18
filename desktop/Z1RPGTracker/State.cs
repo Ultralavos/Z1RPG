@@ -153,6 +153,8 @@ namespace Z1RPGTracker
         /// <summary>An inventory item's level shown: as marked, or as the boxes say if more.</summary>
         public int Shown(ItemDef d)
         {
+            bool traded; TradeDone.TryGetValue(d.Key, out traded);
+            if (traded) return 0;                       // (owner 2026-12-18) traded away: out of the inventory
             int got = d.Key == "bomb" ? (Got("redbomb") > 0 ? 2 : 0) : Got(d.Key);
             return Math.Max(Get(d.Key), Math.Min(got, d.Max));
         }

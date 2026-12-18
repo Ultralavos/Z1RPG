@@ -58,6 +58,7 @@ namespace Z1RPGTracker
             using (var f = new MainForm(s))
             {
                 if (Array.IndexOf(args, "pick") >= 0) { f.Show(); f.View.PickShot(args[1]); f.Hide(); return 0; }
+                if (Array.IndexOf(args, "spots") >= 0) { f.Show(); f.View.SpotShot(args[1]); f.Hide(); return 0; }
                 if (Array.IndexOf(args, "rooms") >= 0) { f.Show(); f.View.RoomShot(args[1]); f.Hide(); return 0; }
                 if (Array.IndexOf(args, "shop") >= 0) { f.Show(); new ShopForm(f.View, s, 13).Snapshot(args[1]); f.Hide(); return 0; }
                 f.StartPosition = FormStartPosition.Manual; f.Location = new Point(-20000, -20000);
@@ -88,9 +89,9 @@ namespace Z1RPGTracker
             s.Ow["5"] = "L1"; s.Ow["86"] = "L2"; s.Ow["33"] = "L3"; s.Ow["3"] = "L4"; s.Ow["119"] = "L6";
             s.Ow["44"] = "tri"; s.TriNeed["44"] = 4; s.OwItem["44"] = "bow"; s.Ow["36"] = "armos"; s.OwItem["36"] = "bracelet"; s.OwGot["36"] = true;
             s.Extra = true; s.Ow["28"] = "L4";                                 // (extra entrances: Level 4 at B13 too)
-            s.Ow["117"] = "wood"; s.Ow["100"] = "t_broom"; s.Ow["10"] = "t_pineapple"; s.Ow["117"] = "upgrade"; s.Ow["4"] = "letter";
+            s.Ow["100"] = "t_broom"; s.Ow["10"] = "t_pineapple"; s.Ow["117"] = "upgrade"; s.Ow["4"] = "wl"; s.OwItem["4"] = "sword";
             s.Ow["13"] = "shopA"; s.ShopWares["A_0"] = "mpot"; s.ShopWares["A_1"] = "bombs"; s.ShopWares["A_2"] = "book"; s.ShopBought["A_2"] = true;
-            s.ShopWares["C_0"] = "skey"; s.ShopWares["C_1"] = "bow"; s.ShopWares["C_2"] = "pheart"; s.Ow["116"] = "shopC"; s.Ow["120"] = "hint2"; s.Ow["113"] = "sec3"; s.Ow["22"] = "take"; s.Ow["16"] = "road";
+            s.ShopWares["C_0"] = "skey"; s.ShopWares["C_1"] = "bow"; s.ShopWares["C_2"] = "pheart"; s.Ow["116"] = "shopC"; s.Ow["120"] = "hint"; s.Ow["113"] = "sec3"; s.Ow["22"] = "take"; s.Ow["16"] = "road1"; s.Ow["1"] = "door"; s.Ow["7"] = "money"; s.Ow["11"] = "sec1"; s.Ow["12"] = "potion"; s.Ow["14"] = "secq"; s.Ow["15"] = "road3";
             s.OwX["113"] = true; s.OwX["22"] = true; s.OwX["70"] = true; s.OwX["71"] = true;
             s.TradeGives["broom"] = "firerod"; s.TradeDone["broom"] = true; s.TradeGives["hibiscus"] = "map";
             s.Upgrade = "raft"; s.UpgradeBought = true; s.Coast = "ladder";

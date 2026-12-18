@@ -395,12 +395,15 @@ namespace Z1RPGTracker
                         using (var hl = new Pen(Color.FromArgb(230, 150, 200, 255), 2f)) g.DrawRectangle(hl, r.X + 1.5f, r.Y + 1.5f, r.Width - 3, r.Height - 3);
                     if (spot == null && Array.IndexOf(Data.ArmosScreens, s) >= 0)
                         Text(g, "A", f11, Color.FromArgb(200, 255, 255, 255), new RectangleF(r.X + 2, r.Y + 1, 12, 12), StringAlignment.Near);
-                    if (spot != null && spot.StartsWith("shop")) ShopMarker(g, spot.Substring(4), r, x, s);
-                    else if (spot == "tri" || spot == "armos") ItemMarker(g, spot, r, x, s);
+                    if (spot != null && spot.StartsWith("shop") && spot.Length == 5) ShopMarker(g, spot.Substring(4), r, x, s);
+                    else if (spot == "tri" || spot == "armos" || spot == "wl") ItemMarker(g, spot, r, x, s);
+                    else if (spot != null && spot.StartsWith("t_")) TradeMarker(g, spot.Substring(2), r, x, s);
+                    else if (spot == "upgrade") UpgradeMarker(g, r, x);
                     else if (spot != null) Marker(g, Data.SpotOf(spot), r, x);
                     int sc = s;
                     Add(r, () => PickSpot(sc), () => { bool v; S.OwX.TryGetValue(sc.ToString(), out v); S.OwX[sc.ToString()] = !v; Done(); },
-                        Data.ScreenName(s) + (spot != null && Data.SpotOf(spot) != null ? ": " + SpotName(Data.SpotOf(spot)) : ""));
+                        Data.ScreenName(s) + (spot != null && Data.SpotOf(spot) != null ? ": " + SpotName(Data.SpotOf(spot)) :
+                        spot != null && spot.StartsWith("t_") ? ": a trade" : ""));
                     hits.AddRange(later); later.Clear();            // (a shop's wares over its screen)
                 }
         }
@@ -469,6 +472,7 @@ namespace Z1RPGTracker
                 Pic(g, "triforce", left);
                 Text(g, need.ToString(), f11, Color.Black, new RectangleF(left.X, left.Y + left.Height * 0.38f, left.Width, left.Height * 0.62f));
             }
+            else if (spot == "wl") Pic(g, "ic_wl", left);
             else Text(g, "AR", f11, Data.SpotOf(spot).Color, left);
             var right = new RectangleF(r.X + r.Width / 2, r.Y + 3, r.Width / 2 - 2, r.Height - 6);
             if (it == null) Text(g, "?", f16, Dim, right);
@@ -477,16 +481,88 @@ namespace Z1RPGTracker
             Action pick = () => PickOwItem(spot, screen);
             var h = Add(r, () => { if (it == null) pick(); else { S.OwGot[sk] = true; Done(); } },
                 () => { if (it == null) pick(); else { S.OwGot.Remove(sk); Done(); } },
-                (spot == "tri" ? "Triforce cave (" + need + " triforces)" : "Armos item") + (it == null ? ": click to pick its item" :
+                (spot == "tri" ? "Triforce cave (" + need + " triforces)" : spot == "wl" ? "Wood Sword or Letter cave" : "Armos item") + (it == null ? ": click to pick its item" :
                 ": " + Data.FindName(it) + (got ? " (got)" : " (seen)") + ". Click: got it, right click: seen, middle click: change"));
             h.Mid = pick;
+            hits.Remove(h); later.Add(h);
+        }
+
+        // (owner 2026-12-18) a trade on the map: what they want > their prize; click: traded (the wanted item leaves the
+        // inventory, the prize lit and checked), right click: seen (the prize grey), middle click: pick again
+        void TradeMarker(Graphics g, string want, RectangleF cell, bool done, int screen)
+        {
+            string gives; S.TradeGives.TryGetValue(want, out gives);
+            bool traded; S.TradeDone.TryGetValue(want, out traded);
+            var r = new RectangleF(cell.X + 3, cell.Y + 3, cell.Width - 6, cell.Height - 6);
+            Box(g, r, Color.FromArgb(done ? 150 : 225, 16, 18, 26), traded ? Green : Color.FromArgb(255, 160, 60), 2);
+            float w = (r.Width - 10) / 2;
+            var wr = new RectangleF(r.X + 1, r.Y + 3, w, r.Height - 6);
+            var gr = new RectangleF(r.Right - w - 1, r.Y + 3, w, r.Height - 6);
+            Pic(g, want, wr, !traded);
+            Text(g, ">", f13, Color.FromArgb(255, 160, 60), new RectangleF(wr.Right - 1, r.Y, 12, r.Height));
+            if (gives == null) Text(g, "?", f16, Dim, gr);
+            else if (traded) { FindPic(g, gives, gr); Check(g, gr); }
+            else Pic(g, Data.FindPic(gives), gr, false);
+            Action pick = () => PickTrade(screen, want);
+            var h = Add(r, () => { if (gives == null) pick(); else { S.TradeDone[want] = true; Done(); } },
+                () => { if (gives == null) pick(); else { S.TradeDone[want] = false; Done(); } },
+                "Trade: " + Data.FindName(want) + (gives == null ? " for ? - click to pick the prize" : " for " + Data.FindName(gives) +
+                (traded ? " (traded)" : " (seen)") + ". Click: traded, right click: seen, middle click: change"));
+            h.Mid = pick;
+            hits.Remove(h); later.Add(h);
+        }
+
+        void Check(Graphics g, RectangleF r)
+        {
+            using (var p = new Pen(Green, 2.5f)) { g.DrawLine(p, r.X + 1, r.Y + r.Height / 2, r.X + r.Width / 2.5f, r.Bottom - 2); g.DrawLine(p, r.X + r.Width / 2.5f, r.Bottom - 2, r.Right, r.Y + 2); }
+        }
+
+        /// <summary>A trade's screen: what they want (the trades not yet on the map), then their prize.</summary>
+        void PickTrade(int screen, string cur)
+        {
+            string sk = screen.ToString();
+            var picks = new List<Pick>();
+            for (int t = 0; t < Data.Trades.GetLength(0); t++)
+            {
+                string want = Data.Trades[t, 0];
+                int at = S.ScreenOf("t_" + want);
+                if (at >= 0 && at != screen) continue;
+                picks.Add(new Pick { Pic = want, Name = Data.Trades[t, 1] + ": they want the " + Data.FindName(want).ToLower(), Do = () =>
+                {
+                    S.Ow[sk] = "t_" + want; Done();
+                    string gv; S.TradeGives.TryGetValue(want, out gv);
+                    PickFind("Their prize for the " + Data.FindName(want).ToLower(), 0, gv,
+                        v => { if (v == null) S.TradeGives.Remove(want); else S.TradeGives[want] = v; S.TradeDone[want] = false; });
+                } });
+            }
+            var box = new PickBox("What they want", picks, false);
+            box.Show();
+        }
+
+        // the enchanter woman on the map: her item, a check once enchanted (click), right click: not yet, middle: pick again
+        void UpgradeMarker(Graphics g, RectangleF cell, bool done)
+        {
+            var r = new RectangleF(cell.X + 3, cell.Y + 3, cell.Width - 6, cell.Height - 6);
+            Box(g, r, Color.FromArgb(done ? 150 : 225, 16, 18, 26), S.UpgradeBought ? Green : Color.FromArgb(255, 160, 60), 2);
+            var left = new RectangleF(r.X + 1, r.Y + 2, r.Width / 2 - 1, r.Height - 4);
+            var right = new RectangleF(r.X + r.Width / 2, r.Y + 3, r.Width / 2 - 2, r.Height - 6);
+            Pic(g, "oldman", left);
+            string upPic = null, upName = null;
+            for (int i = 0; i < Data.Upgrades.GetLength(0); i++) if (Data.Upgrades[i, 0] == S.Upgrade) { upPic = Data.Upgrades[i, 1]; upName = Data.Upgrades[i, 2]; }
+            if (upPic == null) Text(g, "?", f16, Dim, right);
+            else { Pic(g, upPic, right); if (S.UpgradeBought) Check(g, right); }
+            var h = Add(r, () => { if (S.Upgrade == null) PickUpgrade(); else { S.UpgradeBought = true; Done(); } },
+                () => { if (S.Upgrade == null) PickUpgrade(); else { S.UpgradeBought = false; Done(); } },
+                upName == null ? "The enchanter woman: click to pick what she enchants" : "The enchanter woman: " + upName +
+                (S.UpgradeBought ? " (enchanted)" : "") + ". Click: enchanted, right click: not yet, middle click: change");
+            h.Mid = PickUpgrade;
             hits.Remove(h); later.Add(h);
         }
 
         void PickOwItem(string spot, int screen)
         {
             string sk = screen.ToString(), cur; S.OwItem.TryGetValue(sk, out cur);
-            Action item = () => PickFind(spot == "tri" ? "The triforce cave's item" : "The Armos item", 0, cur,
+            Action item = () => PickFind(spot == "tri" ? "The triforce cave's item" : spot == "wl" ? "The cave's item" : "The Armos item", 0, cur,
                 v => { if (v == null) S.OwItem.Remove(sk); else S.OwItem[sk] = v; S.OwGot.Remove(sk); });
             if (spot != "tri") { item(); return; }
             var nums = new List<Pick>();
@@ -502,12 +578,7 @@ namespace Z1RPGTracker
             Color fill = lvl ? (S.Level(sp.Key[1] - '0') == 2 ? Color.FromArgb(40, 150, 60) : sp.Color) : Color.FromArgb(done ? 150 : 225, 16, 18, 26);
             Box(g, r, fill, lvl ? Color.Black : sp.Color, 2);
             if (lvl) Text(g, S.Name(sp.Key[1] - '0'), f22, Color.Black, r);
-            else if (sp.Pic != null)
-            {
-                Pic(g, sp.Pic, Shrink(r, 3));
-                if (sp.Key.StartsWith("t_")) Text(g, "T", f11, sp.Color, new RectangleF(r.Right - 9, r.Y - 2, 12, 12));
-            }
-            else Text(g, sp.Short, sp.Short.Length > 2 ? f11 : f16, sp.Color, r);
+            else Pic(g, "ic_" + sp.Key, Shrink(r, 1));
         }
 
         // ---- a level's rooms: click seen / cleared, right click a mark; the tabs choose the level
@@ -819,57 +890,52 @@ namespace Z1RPGTracker
 
         void PickUpgrade()
         {
-            var m = new ContextMenuStrip();
-            m.Items.Add(new ToolStripLabel("The upgrade woman upgrades") { ForeColor = Color.Gray });
+            var picks = new List<Pick>();
             for (int i = 0; i < Data.Upgrades.GetLength(0); i++)
             {
                 string key = Data.Upgrades[i, 0];
-                m.Items.Add(Entry(Data.Upgrades[i, 2], Data.Upgrades[i, 1], () => S.Upgrade = key));
+                picks.Add(new Pick { Pic = Data.Upgrades[i, 1], Name = Data.Upgrades[i, 2], Do = () => { S.Upgrade = key; S.UpgradeBought = false; Done(); } });
             }
-            m.Items.Add(new ToolStripSeparator());
-            m.Items.Add(Entry("Clear", null, () => { S.Upgrade = null; S.UpgradeBought = false; }));
-            Show(m);
+            var box = new PickBox("She enchants", picks);
+            box.Cleared = () => { S.Upgrade = null; S.UpgradeBought = false; Done(); };
+            box.Show();
         }
 
-        void PickSpot(int screen)
+        // (owner 2026-12-18) what a screen holds: icons; a trade, a triforce cave, the wood sword / letter cave, the Armos
+        // item, the enchanter woman then ask what (and a shop its wares)
+        void PickSpot(int screen, string shot = null)
         {
-            var m = new ContextMenuStrip();
-            m.Items.Add(new ToolStripLabel(Data.ScreenName(screen)) { ForeColor = Color.Gray });
             string sk = screen.ToString();
-            Action<string> set = key =>
-            {
-                if (key == null) { S.Ow.Remove(sk); return; }
-                // a level, a trade, the upgrade woman: one screen only
-                // (owner 2026-12-18) extra entrances on: a level on as many screens as it has
-                if ((key[0] == 'L' && !S.Extra) || key.StartsWith("t_") || key == "upgrade" || key == "wood" || key == "letter")
-                    foreach (var kv in new List<KeyValuePair<string, string>>(S.Ow)) if (kv.Value == key) S.Ow.Remove(kv.Key);
-                S.Ow[sk] = key;
-                if (key == "tri" || key == "armos") { Done(); PickOwItem(key, screen); }
-            };
-            var groups = new[] { "Levels", "Sword and triforce caves, letter, upgrade", "Trades", "Shops", "Rupees and hints", "Other" };
-            var subs = new ToolStripMenuItem[groups.Length];
-            for (int i = 0; i < groups.Length; i++) { subs[i] = new ToolStripMenuItem(groups[i]); m.Items.Add(subs[i]); }
-            {
-                var shop = new ToolStripMenuItem("Shop (A-D, its wares)...");
-                shop.Click += (o, e) => new ShopForm(this, S, screen).Show(FindForm());
-                subs[3].DropDownItems.Add(shop);
-            }
+            var picks = new List<Pick>();
             foreach (var sp in Data.Spots)
             {
-                if (sp.Key.StartsWith("shop")) continue;
-                int gi = sp.Key[0] == 'L' && sp.Key.Length == 2 ? 0 : sp.Key.StartsWith("t_") ? 2 :
-                    sp.Key == "wood" || sp.Key == "tri" || sp.Key == "letter" || sp.Key == "upgrade" ? 1 :
-                    sp.Key.StartsWith("shop") || sp.Key == "potion" ? 3 :
-                    sp.Key.StartsWith("sec") || sp.Key == "door" || sp.Key == "money" || sp.Key.StartsWith("hint") || sp.Key == "lost" ? 4 : 5;
                 string key = sp.Key;
-                var en = Entry(SpotName(sp), sp.Pic, () => set(key));
-                if (gi == 0) m.Items.Insert(m.Items.IndexOf(subs[0]), en); else subs[gi].DropDownItems.Add(en);
+                if (key == "armos" && Array.IndexOf(Data.ArmosScreens, screen) < 0) continue;
+                if (key.StartsWith("road"))                 // (each any road once)
+                {
+                    int at = S.ScreenOf(key);
+                    if (at >= 0 && at != screen) continue;
+                }
+                picks.Add(new Pick { Pic = "ic_" + key, Name = SpotName(sp), Do = () =>
+                {
+                    if (key == "shop") { new ShopForm(this, S, screen).Show(FindForm()); return; }
+                    if (key == "trade") { PickTrade(screen, null); return; }
+                    // a level (extra entrances off), an any road, the enchanter woman: one screen only
+                    if ((key[0] == 'L' && key.Length == 2 && !S.Extra) || key.StartsWith("road") || key == "upgrade")
+                        foreach (var kv in new List<KeyValuePair<string, string>>(S.Ow)) if (kv.Value == key) S.Ow.Remove(kv.Key);
+                    S.Ow[sk] = key;
+                    Done();
+                    if (key == "tri" || key == "armos" || key == "wl") PickOwItem(key, screen);
+                    if (key == "upgrade" && S.Upgrade == null) PickUpgrade();
+                } });
             }
-            m.Items.Remove(subs[0]);
-            m.Items.Add(new ToolStripSeparator());
-            m.Items.Add(Entry("Clear", null, () => set(null)));
-            Show(m);
+            var box = new PickBox(Data.ScreenName(screen), picks);
+            box.Cleared = () => { S.Ow.Remove(sk); Done(); };
+            if (shot != null) { box.Snapshot(shot); return; }
+            box.Show();
         }
+
+        public void SpotShot(string path) { PickSpot(36, path); }
 
         // ---- the mouse
         Hit At(Point p)

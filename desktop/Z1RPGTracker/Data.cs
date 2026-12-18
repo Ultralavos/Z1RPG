@@ -170,26 +170,23 @@ namespace Z1RPGTracker
             Cave = Color.FromArgb(240, 240, 240), Sec = Color.FromArgb(110, 220, 110), Hint = Color.FromArgb(230, 150, 255),
             Trade = Color.FromArgb(255, 160, 60);
 
+        // (owner 2026-12-18) the overworld screens, each an icon (Icons, "ic_KEY") in the picker and on the map
         public static readonly List<Spot> Spots = new List<Spot>
         {
             new Spot("L1", "Level 1", "1", Lv), new Spot("L2", "Level 2", "2", Lv), new Spot("L3", "Level 3", "3", Lv),
             new Spot("L4", "Level 4", "4", Lv), new Spot("L5", "Level 5", "5", Lv), new Spot("L6", "Level 6", "6", Lv),
             new Spot("L7", "Level 7", "7", Lv), new Spot("L8", "Level 8", "8", Lv), new Spot("L9", "Level 9", "9", Lv),
-            new Spot("wood", "Wood Sword Cave", "W", Cave, "sword1"),
-            new Spot("tri", "Triforce cave (how many triforces, its item)", "Tr", Cave, "triforce"),    // (owner 2026-12-18: the white and magical sword caves)
-            new Spot("letter", "Letter Cave", "L", Cave, "letter"),
-            new Spot("upgrade", "Upgrade Woman", "U", Trade, "oldman"),
-            new Spot("t_broom", "Broom trade", "T", Trade, "broom"), new Spot("t_pineapple", "Pineapple trade", "T", Trade, "pineapple"),
-            new Spot("t_hibiscus", "Hibiscus trade", "T", Trade, "hibiscus"), new Spot("t_lens", "Magnifying Lens trade", "T", Trade, "lens"),
-            new Spot("t_necklace", "Necklace trade", "T", Trade, "necklace"),
-            new Spot("potion", "Potion Shop", "P", Shop, "potion2"), new Spot("shopA", "Shop A", "A", Shop),
-            new Spot("shopB", "Shop B", "B", Shop), new Spot("shopC", "Shop C", "C", Shop), new Spot("shopD", "Shop D", "D", Shop),
-            new Spot("take", "Take Any", "T", Cave, "heart"), new Spot("road", "Any Road", "R", Cave),
-            new Spot("sec1", "Small Secret", "$", Sec, "rupee"), new Spot("sec2", "Medium Secret", "$$", Sec, "rupee"),
-            new Spot("sec3", "Large Secret", "$$$", Sec, "rupee"), new Spot("door", "Door Repair", "-$", Sec),
-            new Spot("money", "Money Making Game", "MG", Sec), new Spot("hint1", "Hint Shop 1", "H1", Hint),
-            new Spot("hint2", "Hint Shop 2", "H2", Hint), new Spot("lost", "Lost Hills Hint", "LH", Hint),
-            new Spot("armos", "Armos item", "AR", Cave), new Spot("other", "Something else", "?", Cave),
+            new Spot("road1", "Any Road 1", "R1", Hint), new Spot("road2", "Any Road 2", "R2", Hint),
+            new Spot("road3", "Any Road 3", "R3", Hint), new Spot("road4", "Any Road 4", "R4", Hint),
+            new Spot("door", "Door Repair", "-$", Sec), new Spot("money", "Money Making Game", "MG", Sec),
+            new Spot("trade", "Trade (what they want, their prize)", "T", Trade),
+            new Spot("tri", "Triforce cave (how many triforces, its item)", "Tr", Cave),
+            new Spot("potion", "Potion Shop", "P", Shop), new Spot("wl", "Wood Sword or Letter cave (its item)", "W", Cave),
+            new Spot("sec1", "Small Secret", "$", Lv), new Spot("sec2", "Medium Secret", "$$", Lv),
+            new Spot("sec3", "Large Secret", "$$$", Lv), new Spot("secq", "A secret (how much unknown)", "?", Lv),
+            new Spot("hint", "Hint", "H", Hint), new Spot("upgrade", "The enchanter woman (what she enchants)", "U", Trade),
+            new Spot("take", "Take Any", "T", Cave), new Spot("shop", "Shop (A-D, its wares)", "S", Shop),
+            new Spot("armos", "Armos item", "AR", Cave),
         };
 
         public static Spot SpotOf(string key)
