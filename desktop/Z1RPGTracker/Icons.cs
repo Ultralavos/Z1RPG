@@ -61,13 +61,14 @@ namespace Z1RPGTracker
                         }
                         break;
                     case "tri":
-                        Img(g, "triforce", new RectangleF(1, 1, 30, 30));
-                        Txt(g, "?", Color.Black, 17, new RectangleF(0, 9, 32, 23));
+                        using (var f = new SolidBrush(Color.FromArgb(240, 170, 30)))
+                            g.FillPolygon(f, new[] { new PointF(16, 1), new PointF(31, 30), new PointF(1, 30) });
+                        Txt(g, "?", Color.Black, 20, new RectangleF(0, 9, 32, 23));
                         break;
                     case "potion": Img(g, "potion2", new RectangleF(4, 1, 24, 30)); break;
                     case "wl":                          // the wood sword and the letter: which one is it?
-                        Img(g, "sword1", new RectangleF(0, 1, 14, 30));
-                        Img(g, "letter", new RectangleF(13, 6, 19, 20));
+                        Img(g, "sword1", new RectangleF(-3, 0, 20, 32));
+                        Img(g, "letter", new RectangleF(11, 3, 22, 26));
                         break;
                     case "upgrade": Img(g, "oldman", new RectangleF(1, 1, 30, 30)); break;
                     case "take": Img(g, "heart", new RectangleF(3, 3, 26, 26)); break;
