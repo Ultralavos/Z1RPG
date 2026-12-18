@@ -274,3 +274,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - 0.154: fix - rings now recolor Link's tunic when taken (the progressive ring's level lost the game's class bits, so TakeItem's ring branch - the palette update - never ran).
 - 0.155: fix - the recorder's whirlwind to a level at B13 set Link down at B12 (it starts a screen west and scrolls east; the Lost Hills sent it back): the mazes' check is skipped while the whirlwind carries Link (seed 1408982864, 5Q4F).
 - 0.155: fix - the four any road screens' rocks (B14, C4, E10, H10) move every visit, as in the game (once found, H10's diamond kept its stairs boxed in and the rock fixed).
+- 0.156: tracker - an "Extra entrances" check box: on, a level can be marked on more than one overworld screen.

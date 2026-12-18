@@ -38,6 +38,7 @@ namespace Z1RPGTracker
         // (owner 2026-12-17) hidden level numbers: columns 1-8 are A-H until each is given its number (Assign); its
         // boxes then the full set, a middle click turning one into a stair box (HidKinds "c_slot" -> "S")
         public bool Hidden;
+        public bool Extra;                                                          // (owner 2026-12-18) extra entrances: a level on more than one screen
         public Dictionary<string, int> Assign = new Dictionary<string, int>();
         public Dictionary<string, string> HidKinds = new Dictionary<string, string>();
 

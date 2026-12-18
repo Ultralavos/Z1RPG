@@ -746,7 +746,8 @@ namespace Z1RPGTracker
             {
                 if (key == null) { S.Ow.Remove(sk); return; }
                 // a level, a trade, the upgrade woman: one screen only
-                if (key[0] == 'L' || key.StartsWith("t_") || key == "upgrade" || key == "wood" || key == "white" || key == "magic" || key == "letter")
+                // (owner 2026-12-18) extra entrances on: a level on as many screens as it has
+                if ((key[0] == 'L' && !S.Extra) || key.StartsWith("t_") || key == "upgrade" || key == "wood" || key == "white" || key == "magic" || key == "letter")
                     foreach (var kv in new List<KeyValuePair<string, string>>(S.Ow)) if (kv.Value == key) S.Ow.Remove(kv.Key);
                 S.Ow[sk] = key;
             };
