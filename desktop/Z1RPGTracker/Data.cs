@@ -175,8 +175,9 @@ namespace Z1RPGTracker
             new Spot("L1", "Level 1", "1", Lv), new Spot("L2", "Level 2", "2", Lv), new Spot("L3", "Level 3", "3", Lv),
             new Spot("L4", "Level 4", "4", Lv), new Spot("L5", "Level 5", "5", Lv), new Spot("L6", "Level 6", "6", Lv),
             new Spot("L7", "Level 7", "7", Lv), new Spot("L8", "Level 8", "8", Lv), new Spot("L9", "Level 9", "9", Lv),
-            new Spot("wood", "Wood Sword Cave", "W", Cave, "sword1"), new Spot("white", "White Sword Cave", "w", Cave, "sword2"),
-            new Spot("magic", "Magical Sword Cave", "M", Cave, "sword3"), new Spot("letter", "Letter Cave", "L", Cave, "letter"),
+            new Spot("wood", "Wood Sword Cave", "W", Cave, "sword1"),
+            new Spot("tri", "Triforce cave (how many triforces, its item)", "Tr", Cave, "triforce"),    // (owner 2026-12-18: the white and magical sword caves)
+            new Spot("letter", "Letter Cave", "L", Cave, "letter"),
             new Spot("upgrade", "Upgrade Woman", "U", Trade, "oldman"),
             new Spot("t_broom", "Broom trade", "T", Trade, "broom"), new Spot("t_pineapple", "Pineapple trade", "T", Trade, "pineapple"),
             new Spot("t_hibiscus", "Hibiscus trade", "T", Trade, "hibiscus"), new Spot("t_lens", "Magnifying Lens trade", "T", Trade, "lens"),

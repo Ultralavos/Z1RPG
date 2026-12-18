@@ -13,6 +13,10 @@ namespace Z1RPGTracker
         public bool Horseshoe;
         public string Coast;                                                       // the coast heart screen's item
         public bool CoastGot;                                                      // taken (else seen, not grabbed)
+        // (owner 2026-12-18) a triforce cave's or the Armos' item: screen -> item, got (else seen), a triforce cave's triforces
+        public Dictionary<string, string> OwItem = new Dictionary<string, string>();
+        public Dictionary<string, bool> OwGot = new Dictionary<string, bool>();
+        public Dictionary<string, int> TriNeed = new Dictionary<string, int>();
         public List<int> Tri = new List<int>();                                   // levels whose triforce is had
         public List<int> Maps = new List<int>(), Compasses = new List<int>();
         public Dictionary<string, int> LevelState = new Dictionary<string, int>(); // "1".."9" -> 0 none, 1 found, 2 beaten
@@ -120,6 +124,7 @@ namespace Z1RPGTracker
             }
             foreach (var kv in TradeGives) l.Add(kv.Value);
             if (Coast != null) l.Add(Coast);
+            foreach (var kv in OwItem) if (Ow.ContainsKey(kv.Key)) l.Add(kv.Value);
             foreach (var kv in ShopWares) if (Data.IsMajor(kv.Value)) l.Add(kv.Value);
             return l;
         }
@@ -140,6 +145,7 @@ namespace Z1RPGTracker
             }
             foreach (var kv in TradeGives) { bool d; TradeDone.TryGetValue(kv.Key, out d); if (d && kv.Value == key) n++; }
             if (CoastGot && Coast == key) n++;
+            foreach (var kv in OwItem) { bool b; OwGot.TryGetValue(kv.Key, out b); if (b && kv.Value == key && Ow.ContainsKey(kv.Key)) n++; }
             foreach (var kv in ShopWares) { bool b; ShopBought.TryGetValue(kv.Key, out b); if (b && kv.Value == key) n++; }
             return n;
         }
