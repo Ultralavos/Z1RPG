@@ -58,6 +58,7 @@ namespace Z1RPGTracker
             using (var f = new MainForm(s))
             {
                 if (Array.IndexOf(args, "pick") >= 0) { f.Show(); f.View.PickShot(args[1]); f.Hide(); return 0; }
+                if (Array.IndexOf(args, "rooms") >= 0) { f.Show(); f.View.RoomShot(args[1]); f.Hide(); return 0; }
                 if (Array.IndexOf(args, "shop") >= 0) { f.Show(); new ShopForm(f.View, s, 13).Snapshot(args[1]); f.Hide(); return 0; }
                 f.StartPosition = FormStartPosition.Manual; f.Location = new Point(-20000, -20000);
                 f.ClientSize = new Size(w, h);
@@ -93,9 +94,10 @@ namespace Z1RPGTracker
             s.TradeGives["broom"] = "firerod"; s.TradeDone["broom"] = true; s.TradeGives["hibiscus"] = "map";
             s.Upgrade = "raft"; s.UpgradeBought = true; s.Coast = "ladder";
             int[] rooms = { 59, 58, 57, 51, 50, 49, 43, 42, 44, 35, 36 };
-            foreach (var r in rooms) s.Rooms["1_" + r] = 2;
-            s.Rooms["1_27"] = 1; s.Rooms["1_28"] = 1;
-            s.RoomMark["1_59"] = "door"; s.RoomMark["1_49"] = "stair"; s.RoomMark["1_28"] = "boss"; s.RoomMark["1_43"] = "oldman";
+            foreach (var r in rooms) s.Rooms["1_" + r] = 1;
+            s.Rooms["1_27"] = 1; s.Rooms["1_28"] = 1; s.Rooms["1_50"] = 2; s.Rooms["1_42"] = 2;
+            s.RoomType["1_59"] = "entry"; s.RoomType["1_49"] = "s1"; s.RoomType["1_44"] = "s1"; s.RoomType["1_51"] = "hmoat"; s.RoomType["1_43"] = "push";
+            s.RoomType["1_57"] = "vchute"; s.RoomType["1_35"] = "chevy"; s.RoomType["1_36"] = "sitem"; s.Rooms["1_59"] = 1;
             s.RoomEnemy["1_58"] = "stalfos"; s.RoomEnemy["1_50"] = "keese"; s.RoomEnemy["1_42"] = "goriya_r"; s.RoomEnemy["1_28"] = "aquamentus";
             s.RoomEnemy["1_35"] = "gel"; s.RoomItem["1_58"] = "key"; s.RoomItem["1_42"] = "boom"; s.RoomItem["1_36"] = "compass"; s.RoomItem["1_28"] = "heart";
             s.Doors["v1_51"] = 1; s.Doors["h1_58"] = 2; s.Doors["h1_57"] = 1; s.Doors["v1_43"] = 3; s.Doors["h1_42"] = 4; s.Doors["v1_35"] = 5; s.Doors["h1_50"] = 6;

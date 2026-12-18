@@ -16,8 +16,12 @@ namespace Z1RPGTracker
             if (name == null) return null;
             Bitmap b;
             if (cache.TryGetValue(name, out b)) return b;
-            var s = typeof(Images).Assembly.GetManifestResourceStream("img." + name + ".png");
-            b = s == null ? null : new Bitmap(s);
+            if (name.StartsWith("rt_") || name.StartsWith("rtp_")) b = RoomArt.Make(name);      // (drawn, not a file)
+            else
+            {
+                var s = typeof(Images).Assembly.GetManifestResourceStream("img." + name + ".png");
+                b = s == null ? null : new Bitmap(s);
+            }
             cache[name] = b;
             return b;
         }

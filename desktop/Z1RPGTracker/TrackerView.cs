@@ -485,8 +485,8 @@ namespace Z1RPGTracker
             string head = "LEVEL-" + S.Name(S.Cur);
             for (int i = 0; i < head.Length; i++)
                 Text(g, head[i].ToString(), f22, Color.White, new RectangleF(BX + i * (RW + DG), BY + 24, RW, 26));
-            Text(g, "wheel up: monsters", f9, Dim, new RectangleF(BX + 7 * (RW + DG) - 70, BY + 24, RW + 70, 12), StringAlignment.Far);
-            Text(g, "down: item", f9, Dim, new RectangleF(BX + 7 * (RW + DG) - 70, BY + 36, RW + 70, 12), StringAlignment.Far);
+            Text(g, "right click: room, wheel up: monsters", f9, Dim, new RectangleF(BX + 7 * (RW + DG) - 150, BY + 24, RW + 150, 12), StringAlignment.Far);
+            Text(g, "down: item", f9, Dim, new RectangleF(BX + 7 * (RW + DG) - 150, BY + 36, RW + 150, 12), StringAlignment.Far);
             float gy = BY + 52;
             var area = new RectangleF(BX - 3, gy - 3, 8 * (RW + DG) - DG + 6, 8 * (RH + DG) - DG + 6);
             Box(g, area, Color.FromArgb(10, 10, 14), Edge);
@@ -499,23 +499,32 @@ namespace Z1RPGTracker
                 var r = new RectangleF(BX + c * (RW + DG), gy + rw * (RH + DG), RW, RH);
                 string key = S.Cur + "_" + rm;
                 int st; S.Rooms.TryGetValue(key, out st);
-                string mk, en, it; S.RoomMark.TryGetValue(key, out mk); S.RoomEnemy.TryGetValue(key, out en); S.RoomItem.TryGetValue(key, out it);
-                Color fill = st == 2 ? Color.FromArgb(40, 120, 60) : st == 1 ? Color.FromArgb(50, 70, 130) : Color.FromArgb(26, 28, 36);
+                string ty, en, it; S.RoomType.TryGetValue(key, out ty); S.RoomEnemy.TryGetValue(key, out en); S.RoomItem.TryGetValue(key, out it);
+                // (owner 2026-12-18) the way in dark, the others light blue, both with a neon blue edge; clicked again: lit up
+                bool entry = ty == "entry";
+                Color fill = st == 0 ? Color.FromArgb(26, 28, 36) : entry ? (st == 2 ? Color.FromArgb(48, 60, 100) : Color.FromArgb(20, 24, 40)) :
+                    st == 2 ? Color.FromArgb(205, 235, 255) : Color.FromArgb(150, 200, 250);
                 using (var b = new SolidBrush(fill)) g.FillRectangle(b, r);
-                if (mk != null) MarkPic(g, mk, new RectangleF(r.X + RW / 2 - 12, r.Y, 24, RH));
-                if (en != null) Pic(g, "en_" + en, new RectangleF(r.X + 1, r.Y + 1, 18, RH - 2));
-                if (it != null) Pic(g, RoomItemPic(it), new RectangleF(r.Right - 17, r.Y + RH / 2 - 2, 16, RH / 2 + 1));
-                string k2 = key;
-                string tipText = (mk == null ? "" : Data.MarkNames[Array.IndexOf(Data.Marks, mk)] + ". ") + (en == null ? "" : EnemyName(en) + ". ") + (it == null ? "" : RoomItemName(it) + ".");
-                var h = Add(r, () => { int v; S.Rooms.TryGetValue(k2, out v); v = (v + 1) % 3; if (v == 0) S.Rooms.Remove(k2); else S.Rooms[k2] = v; Done(); },
-                    () =>
+                if (ty != null) Pic(g, "rt_" + ty, r);
+                if (st != 0) using (var p = new Pen(st == 2 ? Color.FromArgb(120, 240, 255) : Color.FromArgb(0, 190, 255), 2)) g.DrawRectangle(p, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
+                if (en != null) Pic(g, "en_" + en, new RectangleF(r.X + 2, r.Y + 2, 17, RH - 4));
+                if (it != null) Pic(g, RoomItemPic(it), new RectangleF(r.Right - 18, r.Y + RH / 2 - 2, 16, RH / 2));
+                string k2 = key; int lv0 = S.Cur;
+                string tipText = (ty == null ? "" : RoomArt.Name(ty) + ". ") + (en == null ? "" : EnemyName(en) + ". ") + (it == null ? "" : RoomItemName(it) + ".");
+                var h = Add(r, () =>
                     {
-                        string m; S.RoomMark.TryGetValue(k2, out m);
-                        int i = Array.IndexOf(Data.Marks, m);
-                        string n = Data.Marks[(i + 1) % Data.Marks.Length];
-                        if (n == null) S.RoomMark.Remove(k2); else S.RoomMark[k2] = n;
+                        int v; S.Rooms.TryGetValue(k2, out v);
+                        if (v == 0)
+                        {
+                            bool first = true;
+                            foreach (var kk in S.Rooms.Keys) if (kk.StartsWith(lv0 + "_")) { first = false; break; }
+                            S.Rooms[k2] = 1;
+                            if (first) S.RoomType[k2] = "entry";       // the level's first room: the way in
+                        }
+                        else S.Rooms[k2] = v == 1 ? 2 : 1;
                         Done();
-                    }, tipText == "" ? null : tipText);
+                    },
+                    () => PickRoomType(k2), tipText == "" ? null : tipText);
                 h.Up = () => PickEnemy(k2);
                 h.Down = () => PickRoomItem(k2);
                 // its doors: east and south
@@ -585,9 +594,50 @@ namespace Z1RPGTracker
                 }
             string k2 = key;
             var hit = new RectangleF(c.X - 1, c.Y - 1, c.Width + 2, c.Height + 2);
-            Add(hit, () => { int v; S.Doors.TryGetValue(k2, out v); v = (v + 1) % Data.DoorNames.Length; if (v == 0) S.Doors.Remove(k2); else S.Doors[k2] = v; Done(); },
-                () => { S.Doors.Remove(k2); Done(); }, "Door: " + Data.DoorNames[d]);
+            // (owner 2026-12-18) click: open on / off; right click: a wall on / off; middle click: a key door on / off;
+            // the mouse wheel: the others in turn (bombed, shutter, walk through)
+            Action<int> flip = v => { int o; S.Doors.TryGetValue(k2, out o); if (o == v) S.Doors.Remove(k2); else S.Doors[k2] = v; Done(); };
+            Action<int> turn = dir =>
+            {
+                int[] others = { 0, 3, 4, 6 };
+                int o; S.Doors.TryGetValue(k2, out o);
+                int i = System.Array.IndexOf(others, o);
+                int n = i < 0 ? (dir > 0 ? 1 : 3) : (i + dir + others.Length) % others.Length;
+                if (others[n] == 0) S.Doors.Remove(k2); else S.Doors[k2] = others[n];
+                Done();
+            };
+            var hd = Add(hit, () => flip(1), () => flip(5), "Door: " + Data.DoorNames[d]);
+            hd.Mid = () => flip(2);
+            hd.Up = () => turn(1);
+            hd.Down = () => turn(-1);
         }
+
+        void PickRoomType(string room, string shot = null)
+        {
+            int lv = int.Parse(room.Split('_')[0]);
+            var picks = new List<Pick>();
+            for (int i = 0; i < RoomArt.Types.GetLength(0); i++)
+            {
+                string t = RoomArt.Types[i, 0];
+                int left = -1;
+                if (t.Length == 2 && t[0] == 's')       // (owner 2026-12-18) a stairway number on two rooms at most
+                {
+                    int n = 0;
+                    foreach (var kv in S.RoomType) if (kv.Value == t && kv.Key != room && kv.Key.StartsWith(lv + "_")) n++;
+                    if (n >= 2) continue;
+                    left = 2 - n;
+                }
+                picks.Add(new Pick { Pic = "rtp_" + t, Name = RoomArt.Types[i, 1], Left = left,
+                    Do = () => { S.RoomType[room] = t; if (!S.Rooms.ContainsKey(room)) S.Rooms[room] = 1; Done(); } });
+            }
+            picks.Add(new Pick { Text = "X", Name = "Remove this room",
+                Do = () => { S.Rooms.Remove(room); S.RoomType.Remove(room); S.RoomEnemy.Remove(room); S.RoomItem.Remove(room); S.RoomMark.Remove(room); Done(); } });
+            var box = new PickBox("The room", picks, false);
+            if (shot != null) { box.Snapshot(shot); return; }
+            box.Show();
+        }
+
+        public void RoomShot(string path) { PickRoomType("1_27", path); }
 
         static string EnemyName(string k)
         {

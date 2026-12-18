@@ -23,7 +23,8 @@ namespace Z1RPGTracker
         public Dictionary<string, bool> TradeDone = new Dictionary<string, bool>();
         public string Upgrade;                                                     // her item (Data.Upgrades key)
         public bool UpgradeBought;
-        public Dictionary<string, int> Rooms = new Dictionary<string, int>();      // "lv_room" -> 1 seen, 2 cleared
+        public Dictionary<string, int> Rooms = new Dictionary<string, int>();      // "lv_room" -> 1 placed, 2 lit up
+        public Dictionary<string, string> RoomType = new Dictionary<string, string>(); // "lv_room" -> RoomArt.Types key (owner 2026-12-18)
         public Dictionary<string, string> RoomMark = new Dictionary<string, string>();
         public Dictionary<string, string> RoomEnemy = new Dictionary<string, string>(), RoomItem = new Dictionary<string, string>();
         public Dictionary<string, string> ShopWares = new Dictionary<string, string>();  // "A_0".."D_2" -> ware key
