@@ -74,11 +74,16 @@ def _span_ok(cols, c):
     return max(cs) - min(cs) < WIDTH
 
 
-def grow(n, taken, rng):
-    """One shape on a grid (taken: its squares in use): [segments: [cells]], its way in first."""
-    free = [c for c in range(128) if c not in taken]
+def grow(n, taken, rng, cols0=(), max_seg=None):
+    """One shape on a grid (taken: its squares in use): [segments: [cells]], its way in first. (0.160) cols0: columns
+    another part of the level already uses (the shape stays within the map's 8 with them); max_seg: its segments."""
+    max_seg = MAX_SEGMENTS if max_seg is None else max_seg
+    cols0 = set(cols0)
+    free = [c for c in range(128) if c not in taken and (not cols0 or _span_ok(cols0, c))]
+    if not free or max_seg < 1:
+        raise Retry
     start = rng.choice(free)
-    placed, cols = [start], {start & 15}
+    placed, cols = [start], cols0 | {start & 15}
     out = {start + 16}                          # (the way in's south: the way out, never a room)
     seg = [[start]]
     order, i, seeds = [start], 0, {start}
@@ -98,7 +103,7 @@ def grow(n, taken, rng):
                 order.append(q)
                 seg[-1].append(q)
             continue
-        if len(seg) >= MAX_SEGMENTS:
+        if len(seg) >= max_seg:
             raise Retry
         lo, hi = min(cols), max(cols)
         mid = (lo + hi) / 2
@@ -186,11 +191,83 @@ def geometry(rng):
 # or into another grid, each with its way in a random room of it with none of its rooms south; then the random shapes - Level 9's first, then the others from the largest down.
 LAST_CHAOS = {}                         # level -> ("1Q" / "2Q", level) or None (a random shape): the last make's
 CHAOS_SPARE = 0                         # (a vanilla shape's rooms past what the level must hold)
-NINE_FROM = {"1Q": (6, 7, 8, 9), "2Q": (5, 7, 9)}     # (owner 2026-12-16) the vanilla levels Level 9 may take
+NINE_FROM = {"1Q": tuple(range(1, 10)), "2Q": tuple(range(1, 10))}    # (0.160, owner 2026-12-18: any level; was
+                                        #  1Q 6-9, 2Q 5, 7, 9)
 NINE_SIZE, OTHER_SIZE = (32, 60), (15, 40)      # (owner 2026-12-16) mixed chaos's random shapes' rooms
+# (0.160, owner 2026-12-18) a small shape Level 9 draws takes a partner: another small shape that fits beside it - the
+# two within the map's 8 columns, no room of one beside a room of the other (the shorter ones slid up or down) - or a
+# random shape (that roll one more choice) not touching it, Level 9 then 30-60 rooms; at most MAX_SEGMENTS pieces
+NINE_SMALL = {"1Q": (1, 2, 3, 4, 5), "2Q": (1, 2, 3, 4, 6)}
+NINE_TOTAL = (30, 60)
+NINE_RANDOM = "R"
 
 
-def chaos_roll(rng, sizes=None, need=None) -> dict:
+def _box(cells):
+    """A shape's squares as (column, row), its top left (0, 0)."""
+    xs, ys = [c & 15 for c in cells], [c >> 4 for c in cells]
+    return {((c & 15) - min(xs), (c >> 4) - min(ys)) for c in cells}
+
+
+def _pieces(pts):
+    left, n = set(pts), 0
+    while left:
+        todo = [left.pop()]
+        n += 1
+        while todo:
+            x, y = todo.pop()
+            for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if q in left:
+                    left.discard(q)
+                    todo.append(q)
+    return n
+
+
+def _ring(pts):
+    return {(x + dx, y + dy) for x, y in pts for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))}
+
+
+def nine_pairs(src):
+    """{(quest, level): {(quest, level): [(its squares, the partner's squares) - (column, row), the left column 0]}}
+    for the small shapes, and {(quest, level): the random partner's rooms (fewest, most)} - those that fit."""
+    smalls = [(q, k) for q in NINE_SMALL for k in NINE_SMALL[q] if (q, k) in src]
+    box = {pk: _box(sorted(src[pk].room_nums)) for pk in smalls}
+    pairs, rand = {}, {}
+    for a in smalls:
+        A = box[a]
+        wa, ha = max(x for x, y in A) + 1, max(y for x, y in A) + 1
+        pairs[a] = {}
+        for b in smalls:
+            if b == a:
+                continue
+            B = box[b]
+            # (owner 2026-12-18: two small shapes at any size - 2Q 1 and 2Q 2's 25 rooms hold all Level 9 must)
+            if len(A) + len(B) > NINE_TOTAL[1] or _pieces(A) + _pieces(B) > MAX_SEGMENTS:
+                continue
+            hb = max(y for x, y in B) + 1
+            ways = []
+            for ay in range(9 - ha):
+                As = {(x, y + ay) for x, y in A}
+                near = As | _ring(As)
+                for bx in range(-8, 9):
+                    for by in range(9 - hb):
+                        Bs = {(x + bx, y + by) for x, y in B}
+                        xs = [x for x, y in As | Bs]
+                        if max(xs) - min(xs) >= WIDTH or Bs & near:
+                            continue
+                        m = min(xs)
+                        ways.append(({(x - m, y) for x, y in As}, {(x - m, y) for x, y in Bs}))
+            if ways:
+                pairs[a][b] = ways
+        # a random partner: the squares left beside it in the map's 8 columns, not touching it
+        spare = max(len({(x, y) for x in range(lo, lo + WIDTH) for y in range(8)} - A - _ring(A))
+                    for lo in range(-(WIDTH - wa), 1))
+        lo_, hi_ = NINE_TOTAL[0] - len(A), min(NINE_TOTAL[1] - len(A), int(spare * 0.6))
+        if _pieces(A) < MAX_SEGMENTS and max(lo_, 1) <= hi_:
+            rand[a] = (max(lo_, 1), hi_)
+    return pairs, rand
+
+
+def chaos_roll(rng, sizes=None, need=None, pairs=None) -> dict:
     """(owner 2026-12-16) Level 9 first: 1 a first quest Level 6, 7, 8 or 9, 2 a second quest Level 5, 7 or 9, 3 a random
     shape; then levels 1-8, each 1-3, a vanilla level 1-9 of that quest not yet drawn (sizes / need: one too small
     for the level's people and stairs is not drawn for it - none left: a random shape)."""
@@ -200,9 +277,21 @@ def chaos_roll(rng, sizes=None, need=None) -> dict:
         out[9] = None
     else:
         q = "1Q" if r == 1 else "2Q"
-        k = rng.choice(NINE_FROM[q])
+        pr, rand = pairs or ({}, {})
+        # (0.160) any level - one too small for Level 9 only with a partner that fits (or a random one)
+        ok = [k for k in NINE_FROM[q] if pr.get((q, k)) or (q, k) in rand
+              or not sizes or sizes[(q, k)] >= need.get(9, 0)]
+        k = rng.choice(ok)
         left[q].remove(k)
         out[9] = (q, k)
+        if (q, k) in pr or (q, k) in rand:      # (a small shape: its partner, or a random shape)
+            opts = sorted(pr.get((q, k), {})) + ([NINE_RANDOM] if (q, k) in rand else [])
+            b = rng.choice(opts)
+            if b == NINE_RANDOM:
+                out[9] = (q, k, NINE_RANDOM)
+            else:
+                left[b[0]].remove(b[1])
+                out[9] = (q, k) + b
     for n in range(1, 9):
         r = rng.randint(1, 3)
         if r == 3:
@@ -236,12 +325,13 @@ def _segments(cells, ent):
     return out
 
 
-def geometry_mixed(rng, world, picks):
+def geometry_mixed(rng, world, picks, pairs=None):
     """Mixed chaos's nine shapes: {level: (grid, [segments])}."""
     src = {("1Q", lv.level_num): lv for lv in world.levels}
     src.update({("2Q", lv.level_num): lv for lv in getattr(world, "levels_2q", [])})
     vanilla = {n: pk for n, pk in picks.items() if pk is not None}
     randoms = sorted(n for n, pk in picks.items() if pk is None)
+    pr, rand = pairs or ({}, {})
     for attempt in range(400):
         try:
             taken = {g: set() for g in GRIDS}
@@ -249,17 +339,27 @@ def geometry_mixed(rng, world, picks):
             out = {}
             order = list(vanilla)
             rng.shuffle(order)
+            if 9 in order and len(vanilla[9]) > 2:  # (0.160: Level 9's two shapes first - they want room)
+                order.remove(9)
+                order.insert(0, 9)
             for n in order:
-                q, k = vanilla[n]
+                q, k = vanilla[n][:2]
                 lv = src[(q, k)]
                 cells, ent = sorted(lv.room_nums), lv.entrance_room
                 vg = (q, 0 if k <= 6 else 1)
+                part = None                         # (0.160) Level 9's partner: a small shape's squares, or "R"
+                if n == 9 and len(vanilla[n]) == 4:
+                    As, Bs = rng.choice(pr[(q, k)][tuple(vanilla[n][2:])])
+                    cells = sorted(y * 16 + x for x, y in As | Bs)
+                    vg = None
+                elif n == 9 and len(vanilla[n]) == 3:
+                    part = NINE_RANDOM
                 cols = [c & 15 for c in cells]
                 shifts = [d for d in range(-min(cols), 16 - max(cols))]
                 tries = []
                 grids = list(GRIDS)
                 rng.shuffle(grids)
-                if vg in home:
+                if vg is not None and vg in home:
                     grids.remove(home[vg])
                     grids.insert(0, home[vg])
                 for g in grids:                     # (where it was first, then moved along its rows)
@@ -274,11 +374,35 @@ def geometry_mixed(rng, world, picks):
                         break
                 else:
                     raise Retry
-                home.setdefault(vg, g)
+                if vg is not None:
+                    home.setdefault(vg, g)
                 taken[g] |= set(moved)
                 # (owner 2026-12-16) the way in: a random room of the shape with none of its rooms south of it
                 ways = [c for c in moved if c + 16 not in set(moved)]
-                out[n] = (g, _segments(moved, rng.choice(ways)))
+                if n == 9:                          # (0.160) Level 9's: a room north of it (the guardian's), and
+                    mv = set(moved)                 #  its piece still whole without it (reached past the guardian)
+                    good = [c for c in ways if c - 16 in mv and _pieces({(q & 15, q >> 4) for q in mv - {c}})
+                            == _pieces({(q & 15, q >> 4) for q in mv})]
+                    ways = good or ways
+                segs = _segments(moved, rng.choice(ways))
+                if len(segs) > MAX_SEGMENTS:
+                    raise Retry
+                if part == NINE_RANDOM:             # (0.160) a random shape beside it, not touching it
+                    lo, hi = rand[(q, k)]
+                    near = set(moved) | {x for c in moved for x in _nb(c).values()}
+                    for _try in range(30):
+                        try:
+                            more = grow(rng.randint(lo, hi), taken[g] | near, rng, {c & 15 for c in moved},
+                                        MAX_SEGMENTS - len(segs))
+                        except Retry:
+                            continue
+                        break
+                    else:
+                        raise Retry
+                    for s_ in more:
+                        taken[g] |= set(s_)
+                    segs += more
+                out[n] = (g, segs)
             # the random shapes (owner 2026-12-16): Level 9's 32-60 rooms, built first; the others 15-40 each, its
             # own roll, built from the largest down
             plan_ = [(n, rng.randint(*OTHER_SIZE)) for n in randoms if n != 9]
@@ -427,8 +551,11 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
         sizes.update({("2Q", lv.level_num): len(lv.room_nums) for lv in getattr(world, "levels_2q", [])})
         need = {n: 1 + len(base[n]["people"]) + (1 if base[n]["goriya"] else 0) + (2 if base[n]["zelda"] else 0)
                 + STAIRS[n] + CHAOS_SPARE for n in lvls}      # (way in, people, stairs, and some to spare)
-        LAST_CHAOS.update(chaos_roll(rng, sizes, need))
-        geo, taken = geometry_mixed(rng, world, LAST_CHAOS)
+        src = {("1Q", lv.level_num): lv for lv in world.levels}
+        src.update({("2Q", lv.level_num): lv for lv in getattr(world, "levels_2q", [])})
+        pairs = nine_pairs(src)                 # (0.160: Level 9's small shapes and their partners)
+        LAST_CHAOS.update(chaos_roll(rng, sizes, need, pairs))
+        geo, taken = geometry_mixed(rng, world, LAST_CHAOS, pairs)
     else:
         geo, taken = geometry(rng)
     layout = {n: geo[n][0] for n in lvls}
@@ -744,6 +871,16 @@ def _guardian_north(lvls, rooms_of, sections, special, where, A, T, WT, Side):
         if m in rs:
             rs[m].walls[sd.opposite] = WT.SOLID_WALL
     cells = set(secs[w])
+    # (0.160) only the way in's own piece of the level (rooms side by side): the others are reached by their stairs
+    piece, todo = {w}, [w]
+    while todo:
+        x = todo.pop()
+        for sd in Side:
+            m = neighbor(x, sd)
+            if m in cells and m not in piece:
+                piece.add(m)
+                todo.append(m)
+    cells = piece
 
     def reached():
         seen, todo = {w}, [w]

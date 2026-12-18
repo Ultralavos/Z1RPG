@@ -60,6 +60,6 @@ See [PLAN.md](PLAN.md) for what comes next.
 | `z1rpg/build.py` | the build |
 
 **Mixed chaos** (dungeon rooms): each level gets a first quest level's shape, a second quest level's or a random
-shape, rolled by seed (Level 9 first: 1Q Level 6, 7, 8 or 9, 2Q Level 5, 7 or 9, or a random shape of 32-60 rooms;
+shape, rolled by seed (Level 9 first: any 1Q or 2Q level, or a random shape of 32-60 rooms - a small one, 1Q Level 1-5 or 2Q Level 1-4 or 6, joined by a second small shape that fits beside it in the map's 8 columns without touching, or by a random shape that brings Level 9 to 30-60 rooms;
 the rest 15-40). The vanilla shapes are placed first, the random ones around them; rooms, doors, monsters and
 items as random shapes. Extra dungeon entrances work with it too.

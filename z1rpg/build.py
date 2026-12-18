@@ -165,6 +165,7 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
             if dp is not None and dp.get("chaos"):     # (owner 2026-12-16: mixed chaos's shapes)
                 info["spoiler_text"] += "\n  Mixed chaos shapes: " + "; ".join(
                     f"Level {n}: " + (f"{pk[0]} Level {pk[1]}" if pk else "random shape")
+                    + ("" if not pk or len(pk) == 2 else " and a random shape" if len(pk) == 3 else f" and {pk[2]} Level {pk[3]}")
                     for n, pk in sorted(dp["chaos"].items()))
             info["spoiler_text"] += "".join(f"\n  Level 9 old man ({n}): {l9_said[t]}" for t, n in
                                             ((0x4B, "guardian"), (0x4C, "Ganon"), (0x4D, "Zelda"), (0x4E, "arrows"))
