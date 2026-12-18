@@ -276,3 +276,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - 0.155: fix - the four any road screens' rocks (B14, C4, E10, H10) move every visit, as in the game (once found, H10's diamond kept its stairs boxed in and the rock fixed).
 - 0.156: tracker - an "Extra entrances" check box: on, a level can be marked on more than one overworld screen.
 - 0.157: tracker - the dungeon board: the first room is the way in (dark, neon blue edge, a green arrow from below), the rest light blue with a neon blue edge, clicked again lit up; right click a room picks its look (the way in, plain, push block, moats, chutes, stairs 1-8 two rooms each, item stairs, X removes it); doors: click open, right click wall, middle click key door, the wheel bombed / shutter / walk through.
+- 0.157: tracker - room pictures drawn from the game's layouts (T, lava, chevy moats as the rooms are); a circle moat added.

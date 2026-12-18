@@ -15,7 +15,7 @@ namespace Z1RPGTracker
         {
             { "entry", "The way in" }, { "plain", "Plain room" }, { "push", "Possible push block (two blocks)" },
             { "vmoat", "Vertical moat" }, { "hmoat", "Horizontal moat" }, { "dmoat", "Double moat" }, { "tmoat", "T moat" },
-            { "lava", "Lava moat" }, { "chevy", "Chevy moat" }, { "hchute", "Horizontal chute" }, { "vchute", "Vertical chute" },
+            { "circle", "Circle moat" }, { "lava", "Lava moat" }, { "chevy", "Chevy moat" }, { "hchute", "Horizontal chute" }, { "vchute", "Vertical chute" },
             { "s1", "Stairs 1" }, { "s2", "Stairs 2" }, { "s3", "Stairs 3" }, { "s4", "Stairs 4" },
             { "s5", "Stairs 5" }, { "s6", "Stairs 6" }, { "s7", "Stairs 7" }, { "s8", "Stairs 8" }, { "sitem", "Item stairs" },
         };
@@ -37,6 +37,21 @@ namespace Z1RPGTracker
             Water = Color.FromArgb(28, 90, 225), Lava = Color.FromArgb(235, 90, 20), Floor = Color.FromArgb(150, 200, 250),
             Arrow = Color.FromArgb(40, 225, 70);
 
+        // the rooms' squares as the game lays them out (zora's FLOORS: ~ water, B a block), 12 x 7
+        static readonly System.Collections.Generic.Dictionary<string, string[]> Grids = new System.Collections.Generic.Dictionary<string, string[]>
+        {
+            { "push", new[] { "............", "............", "............", "....B..B....", "............", "............", "............" } },
+            { "vmoat", new[] { "........~...", "........~...", "........~...", "........~...", "........~...", "........~...", "........~..." } },
+            { "hmoat", new[] { "............", "............", "~~~~~~~~~~~~", "............", "............", "............", "............" } },
+            { "dmoat", new[] { "............", "~~~~~~~~~~~~", "............", "............", "............", "~~~~~~~~~~~~", "............" } },
+            { "tmoat", new[] { "............", ".~~~~~~~~~~.", ".~~~~~~~~~~.", ".~~......~~.", ".~~......~~.", ".~~~~..~~~~.", ".~~~~..~~~~." } },
+            { "lava", new[] { ".~~.........", ".~~~~~~~~~~.", ".~~~~~~~~~~.", ".~.......~~.", ".~~......~~.", ".~~......~~.", ".~~......~~." } },
+            { "circle", new[] { "............", ".~~~~~~~~~~.", ".~........~.", ".~........~.", ".~........~.", ".~~~~~~~~~~.", "............" } },
+            { "chevy", new[] { "~~~~~..~~~~~", "~...~~~~...~", "~.~~~..~~~.~", "..~......~..", "~.~~~..~~~.~", "~...~~~~...~", "~~~~~..~~~~~" } },
+            { "hchute", new[] { "............", "............", "BBBBBBBBBBBB", "............", "BBBBBBBBBBBB", "............", "............" } },
+            { "vchute", new[] { "....B..B....", "....B..B....", "....B..B....", "....B..B....", "....B..B....", "....B..B....", "....B..B...." } },
+        };
+
         public static Bitmap Make(string name)
         {
             bool floor = name.StartsWith("rtp_");
@@ -56,22 +71,14 @@ namespace Z1RPGTracker
                         }
                         break;
                     case "plain": break;
-                    case "push":                                                                 // two blocks, side by side
-                        Big(g, 15, 10); Big(g, 25, 10);
+                    case "push": case "vmoat": case "hmoat": case "dmoat": case "tmoat": case "circle":
+                    case "lava": case "chevy": case "hchute": case "vchute":
+                        var rows = Grids[t];
+                        for (int y = 0; y < 7; y++)
+                            for (int x = 0; x < 12; x++)
+                                if (rows[y][x] == 'B') Blk(g, x, y);
+                                else if (rows[y][x] == '~') Wet(g, t == "lava" ? Lava : Water, x, y, 1, 1);
                         break;
-                    case "vmoat": Wet(g, Water, 5, 0, 2, 7); break;
-                    case "hmoat": Wet(g, Water, 0, 3, 12, 1); break;
-                    case "dmoat": Wet(g, Water, 0, 1, 12, 1); Wet(g, Water, 0, 5, 12, 1); break;
-                    case "tmoat": Wet(g, Water, 0, 1, 12, 1); Wet(g, Water, 5, 2, 2, 5); break;
-                    case "lava":                                                                 // a ring round the middle
-                        Wet(g, Lava, 2, 1, 8, 1); Wet(g, Lava, 2, 5, 8, 1); Wet(g, Lava, 2, 2, 1, 3); Wet(g, Lava, 9, 2, 1, 3);
-                        break;
-                    case "chevy":                                                                // the bow tie
-                        Wet(g, Water, 1, 2, 10, 1); Wet(g, Water, 1, 4, 10, 1); Wet(g, Water, 4, 1, 4, 1); Wet(g, Water, 4, 5, 4, 1);
-                        Wet(g, Water, 1, 3, 1, 1); Wet(g, Water, 10, 3, 1, 1);
-                        break;
-                    case "hchute": for (int x = 0; x < 12; x++) { Blk(g, x, 2); Blk(g, x, 4); } break;
-                    case "vchute": for (int y = 0; y < 7; y++) { Blk(g, 4, y); Blk(g, 7, y); } break;
                     case "sitem":
                         Steps(g, 4, 5, Color.FromArgb(230, 230, 240));
                         Num(g, "I", 22, 1, Color.FromArgb(240, 200, 40));
@@ -94,12 +101,6 @@ namespace Z1RPGTracker
         {
             using (var b = new SolidBrush(Block)) g.FillRectangle(b, x * 4, y * 4, 4, 4);
             using (var h = new SolidBrush(BlockHi)) { g.FillRectangle(h, x * 4, y * 4, 4, 1); g.FillRectangle(h, x * 4, y * 4, 1, 4); }
-        }
-
-        static void Big(Graphics g, int x, int y)
-        {
-            using (var b = new SolidBrush(Block)) g.FillRectangle(b, x, y, 8, 8);
-            using (var h = new SolidBrush(BlockHi)) { g.FillRectangle(h, x, y, 8, 2); g.FillRectangle(h, x, y, 2, 8); }
         }
 
         static void Wet(Graphics g, Color c, int x, int y, int w, int h)
