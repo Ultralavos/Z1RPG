@@ -38,6 +38,7 @@ WALLMASTER, AQUAMENTUS, MANHANDLA = 0x27, 0x3D, 0x3C
 LITTLE_DIGDOGGER = 0x18                 # (the recorder's split: the Digdogger's real fight)
 RED_GOHMA, BLUE_GOHMA = 0x34, 0x33
 GANON = 0x3E
+GANON_MULT = 10                         # (0.162) Ganon's health: x5 whatever the triforce pieces (the multiplier in halves)
 DODONGO1, DODONGO2 = 0x31, 0x32
 MOLDORM, RED_LANMOLA, BLUE_LANMOLA = 0x41, 0x3A, 0x3B
 BLUE_LYNEL, RED_LYNEL, BLUE_MOBLIN, RED_MOBLIN = 0x01, 0x02, 0x03, 0x04
@@ -111,7 +112,8 @@ def roll(rng) -> dict:
     h[GHINI] = rng.randint(66, 86)                      # (the blue Wizzrobe's x 0.9)
     h[FLYING_GHINI] = rng.randint(66, 86)
     h[ARMOS] = rng.randint(15, 21)                      # (the red Moblin's x 1.4)
-    h[GANON] = rng.randint(100, 150)                   # (owner 2026-12-14)
+    # (0.162, owner 2026-12-18) Ganon's health 500-999, no triforce multiplier: kept as a fifth, times GANON_MULT
+    h[GANON] = min(199, round(rng.randint(500, 999) / 5))
     for t in GLEEOKS:                                   # (owner 2026-12-14: the first head Aquamentus' x 2)
         h[t] = rng.randint(60, 80)
     return h
@@ -139,8 +141,11 @@ def apply(rom: bytearray, health: dict) -> None:
         table[t] = hp                   # (0: the game's value - the Keese's is 0 too)
     a = Asm(space.next_free(rom, "bank4"))
     # MUL16 (A: a health, at most 255): NUMH:NUML = A * the multiplier (MULT) / 2, rounded (owner 2026-12-14); Y lost
-    a.label("mul16").abs(0x8D, TMP2).abs(0x20, "mult")
-    a.abs(0x8D, NUMH).b(0xA9, 0x00).abs(0x8D, NUML).b(0xA0, 0x08)          # NUMH: m; A:NUML product
+    # (0.162) Ganon (Y his type, or MUL16G): his own multiplier, not the triforce pieces'
+    a.label("mul16").abs(0x8D, TMP2).b(0xC0, GANON).br(0xD0, "m_n").b(0xA9, GANON_MULT).br(0xD0, "m_g")
+    a.label("mul16g").abs(0x8D, TMP2).b(0xA9, GANON_MULT).br(0xD0, "m_g")
+    a.label("m_n").abs(0x20, "mult")
+    a.label("m_g").abs(0x8D, NUMH).b(0xA9, 0x00).abs(0x8D, NUML).b(0xA0, 0x08)          # NUMH: m; A:NUML product
     a.label("ml").abs(0x0E, NUML).b(0x2A).abs(0x0E, NUMH).br(0x90, "mn")
     a.b(0x48).abs(0xAD, NUML).b(0x18).abs(0x6D, TMP2).abs(0x8D, NUML).b(0x68, 0x69, 0x00)
     a.label("mn").b(0x88).br(0xD0, "ml")
@@ -150,7 +155,9 @@ def apply(rom: bytearray, health: dict) -> None:
     # A the byte, Y the halvings
     a.label("shr").b(0xA0, 0x00)
     a.label("sl").abs(0xAD, NUMH).br(0xF0, "sd").abs(0x4E, NUMH).abs(0x6E, NUML).b(0xC8).br(0xD0, "sl")
-    a.label("sd").abs(0xAD, NUML).b(0x60)
+    # (0.162) a health of $F0 or more (the game's own marks) halved once more, Link's hits as often
+    a.label("sd").abs(0xAD, NUML).b(0xC9, 0xF0).br(0x90, "sr").b(0x4A).abs(0x8D, NUML).b(0xC8)
+    a.label("sr").b(0x60)
     # HP (a spawn): the type's health (the seed's, else the game's) times the multiplier (by triforce pieces), halved till it fits
     # ($F0+ kept; types $4B+ the game's)
     a.label("hp").abs(0x20, 0xB000).abs(0x8D, TMP2).b(0x48, 0x98, 0x48, 0xA4, 0x00, 0xC0, TYPES).br(0xB0, "done")
@@ -283,7 +290,7 @@ def apply(rom: bytearray, health: dict) -> None:
     a.label("goff").b(*[k * n for k in range(len(GLEEOKS))])
     # GR (bank 4 $AF16: Ganon's health again, $F0, each time the sword brings it to 0 - he turns brown): the seed's,
     # as HP makes it (owner 2026-12-14)
-    a.label("gr").b(0x98, 0x48, 0xA9, health.get(GANON, 0xF0)).abs(0x20, "mul16").abs(0x20, "shr")
+    a.label("gr").b(0x98, 0x48, 0xA9, health.get(GANON, 0xF0)).abs(0x20, "mul16g").abs(0x20, "shr")
     a.abs(0x9D, 0x0485).b(0x68, 0xA8, 0x60)
     a.label("g1t").b(*g1t)
     a.label("g2t").b(*g2t)

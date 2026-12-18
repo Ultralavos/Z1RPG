@@ -41,11 +41,11 @@ RANGES = (
     ("Digdogger (big and little)", (0x38, 0x39, 0x18), 30, 40), ("red Gohma", (0x34,), 30, 40),
     ("Patra's small eyes", (0x25, 0x26), 30, 40),
     ("blue Lanmola", (0x3B,), 35, 45), ("Patra", (0x47, 0x48), 40, 45), ("blue Gohma", (0x33,), 35, 45),
-    ("Ganon", (0x3E,), 60, 85),
+    ("Ganon", (0x3E,), 150, 200),                  # (0.162, owner 2026-12-18: no multiplier, at least 20% past DEF)
     # boss fireballs
     ("Aquamentus' fireball", ("AQUA_FIRE",), 15, 25), ("Manhandla's and red Gohma's fireball", ("MANH_FIRE",), 20, 30),
     ("Gleeok's fireball", ("GLEE_FIRE",), 20, 30), ("blue Gohma's fireball", ("BLUE_GOHMA_FIRE",), 25, 35),
-    ("Ganon's fireball", ("GANON_FIRE",), 20, 40),
+    ("Ganon's fireball", ("GANON_FIRE",), 50, 100),
 )
 
 CUR = []                                # (name, damage) this seed's
@@ -110,6 +110,7 @@ def spoiler() -> str:
         return ""
     from .spoiler import heading
     return "\n" + "\n".join(heading("Enemy damage this seed (base HP, before the multiplier and DEF)")) + "\n" + \
-        "\n".join(f"  {name}: {v}" for name, v in CUR) + "\n" + \
+        "\n".join(f"  {name}: {v}" + (" (no multiplier; at least 20%)" if name.startswith("Ganon") else "")
+                  for name, v in CUR) + "\n" + \
         "\n".join(heading("XP this seed (base, before the multiplier)")) + "\n" + \
-        "\n".join(f"  {name}: {v}" for name, v in XP_CUR)
+        "\n".join(f"  {name}: {v * 5} (no multiplier)" if name == "Ganon" else f"  {name}: {v}" for name, v in XP_CUR)

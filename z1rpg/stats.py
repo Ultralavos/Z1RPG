@@ -162,6 +162,8 @@ ARROW_BASE, SILVER_BASE = 16, 40         # (owner 2026-12-14) the wood sword's a
 ARROW_DMG = 0x600A                      # (save RAM: file 2's name, free) the wood arrow's damage, then the silver's
 MOBLIN_ARROW = (12, 10)                 # (owner 2026-12-14) red Moblin's (red Darknut x 0.9), blue's (blue Goriya x 0.9)
 LYNEL_SWORD = (29, 50)                  # (owner 2026-12-14) red Lynel's (blue Darknut x 1.1), blue's (the red's x 1.75)
+GFLAG = 0x0165                          # (0.162; RAM, the stack page's unused bottom) DMG: Ganon's hit (no multiplier, 20%)
+GANON_XP_MULT = 10                      # (0.162, owner 2026-12-18) Ganon's XP: his base x 5, whatever the triforce pieces
 GANON_BODY = 83                         # (owner 2026-12-14) the red Wizzrobe's spell as it was then (65) x 1.5 (98)
 GANON_FIRE = 25                         # (owner 2026-12-14) a quarter of his body's (24.5, rounded)
 BLUE_GOHMA_FIRE = 38                    # (owner 2026-12-14) a blue Gohma's fireball (the red's - MANH_FIRE - x 1.5)
@@ -301,6 +303,7 @@ def _routines(a: Asm, g: Gate):
     a.label("hc_r").b(0x60)
     # ---- DMG
     a.label("DMG").b(0xBA).abs(0xBD, ARG).b(0xAA)
+    a.b(0xA9, 0x00).abs(0x8D, GFLAG)                    # (0.162: Ganon's hit - his body or his fireball - not yet)
     # (0.140, owner 2026-12-17) Link's own flames (slots $10/$11): a candle's CANDLE_SELF, the book's (z1rpg.abilities'
     # FLAMEBK) nothing
     from .abilities import FLAMEBK, CANDLE_SELF
@@ -312,7 +315,8 @@ def _routines(a: Asm, g: Gate):
     # (owner 2026-12-14) a Gleeok's neck or head on its neck (slots 2-6, type 0) touching Link: the two-headed Gleeok's
     a.br(0xD0, "dm_t").abs(0xAD, 0x0350).b(0xC9, 0x42).br(0x90, "dm_t").b(0xC9, 0x46).br(0xB0, "dm_t").b(0xA8)
     a.label("dm_t").b(0xC0, DMG_TYPES).br(0x90, "dm_t2").abs(0x4C, "dm_g")
-    a.label("dm_t2")
+    a.label("dm_t2").b(0xC0, 0x3E).br(0xD0, "dm_t3").abs(0xEE, GFLAG)
+    a.label("dm_t3")
     # (owner 2026-12-14) a fireball ($55) while an Aquamentus ($3D) is in the room: its fireball's damage
     # (owner 2026-12-14) a boomerang ($5C, every Goriya's) while a blue Goriya ($05) is in the room: BLUE_BOOM
     a.b(0xC0, 0x5C).br(0xD0, "dm_55").b(0xA2, 0x0B)
@@ -330,7 +334,7 @@ def _routines(a: Asm, g: Gate):
     # (owner 2026-12-14) a fireball while Ganon ($3E) is in the room: GANON_FIRE
     a.b(0xC9, 0x3E).br(0xF0, "dm_gn")
     a.b(0xCA).br(0xD0, "dm_aq").br(0xF0, "dm_v")
-    a.label("dm_gn").b(0xA9, GANON_FIRE).abs(0x8D, TMP).abs(0x4C, "dm_d0")
+    a.label("dm_gn").abs(0xEE, GFLAG).b(0xA9, GANON_FIRE).abs(0x8D, TMP).abs(0x4C, "dm_d0")
     a.label("dm_bg2").b(0xA9, BLUE_GOHMA_FIRE).abs(0x8D, TMP).abs(0x4C, "dm_d0")
     a.label("dm_gf").b(0xA9, GLEE_FIRE).abs(0x8D, TMP).abs(0x4C, "dm_d0")
     a.label("dm_mf").b(0xA9, MANH_FIRE).abs(0x8D, TMP).abs(0x4C, "dm_d0")
@@ -354,7 +358,7 @@ def _routines(a: Asm, g: Gate):
     # the area's multiplier (owner 2026-12-14): the multiplier (MULT) halves; NUM := TMP * it / 2, rounded - 16 bits
     # (owner 2026-12-14: no cap at 255; DEF and HP taken off in 16 bits)
     a.abs(0xAD, TMP).abs(0x8D, NUML).b(0xA9, 0x00).abs(0x8D, NUMH)
-    a.abs(0x20, "mult").abs(0x8D, TMP2)
+    a.abs(0x20, "gmul").abs(0x8D, TMP2)
     a.b(0xA9, 0x00).abs(0x8D, NUML).abs(0x8D, NUMH).b(0xA2, 0x08)
     a.label("dm_ml").abs(0x0E, NUML).abs(0x2E, NUMH).abs(0x0E, TMP2).br(0x90, "dm_mn")
     a.abs(0xAD, NUML).b(0x18).abs(0x6D, TMP).abs(0x8D, NUML).br(0x90, "dm_mn").abs(0xEE, NUMH)
@@ -373,7 +377,8 @@ def _routines(a: Asm, g: Gate):
     a.label("dm_te").abs(0xAD, DG).br(0xF0, "dm_tz")                        # (a remainder: rounded up)
     a.abs(0xEE, DG + 2).br(0xD0, "dm_tz").abs(0xEE, DG + 3)
     a.label("dm_tz").abs(0xAD, DG + 2).abs(0x0D, DG + 3).br(0xD0, "dm_tk").abs(0xEE, DG + 2)
-    a.label("dm_tk")
+    a.label("dm_tk").abs(0xAD, GFLAG).br(0xF0, "dm_tg").abs(0x0E, DG + 2).abs(0x2E, DG + 3)   # (0.162: Ganon at least 20%)
+    a.label("dm_tg")
     a.abs(0x20, "deft").abs(0x8D, TMP2).abs(0xAD, NUML).b(0x38).abs(0xED, TMP2).abs(0x8D, NUML)
     a.abs(0xAD, NUMH).b(0xE9, 0x00).abs(0x8D, NUMH).br(0x90, "dm_1")
     a.abs(0xAD, NUML).abs(0xCD, DG + 2).abs(0xAD, NUMH).abs(0xED, DG + 3).br(0xB0, "dm_s")
@@ -387,6 +392,9 @@ def _routines(a: Asm, g: Gate):
     # (owner 2026-12-14) a fairy fountain's refill ($63 $40) fills MP too
     # (0.158, owner 2026-12-18) every refill fills MP at once too - potions as the fairy fountain (was the fountain
     # only: $63 = $40); the triforce's refill with them
+    # GMUL (0.162): DMG's multiplier - Ganon's hits x1 (GFLAG), else MULT's
+    a.label("gmul").abs(0xAD, GFLAG).br(0xD0, "gm_g").abs(0x4C, "mult")
+    a.label("gm_g").b(0xA9, 0x02, 0x60)
     a.label("HSTEP").abs(0xAD, MMP).abs(0x8D, MP)
     a.label("hs_h").b(0xA9, 0x01).abs(0x20, "hpadd").abs(0x20, "sync")
     a.abs(0xAD, HPL).abs(0xCD, MHL).br(0xD0, "hs_n").abs(0xAD, HPH).abs(0xCD, MHH).br(0xD0, "hs_n")
@@ -448,7 +456,9 @@ def _routines(a: Asm, g: Gate):
     a.b(0x18).abs(0x6D, TMP)                                                             # (= HP / 8) + health
     a.br(0xD0, "kl_a").b(0xA9, 0x01)
     # (owner 2026-12-14) times the multiplier (by triforce pieces): NUM = value * the multiplier (MULT), rounded half up / 2
-    a.label("kl_a").abs(0x8D, TMP).abs(0x20, "mult").abs(0x8D, TMP2)
+    a.label("kl_a").abs(0x8D, TMP).b(0xC0, 0x3E).br(0xD0, "kl_mu").b(0xA9, GANON_XP_MULT).br(0xD0, "kl_mg")   # (0.162)
+    a.label("kl_mu").abs(0x20, "mult")
+    a.label("kl_mg").abs(0x8D, TMP2)
     a.b(0xA9, 0x00).abs(0x8D, NUML).abs(0x8D, NUMH).b(0xA2, 0x08)
     a.label("kl_ml").abs(0x0E, NUML).abs(0x2E, NUMH).abs(0x0E, TMP2).br(0x90, "kl_mn")
     a.abs(0xAD, NUML).b(0x18).abs(0x6D, TMP).abs(0x8D, NUML).br(0x90, "kl_mn").abs(0xEE, NUMH)

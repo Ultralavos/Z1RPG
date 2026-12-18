@@ -52,7 +52,7 @@ items=[
 
 mon=table(['Enemy','Health','Damage','XP'],[(n,rng(h),rng(d),rng(x)) for n,h,d,x in M['mon']],'stack')
 boss=table(['Boss','Health','Damage','XP'],[(n,h,rng(d),rng(x)) for n,h,d,x in M['boss']],'stack')
-shots=table(['Shot','Damage'],[('Octorok rock, boulder','2-4'),('Zora fireball, red Goriya boomerang, red Moblin arrow, old men\'s flames','7-13'),('Blue Moblin arrow','8-15'),('Blue Goriya boomerang','10-16'),('Blade trap','15-25'),('Red Lynel sword','15-25'),('Blue Lynel sword, blue Wizzrobe spell','25-35'),('Red Wizzrobe spell','30-50'),('Boss fireballs','15-40')],'stack')
+shots=table(['Shot','Damage'],[('Octorok rock, boulder','2-4'),('Zora fireball, red Goriya boomerang, red Moblin arrow, old men\'s flames','7-13'),('Blue Moblin arrow','8-15'),('Blue Goriya boomerang','10-16'),('Blade trap','15-25'),('Red Lynel sword','15-25'),('Blue Lynel sword, blue Wizzrobe spell','25-35'),('Red Wizzrobe spell','30-50'),('Boss fireballs','15-40'),('Ganon\'s fireball (no multiplier)','50-100')],'stack')
 
 itemhtml=''.join(f'<h3>{g}</h3><div class="items">'+''.join(f'<div class="it">{img(p)}<div><b>{n}</b><p>{t}</p></div></div>' for p,n,t in lst)+'</div>' for g,lst in items)
 
@@ -156,7 +156,7 @@ body=f'''
 <section id="monsters" class="page" data-n="8"><h2>Monsters</h2>
 <p>Health, damage and XP are rolled within these ranges every seed. They're <b>base</b> numbers: all three go up with your triforce pieces (see Playing), and your DEF lowers the damage you take.</p>
 {mon}
-<h3>Bosses</h3>{boss}
+<h3>Bosses</h3>{boss}<p class="note">Ganon doesn\'t use the triforce multiplier: his numbers are already set for the end of the game, and his hits always do at least a fifth of their damage, whatever your DEF.</p>
 <h3>Shots and traps</h3>{shots}
 </section>
 
