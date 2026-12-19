@@ -855,6 +855,44 @@ def full_deal(world, rng, pushq: bool, D):
 REGIONS = ((0x8700, 0x600), (0x9300 + 0xFC, 0xFC * 9))     # bank 6: grids 1-2's blocks, levels 1-9's information
 
 
+SPREAD = {1: 1, 2: 1, 3: 1, 4: 3, 5: 3, 6: 3, 7: 2, 8: 2, 9: 2}   # (owner 2026-12-19) the first quest's levels: 4-6 grid 3
+HIDDEN = (5, 0x15)                      # (Level 5's room off the map, behind the bomb wall north of $25)
+_vanilla = {}
+
+
+def spread_1q(world, src: bytes) -> None:
+    """(owner 2026-12-19) The first quest's Levels 4-6 into grid 3 (a new block, the same squares; the old squares
+    in grid 1 emptied): room in the grids for the extras, and Level 5's room off the map back as the game has it
+    (grid 1's $15 stays Level 2's item cellar - z1rpg.tweaks), its bomb wall north of $25 again."""
+    import copy
+    from zora.model.levels import LevelBlock
+    from zora.model.rooms import Room
+    from zora.model.enums import Side, WallType as WT
+    if "w" not in _vanilla:
+        _vanilla["w"] = _z().parse(R.prepare(src))
+    lv = {L.level_num: L for L in world.levels}
+    b1 = lv[1].block
+    g3, g4 = LevelBlock.blank(), LevelBlock.blank()
+    keep = {c for n in (1, 2, 3) for c in list(lv[n].room_nums) + list(lv[n].staircase_nums)}
+    moved = set()
+    for n in (4, 5, 6):
+        L = lv[n]
+        for c in list(L.room_nums) + list(L.staircase_nums):
+            g3[c] = L.block[c]
+            moved.add(c)
+        b1.levels.remove(L)
+        L.block = g3
+        g3.levels.append(L)
+    for c in moved - keep:
+        b1[c] = Room.blank(c)
+    n, c = HIDDEN
+    g3[c] = copy.deepcopy(_vanilla["w"].levels[n - 1].block.room(c))
+    if c not in lv[n].room_nums:
+        lv[n].room_nums = sorted(list(lv[n].room_nums) + [c])
+    lv[n].block.room(c + 16).walls[Side.NORTH] = WT.BOMB_HOLE
+    world.blocks = [b1, world.blocks[1], g3, g4]
+
+
 def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
     """The seed's dungeons: {"bank6": [(cpu, bytes)], "where": {(level, old room): new room}}."""
     from . import rando
@@ -884,6 +922,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             ppl = people.apply(world, rng, "2Q" if q2 else "1Q", bool(o["bombmen"]), bool(o["goriya"]), muggers)
             return ppl["muggers"]
         if not q2:
+            spread_1q(world, src)               # (owner 2026-12-19: Levels 4-6 in grid 3, Level 5's room off the map)
             shuffle_people([])
         if cross or (q2 and not vanilla_type):
             from . import secondq, shapes, roomext, trade
@@ -951,6 +990,8 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
                 for card, c in w.items():
                     if card.token is not None and card.token[1][0] == n:
                         items[card.token[1]] = c
+        if layout is None and not q2:           # (the first quest's own shapes: spread_1q's grids)
+            layout = dict(SPREAD)
         # (owner 2026-12-15) the boss shuffle and Shuffle Ganon and Zelda, ZORA's, after the rooms
         tiers = _shuffle_bosses(world, rng) if o["bosses"] else {}
         if o["ganonzelda"] != "no":
@@ -1000,6 +1041,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
              "extras": extras, "tri": {n: v["tri"] for n, v in starts.items()}, "where": where,
              "options": o, "ways": ways, "stairs": stairs, "layout": layout, "cellars": cellars, "muggers": muggers,
              "chaos": dict(shapes.LAST_CHAOS) if o["dungeons"] == "mixed" else None, "people": ppl,
+             "hidden": not q2,                  # (spread_1q: Level 5's room off the map, his own stat old man)
              "goriya_tiles": people.tiles_for({L.level_num: L.enemy_sprite_set.name for L in world.levels},
                                               [(n, where.get((n, c), c)) for n, c in ppl["goriya"]], rng)
              if ppl and o["goriya"] else None,

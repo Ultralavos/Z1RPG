@@ -23,7 +23,8 @@ def main():
         assert len(out) == R.HEADER + 16 * R.BANK_SIZE and out[4] == 16, v
         assert out[R.off(7, 0xC000):R.off(7, 0xC000) + R.BANK_SIZE] == \
             out[R.HEADER + 15 * R.BANK_SIZE:R.HEADER + 16 * R.BANK_SIZE], "bank 15 is the fixed bank"
-        assert all(levels.grid_of(out, n_) == levels.FIRST_QUEST[n_] for n_ in range(1, 10))
+        from z1rpg import dshuffle             # (0.177: the first quest's levels spread over the grids)
+        assert all(levels.grid_of(out, n_) == dshuffle.SPREAD[n_] for n_ in range(1, 10))
         # a level moved to grid 3: its block and its room memory
         lay = {**levels.FIRST_QUEST, 9: 4, 3: 3}
         moved = build.build(src, lay)
@@ -58,7 +59,10 @@ def main():
         assert r1 == build.build(src, seed=4, options=opts) and r1 != build.build(src, seed=4)
         assert build.build(src, seed=4) == build.build(src, seed=4, options={})
         p = info["plan"]
-        assert sorted(map(str, p["items"].values())) == sorted(map(str, rando.Game(src, build.build(src, seed=4)).items.values()))
+        b4 = build.build(src, seed=4)
+        rando.LAYOUT.update({n_: levels.grid_of(b4, n_) for n_ in range(1, 10)})    # (0.177: the built grids)
+        assert sorted(map(str, p["items"].values())) == sorted(map(str, rando.Game(src, b4).items.values()))
+        rando.LAYOUT.clear()
         # the recorder takes Link to the levels' shuffled screens (ZORA's rooms and drop ys)
         for lvl in range(1, 9):
             (screen,) = [s for s in p["entrances"] if p["dests"][s] == lvl]

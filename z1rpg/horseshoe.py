@@ -53,8 +53,9 @@ def tiles() -> tuple:
 def plan(seed, src: bytes, dungeons: dict = None, layout: dict = None) -> dict:
     """CUR: {level, room, cell, side, wall, grid} or {} (no place)."""
     CUR.clear()
-    # (owner 2026-12-16) random shapes and mixed chaos only: the game's own shapes fill both grids (no square free)
-    if dungeons is None or dungeons.get("options", {}).get("dungeons") not in ("shapes", "mixed"):
+    # (owner 2026-12-19: every dungeon type - the game's own shapes spread over the grids now; was random shapes and
+    # mixed chaos only)
+    if dungeons is None:
         return CUR
     from . import rando, dshuffle, bonus, levels as LV
     from zora.model.enums import Side, WallType as WT, RoomType as T

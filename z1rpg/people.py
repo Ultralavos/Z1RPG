@@ -32,7 +32,8 @@ VANILLA_TILE = 0xB0
 
 def stat_list(q: str) -> list:
     from . import statmen, secondq
-    return list(secondq.SLOTS if q == "2Q" else statmen.CANDIDATES)
+    from .dshuffle import HIDDEN
+    return list(secondq.SLOTS) if q == "2Q" else list(statmen.CANDIDATES) + [HIDDEN]
 
 
 def apply(world, rng, q: str, bombmen: bool, goriya: bool, muggers: list) -> dict:

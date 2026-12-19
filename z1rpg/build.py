@@ -208,8 +208,10 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
     for k in ("bombmen", "goriya"):             # (owner 2026-12-19: z1rpg.people - random one roll a seed, its own)
         v = d.get(k, "no")
         d[k] = v == "yes" or (v == "random" and _Random(f"z1rpg-{k}-{seed}").random() < 0.5)
-    if d["dungeons"] != "off" or d["bosses"] or d["ganonzelda"] != "no" or d["secondq"] or d["q2"] or d["bombmen"] \
-            or d["goriya"]:
+    # (owner 2026-12-19) every seed: the dungeon plan (the first quest's levels spread over the grids - z1rpg.dshuffle's
+    # spread_1q); a grid layout given by hand (the tests') skips it unless asked
+    if layout is None or d["dungeons"] != "off" or d["bosses"] or d["ganonzelda"] != "no" or d["secondq"] or d["q2"] \
+            or d["bombmen"] or d["goriya"]:
         import random
         # (0.108) the game the dungeon plan reads: no enemy shuffle yet - it was there, so the plan's rooms held
         # monsters already dealt (Moblins and Lynels in levels), and the final build's deal took those for overworld
@@ -271,6 +273,10 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
         choices["statmen"]["muggers"] = list(dungeons.get("muggers", ()))
     elif dungeons is not None:                  # (z1rpg.dshuffle) the stat old men follow their rooms
         choices["statmen"]["men"] = [(lv, dshuffle.move(dungeons, lv, rm), st) for lv, rm, st in choices["statmen"]["men"]]
+        if dungeons.get("hidden"):              # (owner 2026-12-19: Level 5's man off the map again - his own roll)
+            n, c = dshuffle.HIDDEN
+            choices["statmen"]["men"].append((n, dshuffle.move(dungeons, n, c),
+                                              tuple(_Random(f"z1rpg-statmen-extra-{seed}").sample(range(5), 3))))
     out = R.expand(src)
     space.reset(out)
     if ow and ow.get("armos"):                  # (owner 2026-12-15: ZORA's Shuffle Armos)
