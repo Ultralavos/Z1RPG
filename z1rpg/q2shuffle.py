@@ -327,7 +327,7 @@ def _write(level, deal, walls, quiet, e, qty) -> dict:
     return where
 
 
-def _doors(n, cells, deal, e, links, rng, D, vsolids, shapes: bool = False):
+def _doors(n, cells, deal, e, links, rng, D, vsolids, shapes: bool = False, swap=None):
     """The level's walls ({cell: {side: wall}}, the one-way shutters' rooms) or None. shapes (z1rpg.shapes' 2Q
     logic): the rooms' monsters come after the walls - a shutter wherever a person, push block stairs, the hungry
     Goriya and the way in aren't (its room without monsters later: an open door); no one-way shutters."""
@@ -371,8 +371,8 @@ def _doors(n, cells, deal, e, links, rng, D, vsolids, shapes: bool = False):
         fixed = []
         if card.room_type == T.NARROW_STAIR_ROOM:
             fixed.append((E, SOLID, SOLID))
-        if card.enemy_info.is_person:
-            fixed.append((N, SOLID, SOLID))
+        if card.enemy_info.is_person and card.room_action != A.MONEY_OR_LIFE:   # (owner 2026-12-19: a mugger may
+            fixed.append((N, SOLID, SOLID))                                         # have a door north)
         if card.room_type == T.ZELDA_ROOM:
             fixed += [(N, SOLID, SOLID), (E, SOLID, SOLID), (W, SOLID, SOLID), (S, OPEN, SHUT)]
         if card.enemy_info.enemy == Enemy.HUNGRY_GORIYA:
@@ -444,29 +444,59 @@ def _doors(n, cells, deal, e, links, rng, D, vsolids, shapes: bool = False):
 
     def reach():
         return D._reach({c: Tr(deal[c].room_type, walls[c]) for c in cells}, links, e)
-    for _ in range(len(cells) * 2):
+    # (owner 2026-12-19) a part cut off: a transport's end moves into it (swap: z1rpg.shapes'), else a bomb wall (a
+    # walk-through wall while the level's allow one; was: an open door) into it
+    for _ in range(len(cells) * 3):
         seen = reach()
         if seen == cs:
             break
+        sw = swap(seen, reach) if swap is not None else None
+        if sw:                                  # (the rooms trade places, the doors stay: a shutter the room can't
+            for c in sw:                        #  have opens)
+                if not shut_ok(c):
+                    for sd in Side:
+                        if walls[c][sd] == SHUT:
+                            walls[c][sd] = OPEN
+            continue
         trial = {c: Tr(deal[c].room_type, walls[c]) for c in cells}
         arr = D.arrivals(trial, links, e)       # (a side Link can get to inside the room: a moat may bar one)
         ok_side = lambda c, sd: any(D.passes(deal[c].room_type, a, sd) for a in arr.get(c, ()))
         cand = [(c, sd) for c in sorted(seen) for sd in Side if nb(c, sd) is not None and nb(c, sd) not in seen
                 and deal[c].room_type != T.ZELDA_ROOM and deal[nb(c, sd)].room_type != T.ZELDA_ROOM
-                and not (deal[c].enemy_info.is_person and sd == N and c != guard)
+                and not (deal[c].enemy_info.is_person and sd == N and c != guard
+                         and deal[c].room_action != A.MONEY_OR_LIFE)
                 and not (guard is not None and c in (e, guard))]
         cand = [x for x in cand if ok_side(*x)] or cand
         if not cand:
             DEBUG["fail"] = (n, sorted(cs - seen), sorted(seen))
             return None
         c, sd = rng.choice(cand)
-        put(c, sd, OPEN, OPEN)
+        if used["walk"] < walk_all and rng.random() < 0.3:
+            used["walk"] += 1
+            put(c, sd, WALK, WALK)
+        else:
+            put(c, sd, BOMB, BOMB)
         quiet.discard(c)
         quiet.discard(nb(c, sd))
     else:
         return None
     if reach() != cs:
         return None
+    # (0.173) a room walled in on every side (a transport comes up in it) gets a bomb wall: Link walks out of every room
+    for c in cells:
+        mine = [sd for sd in Side if nb(c, sd) is not None]
+        if c == e or not mine or any(walls[c][sd] != SOLID for sd in mine):
+            continue
+        ok = [sd for sd in mine if deal[nb(c, sd)].room_type != T.ZELDA_ROOM and deal[c].room_type != T.ZELDA_ROOM
+              and not (deal[c].enemy_info.is_person and sd == N and deal[c].room_action != A.MONEY_OR_LIFE)
+              and not (deal[nb(c, sd)].enemy_info.is_person and sd == S
+                       and deal[nb(c, sd)].room_action != A.MONEY_OR_LIFE)
+              and not (deal[c].room_type == T.NARROW_STAIR_ROOM and sd == E)
+              and not (deal[nb(c, sd)].room_type == T.NARROW_STAIR_ROOM and sd == W)
+              and not (guard is not None and {guard, e} & {c, nb(c, sd)})]
+        if not ok:
+            return None
+        put(c, rng.choice(ok), BOMB, BOMB)
     # a push block that opens shutters, a mugger: shutters of their own (open doors made shutters; with none, one
     # locked door or bomb wall - an open door the other side)
     for c in cells:

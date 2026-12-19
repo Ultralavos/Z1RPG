@@ -391,8 +391,9 @@ namespace Z1RPGTracker
                     bool x; S.OwX.TryGetValue(s.ToString(), out x);
                     string spot; S.Ow.TryGetValue(s.ToString(), out spot);
                     if (x) g.FillRectangle(dark, r);
-                    else if (spot == null)          // (owner 2026-12-17) a screen still to check: outlined, pastel blue
-                        using (var hl = new Pen(Color.FromArgb(230, 150, 200, 255), 2f)) g.DrawRectangle(hl, r.X + 1.5f, r.Y + 1.5f, r.Width - 3, r.Height - 3);
+                    else if (spot == null && CanCheck(s))   // (owner 2026-12-19) a screen still to check that the items
+                        using (var hl = new Pen(Color.FromArgb(255, 0, 210, 255), 2.5f))     //  open: a neon blue outline
+                            g.DrawRectangle(hl, r.X + 1.5f, r.Y + 1.5f, r.Width - 3, r.Height - 3);
                     if (spot == null && Array.IndexOf(Data.ArmosScreens, s) >= 0)
                         Text(g, "A", f11, Color.FromArgb(200, 255, 255, 255), new RectangleF(r.X + 2, r.Y + 1, 12, 12), StringAlignment.Near);
                     if (spot != null && spot.StartsWith("shop") && spot.Length == 5) ShopMarker(g, spot.Substring(4), r, x, s);
@@ -406,6 +407,15 @@ namespace Z1RPGTracker
                         spot != null && spot.StartsWith("t_") ? ": a trade" : ""));
                     hits.AddRange(later); later.Clear();            // (a shop's wares over its screen)
                 }
+        }
+
+        /// <summary>(owner 2026-12-19) Can the screen's entrance be checked with the items had (Data.Needs)?</summary>
+        bool CanCheck(int s)
+        {
+            string need;
+            if (!Data.Needs.TryGetValue(s, out need)) return true;
+            var d = Data.Item(need);
+            return d != null && S.Shown(d) > 0;
         }
 
         // (owner 2026-12-17) a shop's screen: its letter and up to three wares; a major ware click: bought (a check, the
@@ -615,13 +625,13 @@ namespace Z1RPGTracker
                 string key = S.Cur + "_" + rm;
                 int st; S.Rooms.TryGetValue(key, out st);
                 string ty, en, it; S.RoomType.TryGetValue(key, out ty); S.RoomEnemy.TryGetValue(key, out en); S.RoomItem.TryGetValue(key, out it);
-                // (owner 2026-12-18) the way in dark, the others light blue, both with a neon blue edge; clicked again: lit up
-                bool entry = ty == "entry";
-                Color fill = st == 0 ? Color.FromArgb(26, 28, 36) : entry ? (st == 2 ? Color.FromArgb(48, 60, 100) : Color.FromArgb(20, 24, 40)) :
-                    st == 2 ? Color.FromArgb(205, 235, 255) : Color.FromArgb(150, 200, 250);
+                // (owner 2026-12-19) a room: a grey base with a light edge (seen dark, cleared light); none yet: dark,
+                // a dim blue edge
+                Color fill = st == 0 ? Color.FromArgb(8, 8, 12) : st == 2 ? RoomArt.LitBase : RoomArt.SeenBase;
                 using (var b = new SolidBrush(fill)) g.FillRectangle(b, r);
                 if (ty != null) Pic(g, "rt_" + ty, r);
-                if (st != 0) using (var p = new Pen(st == 2 ? Color.FromArgb(120, 240, 255) : Color.FromArgb(0, 190, 255), 2)) g.DrawRectangle(p, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
+                using (var p = new Pen(st == 0 ? Color.FromArgb(34, 38, 84) : st == 2 ? RoomArt.LitEdge : RoomArt.SeenEdge, st == 0 ? 1.5f : 2.5f))
+                    g.DrawRectangle(p, r.X + 1.25f, r.Y + 1.25f, r.Width - 2.5f, r.Height - 2.5f);
                 if (en != null) Pic(g, "en_" + en, new RectangleF(r.X + 2, r.Y + 2, 17, RH - 4));
                 if (it != null) Pic(g, RoomItemPic(it), new RectangleF(r.Right - 18, r.Y + RH / 2 - 2, 16, RH / 2));
                 string k2 = key; int lv0 = S.Cur;
@@ -911,8 +921,8 @@ namespace Z1RPGTracker
             {
                 string key = sp.Key;
                 if (key == "armos" && Array.IndexOf(Data.ArmosScreens, screen) < 0) continue;
-                if (key.StartsWith("road"))                 // (each any road once)
-                {
+                if (key.StartsWith("road") || (key[0] == 'L' && key.Length == 2 && !S.Extra))  // (each any road once; a
+                {                                                                      //  level once without extra entrances)
                     int at = S.ScreenOf(key);
                     if (at >= 0 && at != screen) continue;
                 }
@@ -924,6 +934,7 @@ namespace Z1RPGTracker
                     if ((key[0] == 'L' && key.Length == 2 && !S.Extra) || key.StartsWith("road") || key == "upgrade")
                         foreach (var kv in new List<KeyValuePair<string, string>>(S.Ow)) if (kv.Value == key) S.Ow.Remove(kv.Key);
                     S.Ow[sk] = key;
+                    if (key[0] == 'L' && key.Length == 2) S.Cur = key[1] - '0';   // (owner 2026-12-19: its rooms on the board)
                     Done();
                     if (key == "tri" || key == "armos" || key == "wl") PickOwItem(key, screen);
                     if (key == "upgrade" && S.Upgrade == null) PickUpgrade();

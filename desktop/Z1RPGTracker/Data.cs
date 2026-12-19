@@ -116,15 +116,34 @@ namespace Z1RPGTracker
         /// <summary>A level's found boxes: H its heart container (taken or not), F a floor item, S a stair (cellar) item.
         /// Hearts "no": the heart box; "inside": a floor box (the last one left becomes the heart); "full": a floor box.
         /// Maps and compasses "inside" / "full": two more floor boxes.</summary>
-        public static string Boxes(int lv, string hearts, string maps)
+        public static string Boxes(int lv, string hearts, string maps, bool q2 = false)
         {
             string b = "";
             if (lv <= 8) b += hearts == "no" ? "H" : "F";
-            if (lv == 1 || lv == 2 || lv == 5 || lv == 6 || lv == 7) b += "F";
-            b += lv >= 8 ? "SS" : "S";
+            b += (q2 ? Q2Boxes : Q1Boxes)[lv];
             if (maps != "no") b += "FF";
             return b;
         }
+
+        // (owner 2026-12-19) each level's major items, F floor and S stair (cellar), by the number the level shows: the
+        // first quest's dungeon logic, and the second quest's (its levels 2-3, 4-5 and 7-8 named the other's)
+        static readonly string[] Q1Boxes = { "", "FS", "FS", "S", "S", "FS", "FS", "FS", "SS", "SS" };
+        static readonly string[] Q2Boxes = { "", "FS", "S", "FS", "SS", "S", "FS", "FS", "SS", "SS" };
+
+        // (owner 2026-12-19) what a first quest entrance screen needs to be checked (none listed: nothing): bombs for a
+        // bomb wall, a candle for a bush, the power bracelet for a rock, the recorder for the lake, the raft for the docks
+        public static readonly Dictionary<int, string> Needs = new Dictionary<int, string>
+        {
+            { 1, "bomb" }, { 3, "bomb" }, { 5, "bomb" }, { 7, "bomb" }, { 13, "bomb" }, { 16, "bomb" }, { 18, "bomb" },
+            { 19, "bomb" }, { 20, "bomb" }, { 22, "bomb" }, { 30, "bomb" }, { 38, "bomb" }, { 39, "bomb" }, { 44, "bomb" },
+            { 45, "bomb" }, { 51, "bomb" }, { 103, "bomb" }, { 113, "bomb" }, { 118, "bomb" }, { 123, "bomb" },
+            { 124, "bomb" }, { 125, "bomb" },
+            { 40, "candle" }, { 70, "candle" }, { 71, "candle" }, { 72, "candle" }, { 75, "candle" }, { 77, "candle" },
+            { 81, "candle" }, { 86, "candle" }, { 91, "candle" }, { 98, "candle" }, { 99, "candle" }, { 104, "candle" },
+            { 106, "candle" }, { 107, "candle" }, { 109, "candle" }, { 120, "candle" },
+            { 29, "bracelet" }, { 35, "bracelet" }, { 73, "bracelet" }, { 121, "bracelet" },
+            { 66, "recorder" }, { 47, "raft" }, { 69, "raft" },
+        };
 
         public static string FindPic(string key)
         {

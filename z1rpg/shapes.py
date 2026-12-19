@@ -190,6 +190,7 @@ def geometry(rng):
 # where they were when that square is free (two from the same vanilla grid together), else moved along their rows
 # or into another grid, each with its way in a random room of it with none of its rooms south; then the random shapes - Level 9's first, then the others from the largest down.
 LAST_CHAOS = {}                         # level -> ("1Q" / "2Q", level) or None (a random shape): the last make's
+LAST_NEED = {}                          # (mixed chaos: each level's fewest rooms, the last build's)
 CHAOS_SPARE = 0                         # (a vanilla shape's rooms past what the level must hold)
 NINE_FROM = {"1Q": tuple(range(1, 10)), "2Q": tuple(range(1, 10))}    # (0.160, owner 2026-12-18: any level; was
                                         #  1Q 6-9, 2Q 5, 7, 9)
@@ -199,6 +200,7 @@ NINE_SIZE, OTHER_SIZE = (32, 60), (15, 40)      # (owner 2026-12-16) mixed chaos
 # random shape (that roll one more choice) not touching it, Level 9 then 30-60 rooms; at most MAX_SEGMENTS pieces
 NINE_SMALL = {"1Q": (1, 2, 3, 4, 5), "2Q": (1, 2, 3, 4, 6)}
 NINE_TOTAL = (30, 60)
+NINE_ALONE = 15                         # (owner 2026-12-19) Level 9 alone: at least 15 rooms, else a partner
 NINE_RANDOM = "R"
 
 
@@ -280,7 +282,7 @@ def chaos_roll(rng, sizes=None, need=None, pairs=None) -> dict:
         pr, rand = pairs or ({}, {})
         # (0.160) any level - one too small for Level 9 only with a partner that fits (or a random one)
         ok = [k for k in NINE_FROM[q] if pr.get((q, k)) or (q, k) in rand
-              or not sizes or sizes[(q, k)] >= need.get(9, 0)]
+              or not sizes or sizes[(q, k)] >= max(need.get(9, 0), NINE_ALONE)]
         k = rng.choice(ok)
         left[q].remove(k)
         out[9] = (q, k)
@@ -566,12 +568,30 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
         taken = {g: set() for g in GRIDS}
         for n, (g, segs) in geo.items():
             taken[g] |= {c for s in segs for c in s}
+            # (0.173) a level's stairways are at most 10: too many pieces, and the smallest joins a neighbor
+            its = sum(1 for s in base[n]["cellars"] if s.room_type == T.ITEM_STAIRCASE)
+            room = 10 - its - oneways[n]   # (the two-way transports join the pieces first)
+            segs = [list(s) for s in segs]
+            while len(segs) - 1 > max(room, 0):
+                touch = lambda a, b: any(abs(x - y) == 16 or (abs(x - y) == 1 and x // 16 == y // 16)
+                                         for x in a for y in b)
+                k = min((i for i in range(1, len(segs)) if any(touch(segs[i], segs[j])
+                                                                for j in range(len(segs)) if j != i)),
+                        key=lambda i: len(segs[i]), default=None)
+                if k is None:
+                    break
+                j = next(j for j in range(len(segs)) if j != k and touch(segs[k], segs[j]))
+                segs[j] += segs.pop(k)
+            geo[n] = (g, segs)
     elif chaos:                                 # (owner 2026-12-16: mixed chaos)
         LAST_CHAOS.clear()
         sizes = {("1Q", lv.level_num): len(lv.room_nums) for lv in getattr(world, "levels_1q", world.levels)}
         sizes.update({("2Q", lv.level_num): len(lv.room_nums) for lv in getattr(world, "levels_2q", [])})
         need = {n: 1 + len(base[n]["people"]) + (1 if base[n]["goriya"] else 0) + (2 if base[n]["zelda"] else 0)
-                + nstairs[n] + CHAOS_SPARE for n in lvls}      # (way in, people, stairs, and some to spare)
+                + nstairs[n] + len(base[n]["majors"]) + CHAOS_SPARE for n in lvls}   # (way in, people, stairs,
+        # the floor items' rooms - owner 2026-12-19: 2Q logic's counts with 2Q logic - and some to spare)
+        LAST_NEED.clear()
+        LAST_NEED.update(need)
         src = {("1Q", lv.level_num): lv for lv in getattr(world, "levels_1q", world.levels)}
         src.update({("2Q", lv.level_num): lv for lv in getattr(world, "levels_2q", [])})
         pairs = nine_pairs(src)                 # (0.160: Level 9's small shapes and their partners)
@@ -580,6 +600,11 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
     else:
         geo, taken = geometry(rng)
     layout = {n: geo[n][0] for n in lvls}
+    # (owner 2026-12-19) the pieces of a shape are joined by the level's own two-way transports first (1Q Level 5's
+    # halves by its transport, as vanilla); only pieces left over get a transport of their own
+    for n in lvls:
+        its = sum(1 for s_ in base[n]["cellars"] if s_.room_type == T.ITEM_STAIRCASE)
+        nstairs[n] -= 2 * min((nstairs[n] - its - oneways[n]) // 2, len(geo[n][1]) - 1)
     blocks = {g: LevelBlock([Room.blank(i) for i in range(128)]) for g in GRIDS}
     for b in blocks.values():                   # (an unused square holds no item)
         for i in range(128):
@@ -605,20 +630,10 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
             return [c for c in cells if c not in rs and pred(c)]
         nb = lambda c: {k: q for k, q in _nb(c).items() if q in cellset}
         from zora.model.levels import L9_ENTRY_PERSON
-        def north_needed(c):                    # (its north the only way between two parts of the shape)
-            if "N" not in nb(c):
-                return False
-            seen, todo = {c}, [c]
-            while todo:
-                x = todo.pop()
-                for k, q in nb(x).items():
-                    if q not in seen and not (x == c and k == "N"):
-                        seen.add(q)
-                        todo.append(q)
-            return nb(c)["N"] not in seen
         for old, r in base[n]["people"]:
-            ok = free_cells(lambda c: any(k in nb(c) for k in "EWS")
-                            and not ((geo_given or q2) and north_needed(c)))
+            # (owner 2026-12-19: rooms north of a person are fine - a cut-off part gets a transport's end or a bomb
+            # wall; was: never where the north door was the only way on)
+            ok = free_cells(lambda c: any(k in nb(c) for k in "EWS"))
             if n == 9 and r.enemy == L9_ENTRY_PERSON:   # (0.135, owner 2026-12-17: directly north of the way in)
                 ok = [c for c in ok if c == ent - 16 and ent >= 16]
             if not ok:
@@ -752,13 +767,25 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
     # ---- the doors
     budget = [more_ways] if more_ways and not q2 else None
     sections = {}
+    swaps = []
     for n in sorted(lvls):
         if q2:                                  # (2Q logic: the walls as z1rpg.q2shuffle makes them)
-            sections[n] = _doors_q2(n, geo[n][1], rooms_of[n], links.get(n, []), base[n]["solids"], rng, D)
-            continue
-        sections[n] = _doors(n, geo[n][1], rooms_of[n], links.get(n, []), base[n]["solids"], rng, D, A, T, WT, Side,
-                             Enemy, budget, special[n],
-                             lambda c, n=n: _way_in(base[n]["entrance"], c))
+            sections[n] = _doors_q2(n, geo[n][1], rooms_of[n], links.get(n, []), base[n]["solids"], rng, D,
+                                    special[n], swaps)
+        else:
+            sections[n] = _doors(n, geo[n][1], rooms_of[n], links.get(n, []), base[n]["solids"], rng, D, A, T, WT,
+                                 Side, Enemy, budget, special[n],
+                                 lambda c, n=n: _way_in(base[n]["entrance"], c), swaps)
+        # (owner 2026-12-19) a transport's end moved into a cut-off part: its stairway and link follow
+        for a, y in swaps:
+            for ns in stairs_of[n]:
+                if ns.room_type == T.TRANSPORT_STAIRCASE:
+                    if ns.left_exit == a:
+                        ns.left_exit = y
+                    elif ns.right_exit == a:
+                        ns.right_exit = y
+            links[n] = [tuple(y if c == a else c for c in ln[:2]) + tuple(ln[2:]) for ln in links.get(n, [])]
+        swaps.clear()
     ways = {n: set(sections[n]) for n in lvls}
     _guardian(lvls, rooms_of, sections, special, where, rng, A, T, WT, Side)
     _guardian_north(lvls, rooms_of, sections, special, where, A, T, WT, Side)
@@ -981,7 +1008,38 @@ def _plain(c, t, blk, pal, Room, WallSet, SecretInfo, ItemInfo, LayoutInfo, Enem
                 secret_info=SecretInfo(act), palette_0=pal[0], palette_1=pal[1])
 
 
-def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy, budget=None, special=(), way_in=None):
+def _swap_stair(rs, pairs, special, seen, cells, reach, rng, T, keep=()):
+    """(owner 2026-12-19) a part of the level cut off once the walls are up: one end of a two-way transport (its stair
+    room in reach, not the narrow one) trades places with a plain room of the cut-off part - kept only if more rooms
+    are in reach then. pairs: the transports, [a, b] lists (changed in place); reach(): the cells in reach. Returns
+    (old cell, new cell) or None."""
+    if not pairs:
+        return None
+    ends = [(p, i) for p in pairs for i in (0, 1) if p[i] in seen and p[i] in rs
+            and rs[p[i]].room_type != T.NARROW_STAIR_ROOM]
+    away = [c for c in sorted(cells - seen) if c not in special and c not in keep and not rs[c].is_person
+            and rs[c].room_type not in (T.ZELDA_ROOM, T.GANON_ROOM)]
+    tries = [(p, i, y) for p, i in ends for y in away]
+    rng.shuffle(tries)
+    have = len(seen)
+    for p, i, y in tries[:40]:
+        a = p[i]
+        rs[a], rs[y] = rs[y], rs[a]
+        rs[a].room_num, rs[y].room_num = a, y
+        p[i] = y
+        if len(reach()) > have:
+            if isinstance(special, set):
+                special.discard(a)
+                special.add(y)
+            return a, y
+        p[i] = a
+        rs[a], rs[y] = rs[y], rs[a]
+        rs[a].room_num, rs[y].room_num = a, y
+    return None
+
+
+def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy, budget=None, special=(), way_in=None,
+           swaps=None):
     """The level's walls. budget: [ways in left to give] (the extra dungeon entrances option; None: off); special:
     the cells that can't be a way in. Returns {way in: the cells it reaches}."""
     OPEN, SHUT, LOCK, BOMB, SOLID = WT.OPEN_DOOR, WT.SHUTTER_DOOR, WT.LOCKED_DOOR_1, WT.BOMB_HOLE, WT.SOLID_WALL
@@ -1048,10 +1106,16 @@ def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy, bu
                 if walls[c][sd] in (OPEN, LOCK):
                     walls[c][sd] = SHUT
     # a room left out: an open door through a solid wall
+    pairs = [list(p[:2]) for p in links]
     link = {}
-    for a, b in links:
-        link.setdefault(a, []).append(b)
-        link.setdefault(b, []).append(a)
+
+    def relink():
+        link.clear()
+        for a, b in pairs:
+            link.setdefault(a, []).append(b)
+            link.setdefault(b, []).append(a)
+    relink()
+
     def flood(seeds):
         seen, todo = set(), list(seeds)
         while todo:
@@ -1089,16 +1153,49 @@ def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy, bu
             walls[c][Side.SOUTH] = OPEN
             ways.append(c)
             budget[0] -= 1
-    for _ in range(len(cells)):
+    # (owner 2026-12-19) a part still cut off: a transport's end moves into it (if the level has one to spare), else
+    # a bomb wall (was: an open door) into it
+    def reach_now():
+        relink()
+        return flood(ways)
+    for _ in range(len(cells) * 2):
         seen = flood(ways)
         if seen == cells:
             break
+        sw = _swap_stair(rs, pairs, special, seen, cells, reach_now, rng, T) if swaps is not None else None
+        relink()
+        if sw:
+            swaps.append(sw)
+            for c in sw:                        # (the rooms trade places, the doors stay: a shutter the room
+                if not shut_ok(c):              #  can't have opens)
+                    for sd in Side:
+                        if walls[c][sd] == SHUT:
+                            walls[c][sd] = OPEN
+            continue
         cand = [(c, k) for c in sorted(seen) for k in S2 if nbr(c, k) is not None and nbr(c, k) not in seen
-                and not (rs[c].room_type == T.ZELDA_ROOM) and not (rs[nbr(c, k)].room_type == T.ZELDA_ROOM)]
+                and not (rs[c].room_type == T.ZELDA_ROOM) and not (rs[nbr(c, k)].room_type == T.ZELDA_ROOM)
+                and not (rs[c].is_person and k == "N" and rs[c].room_action != A.MONEY_OR_LIFE)]
         if not cand:
             raise Retry
         c, k = rng.choice(cand)
-        put(c, k, OPEN, OPEN)
+        put(c, k, BOMB, BOMB)
+    # (0.173) a room walled in on every side (one a transport comes up in: the way in is the stairs) gets a bomb wall:
+    # Link walks out of every room
+    own = {}                                    # (each way in's part its own: extra entrances)
+    for w in ways:
+        for c in flood([w]):
+            own.setdefault(c, w)
+    for c in sorted(cells):
+        if c in ways or any(walls[c][S2[k]] != SOLID for k in S2 if nbr(c, k) is not None):
+            continue
+        ok = [k for k in S2 if nbr(c, k) is not None and own.get(nbr(c, k)) == own.get(c)
+              and rs[nbr(c, k)].room_type != T.ZELDA_ROOM
+              and not (rs[c].is_person and k == "N") and not (rs[nbr(c, k)].is_person and k == "S")
+              and not (rs[c].room_type == T.NARROW_STAIR_ROOM and k == "E")
+              and not (rs[nbr(c, k)].room_type == T.NARROW_STAIR_ROOM and k == "W")]
+        if not ok:
+            raise Retry
+        put(c, rng.choice(ok), BOMB, BOMB)
     # (owner 2026-12-15) a room whose push block opens shutters has some: with none, its open doors are shutters;
     # with no open door, one of its key doors or bomb walls is (an open door the other side)
     for c in sorted(cells):
@@ -1123,21 +1220,39 @@ def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy, bu
     return parts
 
 
-def _doors_q2(n, segs, rs, links, vsolids, rng, D):
+def _doors_q2(n, segs, rs, links, vsolids, rng, D, special=(), swaps=None):
     """(the dungeon logic flag, 2Q logic) z1rpg.q2shuffle's walls over a shape's rooms. {way in: the cells it
     reaches}."""
     from zora.model.enums import Side
     from . import q2shuffle
     cells = sorted(c for s in segs for c in s)
     ent = segs[0][0]
+    from zora.model.enums import RoomType as T
+    pairs = [list(ln) for ln in links if len(ln) == 2]          # (the two-way transports: an end can move)
+    ones = [ln for ln in links if len(ln) != 2]
     lk = {}
-    for ln in links:
-        a, b = ln[0], ln[1]
-        lk.setdefault(a, []).append(b)
-        if len(ln) == 2:
+
+    def relink():
+        lk.clear()
+        for a, b in pairs:
+            lk.setdefault(a, []).append(b)
             lk.setdefault(b, []).append(a)
+        for ln in ones:
+            lk.setdefault(ln[0], []).append(ln[1])
+    relink()
+
+    def swap(seen, reach):
+        def again():
+            relink()
+            return reach()
+        sw = _swap_stair(rs, pairs, special, seen, set(cells), again, rng, T, {c for ln in ones for c in ln[:2]})
+        relink()
+        if sw and swaps is not None:
+            swaps.append(sw)
+        return sw
     for _ in range(20):
-        got = q2shuffle._doors(n, cells, rs, ent, lk, rng, D, vsolids, shapes=True)
+        got = q2shuffle._doors(n, cells, rs, ent, lk, rng, D, vsolids, shapes=True,
+                               swap=swap if swaps is not None else None)
         if got is not None:
             break
     else:

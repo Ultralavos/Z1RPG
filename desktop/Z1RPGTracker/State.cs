@@ -8,7 +8,8 @@ namespace Z1RPGTracker
     /// <summary>A run: everything marked. Saved as JSON in %APPDATA%\Z1RPGTracker\run.json after each change.</summary>
     class State
     {
-        public Dictionary<string, int> Items = new Dictionary<string, int>();      // item key -> level had (0 none)
+        // item key -> level had (0 none); (owner 2026-12-19) a run starts with the wood stick
+        public Dictionary<string, int> Items = new Dictionary<string, int> { { "sword", 1 } };
         public int Hearts = 3;
         public bool Horseshoe;
         public string Coast;                                                       // the coast heart screen's item
@@ -44,6 +45,7 @@ namespace Z1RPGTracker
         // boxes then the full set, a middle click turning one into a stair box (HidKinds "c_slot" -> "S")
         public bool Hidden;
         public bool Extra;                                                          // (owner 2026-12-18) extra entrances: a level on more than one screen
+        public bool Q2;                                                             // (owner 2026-12-19) 2Q dungeon logic: the levels' boxes
         public Dictionary<string, int> Assign = new Dictionary<string, int>();
         public Dictionary<string, string> HidKinds = new Dictionary<string, string>();
 
@@ -66,7 +68,7 @@ namespace Z1RPGTracker
         public string Kinds(int c)
         {
             int n = LevelNum(c);
-            if (n > 0) return Data.Boxes(n, HeartMode, MapMode);
+            if (n > 0) return Data.Boxes(n, HeartMode, MapMode, Q2);
             var b = (HeartMode == "no" ? "H" : "F") + "FSS" + (MapMode != "no" ? "FF" : "");
             var k = b.ToCharArray();
             for (int i = 0; i < k.Length; i++)

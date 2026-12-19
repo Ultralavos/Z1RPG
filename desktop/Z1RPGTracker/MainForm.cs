@@ -11,7 +11,7 @@ namespace Z1RPGTracker
         readonly TextBox notes = new TextBox();
         readonly FlowLayoutPanel bar = new FlowLayoutPanel();
         readonly Timer tick = new Timer { Interval = 250 }, saver = new Timer { Interval = 400 };
-        readonly CheckBox onTop = new CheckBox(), hidden = new CheckBox(), extra = new CheckBox();
+        readonly CheckBox onTop = new CheckBox(), hidden = new CheckBox(), extra = new CheckBox(), q2 = new CheckBox();
         readonly ComboBox hearts = new ComboBox(), maps = new ComboBox();
         static readonly string[] Modes = { "no", "inside", "full" };
         State S;
@@ -40,6 +40,9 @@ namespace Z1RPGTracker
             extra.Text = "Extra entrances"; extra.AutoSize = true; extra.ForeColor = Ink; extra.Margin = new Padding(10, 6, 4, 0);
             extra.CheckedChanged += (o, e) => { if (loading) return; S.Extra = extra.Checked; Changed(); };
             bar.Controls.Add(extra);
+            q2.Text = "2Q dungeon logic"; q2.AutoSize = true; q2.ForeColor = Ink; q2.Margin = new Padding(10, 6, 4, 0);
+            q2.CheckedChanged += (o, e) => { if (loading) return; Reshape(() => S.Q2 = q2.Checked); };
+            bar.Controls.Add(q2);
             onTop.Text = "On top"; onTop.AutoSize = true; onTop.ForeColor = Ink; onTop.Margin = new Padding(10, 6, 4, 0);
             onTop.CheckedChanged += (o, e) => { if (loading) return; TopMost = onTop.Checked; S.OnTop = onTop.Checked; Changed(); };
             bar.Controls.Add(onTop);
@@ -71,6 +74,7 @@ namespace Z1RPGTracker
             maps.SelectedIndex = Math.Max(0, Array.IndexOf(Modes, S.MapMode));
             hidden.Checked = S.Hidden;
             extra.Checked = S.Extra;
+            q2.Checked = S.Q2;
             View.S = S;
             loading = false;
             View.Invalidate();
@@ -88,9 +92,9 @@ namespace Z1RPGTracker
         void NewRun()
         {
             if (MessageBox.Show(this, "Clear everything for a new run?", "New run", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
-            bool top = S.OnTop, hd = S.Hidden, ex = S.Extra; string hm = S.HeartMode, mm = S.MapMode;
+            bool top = S.OnTop, hd = S.Hidden, ex = S.Extra, lq = S.Q2; string hm = S.HeartMode, mm = S.MapMode;
             if (View.Running) View.StartStop();
-            S = new State { OnTop = top, HeartMode = hm, MapMode = mm, Hidden = hd, Extra = ex };
+            S = new State { OnTop = top, HeartMode = hm, MapMode = mm, Hidden = hd, Extra = ex, Q2 = lq };
             Load_();
             S.Save();
         }
