@@ -40,6 +40,7 @@ CAPS = {1: (0, 0, 0, 0), 2: (0, 0, 0, 0), 3: (2, 1, 0, 0), 4: (1, 0, 0, 0), 5: (
 GUARDIAN_ROOM = 0x64
 TRIES = 200
 DEBUG = {}
+GUARDS = set()
 
 
 class Retry(Exception):
@@ -53,6 +54,7 @@ def shuffle(world, rng, full: bool, D, gz_shuffled: bool, tables) -> tuple:
     from zora.model.enums import RoomType as T, Enemy, Item
     from .dshuffle import Card, _feasible, _item_kind
     extra, floor_quest = tables
+    GUARDS.clear()
     quests = {(lv, rm) for lv, rm, _ in floor_quest}
     lvls = {lv.level_num: lv for lv in world.levels}
     nothing = int(Item.NOTHING)
@@ -311,7 +313,9 @@ def _write(level, deal, walls, quiet, e, qty) -> dict:
             r.enemy_info = replace(r.enemy_info, count_index=k)
         for sd in Side:
             r.walls[sd] = walls[c][sd]
-        if c not in quiet and any(walls[c][sd] == WT.SHUTTER_DOOR for sd in Side) and r.room_action == A.NONE \
+        if (level.level_num, c) in GUARDS and r.room_action == A.NONE:
+            r.secret_info = replace(r.secret_info, trigger=A.ALL_DEAD)      # (Level 9's guardian: gone, they open)
+        elif c not in quiet and any(walls[c][sd] == WT.SHUTTER_DOOR for sd in Side) and r.room_action == A.NONE \
                 and r.enemy_info.enemy.value:
             r.secret_info = replace(r.secret_info, trigger=A.ALL_DEAD)      # (its monsters' deaths open them)
         where[card] = c
@@ -377,6 +381,20 @@ def _doors(n, cells, deal, e, links, rng, D, vsolids, shapes: bool = False):
         for sd, a, b in fixed:
             if nb(c, sd) is not None:
                 put(c, sd, a, b)
+    # (0.170: Level 9) the way in's only way on is north, through the triforce guardian's room: its east and west
+    # solid, its north open; the guardian's other doors shutters (they open when he is gone - ALL_DEAD: the game leaves
+    # him out once Link has the eight pieces of the triforce)
+    guard = neighbor(e, N) if n == 9 and not shapes else None
+    if guard is not None and guard in cs and deal[guard].enemy_info.is_person:
+        for sd in (E, W):
+            if nb(e, sd) is not None:
+                put(e, sd, SOLID, SOLID)
+        put(e, N, OPEN, OPEN)
+        for sd in (N, E, W):
+            if nb(guard, sd) is not None:
+                put(guard, sd, SHUT, OPEN)
+    else:
+        guard = None
     solids = 0
     for c in cells:
         for sd in (N, E, S, W):
@@ -435,7 +453,8 @@ def _doors(n, cells, deal, e, links, rng, D, vsolids, shapes: bool = False):
         ok_side = lambda c, sd: any(D.passes(deal[c].room_type, a, sd) for a in arr.get(c, ()))
         cand = [(c, sd) for c in sorted(seen) for sd in Side if nb(c, sd) is not None and nb(c, sd) not in seen
                 and deal[c].room_type != T.ZELDA_ROOM and deal[nb(c, sd)].room_type != T.ZELDA_ROOM
-                and not (deal[c].enemy_info.is_person and sd == N)]
+                and not (deal[c].enemy_info.is_person and sd == N and c != guard)
+                and not (guard is not None and c in (e, guard))]
         cand = [x for x in cand if ok_side(*x)] or cand
         if not cand:
             DEBUG["fail"] = (n, sorted(cs - seen), sorted(seen))
@@ -464,4 +483,7 @@ def _doors(n, cells, deal, e, links, rng, D, vsolids, shapes: bool = False):
         others = [sd for sd in mine if walls[c][sd] in (LOCK, BOMB, WALK)]
         if others:
             put(c, rng.choice(others), SHUT, OPEN)
+    if guard is not None:                       # (his shutters open as he goes)
+        quiet.discard(guard)
+        GUARDS.add((n, guard))
     return walls, quiet

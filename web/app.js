@@ -130,6 +130,7 @@ const fromDungeons = () => {
   const q2l = $("dlogic").value === "2q" || ($("dlogic").value === "default" && q2);
   $("pushq").disabled = q2l;
   if (q2l) $("pushq").value = "no";                 // (2Q push blocks can't go with 2Q dungeons or 2Q logic)
+  if (shaped && $("secondq").value === "yes") $("secondq").value = "no";   // (2Q dungeons: not with shapes)
 };
 const toDungeons = () => {
   const s = $("dshape").value, q2 = s === "2q" ? "yes" : "no";
@@ -151,6 +152,11 @@ fromDungeons();
 const extraOk = () => {
   $("extra").disabled = !["shapes", "mixed"].includes($("dungeons").value);
   $("anyroads").disabled = $("overworld").value !== "yes";      // (any roads: with the overworld shuffle)
+  for (const id of ["extra", "anyroads"])           // (0.170, owner 2026-12-19: an option that can't go with the
+    if ($(id).disabled && $(id).selectedIndex) {    //  others is off - in the box and in the flags)
+      $(id).selectedIndex = 0;
+      $(id).dispatchEvent(new Event("change"));
+    }
 };
 $("dungeons").addEventListener("change", extraOk);
 $("overworld").addEventListener("change", extraOk);
@@ -169,6 +175,9 @@ const FLAGS = ["overworld", "armos", "anyroads", "extra", "majors", "mapcomp", "
 // set (codes from before it keep their meaning). [radix, index] of each flag:
 function flagPick(id) {
   if (id === "chaos") return [2, $("dungeons").value === "mixed" ? 1 : 0];
+  // (0.170, owner 2026-12-19) an option that can't go with the others counts as off in the flags
+  if (id === "secondq" && !["off", "within", "full"].includes($("dungeons").value)) return [2, 0];
+  if (id !== "dungeons" && $(id).disabled) return [$(id).options.length, 0];
   if (id === "dungeons") return [4, Math.min($("dungeons").selectedIndex, 3)];
   return [$(id).options.length, $(id).selectedIndex];
 }
