@@ -42,6 +42,9 @@ removing anything. Levels 3-6 stay in grid 3, 7-9 in grid 4.
 - Level 2, room $55 (the zigzag room north of that, Ropes): push-block stairs (the middle row's west block,
   column 3) down to Level 2's new item cellar - the blue stick (before the item shuffle); its bombs a standing
   item (were a drop).
+- Level 3, room $29 (two fireballs south of Manhandla's $19, blue Keese, no item): Level 3's old man room. South
+  open; east the bomb wall; west solid; north open for a stat old man, a shutter (opening once a sacrifice is
+  made) for a mugger. (Vanilla: north a shutter opening when the Keese die.)
 - Level 6, room $23 (the double moat south-west of the lava moat $14, Vires, no item): Level 6's new floor item -
   the necklace (before the item shuffle), dropping when the room is cleared.
 - Level 8, room $3E (two fireballs, blue Gohma, no item; its shutters open when Gohma dies): Level 8's new floor
