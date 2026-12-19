@@ -67,7 +67,7 @@ flags=table(['Option','What it does'],[
  ('Shuffle major items','Major items swap places across dungeons, caves, trades and shops.'),
  ('Maps and compasses','Shuffled with the major items, or kept inside their own level.'),
  ('Heart containers','Shuffled with the major items, or kept inside their own level.'),
- ('Dungeon','1Q dungeons, random shapes (a new shape for every level, every seed) or mixed chaos (any mix of 1Q, 2Q and random shapes).'),
+ ('Dungeon','1Q dungeons, 2Q dungeons (the second quest\'s levels, with two extra cellars and two extra floor items; their numbers swap 2-3, 4-5 and 7-8 as in the second quest), random shapes (a new shape for every level, every seed) or mixed chaos (any mix of 1Q, 2Q and random shapes).'),
  ('Dungeon room shuffle','Shuffle rooms within each dungeon or across all of them.'),
  ('Extra dungeon entrances','A cut-off part of a dungeon gets its own entrance.'),
  ('Compass shows item count','The dungeon\'s item count shows once you have its compass.'),
@@ -149,6 +149,7 @@ body=f'''
 <h3>The old men</h3>
 <ul>
 <li><b>Old men you rescue:</b> there's one in each of levels 1-5 and 7, and two each in 6 and 8. Each offers three stat boosts. Take one and the others vanish (about HP +12-18, MP +5-7, or STR, INT or DEF +3-5).</li>
+<li><b>Muggers</b> (2Q dungeons only, up to three a seed): "A SACRIFICE IS REQUIRED TO PASS!" He offers three stat losses: the stat names, each with its amount below and a minus. Take one to open his shutters. A stat never drops below 1.</li>
 <li><b>Bomb men</b> sell more bomb capacity for 75-125 rupees.</li>
 <li><b>Level 9's guardian</b> stands just north of the entrance and won't let you pass without all eight triforce pieces. Three more old men in Level 9 tell you which part of the level Ganon and Zelda are in, and where the silver arrows are.</li>
 </ul></section>

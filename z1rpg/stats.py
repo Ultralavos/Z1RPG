@@ -169,6 +169,9 @@ CRITF = 0x0168                          # z1rpg.enemies' DH: this hit a critical
 CCOSTS = 0x0169                         # the candles' MP by level (0, blue, red) for z1rpg.abilities' CCOST
 BCOST = 0x016C                          # the magical boomerang's throw for its MBT
 MPS, MPT = 0x016D, 0x016E               # INT10's X, MPD's scratch
+# (owner 2026-12-18; RAM, the stack page's unused bottom) a mugger (z1rpg.statmen, z1rpg.secondq): his room while
+# his offer stands (MUGR; $FF none - every stat old man's CHOICE sets it), his number (MUGA: BOOST's row of amounts)
+MUGR, MUGA = 0x016F, 0x0170
 GFLAG = 0x0165                          # (0.162; RAM, the stack page's unused bottom) DMG: Ganon's hit (no multiplier, 20%)
 GANON_XP_MULT = 10                      # (0.162, owner 2026-12-18) Ganon's XP: his base x 5, whatever the triforce pieces
 GANON_BODY = 83                         # (owner 2026-12-14) the red Wizzrobe's spell as it was then (65) x 1.5 (98)
@@ -834,7 +837,12 @@ def _routines(a: Asm, g: Gate):
     upgrade.routines(a)
     # ---- BOOST (owner 2026-12-14: z1rpg.statmen): the argument a stat boost's item code ($25 HP, $26 MP, $27 STR,
     # $28 INT, $29 DEF): the seed's amount, as a level's gain (its own row past the levels')
-    a.label("BOOST").b(0xBA).abs(0xBD, ARG).b(0x38, 0xE9, 0x25).b(0xC9, 0x19).br(0xF0, "bo_q")
+    # (owner 2026-12-18) a mugger's offer standing (MUGR his room): the stat less his amount (at
+    # least 1; max HP / max MP less: HP / MP at most the new max), the offer gone
+    a.label("BOOST").b(0xBA).abs(0xBD, ARG).b(0x38, 0xE9, 0x25).b(0xC9, 0x05).br(0xB0, "bo_nm").b(0xA8)
+    a.b(0xA5, 0xEB).abs(0xCD, MUGR).br(0xD0, "bo_ny").abs(0x4C, "mug")
+    a.label("bo_ny").b(0x98)
+    a.label("bo_nm").b(0xC9, 0x19).br(0xF0, "bo_q")
     from . import horseshoe
     a.b(0xC9, horseshoe.ITEM - 0x25).br(0xF0, "bo_hs").b(0xC9, 0x05).br(0xF0, "bo_mp")
     a.b(0xC9, 0x06).br(0xF0, "bo_rb").br(0xB0, "bo_mcp")
@@ -868,12 +876,31 @@ def _routines(a: Asm, g: Gate):
     a.label("bo_c9").abs(0x0D, 0x0669).abs(0x8D, 0x0669).b(0x60)
     a.label("bo_bit").b(*[1 << k for k in range(8)])
     a.label("boosty").b(*[5 * (MAX_LV - 1 + k) for k in range(5)])
+    # MUG (Y: the stat, 0-4)
+    a.label("mug").b(0xA9, 0xFF).abs(0x8D, MUGR).abs(0xAD, MUGA).b(0x0A, 0x0A, 0x18).abs(0x6D, MUGA)
+    a.abs(0x8D, TMP).b(0x98, 0x18).abs(0x6D, TMP).b(0xAA).abs(0xBD, "mugt").abs(0x8D, TMP).b(0xC0, 0x00).br(0xD0, "mu_1")
+    a.abs(0xAD, MHL).b(0x38).abs(0xED, TMP).b(0xAA).abs(0xAD, MHH).b(0xE9, 0x00).br(0x90, "mu_h1").br(0xD0, "mu_hs")
+    a.b(0xE0, 0x00).br(0xD0, "mu_hs")
+    a.label("mu_h1").b(0xA2, 0x01, 0xA9, 0x00)
+    a.label("mu_hs").abs(0x8D, MHH).abs(0x8E, MHL).abs(0x20, "hpcap").abs(0x4C, "sync")
+    a.label("mu_1").b(0xC0, 0x01).br(0xD0, "mu_s").abs(0xAD, MMP).abs(0x20, "mu_8").abs(0x8D, MMP)
+    a.abs(0xCD, MP).br(0xB0, "mu_x").abs(0x8D, MP)
+    a.label("mu_x").abs(0x4C, "sync")
+    for k, (y, addr) in enumerate(((2, STR), (3, INT), (4, DEF))):
+        a.label(f"mu_s{k}" if k else "mu_s").b(0xC0, y).br(0xD0, f"mu_s{k + 1}")
+        a.abs(0xAD, addr).abs(0x20, "mu_8").abs(0x8D, addr).abs(0x4C, "sync")
+    a.label("mu_s3").abs(0x4C, "sync")
+    a.label("mu_8").b(0x38).abs(0xED, TMP).br(0x90, "mu_8o").br(0xD0, "mu_8r")
+    a.label("mu_8o").b(0xA9, 0x01)
+    a.label("mu_8r").b(0x60)
+    a.label("mugt").b(*([v for row in MUG_AMOUNTS for v in row] or [0]))   # (each mugger's five amounts: z1rpg.statmen)
     for name in ROUTINES:
         g.fn(name)
 
 
 LUCK_GAINS = [1] * (MAX_LV - 1)          # (owner 2026-12-16) each level's luck, levels 2-30 (the build sets the seed's)
 GAINS = [(16, 4, 6, 4, 4)] * (MAX_LV - 1)    # (the build sets the seed's: levels 2-30, HP / STR / MP / INT / DEF)
+MUG_AMOUNTS = []                         # (the build sets the seed's: each mugger's HP, MP, STR, INT, DEF taken - 0 not offered)
 BOOSTS = (25, 10, 6, 6, 6)                    # (the build sets the seed's: z1rpg.statmen - HP, MP, STR, INT, DEF)
 ROUTINES = ("DMG", "HSTEP", "HEART", "CONT", "START", "TAKE", "SYNC", "KILL", "DRAW", "BOOM", "ICE", "TCAVE", "BOOST", "MCG",
             "PV", "PG", "LEECH", "RCATCH")

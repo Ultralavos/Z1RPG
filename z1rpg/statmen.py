@@ -31,6 +31,10 @@ INIT_CAVE = 0x85D0
 WARES, PRICES = 0x6A81, 0x6ABD          # cave 1's three items and prices (RAM), as InitCave reads them
 TAKE_ANY = 0x6B
 TEXT = ["YOU RESCUED ME!", "LET ME MAKE YOU", "STRONGER!"]
+# (owner 2026-12-18) a mugger (z1rpg.secondq's 2Q dungeons): three stat losses, one to take - each amount shown as a
+# price with a minus (the cave's flags: prices shown, amounts negative; nothing paid), his shutters open after (the
+# room's money or life trigger); stats' BOOST takes the stat away (MUGR / MUGA)
+MUG_TEXT = ["A SACRIFICE IS", "REQUIRED TO PASS!"]
 
 
 def roll(rng) -> dict:
@@ -58,13 +62,19 @@ def apply(rom: bytearray, choice: dict) -> None:
             o = COMMON_BG + 16 * t
             assert all(x == 0 for x in rom[o:o + 16]), f"statmen: tile {t:#x} not blank"
             rom[o:o + 16] = data
-    men = choice["men"]
+    from .stats import MUGR, MUGA
+    muggers = choice.get("muggers", [])
+    men = [(lv, rm, st, None) for lv, rm, st in choice["men"]] + [(lv, rm, st, am) for lv, rm, st, am in muggers]
     if not men:
         return
     b1 = lambda x: R.off(1, x)
     from . import quotes
     QUOTE = quotes.add(rom, TEXT)
-    vanilla = {lv: rom[b1(TABLE) + 2 * lv] | rom[b1(TABLE) + 2 * lv + 1] << 8 for lv, _, _ in men}
+    QUOTE2 = quotes.add(rom, MUG_TEXT) if muggers else QUOTE
+    if muggers:
+        cave_patches(rom)
+    nstat = len(choice["men"])
+    vanilla = {lv: rom[b1(TABLE) + 2 * lv] | rom[b1(TABLE) + 2 * lv + 1] << 8 for lv, _, _, _ in men}
 
     def build(org):
         # (owner 2026-12-15: 10 men - a table, not code per man) the level ($10) and room ($EB) looked up in the
@@ -80,19 +90,40 @@ def apply(rom: bytearray, choice: dict) -> None:
         a.b(0xA9, 0x00).abs(0x9D, PRICES).b(0xCA).br(0x10, "sv")
         a.abs(0xB9, "w0").abs(0x8D, WARES).abs(0xB9, "w1").abs(0x8D, WARES + 1)
         a.abs(0xB9, "w2").b(0x09, 0x40).abs(0x8D, WARES + 2)                  # (cave 1's flag: its third ware's $40)
-        a.abs(0xAE, SAVX).abs(0x20, INIT_CAVE).b(0xA9, 2 * QUOTE).abs(0x8D, 0x0415)
+        a.b(0xA9, 0xFF).abs(0x8D, MUGR).b(0xC0, nstat).br(0x90, "ch_c")      # (a mugger: past the stat men)
+        a.b(0xA5, 0xEB).abs(0x8D, MUGR)          # (his offer stands: BOOST's - every CHOICE sets MUGR, so a stat
+                                                 #  boost from anyone else never finds it)
+        a.b(0x98, 0x38, 0xE9, nstat).abs(0x8D, MUGA)                             # (his number, for BOOST's amounts)
+        for k in range(3):                      # (his amounts shown as prices: his wares' flags - w0, w2 - minus)
+            a.abs(0xB9, f"a{k}").abs(0x8D, PRICES + k)
+        a.label("ch_c").abs(0xAE, SAVX).abs(0x20, INIT_CAVE)
+        a.abs(0xAD, MUGR).b(0xC5, 0xEB).br(0xF0, "ch_q2").b(0xA9, 2 * QUOTE).br(0xD0, "ch_q")
+        a.label("ch_q2").b(0xA9, 2 * QUOTE2)
+        a.label("ch_q").abs(0x8D, 0x0415)
         a.b(0xA2, 0x00).label("rs").b(0x68).abs(0x9D, PRICES).b(0x68).abs(0x9D, WARES).b(0xE8, 0xE0, 0x03)
         a.br(0xD0, "rs").abs(0xAE, SAVX).b(0x60)
-        for k in range(3):
-            a.label(f"w{k}").b(*[FIRST_ITEM + offer[k] for _, _, offer in men])
-        a.label("m_lv").b(*[lv for lv, _, _ in men])
-        a.label("m_rm").b(*[room for _, room, _ in men])
-        lvs = range(min(vanilla), max(vanilla) + 1)
-        a.label("v_hi").b(*[(vanilla.get(lv, 0) - 1) >> 8 & 0xFF for lv in lvs])
-        a.label("v_lo").b(*[(vanilla.get(lv, 0) - 1) & 0xFF for lv in lvs])
-        a.labels["v_hi"] -= min(vanilla)
-        a.labels["v_lo"] -= min(vanilla)
+        for name, at in tables.items():         # (the tables: in "bank1q" - "bank1" is short)
+            a.labels[name] = at
         return a
+
+    # the tables (bank 1's other free run): the men's wares (a mugger's: w0 $80 - amounts negative; w2 $80 - prices
+    # shown), the muggers' amounts, the men's levels and rooms, the levels' own routines (address - 1)
+    data, tables = bytearray(), {}
+
+    def put(name, bs, less=0):
+        tables[name] = len(data) - less
+        data.extend(bs)
+    for k in range(3):
+        put(f"w{k}", [FIRST_ITEM + offer[k] | (0x80 if am and k != 1 else 0) for _, _, offer, am in men])
+    for k in range(3):
+        put(f"a{k}", [am[k] for _, _, _, am in men[nstat:]], nstat)
+    put("m_lv", [lv for lv, _, _, _ in men])
+    put("m_rm", [room for _, room, _, _ in men])
+    lvs = range(min(vanilla), max(vanilla) + 1)
+    put("v_hi", [(vanilla.get(lv, 0) - 1) >> 8 & 0xFF for lv in lvs], min(vanilla))
+    put("v_lo", [(vanilla.get(lv, 0) - 1) & 0xFF for lv in lvs], min(vanilla))
+    base = space.alloc(rom, "bank1q", bytes(data))
+    tables = {name: base + o for name, o in tables.items()}
 
     a = build(space.next_free(rom, "bank1"))
     a.final()
@@ -101,3 +132,46 @@ def apply(rom: bytearray, choice: dict) -> None:
     for lv in vanilla:
         t = a.labels["scan"]
         rom[b1(TABLE) + 2 * lv:b1(TABLE) + 2 * lv + 2] = bytes([t & 0xFF, t >> 8])
+
+
+PST = 0x0171                            # RAM (the stack page's unused bottom): how many boosts' plus tiles are blank
+
+
+def refresh(a, buf: int) -> None:
+    """(owner 2026-12-18) In z1rpg.mapcomp's refresh (an odd call, X the tile buffer's next record): in a mugger's
+    room while his offer stands (stats' MUGR) the boosts show their letters only - one plus tile blanked a call
+    (CHR RAM: $1000 + 16 * $47 + 32k); away, put back. Then past the record (rf_x); nothing to do: on (pl_n)."""
+    from .stats import MUGR, MUG_AMOUNTS
+    if not MUG_AMOUNTS:
+        return
+    plus = tiles()[0][1]
+    a.abs(0xAD, PST).b(0xC9, 0x06).br(0x90, "pl_ok").b(0xA9, 0x05).abs(0x8D, PST)  # (power-on garbage: all put back)
+    a.label("pl_ok").b(0xA0, 0x00, 0xA5, 0xEB).abs(0xCD, MUGR).br(0xD0, "pl_t").b(0xA0, 0x05)
+    a.label("pl_t").b(0x98).abs(0xCD, PST).br(0xF0, "pl_n").br(0x90, "pl_dn")
+    a.abs(0xAD, PST).abs(0xEE, PST).abs(0x20, "pl_a").b(0xA0, 0x10, 0xA9, 0x00)
+    a.label("pl_z").abs(0x9D, buf + 3).b(0xE8, 0x88).br(0xD0, "pl_z").br(0xF0, "pl_e")
+    a.label("pl_dn").abs(0xCE, PST).abs(0xAD, PST).abs(0x20, "pl_a").b(0xA0, 0x00)
+    a.label("pl_c").abs(0xB9, "pl_p").abs(0x9D, buf + 3).b(0xE8, 0xC8, 0xC0, 0x10).br(0xD0, "pl_c")
+    a.label("pl_e").b(0xE8, 0xE8, 0xE8).abs(0x4C, "rf_x")
+    tile = 0x1000 + 16 * (FIRST_TILE + 1)
+    a.label("pl_a").b(0x0A, 0x0A, 0x0A, 0x0A, 0x0A, 0x18, 0x69, tile & 0xFF).abs(0x9D, buf + 1)
+    a.b(0xA9, tile >> 8).abs(0x9D, buf).b(0xA9, 0x10).abs(0x9D, buf + 2).b(0x60)
+    a.label("pl_p").b(*plus)
+    a.label("pl_n")
+
+
+def cave_patches(rom: bytearray) -> None:
+    """(owner 2026-12-18) A mugger's prices (the cave's flags, $0413: amounts negative, $80) without the rupee: bank
+    1's cave draw - the rupee sprite (only when prices show and amounts aren't negative) and the price row's "x"
+    (blank when negative: its LDA #$21 / STA $0305 is the template's own byte, spare)."""
+    a = Asm(space.next_free(rom, "bank1q"))
+    a.label("rp").abs(0xAD, 0x0413).b(0x29, 0x88, 0x49, 0x08, 0x60)        # (0: draw the rupee)
+    a.label("rx").abs(0xAD, 0x0413).br(0x10, "rx_r").b(0xA9, 0x24).abs(0x8D, 0x0305)
+    a.label("rx_r").b(0x60)
+    code = a.final()
+    assert space.alloc(rom, "bank1q", code) == a.org
+    rp, rx = a.labels["rp"], a.labels["rx"]
+    R.patch(rom, 1, 0x8774, bytes.fromhex("ad1304290 8f00f".replace(" ", "")),
+            bytes([0x20, rp & 0xFF, rp >> 8, 0xEA, 0xEA, 0xD0, 0x0F]), "statmen: the cave's rupee")
+    R.patch(rom, 1, 0x8795, bytes.fromhex("a9218d0503"), bytes([0x20, rx & 0xFF, rx >> 8, 0xEA, 0xEA]),
+            "statmen: the price row's x")

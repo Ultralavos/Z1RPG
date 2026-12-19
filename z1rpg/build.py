@@ -171,6 +171,11 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
                     f"Level {n}: " + (f"{pk[0]} Level {pk[1]}" if pk else "random shape")
                     + ("" if not pk or len(pk) == 2 else " and a random shape" if len(pk) == 3 else f" and {pk[2]} Level {pk[3]}")
                     for n, pk in sorted(dp["chaos"].items()))
+            if dp is not None and dshuffle.is_2q(dp["options"]):     # (owner 2026-12-18: z1rpg.secondq's muggers)
+                from .statmen import NAMES as _SN
+                info["spoiler_text"] += "\n  Muggers: " + ("; ".join(
+                    f"Level {dshuffle.label(n)} room ${c:02X} (" + ", ".join(f"{_SN[k]} -{v}" for k, v in zip(st, am))
+                    + ")" for n, c, st, am in dp.get("muggers", ())) or "none")
             info["spoiler_text"] += "".join(f"\n  Level 9 old man ({n}): {l9_said[t]}" for t, n in
                                             ((0x4B, "guardian"), (0x4C, "Ganon"), (0x4D, "Zelda"), (0x4E, "arrows"))
                                             if t in l9_said)
@@ -219,8 +224,10 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     choices = roll(seed)
     if dungeons is not None and dshuffle.is_2q(dungeons["options"]):     # (z1rpg.secondq's old man rooms)
         from . import secondq
+        mug = {(n, c) for n, c, _, _ in dungeons.get("muggers", ())}
         choices["statmen"]["men"] = [(lv, rm, st) for (lv, rm), (_l, _r, st) in
-                                     zip(secondq.SLOTS, choices["statmen"]["men"])]
+                                     zip(secondq.SLOTS, choices["statmen"]["men"]) if (lv, rm) not in mug]
+        choices["statmen"]["muggers"] = list(dungeons.get("muggers", ()))
     elif dungeons is not None:                  # (z1rpg.dshuffle) the stat old men follow their rooms
         choices["statmen"]["men"] = [(lv, dshuffle.move(dungeons, lv, rm), st) for lv, rm, st in choices["statmen"]["men"]]
     out = R.expand(src)
@@ -252,6 +259,8 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     from . import damage
     damage.apply(seed)                          # (owner 2026-12-17: enemy damage rolled per seed, in its ranges)
     g = gate.Gate()
+    stats.MUG_AMOUNTS[:] = [[dict(zip(st, am)).get(k, 0) for k in range(5)]
+                            for _, _, st, am in choices["statmen"].get("muggers", ())]    # (z1rpg.secondq's muggers)
     code = stats.build(out, g, choices["gains"], choices["statmen"]["amounts"], choices["luck"]["gains"])   # bank 8's routines (registered in g)
     sw = R.find(out, 7, bytes.fromhex("a000e00df002a008201579"), "stick: the swing's draw")
     save.apply(out, g, choices, [stick.helpers(sw + 11), quest.helpers2(), mapcomp.helpers3()])

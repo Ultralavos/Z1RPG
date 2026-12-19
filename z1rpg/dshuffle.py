@@ -860,10 +860,10 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         where, ways, stairs, items, foreign = {}, {}, {}, None, {}
         layout = None
         starts = {}
-        cellars = None
+        cellars, muggers = None, []
         if is_2q(o):
             from . import secondq
-            layout, cellars = secondq.make(world, rng)
+            layout, cellars, muggers = secondq.make(world, rng)
             ex, fq, rms = secondq.tables(cellars)
             items = {k: k[1] for k in ex}
             items.update({(lv, rm): rm for lv, rms_ in rms.items() for rm in rms_})
@@ -938,7 +938,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         p = {"bank6": [(a, bytes(h[R.off(6, a):R.off(6, a) + n])) for a, n in regions] + dest_bytes,
              "bank3": boss_ptrs, "tiers": tiers,
              "extras": extras, "tri": {n: v["tri"] for n, v in starts.items()}, "where": where,
-             "options": o, "ways": ways, "stairs": stairs, "layout": layout, "cellars": cellars,
+             "options": o, "ways": ways, "stairs": stairs, "layout": layout, "cellars": cellars, "muggers": muggers,
              "chaos": dict(shapes.LAST_CHAOS) if o["dungeons"] == "mixed" else None,
              "used": _used(world, layout),
              "sizes": {lv.level_num: len(lv.room_nums) for lv in world.levels},
@@ -1142,6 +1142,12 @@ def spoiler(p: dict) -> list:
             trans = [f"{at(a)} <-> {at(b)}" for t, r, a, b in p["stairs"][lv] if t == "TRANSPORT_STAIRCASE"]
             lines.append(f"  Level {label(lv)}: grid {p['layout'][lv]}, {p['sizes'][lv]} rooms; way in {at(p['ways'][lv])}; "
                          f"item stairs {', '.join(items) or '-'}" + (f"; transports {', '.join(trans)}" if trans else ""))
+        if is_2q(p["options"]):                 # (z1rpg.secondq's muggers)
+            from .statmen import NAMES
+            muggers = p.get("muggers", ())
+            lines.append("  Muggers: " + ("; ".join(
+                f"Level {label(n)} room ${c:02X} (" + ", ".join(f"{NAMES[k]} -{v}" for k, v in zip(st, am)) + ")"
+                for n, c, st, am in muggers) or "none"))
         return lines
     lines = [("Dungeon rooms (full shuffle" if full else "Dungeon rooms (within each level")
              + (", 2Q push block rooms" if p["options"]["pushq"] else "") + "):"]
@@ -1193,7 +1199,7 @@ def setup(p: dict) -> dict:
         ex, fq, rms = secondq.tables(p["cellars"])
         base = {"FLOOR_QUEST": fq, "EXTRA": ex, "ROOMS": rms}
         trade.TRADES = secondq.trades(trade.TRADES)
-        rando.PASS_PEOPLE[:] = secondq.SLOTS
+        rando.PASS_PEOPLE[:] = list(secondq.SLOTS) + [(n, c) for n, c, _, _ in p.get("muggers", ())]
         LABELS.update(secondq.LABELS)
         trade.SCREEN_QUEST[:] = list(trade.SCREEN_QUEST) + list(p.get("screen_quest", ()))
     rando.LAYOUT.update(p.get("layout") or {})

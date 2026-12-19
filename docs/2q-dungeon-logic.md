@@ -116,10 +116,10 @@ Vanilla 2Q caps (wall connections inside the level):
   only way to those rooms.
 - Drop tiles: 2Q's, each landing on a square Link can reach.
 
-## Built (0.165)
+## Built (0.165, 0.166)
 
-The "2Q" type as above, with every old man slot a stat old man (muggers next). The stat old men's shutters are
-open doors (the second quest's three muggers' too). The logic lets Link past a stat old man (gone once taken from).
+The "2Q" type as above; muggers in 0.166 (their shutters as listed, or the second quest's own; the stat old men's
+shutters are open doors). The logic lets Link past any old man in these rooms (gone once taken from).
 A push block's stairs show in the top right corner, so the new cellars bring Link back up there.
 
 ## Still to settle

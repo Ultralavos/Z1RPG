@@ -67,6 +67,8 @@ items as random shapes. Extra dungeon entrances work with it too.
 **2Q dungeons** (Dungeon: 2Q dungeons; flag `secondq` with dungeon rooms off): the second quest's nine levels as the
 game has them, with 16 major items as the first quest has: Levels 1 and 2 each get a push-block item cellar, and
 Levels 6 and 8 a floor item. The levels show the second quest's numbers (2-3, 4-5 and 7-8 swap) on the HUD, the maps,
-the hints and the spoiler. Their old men are stat old men. 2Q push block rooms can't be picked with it. The
+the hints and the spoiler. Ten old man rooms in Levels 1-8: 0-3 are muggers ("A SACRIFICE IS REQUIRED TO PASS!" -
+three stat losses - the stat names, the amounts below with a minus; take one and his shutters open; no stat below 1; in Level 9 a mugger
+takes the hint man's place), the rest stat old men. 2Q push block rooms can't be picked with it. The
 displaced items go to the overworld: the book and the hibiscus to the shops, the red bomb upgrade, the Fire Rod and
 the blue ring to the trades.

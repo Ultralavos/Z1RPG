@@ -17,9 +17,10 @@ Changes to the rooms (before the item shuffle):
   Level 6  $23 (the double moat south-west of the lava moat, Vires): clearing it drops the necklace.
   Level 8  $3E (blue Gohma): his death drops the broom.
   People   ten old man rooms in Levels 1-8 (SLOTS): five new - Level 1's $38, 2's $65, 3's $29, 4's $50, 7's $0E -
-           and the second quest's own ($0C, $0D in 5; $42 in 6; $3B, $4C in 8). Each a stat old man (z1rpg.statmen)
-           for now: his doors open (the second quest's muggers' shutters too). Level 9: the guardian, and a hint man
-           whose words are one of three (Ganon's part, Zelda's part, the silver arrows - z1rpg.l9hints).
+           and the second quest's own ($0C, $0D in 5; $42 in 6; $3B, $4C in 8). 0-3 muggers (roll_muggers: "A
+           SACRIFICE IS REQUIRED TO PASS!" - three stat losses, one to take; his shutters open after); the rest stat
+           old men (z1rpg.statmen), their doors open. Level 9: the guardian, and a hint man whose words are one of
+           three (Ganon's part, Zelda's part, the silver arrows - z1rpg.l9hints), unless a mugger is there.
 
 Elsewhere: the hibiscus in shop A's pool slot (the arrows'); the book in shop D's (the blue ring's); the trades'
 prizes - the broom's (G5) the red bomb upgrade, the lens' (G9) the Fire Rod, the necklace's (H7) the blue ring.
@@ -48,6 +49,10 @@ SLOTS = ((1, 0x38), (2, 0x65), (3, 0x29), (4, 0x50), (5, 0x0C), (5, 0x0D), (6, 0
          (8, 0x4C))
 NEW_PEOPLE = ((1, 0x38), (2, 0x65), (3, 0x29), (4, 0x50), (7, 0x0E))
 PERSON_TEMPLATE = (6, 0x42)             # (the second quest's Level 6 old man: his room's look and person)
+# (a mugger's shutters - owner 2026-12-18 - in the new rooms; in the second quest's own, his shutters as the game has
+#  them; a stat old man's doors there open)
+MUGGER_SHUTTERS = {(1, 0x38): ("SOUTH",), (2, 0x65): ("NORTH",), (3, 0x29): ("NORTH",), (4, 0x50): ("NORTH", "SOUTH"),
+                   (7, 0x0E): ("EAST", "WEST")}
 HINT_ROOM = (9, 0x13)                   # (Level 9's hint man: person $4C-$4E - Ganon's, Zelda's, the arrows' words)
 
 # the room-keyed tables (z1rpg.dshuffle's setup puts them in place of the first quest's); the cellars' rooms are
@@ -79,6 +84,24 @@ def tables(cellars: dict) -> tuple:
     return extra, floor, rooms
 
 
+def roll_muggers(rng) -> list:
+    """(owner 2026-12-18) 0-3 muggers: each in a level 1-9 (5 and 8 hold two, the rest one; a full level is rolled
+    again) - one of its old man slots, in 9 the hint man's room. [(level, room, three stat numbers 0-4, their three
+    amounts - the stat boosts' ranges)]."""
+    from .statmen import BOOST_RANGES
+    out = []
+    for _ in range(rng.randint(0, 3)):
+        while True:
+            n = rng.randint(1, 9)
+            rooms = [HINT_ROOM[1]] if n == 9 else [c for lv, c in SLOTS if lv == n]
+            rooms = [c for c in rooms if (n, c) not in [(m[0], m[1]) for m in out]]
+            if rooms:
+                break
+        stats = tuple(rng.sample(range(5), 3))
+        out.append((n, rng.choice(rooms), stats, tuple(rng.randint(*BOOST_RANGES[k]) for k in stats)))
+    return sorted(out)
+
+
 def trades(old: tuple) -> tuple:
     from .stick import FIRE_ROD_ITEM
     out = list(old)
@@ -90,7 +113,7 @@ def trades(old: tuple) -> tuple:
 
 def make(world, rng) -> tuple:
     """The second quest's levels into world (its levels and four blocks). Returns (layout, cellars: level -> the
-    new item cellar's room)."""
+    new item cellar's room, muggers: roll_muggers')."""
     from zora.model.enums import Enemy, Item, RoomAction as A, Side, WallType as WT
     from zora.model.levels import LevelBlock
     from zora.model.rooms import Room
@@ -140,7 +163,9 @@ def make(world, rng) -> tuple:
         r = room(n, c)
         r.item_info = replace(r.item_info, item=Item(PLACEHOLDER))
         r.secret_info = replace(r.secret_info, trigger=A.ALL_DEAD_ITEM)
-    # the old men
+    # the old men: muggers first (their rooms), the rest stat old men
+    muggers = roll_muggers(rng)
+    mug = {(n, c) for n, c, _, _ in muggers}
     tpl = room(*PERSON_TEMPLATE)
     for n, c in SLOTS:
         r = room(n, c)
@@ -150,14 +175,22 @@ def make(world, rng) -> tuple:
             r.item_info = replace(r.item_info, item=Item.NOTHING)
         elif r.enemy_info.enemy == Enemy.MUGGER:
             r.enemy_info = copy.deepcopy(tpl.enemy_info)
-        r.secret_info = replace(r.secret_info, trigger=A.NONE)
-        for sd in Side:
-            if r.walls[sd] == WT.SHUTTER_DOOR:
-                r.walls[sd] = WT.OPEN_DOOR
+        if (n, c) in mug:                       # (his sacrifice opens the shutters: the game's money or life)
+            r.secret_info = replace(r.secret_info, trigger=A.MONEY_OR_LIFE)
+            for sd in MUGGER_SHUTTERS.get((n, c), ()):
+                r.walls[getattr(Side, sd)] = WT.SHUTTER_DOOR
+        else:
+            r.secret_info = replace(r.secret_info, trigger=A.NONE)
+            for sd in Side:
+                if r.walls[sd] == WT.SHUTTER_DOOR:
+                    r.walls[sd] = WT.OPEN_DOOR
     r = room(*HINT_ROOM)
-    r.enemy_info = replace(r.enemy_info, enemy=Enemy(Enemy.ELDER_2 + rng.randrange(3)))
+    if HINT_ROOM in mug:
+        r.secret_info = replace(r.secret_info, trigger=A.MONEY_OR_LIFE)
+    else:
+        r.enemy_info = replace(r.enemy_info, enemy=Enemy(Enemy.ELDER_2 + rng.randrange(3)))
     for L in levels:
         L.triforce_room_ptr = None
     world.levels = levels
     world.blocks = [g1, g2, g3, g4]
-    return dict(GRID_OF), cellars
+    return dict(GRID_OF), cellars, muggers
