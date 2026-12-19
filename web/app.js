@@ -135,8 +135,9 @@ const fromDungeons = () => {
 const toDungeons = () => {
   const s = $("dshape").value, q2 = s === "2q" ? "yes" : "no";
   const v = ["1q", "2q"].includes(s) ? $("drooms").value : s;
-  if ($("secondq").value !== q2) { $("secondq").value = q2; $("secondq").dispatchEvent(new Event("change")); }
-  if ($("dungeons").value !== v) { $("dungeons").value = v; $("dungeons").dispatchEvent(new Event("change")); }
+  const ch = [["secondq", q2], ["dungeons", v]].filter(([id, x]) => $(id).value !== x);
+  ch.forEach(([id, x]) => { $(id).value = x; });    // (both first, then their events: each sees the other's new value)
+  ch.forEach(([id]) => $(id).dispatchEvent(new Event("change")));
   fromDungeons();
 };
 $("dshape").addEventListener("change", () => {
