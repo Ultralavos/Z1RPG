@@ -46,13 +46,26 @@ from . import rom as R
 
 MODES = ("off", "within", "full", "shapes", "mixed")   # (mixed: owner 2026-12-16, mixed chaos)
 DRAW_ORDER = (7, 6, 4, 8, 3, 1, 2, 5, 9)     # (owner 2026-12-15) the full shuffle's draws; 9 takes what's left
-OPTIONS = {"dungeons": "off", "pushq": False, "extra": False, "bosses": False, "ganonzelda": "no"}
+OPTIONS = {"dungeons": "off", "pushq": False, "extra": False, "bosses": False, "ganonzelda": "no", "secondq": False}
 GZ_MODES = ("no", "linked", "unlinked")     # (owner 2026-12-15, ZORA's: Shuffle Ganon and Zelda; linked: Ganon
                                             #  must be beaten - ZORA's Force Ganon Fight)
 BOSS_SETS = 0x8014                          # bank 3: the boss-set pointers (0 the overworld, 1-9 the levels)
 DOOR_REPAIR = 0x17                      # (the extra dungeon entrances' screens: these caves')
 EXTRA_STARTS = {}                       # level -> its extra ways in (set while a plan is in place: setup)
 TRIES = 60
+
+
+LABELS = {}                             # (z1rpg.secondq's 2Q dungeons: a level's shown number, while a plan is in place)
+
+
+def label(n: int) -> int:
+    """The number the player sees for level n (2Q dungeons: 2-3, 4-5 and 7-8 swap, as the second quest's)."""
+    return LABELS.get(n, n)
+
+
+def is_2q(o: dict) -> bool:
+    """(owner 2026-12-18) The "2Q" dungeon type (z1rpg.secondq): dungeons off, second quest set."""
+    return bool(o.get("secondq")) and o.get("dungeons", "off") == "off"
 
 
 def _z():
@@ -847,7 +860,14 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         where, ways, stairs, items, foreign = {}, {}, {}, None, {}
         layout = None
         starts = {}
-        if o["dungeons"] in ("shapes", "mixed"):
+        cellars = None
+        if is_2q(o):
+            from . import secondq
+            layout, cellars = secondq.make(world, rng)
+            ex, fq, rms = secondq.tables(cellars)
+            items = {k: k[1] for k in ex}
+            items.update({(lv, rm): rm for lv, rms_ in rms.items() for rm in rms_})
+        elif o["dungeons"] in ("shapes", "mixed"):
             from . import shapes, roomext, trade
             try:
                 layout, where_s, items, geo, starts = shapes.make(
@@ -889,7 +909,10 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         bad = D.fix_spots(world)
         if items is None:                       # (within: each item went with its room)
             items = {k: v for k, v in where.items()}
-        if bad or _access(world, D, items):
+        acc = _access(world, D, items)
+        if is_2q(o):                            # (the second quest's own stairways: as the game has them - Level
+            acc = [b for b in acc if b[0] != "stairs"]  # 9's $06 comes up in a walled-in room)
+        if bad or acc:
             continue
         _no_empty_drops(world)
         h = bytearray(rando.hybrid(src, out))
@@ -915,11 +938,15 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         p = {"bank6": [(a, bytes(h[R.off(6, a):R.off(6, a) + n])) for a, n in regions] + dest_bytes,
              "bank3": boss_ptrs, "tiers": tiers,
              "extras": extras, "tri": {n: v["tri"] for n, v in starts.items()}, "where": where,
-             "options": o, "ways": ways, "stairs": stairs, "layout": layout,
+             "options": o, "ways": ways, "stairs": stairs, "layout": layout, "cellars": cellars,
              "chaos": dict(shapes.LAST_CHAOS) if o["dungeons"] == "mixed" else None,
              "used": _used(world, layout),
              "sizes": {lv.level_num: len(lv.room_nums) for lv in world.levels},
              "items": {k: v for k, v in (items or {}).items() if v is not None}, "foreign": foreign}
+        if is_2q(o):                            # (z1rpg.secondq: the shops' new wares, the hibiscus' shop screens)
+            p["wares"] = [(rando.WARES + 3 * (dd - 0x10) + slot, code) for dd, slot, code in secondq.WARES]
+            p["screen_quest"] = [(s_, n) for (dd, slot), n in secondq.SHOP_QUEST.items() for s_ in range(128)
+                                 if out[R.off(6, rando.LEVEL_BLOCK_DEST + s_)] >> 2 == dd]
         # beatable with the seed's own items (z1rpg.rando's logic)
         trial = bytearray(out)
         install(trial, p)
@@ -1108,11 +1135,12 @@ def spoiler(p: dict) -> list:
     at = lambda c: f"${c:02X} ({chr(ord('A') + (c >> 4))}{(c & 15) + 1})"
     full = p["options"]["dungeons"] == "full"
     if p.get("layout"):
-        lines = ["Dungeon rooms (random shapes" + (", 2Q push block rooms" if p["options"]["pushq"] else "") + "):"]
+        lines = ["Dungeon rooms (2Q dungeons):" if is_2q(p["options"]) else
+                 "Dungeon rooms (random shapes" + (", 2Q push block rooms" if p["options"]["pushq"] else "") + "):"]
         for lv in sorted(p["ways"]):
             items = [at(r) for t, r, a, b in p["stairs"][lv] if t == "ITEM_STAIRCASE"]
             trans = [f"{at(a)} <-> {at(b)}" for t, r, a, b in p["stairs"][lv] if t == "TRANSPORT_STAIRCASE"]
-            lines.append(f"  Level {lv}: grid {p['layout'][lv]}, {p['sizes'][lv]} rooms; way in {at(p['ways'][lv])}; "
+            lines.append(f"  Level {label(lv)}: grid {p['layout'][lv]}, {p['sizes'][lv]} rooms; way in {at(p['ways'][lv])}; "
                          f"item stairs {', '.join(items) or '-'}" + (f"; transports {', '.join(trans)}" if trans else ""))
         return lines
     lines = [("Dungeon rooms (full shuffle" if full else "Dungeon rooms (within each level")
@@ -1132,10 +1160,10 @@ def install(rom: bytearray, p: dict) -> None:
         rom[R.off(6, a):R.off(6, a) + len(data)] = data
     for a, data in p.get("bank3", ()):
         rom[R.off(3, a):R.off(3, a) + len(data)] = data
-    from .rando import price
+    from .rando import price, QUEST_PRICE
     for a, code in p.get("wares", ()):                  # (owner 2026-12-16: _swap_fix's - at the item's base price,
         rom[R.off(6, a)] = (rom[R.off(6, a)] & 0xC0) | code     # z1rpg.rando's; z1rpg.economy's +-20% after)
-        rom[R.off(6, a) + 0x3C] = price(code)
+        rom[R.off(6, a) + 0x3C] = QUEST_PRICE if code == 0x3E else price(code)
     if p.get("armos"):
         a, code = p["armos"]
         rom[R.off(4, a)] = code
@@ -1158,18 +1186,27 @@ def setup(p: dict) -> dict:
     from . import rando
     saved = {"FLOOR_QUEST": list(trade.FLOOR_QUEST), "EXTRA": dict(roomext.EXTRA), "ROOMS": dict(counter.ROOMS),
              "LAYOUT": dict(rando.LAYOUT), "STARTS": dict(rando.STARTS), "EXTRA_STARTS": dict(EXTRA_STARTS),
-             "HINT": trade.HINT[:]}
+             "HINT": trade.HINT[:], "TRADES": trade.TRADES, "SCREEN_QUEST": list(trade.SCREEN_QUEST)}
+    base = saved
+    if is_2q(p["options"]):                     # (z1rpg.secondq: the second quest's tables, not the first's)
+        from . import secondq
+        ex, fq, rms = secondq.tables(p["cellars"])
+        base = {"FLOOR_QUEST": fq, "EXTRA": ex, "ROOMS": rms}
+        trade.TRADES = secondq.trades(trade.TRADES)
+        rando.PASS_PEOPLE[:] = secondq.SLOTS
+        LABELS.update(secondq.LABELS)
+        trade.SCREEN_QUEST[:] = list(trade.SCREEN_QUEST) + list(p.get("screen_quest", ()))
     rando.LAYOUT.update(p.get("layout") or {})
     for s_, n, r in p.get("extras", ()):
         rando.STARTS[s_] = r
         EXTRA_STARTS.setdefault(n, []).append(r)
     if p["options"].get("extra") and p.get("layout"):
         trade.HINT[:] = [hint(p)]
-    trade.FLOOR_QUEST[:] = [(lv, move_item(p, lv, rm), n) for lv, rm, n in saved["FLOOR_QUEST"]]
+    trade.FLOOR_QUEST[:] = [(lv, move_item(p, lv, rm), n) for lv, rm, n in base["FLOOR_QUEST"]]
     roomext.EXTRA.clear()
-    roomext.EXTRA.update({(lv, move_item(p, lv, rm)): c for (lv, rm), c in saved["EXTRA"].items()})
+    roomext.EXTRA.update({(lv, move_item(p, lv, rm)): c for (lv, rm), c in base["EXTRA"].items()})
     counter.ROOMS.clear()
-    counter.ROOMS.update({lv: tuple(move_item(p, lv, rm) for rm in rms) for lv, rms in saved["ROOMS"].items()})
+    counter.ROOMS.update({lv: tuple(move_item(p, lv, rm) for rm in rms) for lv, rms in base["ROOMS"].items()})
     return saved
 
 
@@ -1182,6 +1219,11 @@ def restore(saved: dict) -> None:
     EXTRA_STARTS.clear()
     EXTRA_STARTS.update(saved.get("EXTRA_STARTS", {}))
     trade.HINT[:] = saved.get("HINT", [])
+    rando.PASS_PEOPLE.clear()
+    LABELS.clear()
+    if "TRADES" in saved:
+        trade.TRADES = saved["TRADES"]
+        trade.SCREEN_QUEST[:] = saved["SCREEN_QUEST"]
     trade.FLOOR_QUEST[:] = saved["FLOOR_QUEST"]
     roomext.EXTRA.clear()
     roomext.EXTRA.update(saved["EXTRA"])

@@ -5,6 +5,7 @@ one-way, the way out, and each transport staircase's two rooms by one letter). S
 number, with the hex after. Read from the built game itself (z1rpg.rando's Game), so every option's game has one;
 made while the build's tables (the item shuffle's, the dungeon shuffle's) are still in place."""
 import textwrap
+from .dshuffle import label                     # (2Q dungeons: the levels' shown numbers)
 
 WIDTH = 80
 RULE = "=" * WIDTH
@@ -54,12 +55,12 @@ def screen_name(n):
 def item_name(it):
     if isinstance(it, tuple):
         if it[0] in ("map", "compass"):
-            return f"Level {it[1]} {it[0].title()}"
+            return f"Level {label(it[1])} {it[0].title()}"
         return QUEST.get(it[1], "Quest Item")
     if 0x2C <= it <= 0x34:                      # (z1rpg.mapcomp's numbered maps and compasses)
-        return f"Level {it - 0x2B} Map"
+        return f"Level {label(it - 0x2B)} Map"
     if 0x35 <= it <= 0x3D:
-        return f"Level {it - 0x34} Compass"
+        return f"Level {label(it - 0x34)} Compass"
     n = ITEM.get(it, f"Item ${it:02X}")
     return f"{LINES[n]} Upgrade ({n})" if n in LINES and n != "Sword" else ("Sword Upgrade" if n == "Sword" else n)
 
@@ -84,15 +85,15 @@ def text(src, out, seed, version, options=None, start=None):
     major = lambda it: isinstance(it, tuple) and it[0] not in ("map", "compass") or it in MAJOR or it == HEART
     # ---- item places
     lines += heading("Item places")
-    for lv in range(1, 10):
+    for lv in sorted(range(1, 10), key=label):        # (by the number the player sees)
         where = (("entrance " if len(door[lv]) == 1 else "entrances ") + ", ".join(screen_name(s) for s in door[lv])
                  if lv in door else "no entrance")
         for sp in sorted((sp for sp in g.items if sp[0] in ("room", "cellar") and sp[1] == lv),
                          key=lambda sp: (sp[2] >> 4, sp[2] & 15, sp[0])):
             if major(g.items[sp]):
-                lines += wrapped(f"Level {lv} ({where}): {item_name(g.items[sp])}", " " * 6, "    ")
-    for sp, label in ((("armos",), f"Armos statue ({screen_name(g.armos_screen)})"), (("coast",), "Coast")):
-        lines.append(f"    {label}: {item_name(g.items[sp])}")
+                lines += wrapped(f"Level {label(lv)} ({where}): {item_name(g.items[sp])}", " " * 6, "    ")
+    for sp, what in ((("armos",), f"Armos statue ({screen_name(g.armos_screen)})"), (("coast",), "Coast")):
+        lines.append(f"    {what}: {item_name(g.items[sp])}")
     for d in rando.CAVES:
         lines.append(f"    {CAVES[d]}: {item_name(g.items[('cave', d)])}")
     for k, tr in enumerate(trade.TRADES):
@@ -106,7 +107,7 @@ def text(src, out, seed, version, options=None, start=None):
     lines += heading("Caves: each entrance by screen")
     for s in sorted(g.entrances):
         d = g.dests[s]
-        lines.append(f"    {screen_name(s)}: {f'Level {d}' if 1 <= d <= 9 else CAVES.get(d, f'Cave ${d:02X}')}")
+        lines.append(f"    {screen_name(s)}: {f'Level {label(d)}' if 1 <= d <= 9 else CAVES.get(d, f'Cave ${d:02X}')}")
     # ---- shops
     lines += heading("Shops")
     quest_at = {}
@@ -125,7 +126,7 @@ def text(src, out, seed, version, options=None, start=None):
     # ---- level maps
     lines += heading("Level maps")
     lines += wrapped(MAP_LEGEND)
-    for lv in g.world.levels:
+    for lv in sorted(g.world.levels, key=lambda lv: label(lv.level_num)):
         lines += [""] + level_map(lv)
     assert all(len(line) <= WIDTH for line in lines)
     return "\n".join(lines) + "\n"
@@ -167,7 +168,7 @@ def level_map(level):
             return ONE_WAY[side]
         return ONE_WAY[OPPOSITE[side]] if back else " "
     ents = {level.entrance_room, *getattr(level, "extra_entrances", ())}
-    lines = [f"Level {level.level_num}",
+    lines = [f"Level {label(level.level_num)}",
              "     " + "".join(f" {c}  " for c in range(1, size + 1)).rstrip()]
     for row in range(1, MAP_SIZE + 1):
         cells_ = [" "]

@@ -76,7 +76,8 @@ def name(item) -> str:
     from .trade import ITEM_NAMES
     if isinstance(item, tuple):
         if item[0] in ("map", "compass"):
-            return f"LEVEL {item[1]} {item[0].upper()}"
+            from .dshuffle import label
+            return f"LEVEL {label(item[1])} {item[0].upper()}"
         return ITEM_NAMES[item[1]]
     return NAMES.get(item, hex(item))
 
@@ -90,6 +91,7 @@ def price(item) -> int:
 # ---- the game as built ----------------------------------------------------------------------------------------------
 LAYOUT = {}                             # (z1rpg.dshuffle's random shapes: level -> grid 1-4)
 STARTS = {}                             # (z1rpg.dshuffle's extra dungeon entrances: overworld screen -> its way in room)
+PASS_PEOPLE = []                        # (z1rpg.dshuffle's 2Q dungeons: (level, room) of old men Link walks past)
 
 
 def grid(level: int) -> int:
@@ -197,10 +199,16 @@ class Game:
         sp = ("coast",)
         self.majors.append(sp)
         self.items[sp] = out[R.off(5, coast_hook(src))]
+        dests = {s: out[R.off(6, LEVEL_BLOCK_DEST + s)] >> 2 for s in range(128)}
+        sq = dict(trade.SCREEN_QUEST)
         for d, slot in trade.POOL_SLOTS:
             sp = ("shop", d, slot)
             self.majors.append(sp)
             self.items[sp] = out[R.off(6, WARES + 3 * (d - 0x10) + slot)] & 0x3F
+            if self.items[sp] == trade.QREWARD:         # (a quest item: SCREEN_QUEST names it by the shop's screens)
+                q = [sq[s] for s in range(128) if dests[s] == d and s in sq]
+                if q:
+                    self.items[sp] = (trade.QREWARD, q[0])
         for sp, it in self.items.items():               # (progressive: every sword is "a sword")
             if it in SWORDS:
                 self.items[sp] = SWORD
@@ -244,7 +252,23 @@ class Logic:
         self.full = self._full()
 
     def walk(self, lvo, rooms, held, **kw):
-        """ZORA's walk from each of the level's ways in that Link came in by (rooms), as one."""
+        """ZORA's walk from each of the level's ways in that Link came in by (rooms), as one. (owner 2026-12-18) A
+        stat old man's room (PASS_PEOPLE: z1rpg.secondq's) doesn't hold Link back north: taken from, he is gone."""
+        from zora.generate import dungeon_walk as DW
+        mine = {c for lv, c in PASS_PEOPLE if lv == lvo.level_num}
+        if not mine:
+            return self._walk(lvo, rooms, held, **kw)
+        orig = DW.entry_row
+
+        def row(room, *a, **k):
+            return None if room.room_num in mine else orig(room, *a, **k)
+        DW.entry_row = row
+        try:
+            return self._walk(lvo, rooms, held, **kw)
+        finally:
+            DW.entry_row = orig
+
+    def _walk(self, lvo, rooms, held, **kw):
         from zora.generate.dungeon_walk import Walk
         rooms = sorted(rooms)
         if rooms == [lvo.entrance_room]:

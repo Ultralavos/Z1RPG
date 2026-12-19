@@ -183,5 +183,6 @@ def spoiler() -> str:
         return ""
     from zora.model.enums import WallType as WT
     way = "a wall to bomb" if CUR["wall"] == WT.BOMB_HOLE else "a wall to walk through"
-    return (f"\n  Horseshoe: Level {CUR['level']}, room {CUR['room']:#04x} (hidden; {way} on the "
+    from .dshuffle import label
+    return (f"\n  Horseshoe: Level {label(CUR['level'])}, room {CUR['room']:#04x} (hidden; {way} on the "
             f"{CUR['side'].name.lower()} of room {CUR['cell']:#04x})")

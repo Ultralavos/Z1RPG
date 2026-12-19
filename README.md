@@ -63,3 +63,10 @@ See [PLAN.md](PLAN.md) for what comes next.
 shape, rolled by seed (Level 9 first: any 1Q or 2Q level, or a random shape of 32-60 rooms - a small one, 1Q Level 1-5 or 2Q Level 1-4 or 6, joined by a second small shape that fits beside it in the map's 8 columns without touching, or by a random shape that brings Level 9 to 30-60 rooms;
 the rest 15-40). The vanilla shapes are placed first, the random ones around them; rooms, doors, monsters and
 items as random shapes. Extra dungeon entrances work with it too.
+
+**2Q dungeons** (Dungeon: 2Q dungeons; flag `secondq` with dungeon rooms off): the second quest's nine levels as the
+game has them, with 16 major items as the first quest has: Levels 1 and 2 each get a push-block item cellar, and
+Levels 6 and 8 a floor item. The levels show the second quest's numbers (2-3, 4-5 and 7-8 swap) on the HUD, the maps,
+the hints and the spoiler. Their old men are stat old men. 2Q push block rooms can't be picked with it. The
+displaced items go to the overworld: the book and the hibiscus to the shops, the red bomb upgrade, the Fire Rod and
+the blue ring to the trades.

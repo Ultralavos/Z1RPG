@@ -111,7 +111,8 @@ def draw(a, buf: int, tmp: int, tmp2: int) -> None:
     a.b(0xA8, 0xC0, 9).br(0xD0, "hd_8")
     a.abs(0xAD, 0x066A).b(0x29, 0x01).br(0xD0, "hd_s").br(0xF0, "hd_b")
     a.label("hd_8").abs(0xB9, "ct_bit").abs(0x2D, 0x0668).br(0xF0, "hd_b")
-    a.label("hd_s").b(0xA5, 0x10)
+    a.label("hd_s").abs(0xAD, 0x6BB1)                       # (the level's shown number: its information's $33 -
+                                                             #  2Q dungeons' swap 2-3, 4-5, 7-8)
     a.label("hd_nm").b(0x48, 0xA0, 0x00)                    # (the level's mark: its number, or the bonus' heart)
     a.label("hd_l").abs(0xB9, "hd_txt").abs(0x9D, buf + 3).b(0xE8, 0xC8, 0xC0, 0x06).br(0xD0, "hd_l")
     a.b(0x68).abs(0x9D, buf + 3).abs(0x4C, "hd_h")
@@ -133,12 +134,16 @@ def draw(a, buf: int, tmp: int, tmp2: int) -> None:
         if side:
             a.label("sm_c")
         a.b(0xA9, row >> 8).abs(0x9D, buf).b(0xA9, row & 0xFF).abs(0x9D, buf + 1).b(0xA9, 0x09).abs(0x9D, buf + 2)
-        a.abs(0xAD, have).abs(0x8D, tmp).b(0xA0, 0x01)
-        a.label(f"sm_d{side}").abs(0x4E, tmp).b(0xA9, BLANK).br(0x90, f"sm_n{side}").b(0x98)
+        a.b(0xA0, 0x01)                                     # (digit d: the level shown as d - z1rpg.dshuffle's label)
+        a.label(f"sm_d{side}").abs(0xAD, have).abs(0x39, "sm_bt").br(0xF0, f"sm_b{side}").b(0x98).br(0xD0, f"sm_n{side}")
+        a.label(f"sm_b{side}").b(0xA9, BLANK)
         a.label(f"sm_n{side}").abs(0x9D, buf + 3).b(0xE8, 0xC8, 0xC0, 0x09).br(0xD0, f"sm_d{side}")
         a.abs(0xAD, nine).b(0x29, 0x01).br(0xF0, f"sm_9{side}").b(0xA9, 0x09).br(0xD0, f"sm_w{side}")
         a.label(f"sm_9{side}").b(0xA9, BLANK)
         a.label(f"sm_w{side}").abs(0x9D, buf + 3).b(0xE8, 0xE8, 0xE8, 0xE8).abs(0x4C, "sm_x")
+    from .dshuffle import label
+    shown = {label(n): n for n in range(1, 9)}
+    a.label("sm_bt").b(0, *[1 << (shown[d] - 1) for d in range(1, 9)])
     a.label("sm_x")
 
 

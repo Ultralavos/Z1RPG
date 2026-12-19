@@ -124,9 +124,10 @@
           <option value="yes">Yes</option>
           <option value="inside">Inside their level</option>
         </select></label>
-      <label data-tip="1Q dungeons: dungeons use their first quest shapes. Random shapes: each level is drawn into a random shape, different each seed. Mixed chaos: every dungeon could be a 1Q shape, a 2Q shape or a random shape.">Dungeon
+      <label data-tip="1Q dungeons: dungeons use their first quest shapes. 2Q dungeons: the second quest's dungeons, with 16 major items. Random shapes: each level is drawn into a random shape, different each seed. Mixed chaos: every dungeon could be a 1Q shape, a 2Q shape or a random shape.">Dungeon
         <select id="dshape">
           <option value="1q" selected>1Q dungeons</option>
+          <option value="2q">2Q dungeons</option>
           <option value="shapes">Random shapes</option>
           <option value="mixed">Mixed chaos</option>
         </select></label>
@@ -142,6 +143,10 @@
         <option value="full">Full</option>
         <option value="shapes">Random shapes</option>
         <option value="mixed">Mixed chaos</option>
+      </select>
+      <select id="secondq" data-option hidden>
+        <option value="no" selected>No</option>
+        <option value="yes">Yes</option>
       </select>
       <label data-tip="Random shapes and mixed chaos: a cut-off part of a dungeon gets its own entrance. The B13 old man names those dungeons.">Extra dungeon entrances
         <select id="extra" data-option>

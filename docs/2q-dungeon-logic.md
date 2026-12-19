@@ -1,4 +1,4 @@
-# 2Q dungeon logic (planning - not built yet)
+# 2Q dungeon logic (planning; the "2Q" dungeon type built in 0.165 - z1rpg.secondq)
 
 A dungeon option for random shapes and mixed chaos: 1Q logic (as now) or 2Q logic. With 2Q logic the levels use
 2nd quest's numbers below. After the build, the level labels swap 2-3, 4-5 and 7-8 as 2Q does. The counts below are by the game's own
@@ -115,6 +115,12 @@ Vanilla 2Q caps (wall connections inside the level):
   level's rooms (a later flag may move them between levels). A hungry Goriya's room gets at least one room north of it - best when he is the
   only way to those rooms.
 - Drop tiles: 2Q's, each landing on a square Link can reach.
+
+## Built (0.165)
+
+The "2Q" type as above, with every old man slot a stat old man (muggers next). The stat old men's shutters are
+open doors (the second quest's three muggers' too). The logic lets Link past a stat old man (gone once taken from).
+A push block's stairs show in the top right corner, so the new cellars bring Link back up there.
 
 ## Still to settle
 

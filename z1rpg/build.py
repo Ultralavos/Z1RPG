@@ -33,7 +33,7 @@ def roll(seed: int) -> dict:
 
 
 FLAGS = ("overworld", "armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
-         "bosses", "ganonzelda", "chaos", "compass", "mapname")
+         "bosses", "ganonzelda", "chaos", "compass", "mapname", "secondq")
 # (0.140, owner 2026-12-17) "compass": a level's compass shows its item count on the HUD (off: no count); "mapname":
 # its map needed for the level's name over the minimap (off: always shown) - each "off", "on" or "random" (by seed)
 HUD_FLAGS = ("compass", "mapname")
@@ -49,6 +49,10 @@ def flags(options: dict = None) -> dict:
     out["chaos"] = out["dungeons"] == "mixed"
     out["anyroads"] = bool(out["anyroads"] and out["overworld"])
     out["extra"] = bool(out["extra"] and out["dungeons"] in ("shapes", "mixed"))
+    # (owner 2026-12-18) "secondq": with dungeons off the "2Q" dungeon type (z1rpg.secondq); 2Q push blocks can't go
+    # with it
+    out["secondq"] = bool(out["secondq"] and out["dungeons"] == "off")
+    out["pushq"] = bool(out["pushq"] and not out["secondq"])
     return out
 
 
@@ -59,7 +63,7 @@ FLAG_VALUES = {"overworld": (False, True), "armos": (False, True), "anyroads": (
                "majors": (False, True), "mapcomp": ("no", "yes", "inside"), "hearts": ("no", "yes", "inside"),
                "dungeons": ("off", "within", "full", "shapes"), "pushq": (False, True), "enemies": (False, True),
                "bosses": (False, True), "ganonzelda": ("no", "linked", "unlinked"), "chaos": (False, True),
-               "compass": ("off", "on", "random"), "mapname": ("off", "on", "random")}
+               "compass": ("off", "on", "random"), "mapname": ("off", "on", "random"), "secondq": (False, True)}
 DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
@@ -149,7 +153,7 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
                 options={"flagset": flagset(options), "overworld shuffle": yn(o["overworld"]), "major items": yn(o["majors"]),
                          "maps and compasses": o["mapcomp"], "heart containers": o["hearts"],
                          "shuffle Armos": yn(o["armos"]), "enemy shuffle": yn(o["enemies"]), "shuffle any roads": yn(bool(o["anyroads"] and o["overworld"])),
-                         "dungeon rooms": d["dungeons"], "2Q push block rooms": yn(d["pushq"]),
+                         "dungeon rooms": "2Q dungeons" if d["secondq"] else d["dungeons"], "2Q push block rooms": yn(d["pushq"]),
                          "boss shuffle": yn(d["bosses"]), "shuffle Ganon and Zelda": d["ganonzelda"],
                          **({"extra dungeon entrances": "yes"} if d["extra"] and d["dungeons"] in ("shapes", "mixed") else {}),
                          "compass shows item count": hud["compass"] + (f" ({yn(hud_on['compass'])})" if hud["compass"] == "random" else ""),
@@ -177,7 +181,9 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
     ow = {"armos": bool(o["armos"]), "anyroads": bool(o["anyroads"] and o["overworld"]), "seed": seed,
           "enemies": bool(o["enemies"])}
     dp, dsaved = None, None
-    if d["dungeons"] != "off" or d["bosses"] or d["ganonzelda"] != "no":
+    d["secondq"] = bool(d["secondq"] and d["dungeons"] == "off")
+    d["pushq"] = bool(d["pushq"] and not d["secondq"])
+    if d["dungeons"] != "off" or d["bosses"] or d["ganonzelda"] != "no" or d["secondq"]:
         import random
         # (0.108) the game the dungeon plan reads: no enemy shuffle yet - it was there, so the plan's rooms held
         # monsters already dealt (Moblins and Lynels in levels), and the final build's deal took those for overworld
@@ -211,7 +217,11 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
            ow: dict = None, final: bool = True) -> bytes:
     R.version(src)
     choices = roll(seed)
-    if dungeons is not None:                    # (z1rpg.dshuffle) the stat old men follow their rooms
+    if dungeons is not None and dshuffle.is_2q(dungeons["options"]):     # (z1rpg.secondq's old man rooms)
+        from . import secondq
+        choices["statmen"]["men"] = [(lv, rm, st) for (lv, rm), (_l, _r, st) in
+                                     zip(secondq.SLOTS, choices["statmen"]["men"])]
+    elif dungeons is not None:                  # (z1rpg.dshuffle) the stat old men follow their rooms
         choices["statmen"]["men"] = [(lv, dshuffle.move(dungeons, lv, rm), st) for lv, rm, st in choices["statmen"]["men"]]
     out = R.expand(src)
     space.reset(out)
@@ -306,6 +316,8 @@ def main(argv=None) -> int:
     p.add_argument("--mapcomp", choices=rando.MODES, default="no", help="maps and compasses: no, yes (in the pool), inside (their level)")
     p.add_argument("--hearts", choices=rando.MODES, default="no", help="the levels' heart containers: no, yes, inside")
     p.add_argument("--dungeons", choices=dshuffle.MODES, default="off", help="dungeon room shuffle: off, within (each level's rooms over its own cells), full (rooms pooled between the levels), shapes (random dungeon shapes)")
+    p.add_argument("--secondq", action="store_true", help="2Q dungeons (with --dungeons off): the second quest's "
+                   "levels, with 16 major items")
     p.add_argument("--pushq", action="store_true", help="2Q push block rooms: push block and stair rooms roll the second quest's layouts")
     p.add_argument("--extra-entrances", action="store_true", help="random shapes only: a cut-off section of a level "
                    "gets its own entrance (at a Door Repair cave's screen) instead of an opened wall")
@@ -330,7 +342,7 @@ def main(argv=None) -> int:
     seed = a.seed if a.seed is not None else random.randrange(1 << 31)
     info = {"want_spoiler": a.spoiler}
     opts = {"overworld": a.overworld, "majors": a.majors, "mapcomp": a.mapcomp, "hearts": a.hearts,
-            "dungeons": a.dungeons, "pushq": a.pushq, "extra": a.extra_entrances, "armos": a.armos,
+            "dungeons": a.dungeons, "secondq": a.secondq, "pushq": a.pushq, "extra": a.extra_entrances, "armos": a.armos,
             "anyroads": a.anyroads, "enemies": a.enemies, "bosses": a.bosses, "ganonzelda": a.ganonzelda,
             "compass": a.compass, "mapname": a.mapname}
     if a.flags:

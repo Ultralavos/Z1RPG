@@ -120,23 +120,30 @@ try {
 // (0.143, owner 2026-12-17) the dungeon's two boxes - Dungeon (1Q / random shapes / mixed chaos) and Dungeon room
 // shuffle (off / within / across: 1Q dungeons only; the shapes always across) - kept in the hidden "dungeons" box,
 // the one the build, the flagset and the browser's memory read
+// (owner 2026-12-18) 2Q dungeons: the hidden "secondq" box on, the dungeons box off (room shuffle not yet)
 const fromDungeons = () => {
   const v = $("dungeons").value, shaped = ["shapes", "mixed"].includes(v);
-  $("dshape").value = shaped ? v : "1q";
+  const q2 = v === "off" && $("secondq").value === "yes";
+  $("dshape").value = shaped ? v : (q2 ? "2q" : "1q");
   $("drooms").value = shaped ? "full" : v;
-  $("drooms").disabled = shaped;
+  $("drooms").disabled = shaped || q2;
+  $("pushq").disabled = q2;
+  if (q2) $("pushq").value = "no";                  // (2Q push blocks can't go with 2Q dungeons)
 };
 const toDungeons = () => {
-  const v = $("dshape").value === "1q" ? $("drooms").value : $("dshape").value;
+  const s = $("dshape").value, q2 = s === "2q" ? "yes" : "no";
+  const v = s === "1q" ? $("drooms").value : (s === "2q" ? "off" : s);
+  if ($("secondq").value !== q2) { $("secondq").value = q2; $("secondq").dispatchEvent(new Event("change")); }
   if ($("dungeons").value !== v) { $("dungeons").value = v; $("dungeons").dispatchEvent(new Event("change")); }
   fromDungeons();
 };
 $("dshape").addEventListener("change", () => {
-  if ($("dshape").value === "1q" && $("drooms").disabled) $("drooms").value = "off";
+  if (["1q", "2q"].includes($("dshape").value) && $("drooms").disabled) $("drooms").value = "off";
   toDungeons();
 });
 $("drooms").addEventListener("change", toDungeons);
 $("dungeons").addEventListener("change", fromDungeons);
+$("secondq").addEventListener("change", fromDungeons);
 fromDungeons();
 // extra dungeon entrances: random shapes only
 const extraOk = () => {
@@ -154,7 +161,8 @@ optionBoxes.forEach((s) => s.addEventListener("change", () => {
 // (owner 2026-12-15) the flagset: the options as one alphanumeric code (z1rpg.build's flagset: each option's place in
 // its values, the first option the lowest digit of a mixed-radix number, base 36, at least 3 digits)
 const FLAGS = ["overworld", "armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
-  "bosses", "ganonzelda", "chaos", "compass", "mapname"];   // (0.140: the HUD flags last - old codes keep their meaning)
+  "bosses", "ganonzelda", "chaos", "compass", "mapname", "secondq"];   // (0.140: the HUD flags last - old codes keep
+                                                                       //  their meaning; 0.165: 2Q dungeons after them)
 // (owner 2026-12-16) "chaos": mixed chaos - the dungeon rooms' last choice, coded as random shapes with this last flag
 // set (codes from before it keep their meaning). [radix, index] of each flag:
 function flagPick(id) {
@@ -262,7 +270,7 @@ $("build").addEventListener("click", () => {
   status("Building...");
   worker.postMessage({ type: "build", rom: rom.slice().buffer, seed: Number(seed),
                        overworld: $("overworld").value, majors: $("majors").value, mapcomp: $("mapcomp").value,
-                       hearts: $("hearts").value, dungeons: $("dungeons").value, pushq: $("pushq").value, extra: $("extra").value, armos: $("armos").value, anyroads: $("anyroads").value, enemies: $("enemies").value, bosses: $("bosses").value, ganonzelda: $("ganonzelda").value, compass: $("compass").value, mapname: $("mapname").value, spoiler: $("spoiler").value, player: player() });
+                       hearts: $("hearts").value, dungeons: $("dungeons").value, pushq: $("pushq").value, secondq: $("secondq").value, extra: $("extra").value, armos: $("armos").value, anyroads: $("anyroads").value, enemies: $("enemies").value, bosses: $("bosses").value, ganonzelda: $("ganonzelda").value, compass: $("compass").value, mapname: $("mapname").value, spoiler: $("spoiler").value, player: player() });
 });
 
 worker.onmessage = (ev) => {

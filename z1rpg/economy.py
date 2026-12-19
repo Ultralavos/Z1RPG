@@ -134,14 +134,15 @@ def statements(game, items: dict, logic, ldests: dict, pieces) -> dict:
         elif sp[0] == "trade":
             traded.add(kind_of[it])
     out = {"look": [], "not here": [], "no need": [], "trade": [], "no trade": []}
+    from .dshuffle import label                 # (the number the player sees: 2Q dungeons swap 2-3, 4-5, 7-8)
     for k in LOOK:
         for lv in LEVELS:
             if k in in_level[lv]:
-                out["look"].append(f"LOOK FOR {ITEMS[k][1]} IN LEVEL {lv}.")
+                out["look"].append(f"LOOK FOR {ITEMS[k][1]} IN LEVEL {label(lv)}.")
     for k in NOT_HERE:
         for lv in LEVELS:
             if k not in in_level[lv]:
-                out["not here"].append(f"YOU WON'T FIND {ITEMS[k][1]} IN LEVEL {lv}.")
+                out["not here"].append(f"YOU WON'T FIND {ITEMS[k][1]} IN LEVEL {label(lv)}.")
     for k in LOOK:
         if k in traded:
             out["trade"].append(f"A GOOD TRADE CAN GET YOU {ITEMS[k][1]}.")
@@ -150,7 +151,7 @@ def statements(game, items: dict, logic, ldests: dict, pieces) -> dict:
             out["no trade"].append(f"YOU WON'T GET {ITEMS[k][1]} BY TRADING.")
     from . import horseshoe                     # (0.140, owner 2026-12-17: the hidden horseshoe's level)
     if horseshoe.CUR:
-        out["horseshoe"] = [HORSESHOE_HINT.format(horseshoe.CUR["level"])]
+        out["horseshoe"] = [HORSESHOE_HINT.format(label(horseshoe.CUR["level"]))]
     logic.check(items, ldests, pieces)
     if logic.zelda:
         for k, t in enumerate(TRADES):

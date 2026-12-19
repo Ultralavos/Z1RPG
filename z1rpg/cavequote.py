@@ -90,10 +90,12 @@ def text(src, out, plan, d) -> str:
             way = entrance(out, n, plan)
             if way is not None:
                 row, col = divmod(way, 16)
-                return f"LEVEL {n} IS AT {SCREEN_ROWS[row]}{col + 1}."
+                from .dshuffle import label
+                return f"LEVEL {label(n)} IS AT {SCREEN_ROWS[row]}{col + 1}."
         elif kind == "compass":
             k = len(counter.ROOMS.get(n, ()))             # (the item counter's total: major items, no hearts)
-            return f"LEVEL {n} HAS {k} ITEM{'' if k == 1 else 'S'}."
+            from .dshuffle import label
+            return f"LEVEL {label(n)} HAS {k} ITEM{'' if k == 1 else 'S'}."
         elif n in QUEST_DOES:
             return f"FOR {COSTS[n]} MP THIS WILL {QUEST_DOES[n]}"
     elif it in WORDS:

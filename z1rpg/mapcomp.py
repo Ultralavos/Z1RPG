@@ -107,4 +107,5 @@ def refresh(a: Asm, buf: int, glyphs) -> None:
 def glyphs(rom) -> list:
     """The HUD's digits 1-9 (the background table's tiles $01-$09, their first plane: color 1)."""
     from .stats import COMMON_BG
-    return [bytes(rom[COMMON_BG + 16 * d:COMMON_BG + 16 * d + 8]) for d in range(1, 10)]
+    from .dshuffle import label                 # (a level's map shows the number the player sees for it)
+    return [bytes(rom[COMMON_BG + 16 * label(d):COMMON_BG + 16 * label(d) + 8]) for d in range(1, 10)]

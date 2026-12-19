@@ -1,0 +1,163 @@
+"""The "2Q" dungeon type (owner 2026-12-18): the second quest's nine levels, rebuilt as the game has them, with
+16 major items (as the first quest's logic has).
+
+Grids (z1rpg.levels): Levels 1 and 2 move to grid 1, on the same squares (room for their new item cellars without
+taking anything away); Levels 3-6 stay in grid 3 (the second quest's first block), 7-9 in grid 4 (its second).
+Grid 2 is left blank. Each level's information is the second quest's (its colors, map, ways in, stairways, item
+squares, and its shown number: LEVEL-3 is the game's Level 2 and so on - 2-3, 4-5 and 7-8 swap).
+
+Changes to the rooms (before the item shuffle):
+
+  Level 1  $57 (five pairs, the compass): the compass stands (there at load); a push block (the middle row's west
+           block) shows stairs down to a new item cellar - the pineapple. $78 (red Goriyas): the wooden arrows in
+           place of the boomerang.
+  Level 2  $55 (zigzag, Ropes): the bombs stand; a push block shows stairs down to a new item cellar - the blue
+           stick.
+  Level 5  the book's cellar ($7F): the magnifying lens.
+  Level 6  $23 (the double moat south-west of the lava moat, Vires): clearing it drops the necklace.
+  Level 8  $3E (blue Gohma): his death drops the broom.
+  People   ten old man rooms in Levels 1-8 (SLOTS): five new - Level 1's $38, 2's $65, 3's $29, 4's $50, 7's $0E -
+           and the second quest's own ($0C, $0D in 5; $42 in 6; $3B, $4C in 8). Each a stat old man (z1rpg.statmen)
+           for now: his doors open (the second quest's muggers' shutters too). Level 9: the guardian, and a hint man
+           whose words are one of three (Ganon's part, Zelda's part, the silver arrows - z1rpg.l9hints).
+
+Elsewhere: the hibiscus in shop A's pool slot (the arrows'); the book in shop D's (the blue ring's); the trades'
+prizes - the broom's (G5) the red bomb upgrade, the lens' (G9) the Fire Rod, the necklace's (H7) the blue ring.
+"""
+import copy
+from dataclasses import replace
+
+GRID_OF = {1: 1, 2: 1, 3: 3, 4: 3, 5: 3, 6: 3, 7: 4, 8: 4, 9: 4}
+LABELS = {1: 1, 2: 3, 3: 2, 4: 5, 5: 4, 6: 6, 7: 8, 8: 7, 9: 9}   # (each level's shown number: its information's $33)
+PLACEHOLDER = 0x1D                      # (a room item z1rpg.roomext's EXTRA stands in for: not $03, "no item")
+QREWARD = 0x3E
+PINEAPPLE, NECKLACE, BROOM, HIBISCUS, LENS = 4, 3, 2, 5, 6      # (z1rpg.quest's numbers)
+WOOD_SWORD, WOOD_ARROWS, BOOK, BLUE_RING, RED_BOMB = 0x01, 0x08, 0x11, 0x12, 0x2B
+
+# (level, room, its stairs' template: a second quest item cellar under a room of the same layout - its way back
+#  up, where the stairs show)
+NEW_CELLARS = ((1, 0x57, (8, 0x70)), (2, 0x55, (7, 0x2C)))
+CELLAR_ITEMS = {1: PLACEHOLDER, 2: WOOD_SWORD}  # (Level 1's: the pineapple, through EXTRA)
+CELLAR_EXIT = (13, 5)                   # (a push block's stairs show in the top right corner: z1rpg.tweaks' CELLAR_EXIT)
+LENS_CELLAR = (5, 0x7F)
+NECKLACE_ROOM, BROOM_ROOM = (6, 0x23), (8, 0x3E)
+ARROWS_ROOM = (1, 0x78)
+STANDING = ((1, 0x57), (2, 0x55))       # (their items stand: the trigger the push block's stairs)
+# (level, room) of the ten old man rooms; NEW_PEOPLE the rooms that become theirs
+SLOTS = ((1, 0x38), (2, 0x65), (3, 0x29), (4, 0x50), (5, 0x0C), (5, 0x0D), (6, 0x42), (7, 0x0E), (8, 0x3B),
+         (8, 0x4C))
+NEW_PEOPLE = ((1, 0x38), (2, 0x65), (3, 0x29), (4, 0x50), (7, 0x0E))
+PERSON_TEMPLATE = (6, 0x42)             # (the second quest's Level 6 old man: his room's look and person)
+HINT_ROOM = (9, 0x13)                   # (Level 9's hint man: person $4C-$4E - Ganon's, Zelda's, the arrows' words)
+
+# the room-keyed tables (z1rpg.dshuffle's setup puts them in place of the first quest's); the cellars' rooms are
+# filled in by make (NEW_ROOMS)
+NEW_ROOMS = {}
+EXTRA = {}
+FLOOR_QUEST = []
+ROOMS = {}
+# shops: (dest, ware slot, item); trades: (TRADES index, prize, its name)
+WARES = ((0x1D, 2, QREWARD), (0x20, 1, BOOK))
+SHOP_QUEST = {(0x1D, 2): HIBISCUS}
+TRADE_PRIZES = ((0, RED_BOMB, "RED BOMBS"), (3, None, "FIRE ROD"), (4, BLUE_RING, "BLUE RING"))
+
+
+def tables(cellars: dict) -> tuple:
+    """(EXTRA, FLOOR_QUEST, ROOMS) with the new cellars' rooms (level -> room)."""
+    extra = {(1, cellars[1]): QREWARD, LENS_CELLAR: QREWARD, NECKLACE_ROOM: QREWARD, BROOM_ROOM: QREWARD}
+    floor = [(1, cellars[1], PINEAPPLE), (LENS_CELLAR[0], LENS_CELLAR[1], LENS),
+             (NECKLACE_ROOM[0], NECKLACE_ROOM[1], NECKLACE), (BROOM_ROOM[0], BROOM_ROOM[1], BROOM)]
+    rooms = {1: (ARROWS_ROOM[1], cellars[1]),   # wooden arrows, the pineapple (cellar)
+             2: (0x15, cellars[2]),             # magical boomerang, the blue stick (cellar)
+             3: (0x0B,),                        # recorder (cellar)
+             4: (0x7A,),                        # bow (cellar)
+             5: (0x6A, 0x7F),                   # raft, the lens (cellars)
+             6: (0x46, 0x23),                   # ladder (cellar), the necklace (Vires)
+             7: (0x2B, 0x2C),                   # Ice Rod, magic key (cellars)
+             8: (0x70, 0x3E),                   # red candle (cellar), the broom (blue Gohma)
+             9: (0x76, 0x77)}                   # silver arrows, red ring (cellars)
+    return extra, floor, rooms
+
+
+def trades(old: tuple) -> tuple:
+    from .stick import FIRE_ROD_ITEM
+    out = list(old)
+    for k, item, name in TRADE_PRIZES:
+        t = out[k]
+        out[k] = t[:4] + (FIRE_ROD_ITEM if item is None else item, name) + t[6:]
+    return tuple(out)
+
+
+def make(world, rng) -> tuple:
+    """The second quest's levels into world (its levels and four blocks). Returns (layout, cellars: level -> the
+    new item cellar's room)."""
+    from zora.model.enums import Enemy, Item, RoomAction as A, Side, WallType as WT
+    from zora.model.levels import LevelBlock
+    from zora.model.rooms import Room
+    levels, blocks = copy.deepcopy((world.levels_2q, world.blocks_2q))
+    lv = {L.level_num: L for L in levels}
+    old = {L.level_num: L for L in world.levels}
+    g1, g2 = LevelBlock.blank(), LevelBlock.blank()
+    g3, g4 = blocks
+    for n in (1, 2):                            # Levels 1 and 2 to grid 1, the same squares
+        L = lv[n]
+        for c in list(L.room_nums) + list(L.staircase_nums):
+            g1[c] = L.block[c]
+            g3[c] = Room.blank(c)
+        g3.levels.remove(L)
+        L.block = g1
+        g1.levels.append(L)
+    for L in levels:
+        L.is_second_quest = False               # (read and written as the first quest's slots)
+        L.screen_status_ram_offset = old[L.level_num].screen_status_ram_offset   # (z1rpg.levels sets it)
+    # the new item cellars
+    used = {c for n in (1, 2) for c in list(lv[n].room_nums) + list(lv[n].staircase_nums)}
+    free = [c for c in range(0x7F, -1, -1) if c not in used]
+    cellars = {}
+    for n, room, (tn, tc) in NEW_CELLARS:
+        st = copy.deepcopy(lv[tn].block.staircase(tc))
+        st.room_num = free.pop(0)
+        st.return_dest, st.return_dest_b = room, None
+        st.cleared_a_bits = st.cleared_b_bits = 0
+        st.item = Item(CELLAR_ITEMS[n])
+        st.exit_x, st.exit_y = CELLAR_EXIT     # (Link comes back up where the block's stairs show)
+        L = lv[n]
+        L.block[st.room_num] = st
+        L.staircase_nums = sorted(L.staircase_nums + [st.room_num])
+        L.staircase_room_pool = list(L.staircase_room_pool) + [st.room_num]
+        raw = bytearray(L.stairway_data_raw)
+        raw[raw.index(0xFF)] = st.room_num
+        L.stairway_data_raw = bytes(raw)
+        r = L.block.room(room)
+        r.layout_info = replace(r.layout_info, movable_block=True)
+        r.secret_info = replace(r.secret_info, trigger=A.BLOCK_STAIRS)
+        cellars[n] = st.room_num
+    room = lambda n, c: lv[n].block.room(c)
+    r = room(*ARROWS_ROOM)
+    r.item_info = replace(r.item_info, item=Item(WOOD_ARROWS))
+    lv[LENS_CELLAR[0]].block.staircase(LENS_CELLAR[1]).item = Item(PLACEHOLDER)
+    for n, c in (NECKLACE_ROOM, BROOM_ROOM):
+        r = room(n, c)
+        r.item_info = replace(r.item_info, item=Item(PLACEHOLDER))
+        r.secret_info = replace(r.secret_info, trigger=A.ALL_DEAD_ITEM)
+    # the old men
+    tpl = room(*PERSON_TEMPLATE)
+    for n, c in SLOTS:
+        r = room(n, c)
+        if (n, c) in NEW_PEOPLE:
+            r.enemy_info, r.layout_info = copy.deepcopy(tpl.enemy_info), copy.deepcopy(tpl.layout_info)
+            r.palette_0, r.palette_1 = tpl.palette_0, tpl.palette_1
+            r.item_info = replace(r.item_info, item=Item.NOTHING)
+        elif r.enemy_info.enemy == Enemy.MUGGER:
+            r.enemy_info = copy.deepcopy(tpl.enemy_info)
+        r.secret_info = replace(r.secret_info, trigger=A.NONE)
+        for sd in Side:
+            if r.walls[sd] == WT.SHUTTER_DOOR:
+                r.walls[sd] = WT.OPEN_DOOR
+    r = room(*HINT_ROOM)
+    r.enemy_info = replace(r.enemy_info, enemy=Enemy(Enemy.ELDER_2 + rng.randrange(3)))
+    for L in levels:
+        L.triforce_room_ptr = None
+    world.levels = levels
+    world.blocks = [g1, g2, g3, g4]
+    return dict(GRID_OF), cellars
