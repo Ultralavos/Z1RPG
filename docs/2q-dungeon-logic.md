@@ -27,6 +27,12 @@ removing anything. Levels 3-6 stay in grid 3, 7-9 in grid 4.
 | 8 | 1 (new) | 1 | 2 |
 | 9 | - | 2 | 2 |
 
+## Placements chosen (the "2Q" type)
+
+- Level 1, room $57 (five pairs of blocks, the compass): the compass a standing item (there at load, the Stalfos
+  walk around it); the room gets push-block stairs (the middle row's west block, column 5) down to Level 1's new
+  item cellar - the pineapple (before the item shuffle).
+
 ## Transports (2Q vanilla: 23, one-way counted where an end has no stairs)
 
 L1 1, L2 1, L3 1, L4 2, L5 1, L6 2, L7 7 (2 one-way), L8 5 (1 one-way), L9 3.
