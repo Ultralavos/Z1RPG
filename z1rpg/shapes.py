@@ -200,6 +200,8 @@ NINE_SIZE, OTHER_SIZE = (32, 60), (15, 40)      # (owner 2026-12-16) mixed chaos
 # random shape (that roll one more choice) not touching it, Level 9 then 30-60 rooms; at most MAX_SEGMENTS pieces
 NINE_SMALL = {"1Q": (1, 2, 3, 4, 5), "2Q": (1, 2, 3, 4, 6)}
 NINE_TOTAL = (30, 60)
+PARTNER_Q2 = {9: 20, 7: 25, 8: 22}       # (owner 2026-12-19) 2Q logic: a vanilla shape under this many rooms takes a
+                                        #  partner (Level 9's treatment)
 NINE_ALONE = 15                         # (owner 2026-12-19) Level 9 alone: at least 15 rooms, else a partner
 NINE_RANDOM = "R"
 
@@ -232,6 +234,7 @@ def nine_pairs(src):
     """{(quest, level): {(quest, level): [(its squares, the partner's squares) - (column, row), the left column 0]}}
     for the small shapes, and {(quest, level): the random partner's rooms (fewest, most)} - those that fit."""
     smalls = [(q, k) for q in NINE_SMALL for k in NINE_SMALL[q] if (q, k) in src]
+    smalls += sorted(pk for pk in src if pk not in smalls and len(src[pk].room_nums) < max(PARTNER_Q2.values()))
     box = {pk: _box(sorted(src[pk].room_nums)) for pk in smalls}
     pairs, rand = {}, {}
     for a in smalls:
@@ -269,44 +272,57 @@ def nine_pairs(src):
     return pairs, rand
 
 
-def chaos_roll(rng, sizes=None, need=None, pairs=None) -> dict:
+def chaos_roll(rng, sizes=None, need=None, pairs=None, q2=False) -> dict:
     """(owner 2026-12-16) Level 9 first: 1 a first quest Level 6, 7, 8 or 9, 2 a second quest Level 5, 7 or 9, 3 a random
     shape; then levels 1-8, each 1-3, a vanilla level 1-9 of that quest not yet drawn (sizes / need: one too small
-    for the level's people and stairs is not drawn for it - none left: a random shape)."""
+    for the level's people and stairs is not drawn for it - none left: a random shape). (owner 2026-12-19) 2Q logic:
+    Levels 9, 7 and 8 under PARTNER_Q2's rooms take a partner as 9's small shapes do."""
     out, left = {}, {"1Q": list(range(1, 10)), "2Q": list(range(1, 10))}
+    pr, rand = pairs or ({}, {})
+
+    def small(n, q, k):
+        if q2 and n in PARTNER_Q2:
+            return bool(sizes) and sizes[(q, k)] < PARTNER_Q2[n]
+        return n == 9 and k in NINE_SMALL.get(q, ())
+
+    def has_partner(q, k):
+        return bool([b for b in pr.get((q, k), {}) if b[1] in left[b[0]]]) or (q, k) in rand
+
+    def partner(n, q, k):
+        out[n] = (q, k)
+        if small(n, q, k):
+            opts = sorted(b for b in pr.get((q, k), {}) if b[1] in left[b[0]]) + ([NINE_RANDOM] if (q, k) in rand else [])
+            b = rng.choice(opts)
+            if b == NINE_RANDOM:
+                out[n] = (q, k, NINE_RANDOM)
+            else:
+                left[b[0]].remove(b[1])
+                out[n] = (q, k) + b
+
+    alone = lambda n, q, k: not sizes or sizes[(q, k)] >= max(need.get(n, 0), NINE_ALONE if n == 9 else 0)
     r = rng.randint(1, 3)
     if r == 3:
         out[9] = None
     else:
         q = "1Q" if r == 1 else "2Q"
-        pr, rand = pairs or ({}, {})
         # (0.160) any level - one too small for Level 9 only with a partner that fits (or a random one)
-        ok = [k for k in NINE_FROM[q] if pr.get((q, k)) or (q, k) in rand
-              or not sizes or sizes[(q, k)] >= max(need.get(9, 0), NINE_ALONE)]
+        ok = [k for k in NINE_FROM[q] if (has_partner(q, k) if small(9, q, k) else alone(9, q, k))]
         k = rng.choice(ok)
         left[q].remove(k)
-        out[9] = (q, k)
-        if (q, k) in pr or (q, k) in rand:      # (a small shape: its partner, or a random shape)
-            opts = sorted(pr.get((q, k), {})) + ([NINE_RANDOM] if (q, k) in rand else [])
-            b = rng.choice(opts)
-            if b == NINE_RANDOM:
-                out[9] = (q, k, NINE_RANDOM)
-            else:
-                left[b[0]].remove(b[1])
-                out[9] = (q, k) + b
+        partner(9, q, k)
     for n in range(1, 9):
         r = rng.randint(1, 3)
         if r == 3:
             out[n] = None
             continue
         q = "1Q" if r == 1 else "2Q"
-        ok = [k for k in left[q] if not sizes or sizes[(q, k)] >= need.get(n, 0)]
+        ok = [k for k in left[q] if (has_partner(q, k) if small(n, q, k) else alone(n, q, k))]
         if not ok:
             out[n] = None
             continue
         k = rng.choice(ok)
         left[q].remove(k)
-        out[n] = (q, k)
+        partner(n, q, k)
     return dict(sorted(out.items()))
 
 
@@ -341,20 +357,20 @@ def geometry_mixed(rng, world, picks, pairs=None):
             out = {}
             order = list(vanilla)
             rng.shuffle(order)
-            if 9 in order and len(vanilla[9]) > 2:  # (0.160: Level 9's two shapes first - they want room)
-                order.remove(9)
-                order.insert(0, 9)
+            for n in sorted((n for n in order if len(vanilla[n]) > 2), reverse=True):   # (0.160: two shapes first -
+                order.remove(n)                                                          #  they want room)
+                order.insert(0, n)
             for n in order:
                 q, k = vanilla[n][:2]
                 lv = src[(q, k)]
                 cells, ent = sorted(lv.room_nums), lv.entrance_room
                 vg = (q, 0 if k <= 6 else 1)
                 part = None                         # (0.160) Level 9's partner: a small shape's squares, or "R"
-                if n == 9 and len(vanilla[n]) == 4:
+                if len(vanilla[n]) == 4:
                     As, Bs = rng.choice(pr[(q, k)][tuple(vanilla[n][2:])])
                     cells = sorted(y * 16 + x for x, y in As | Bs)
                     vg = None
-                elif n == 9 and len(vanilla[n]) == 3:
+                elif len(vanilla[n]) == 3:
                     part = NINE_RANDOM
                 cols = [c & 15 for c in cells]
                 shifts = [d for d in range(-min(cols), 16 - max(cols))]
@@ -581,7 +597,8 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
                 if k is None:
                     break
                 j = next(j for j in range(len(segs)) if j != k and touch(segs[k], segs[j]))
-                segs[j] += segs.pop(k)
+                piece = segs.pop(k)
+                segs[j - (j > k)] += piece
             geo[n] = (g, segs)
     elif chaos:                                 # (owner 2026-12-16: mixed chaos)
         LAST_CHAOS.clear()
@@ -595,16 +612,30 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
         src = {("1Q", lv.level_num): lv for lv in getattr(world, "levels_1q", world.levels)}
         src.update({("2Q", lv.level_num): lv for lv in getattr(world, "levels_2q", [])})
         pairs = nine_pairs(src)                 # (0.160: Level 9's small shapes and their partners)
-        LAST_CHAOS.update(chaos_roll(rng, sizes, need, pairs))
+        LAST_CHAOS.update(chaos_roll(rng, sizes, need, pairs, q2))
         geo, taken = geometry_mixed(rng, world, LAST_CHAOS, pairs)
     else:
         geo, taken = geometry(rng)
     layout = {n: geo[n][0] for n in lvls}
-    # (owner 2026-12-19) the pieces of a shape are joined by the level's own two-way transports first (1Q Level 5's
-    # halves by its transport, as vanilla); only pieces left over get a transport of their own
+    # (owner 2026-12-19) the pieces of a shape are joined by the level's own two-way transports (1Q Level 5's halves
+    # by its transport, as vanilla); with more pieces than transports, a piece that touches another becomes one with it
+    # (the smallest first - the walls join them), and only a piece touching none gets a transport of its own
+    touch = lambda a, b: any(abs(x - y) == 16 or (abs(x - y) == 1 and x // 16 == y // 16) for x in a for y in b)
     for n in lvls:
+        g, segs = geo[n]
+        segs = [list(x) for x in segs]
         its = sum(1 for s_ in base[n]["cellars"] if s_.room_type == T.ITEM_STAIRCASE)
-        nstairs[n] -= 2 * min((nstairs[n] - its - oneways[n]) // 2, len(geo[n][1]) - 1)
+        tw = (nstairs[n] - its - oneways[n]) // 2
+        while len(segs) - 1 > tw:
+            k = min((i for i in range(1, len(segs)) if any(touch(segs[i], segs[j]) for j in range(len(segs)) if j != i)),
+                    key=lambda i: len(segs[i]), default=None)
+            if k is None:
+                break
+            j = next(j for j in range(len(segs)) if j != k and touch(segs[k], segs[j]))
+            piece = segs.pop(k)
+            segs[j - (j > k)] += piece
+        geo[n] = (g, segs)
+        nstairs[n] -= 2 * min(tw, len(segs) - 1)
     blocks = {g: LevelBlock([Room.blank(i) for i in range(128)]) for g in GRIDS}
     for b in blocks.values():                   # (an unused square holds no item)
         for i in range(128):
@@ -776,8 +807,13 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
             sections[n] = _doors(n, geo[n][1], rooms_of[n], links.get(n, []), base[n]["solids"], rng, D, A, T, WT,
                                  Side, Enemy, budget, special[n],
                                  lambda c, n=n: _way_in(base[n]["entrance"], c), swaps)
-        # (owner 2026-12-19) a transport's end moved into a cut-off part: its stairway and link follow
-        for a, y in swaps:
+        # (owner 2026-12-19) an old man moved: where he is; a transport's end moved into a cut-off part: its stairway
+        # and link follow
+        for sw in [x for x in swaps if x[0] == "person"]:
+            for key, c in list(where.items()):
+                if key[0] == n and c in sw[1:]:
+                    where[key] = sw[2] if c == sw[1] else sw[1]
+        for a, y in [x for x in swaps if x[0] != "person"]:
             for ns in stairs_of[n]:
                 if ns.room_type == T.TRANSPORT_STAIRCASE:
                     if ns.left_exit == a:
@@ -1153,6 +1189,38 @@ def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy, bu
             walls[c][Side.SOUTH] = OPEN
             ways.append(c)
             budget[0] -= 1
+    def _move_person(seen):
+        blk = [c for c in sorted(seen) if rs[c].is_person and rs[c].room_action != A.MONEY_OR_LIFE
+               and nbr(c, "N") is not None and nbr(c, "N") not in seen]
+        to = [t for t in sorted(seen) if t not in special and t not in ways and not rs[t].is_person
+              and rs[t].room_type not in (T.ZELDA_ROOM, T.GANON_ROOM) and rs[t].enemy_info.enemy != Enemy.HUNGRY_GORIYA
+              and rs[t].room_action != A.BLOCK_STAIRS and any(k in S2 and nbr(t, k) is not None for k in "EWS")]
+        tries = [(p_, t) for p_ in blk for t in to]
+        rng.shuffle(tries)
+        for p_, t in tries[:40]:
+            keep = {c: dict(walls[c]) for c in cells}
+            rs[p_], rs[t] = rs[t], rs[p_]
+            rs[p_].room_num, rs[t].room_num = p_, t
+            if nbr(t, "N") is not None:
+                put(t, "N", SOLID, SOLID)
+            now = flood(ways)
+            cand = [(c, k) for c in sorted(now) for k in S2 if nbr(c, k) is not None and nbr(c, k) not in now
+                    and not (rs[c].is_person and k == "N" and rs[c].room_action != A.MONEY_OR_LIFE)
+                    and rs[c].room_type != T.ZELDA_ROOM and rs[nbr(c, k)].room_type != T.ZELDA_ROOM
+                    and not (rs[c].room_type == T.NARROW_STAIR_ROOM and k == "E")
+                    and not (rs[nbr(c, k)].room_type == T.NARROW_STAIR_ROOM and k == "W")]
+            if now >= seen and cand:
+                if isinstance(special, set):
+                    special.discard(p_)
+                    special.add(t)
+                swaps.append(("person", p_, t))
+                return cand
+            rs[p_], rs[t] = rs[t], rs[p_]
+            rs[p_].room_num, rs[t].room_num = p_, t
+            for c in cells:
+                walls[c].update(keep[c])
+        return []
+
     # (owner 2026-12-19) a part still cut off: a transport's end moves into it (if the level has one to spare), else
     # a bomb wall (was: an open door) into it
     def reach_now():
@@ -1174,7 +1242,11 @@ def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy, bu
             continue
         cand = [(c, k) for c in sorted(seen) for k in S2 if nbr(c, k) is not None and nbr(c, k) not in seen
                 and not (rs[c].room_type == T.ZELDA_ROOM) and not (rs[nbr(c, k)].room_type == T.ZELDA_ROOM)
-                and not (rs[c].is_person and k == "N" and rs[c].room_action != A.MONEY_OR_LIFE)]
+                and not (rs[c].is_person and k == "N" and rs[c].room_action != A.MONEY_OR_LIFE)
+                and not (rs[c].room_type == T.NARROW_STAIR_ROOM and k == "E")       # (its stairs block the east)
+                and not (rs[nbr(c, k)].room_type == T.NARROW_STAIR_ROOM and k == "W")]
+        if not cand and swaps is not None:      # (owner 2026-12-19) only an old man's north leads on: he trades rooms
+            cand = _move_person(seen)           #  with a plain room in reach (everything in them moves, the doors stay)
         if not cand:
             raise Retry
         c, k = rng.choice(cand)
