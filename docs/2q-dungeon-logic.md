@@ -47,6 +47,13 @@ removing anything. Levels 3-6 stay in grid 3, 7-9 in grid 4.
 - Level 8, room $3E (two fireballs, blue Gohma, no item; its shutters open when Gohma dies): Level 8's new floor
   item - the broom (before the item shuffle), dropping when Gohma dies.
 
+## The other new items (with major items unshuffled)
+
+- The red bomb upgrade: the prize of the trade that wants the broom.
+- The hibiscus: shop A's pool slot.
+- The lens: in place of the book - its cellar in internal Level 5 (labeled LEVEL-4 after the swap).
+- The book: the rare shop (shop D, the blue ring shop's pool slot).
+
 ## Transports (2Q vanilla: 23, one-way counted where an end has no stairs)
 
 L1 1, L2 1, L3 1, L4 2, L5 1, L6 2, L7 7 (2 one-way), L8 5 (1 one-way), L9 3.
