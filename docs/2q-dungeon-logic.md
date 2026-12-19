@@ -1,0 +1,43 @@
+# 2Q dungeon logic (planning - not built yet)
+
+A dungeon option for random shapes and mixed chaos: 1Q logic (as now) or 2Q logic. With 2Q logic the levels use
+2nd quest's numbers below. After the build, the level labels swap 2-3, 4-5 and 7-8 as 2Q does.
+
+## Major items per level (16, as 1Q logic)
+
+| Level | Floor | Stairs | Total |
+|---|---|---|---|
+| 1 | 1 | 1 (new) | 2 |
+| 2 | 1 | 1 (new) | 2 |
+| 3 | - | 1 | 1 |
+| 4 | - | 1 | 1 |
+| 5 | - | 2 | 2 |
+| 6 | 1 (new) | 1 | 2 |
+| 7 | - | 2 | 2 |
+| 8 | 1 (new) | 1 | 2 |
+| 9 | - | 2 | 2 |
+
+## Transports (2Q vanilla: 23, one-way counted where an end has no stairs)
+
+L1 1, L2 1, L3 1, L4 2, L5 1, L6 2, L7 7 (2 one-way), L8 5 (1 one-way), L9 3.
+Level 9: 1 two-way + 2 one-way. One of 9's transports always comes up on the east side of a vertical chute room;
+a room (or rooms) always lies east of it (the door between: any type - doors later); no guarantee of a way back
+(Up + A on controller 2 always works).
+
+## People
+
+- Bomb upgrade men stay where 2Q has them: Levels 5 and 7 (not in the slots below).
+- Level 9: the guardian, and one hint man (rolls 1-3: Ganon's part, Zelda's part, the silver arrows) - unless a
+  mugger takes his place.
+- Levels 1-8: 10 slots for stat old men or muggers: L1-4 one each, L5 two, L6 one, L7 one, L8 two.
+- Each seed: roll 0-3 muggers; each rolls a level 1-9 (5 and 8 hold two, the rest one; a full level rolls again).
+  A mugger in 9 replaces the hint man. Every slot left in 1-8 gets a stat old man (7-10 of them).
+- Mugger: says "A SACRIFICE IS REQUIRED TO PASS!" and offers three random stat losses (of HP, MP, STR, INT, DEF;
+  minus signs, the stat men's ranges: HP 12-18, MP 5-7, STR/INT/DEF 3-5); take one to pass (his shutters open).
+  No stat below 1; a lower max HP / MP lowers HP / MP above it. (Check: a mugger in Level 9 - its people's table
+  covers only $4B-$4E.)
+
+## Still to settle
+
+Bait blocks (hungry Goriyas: 2Q has two, Levels 2 and 7), drop tiles, walk-through walls, one-way shutters, open
+doors that turn into walls, more item cellars, doors in general.
