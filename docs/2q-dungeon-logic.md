@@ -88,6 +88,29 @@ a room (or rooms) always lies east of it (the door between: any type - doors lat
   No stat below 1; a lower max HP / MP lowers HP / MP above it. (Check: a mugger in Level 9 - its people's table
   covers only $4B-$4E.)
 
+## Room shuffle within a level (2Q)
+
+Take every room out; deal the entrance to a legal spot; deal the rooms one at a time (their drops and enemies go
+with them). Doors: random shapes' door making, with each bomb wall roll a 50/50 bomb wall or walk-through wall.
+Like solid walls, no level gets more of these than vanilla 2Q has in it: walk-through walls, one-way shutters
+(a shutter in a room whose shutters never open - no "all dead" or push-block-door trigger), one-way walk-throughs
+(walk-through one side, solid the other), open doors into solid walls. Stairs keep what they lead to (cellar or
+transport); one-way transports still come up in the same room. "2Q push blocks" can't be picked with 2Q dungeons.
+
+Vanilla 2Q caps (wall connections inside the level):
+
+| Level | Walk-through (all) | One-way walk-through | One-way shutters | Open into solid |
+|---|---|---|---|---|
+| 1 | 0 | 0 | 0 | 0 |
+| 2 | 0 | 0 | 0 | 0 |
+| 3 | 2 | 1 | 0 | 0 |
+| 4 | 1 | 0 | 0 | 0 |
+| 5 | 7 | 2 | 1 | 1 |
+| 6 | 2 | 0 | 0 | 0 |
+| 7 | 3 | 0 | 5 | 0 |
+| 8 | 0 | 0 | 4 | 0 |
+| 9 | 10 | 4 | 8 (not the guardian's 3) | 5 |
+
 ## Still to settle
 
 Bait blocks (hungry Goriyas: 2Q has two, Levels 2 and 7), drop tiles, walk-through walls, one-way shutters, open
