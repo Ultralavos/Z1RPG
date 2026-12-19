@@ -111,7 +111,11 @@ Vanilla 2Q caps (wall connections inside the level):
 | 8 | 0 | 0 | 4 | 0 |
 | 9 | 10 | 4 | 8 (not the guardian's 3) | 5 |
 
+- Bait blocks (the hungry Goriyas, Levels 2 and 7) and the bomb upgrade men stay in their levels (an option to
+  shuffle them may come later). A hungry Goriya's room gets at least one room north of it - best when he is the
+  only way to those rooms.
+- Drop tiles: 2Q's, each landing on a square Link can reach.
+
 ## Still to settle
 
-Bait blocks (hungry Goriyas: 2Q has two, Levels 2 and 7), drop tiles, walk-through walls, one-way shutters, open
-doors that turn into walls, more item cellars, doors in general.
+More item cellars (later).
