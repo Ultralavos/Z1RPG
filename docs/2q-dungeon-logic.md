@@ -52,7 +52,10 @@ removing anything. Levels 3-6 stay in grid 3, 7-9 in grid 4.
 - The red bomb upgrade: the prize of the trade that wants the broom.
 - The hibiscus: shop A's pool slot.
 - The lens: in place of the book - its cellar in internal Level 5 (labeled LEVEL-4 after the swap).
-- The book: the rare shop (shop D, the blue ring shop's pool slot).
+- The book: the rare shop (shop D, the blue ring shop's pool slot - the blue ring's; the bait stays).
+- The blue ring: the necklace trade's prize (H7; was the pineapple).
+- The Fire Rod: the lens trade's prize (G9; was the broom).
+- The wooden arrows (out of shop A): Level 1 - spot to settle. The wood sword cave (was the boomerang) is open.
 
 ## Transports (2Q vanilla: 23, one-way counted where an end has no stairs)
 
