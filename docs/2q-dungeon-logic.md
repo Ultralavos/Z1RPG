@@ -36,7 +36,7 @@ removing anything. Levels 3-6 stay in grid 3, 7-9 in grid 4.
   one slot: a stat old man or a mugger). Its north is solid; its ways in are the south (a shutter) and the west (a
   locked door).
 - Level 2, room $65 (the grid room north of the entrance, red Goriyas, no item): Level 2's old man room. A stat
-  old man: its north and east doors open (vanilla: north open, east locked). A mugger: north and east shutters,
+  old man: its doors as vanilla - north open, east locked. A mugger: north and east shutters,
   opening once a sacrifice is made (as vanilla 2Q's mugger and guardian rooms, which have doors on the north).
   South (the entrance) stays open; west solid.
 
