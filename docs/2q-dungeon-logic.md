@@ -48,6 +48,10 @@ removing anything. Levels 3-6 stay in grid 3, 7-9 in grid 4.
 - Level 4, room $50 (the pointless moat, third up the far left column, no item): Level 4's old man room. East and
   west solid; north and south both open for a stat old man, both shutters (opening once a sacrifice is made) for a
   mugger. (Vanilla: north open, south a shutter.)
+- Level 7, room $0E (the maze east of Digdogger's $0D, blue Goriyas, no item): Level 7's old man room. North and
+  south solid; east and west both open for a stat old man, both shutters (opening once a sacrifice is made) for a
+  mugger. (Vanilla: both shutters, opening when the Goriyas die.)
+- Old man slots, all set: L1 $38, L2 $65, L3 $29, L4 $50 (new); L5 $0C, $0D; L6 $42; L7 $0E (new); L8 $3B, $4C.
 - Level 6, room $23 (the double moat south-west of the lava moat $14, Vires, no item): Level 6's new floor item -
   the necklace (before the item shuffle), dropping when the room is cleared.
 - Level 8, room $3E (two fireballs, blue Gohma, no item; its shutters open when Gohma dies): Level 8's new floor
