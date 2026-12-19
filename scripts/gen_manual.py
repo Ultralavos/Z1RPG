@@ -52,7 +52,7 @@ items=[
 
 mon=table(['Enemy','Health','Damage','XP'],[(n,rng(h),rng(d),rng(x)) for n,h,d,x in M['mon']],'stack')
 boss=table(['Boss','Health','Damage','XP'],[(n,h,rng(d),rng(x)) for n,h,d,x in M['boss']],'stack')
-shots=table(['Shot','Damage'],[('Octorok rock, boulder','2-4'),('Zora fireball, red Goriya boomerang, red Moblin arrow, old men\'s flames','7-13'),('Blue Moblin arrow','8-15'),('Blue Goriya boomerang','10-16'),('Blade trap','15-25'),('Red Lynel sword','15-25'),('Blue Lynel sword, blue Wizzrobe spell','25-35'),('Red Wizzrobe spell','30-50'),('Boss fireballs','15-40'),('Ganon\'s fireball (no multiplier)','50-100')],'stack')
+shots=table(['Shot','Damage'],[('Octorok rock, boulder','2-4'),('Zora fireball, red Goriya boomerang, red Moblin arrow, old men\'s flames','7-13'),('Blue Moblin arrow','8-15'),('Blue Goriya boomerang','10-16'),('Blade trap','15-25'),('Red Lynel sword','15-25'),('Stalfos sword (2Q dungeons)','12-20'),('Blue Lynel sword, blue Wizzrobe spell','25-35'),('Red Wizzrobe spell','30-50'),('Boss fireballs','15-40'),('Ganon\'s fireball (no multiplier)','50-100')],'stack')
 
 itemhtml=''.join(f'<h3>{g}</h3><div class="items">'+''.join(f'<div class="it">{img(p)}<div><b>{n}</b><p>{t}</p></div></div>' for p,n,t in lst)+'</div>' for g,lst in items)
 
@@ -67,7 +67,7 @@ flags=table(['Option','What it does'],[
  ('Shuffle major items','Major items swap places across dungeons, caves, trades and shops.'),
  ('Maps and compasses','Shuffled with the major items, or kept inside their own level.'),
  ('Heart containers','Shuffled with the major items, or kept inside their own level.'),
- ('Dungeon','1Q dungeons, 2Q dungeons (the second quest\'s levels, with two extra cellars and two extra floor items; their numbers swap 2-3, 4-5 and 7-8 as in the second quest), random shapes (a new shape for every level, every seed) or mixed chaos (any mix of 1Q, 2Q and random shapes).'),
+ ('Dungeon','1Q dungeons, 2Q dungeons (the second quest\'s levels, with two extra cellars and two extra floor items; their numbers swap 2-3, 4-5 and 7-8 as in the second quest; their rooms can be shuffled within each dungeon or across all of them, with the second quest\'s walk-through walls, one-way walls and one-way stairways), random shapes (a new shape for every level, every seed) or mixed chaos (any mix of 1Q, 2Q and random shapes).'),
  ('Dungeon room shuffle','Shuffle rooms within each dungeon or across all of them.'),
  ('Extra dungeon entrances','A cut-off part of a dungeon gets its own entrance.'),
  ('Compass shows item count','The dungeon\'s item count shows once you have its compass.'),

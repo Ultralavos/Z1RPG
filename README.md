@@ -71,4 +71,10 @@ the hints and the spoiler. Ten old man rooms in Levels 1-8: 0-3 are muggers ("A 
 three stat losses - the stat names, the amounts below with a minus; take one and his shutters open; no stat below 1; in Level 9 a mugger
 takes the hint man's place), the rest stat old men. 2Q push block rooms can't be picked with it. The
 displaced items go to the overworld: the book and the hibiscus to the shops, the red bomb upgrade, the Fire Rod and
-the blue ring to the trades.
+the blue ring to the trades. With dungeon rooms Within or Full (Across all dungeons) the 2Q levels keep their shapes
+and their rooms are shuffled (z1rpg/q2shuffle.py): stair rooms in one pile, every other room in another (Full: shared
+by all the levels; each level keeps its way in, its old men, bomb upgrade men and hungry Goriya; Level 9 its guardian,
+Zelda and Ganon), new walls the random shapes way with the second quest's walk-through walls, one-way walls and
+one-way shutters (never more in a level than the second quest has), stairs to random cellars and transports, and the
+one-way transports coming up in random rooms. 2Q dungeons use the second quest's monsters: the Ropes flash (the red
+Lynel's health, the blue Moblin's XP) and the Stalfos throw swords (the red Lynel's sword x 0.8).

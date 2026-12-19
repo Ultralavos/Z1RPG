@@ -108,11 +108,10 @@ def apply(rom: bytearray, choice: dict) -> None:
 
     # the tables (bank 1's other free run): the men's wares (a mugger's: w0 $80 - amounts negative; w2 $80 - prices
     # shown), the muggers' amounts, the men's levels and rooms, the levels' own routines (address - 1)
-    data, tables = bytearray(), {}
+    tabs = []
 
     def put(name, bs, less=0):
-        tables[name] = len(data) - less
-        data.extend(bs)
+        tabs.append((name, bytes(bs), less))
     for k in range(3):
         put(f"w{k}", [FIRST_ITEM + offer[k] | (0x80 if am and k != 1 else 0) for _, _, offer, am in men])
     for k in range(3):
@@ -122,13 +121,21 @@ def apply(rom: bytearray, choice: dict) -> None:
     lvs = range(min(vanilla), max(vanilla) + 1)
     put("v_hi", [(vanilla.get(lv, 0) - 1) >> 8 & 0xFF for lv in lvs], min(vanilla))
     put("v_lo", [(vanilla.get(lv, 0) - 1) & 0xFF for lv in lvs], min(vanilla))
-    base = space.alloc(rom, "bank1q", bytes(data))
-    tables = {name: base + o for name, o in tables.items()}
-
-    a = build(space.next_free(rom, "bank1"))
-    a.final()
-    a = build(space.next_free(rom, "bank1"))
-    assert space.alloc(rom, "bank1", a.final()) == a.org
+    # (0.168: bank 1 is short) the code's room first, then each table where there is room: "bank1b", "bank1", "bank1q"
+    tables = {name: 0x8000 for name, _, _ in tabs}
+    size = len(build(space.next_free(rom, "bank1")).final())
+    org = space.alloc(rom, "bank1", b"\xff" * size)
+    for name, bs, less in tabs:
+        for region in ("bank1b", "bank1", "bank1q"):    # (room kept for what comes after: z1rpg.trade's, the quotes')
+            if space.left(rom, region) >= len(bs) + {"bank1b": 0, "bank1": 45, "bank1q": 130}[region]:
+                tables[name] = space.alloc(rom, region, bs) - less if bs else 0x8000 - less
+                break
+        else:
+            raise ValueError("statmen: no room in bank 1 for the old men's tables")
+    a = build(org)
+    code = a.final()
+    assert len(code) == size
+    rom[b1(org):b1(org) + size] = code
     for lv in vanilla:
         t = a.labels["scan"]
         rom[b1(TABLE) + 2 * lv:b1(TABLE) + 2 * lv + 2] = bytes([t & 0xFF, t >> 8])

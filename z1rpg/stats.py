@@ -162,6 +162,8 @@ ARROW_BASE, SILVER_BASE = 16, 40         # (owner 2026-12-14) the wood sword's a
 ARROW_DMG = 0x600A                      # (save RAM: file 2's name, free) the wood arrow's damage, then the silver's
 MOBLIN_ARROW = (12, 10)                 # (owner 2026-12-14) red Moblin's (red Darknut x 0.9), blue's (blue Goriya x 0.9)
 LYNEL_SWORD = (29, 50)                  # (owner 2026-12-14) red Lynel's (blue Darknut x 1.1), blue's (the red's x 1.75)
+STALFOS_SWORD = 0                       # (owner 2026-12-19; 2Q dungeons - the build sets it) a Stalfos' sword: the red
+                                        #  Lynel's x 0.8 (0: none - the first quest's Stalfos don't throw)
 # (0.163, owner 2026-12-18) INT: every MP cost 1 less for each 10 INT (at least 1; a free one stays free), and 1 MP
 # more back a room for each 10 INT. RAM (the stack page's unused bottom): the costs DRAW works out each call for the
 # other banks' payers, and scratch
@@ -362,7 +364,12 @@ def _routines(a: Asm, g: Gate):
     a.label("dm_mr").b(0xA9, MOBLIN_ARROW[0]).br(0xD0, "dm_ps")
     a.label("dm_57").b(0xA2, 0x0B)
     a.label("dm_ly").abs(0xBD, 0x034F).b(0xC9, 0x01).br(0xF0, "dm_lb").b(0xCA).br(0xD0, "dm_ly")
+    if STALFOS_SWORD:                   # (owner 2026-12-19) a Stalfos ($2A) in the room: his sword
+        a.b(0xA2, 0x0B)
+        a.label("dm_sf").abs(0xBD, 0x034F).b(0xC9, 0x2A).br(0xF0, "dm_ss").b(0xCA).br(0xD0, "dm_sf")
     a.b(0xA9, LYNEL_SWORD[0]).br(0xD0, "dm_ps")
+    if STALFOS_SWORD:
+        a.label("dm_ss").b(0xA9, STALFOS_SWORD).br(0xD0, "dm_ps")
     a.label("dm_lb").b(0xA9, LYNEL_SWORD[1])
     a.label("dm_ps").abs(0x8D, TMP).abs(0x4C, "dm_d0")
     a.label("dm_g").b(0xA5, 0x0E, 0x4A, 0x4A, 0x4A, 0x4A).abs(0x8D, TMP)

@@ -51,7 +51,7 @@ def flags(options: dict = None) -> dict:
     out["extra"] = bool(out["extra"] and out["dungeons"] in ("shapes", "mixed"))
     # (owner 2026-12-18) "secondq": with dungeons off the "2Q" dungeon type (z1rpg.secondq); 2Q push blocks can't go
     # with it
-    out["secondq"] = bool(out["secondq"] and out["dungeons"] == "off")
+    out["secondq"] = bool(out["secondq"] and out["dungeons"] in ("off", "within", "full"))
     out["pushq"] = bool(out["pushq"] and not out["secondq"])
     return out
 
@@ -153,7 +153,7 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
                 options={"flagset": flagset(options), "overworld shuffle": yn(o["overworld"]), "major items": yn(o["majors"]),
                          "maps and compasses": o["mapcomp"], "heart containers": o["hearts"],
                          "shuffle Armos": yn(o["armos"]), "enemy shuffle": yn(o["enemies"]), "shuffle any roads": yn(bool(o["anyroads"] and o["overworld"])),
-                         "dungeon rooms": "2Q dungeons" if d["secondq"] else d["dungeons"], "2Q push block rooms": yn(d["pushq"]),
+                         "dungeon rooms": ("2Q dungeons" + ("" if d["dungeons"] == "off" else f", rooms {d['dungeons']}")) if d["secondq"] else d["dungeons"], "2Q push block rooms": yn(d["pushq"]),
                          "boss shuffle": yn(d["bosses"]), "shuffle Ganon and Zelda": d["ganonzelda"],
                          **({"extra dungeon entrances": "yes"} if d["extra"] and d["dungeons"] in ("shapes", "mixed") else {}),
                          "compass shows item count": hud["compass"] + (f" ({yn(hud_on['compass'])})" if hud["compass"] == "random" else ""),
@@ -186,7 +186,7 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
     ow = {"armos": bool(o["armos"]), "anyroads": bool(o["anyroads"] and o["overworld"]), "seed": seed,
           "enemies": bool(o["enemies"])}
     dp, dsaved = None, None
-    d["secondq"] = bool(d["secondq"] and d["dungeons"] == "off")
+    d["secondq"] = bool(d["secondq"] and d["dungeons"] in ("off", "within", "full"))
     d["pushq"] = bool(d["pushq"] and not d["secondq"])
     if d["dungeons"] != "off" or d["bosses"] or d["ganonzelda"] != "no" or d["secondq"]:
         import random
@@ -225,8 +225,9 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     if dungeons is not None and dshuffle.is_2q(dungeons["options"]):     # (z1rpg.secondq's old man rooms)
         from . import secondq
         mug = {(n, c) for n, c, _, _ in dungeons.get("muggers", ())}
-        choices["statmen"]["men"] = [(lv, rm, st) for (lv, rm), (_l, _r, st) in
-                                     zip(secondq.SLOTS, choices["statmen"]["men"]) if (lv, rm) not in mug]
+        choices["statmen"]["men"] = [(lv, dshuffle.move(dungeons, lv, rm), st) for (lv, rm), (_l, _r, st) in
+                                     zip(secondq.SLOTS, choices["statmen"]["men"])
+                                     if (lv, dshuffle.move(dungeons, lv, rm)) not in mug]
         choices["statmen"]["muggers"] = list(dungeons.get("muggers", ()))
     elif dungeons is not None:                  # (z1rpg.dshuffle) the stat old men follow their rooms
         choices["statmen"]["men"] = [(lv, dshuffle.move(dungeons, lv, rm), st) for lv, rm, st in choices["statmen"]["men"]]
@@ -257,7 +258,10 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     bonus.quotes(out)
     upgrade.CUR["quote"] = upgrade.quotes(out)                               # (the trades' quote numbers: TCAVE's, bank 8)
     from . import damage
-    damage.apply(seed)                          # (owner 2026-12-17: enemy damage rolled per seed, in its ranges)
+    q2 = dungeons is not None and dshuffle.is_2q(dungeons["options"])
+    damage.apply(seed, q2)                      # (owner 2026-12-17: enemy damage rolled per seed, in its ranges)
+    if q2:                                      # (owner 2026-12-19: 2Q's Ropes - the red Lynel's health)
+        choices["health"][enemies.ROPE] = choices["health"][enemies.RED_LYNEL]
     g = gate.Gate()
     stats.MUG_AMOUNTS[:] = [[dict(zip(st, am)).get(k, 0) for k in range(5)]
                             for _, _, st, am in choices["statmen"].get("muggers", ())]    # (z1rpg.secondq's muggers)
@@ -291,6 +295,9 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     roomext.apply(out, {**roomext.EXTRA, **horseshoe.extra()})
     abilities.apply(out)
     enemies.apply(out, choices["health"])
+    if q2:                                      # (owner 2026-12-19) 2Q's Ropes flash, its Stalfos throw swords: the
+        for at in (0x934D, 0x938D):             #  game's quest tests (bank 4: LDA $062D,Y / BEQ) take the second's way
+            R.patch(out, 4, at, b"\xf0", b"\xd0", "build: 2Q's Ropes and Stalfos")
     banksafe.apply(out, abilities.STUBS, enemies.STUBS)
     levels.apply(out, layout)
     if final:                                   # (the shuffles' own builds read the grids: not there)

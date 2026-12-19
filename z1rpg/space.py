@@ -4,6 +4,7 @@ used); a region belongs to one purpose, and nothing is placed anywhere else.
   bank 1 $9EC4-$9FFF (316 bytes)   "bank1": bank 1's free run (z1rpg.statmen's old men)
   bank 1 $B751-$B76F (31 bytes)    "wram1": copied to WRAM $7EE1-$7EFF at power-on (code run with any bank in)
   bank 1 $B870-$BF4F (1760 bytes)  "bank1q": past the game's WRAM copy of bank 1 (z1rpg.quotes: the words, their table)
+  bank 1 $8CAE-$8CFF (82 bytes)    "bank1b": free in bank 1's code (z1rpg.statmen's tables; then "bank1q", "bank1")
   bank 5 $B8A0-$BF4F (1712 bytes)  "bank5": code run with bank 5 in (z1rpg.roomext: a room's item)
   bank 2 $B100-$BF2E (3631 bytes)  "bank2": the file menus' and the save's code (z1rpg.save)
   bank 4 $B480-$BEFF (2688 bytes)  "bank4": code run with bank 4 in (z1rpg.enemies' health at a spawn)
@@ -16,6 +17,7 @@ from . import rom as R
 REGIONS = {
     "bank1": (1, 0x9EC4, 0xA000),
     "bank1q": (1, 0xB870, 0xBF50),
+    "bank1b": (1, 0x8CAE, 0x8D00),      # (0.168: a free run in bank 1's code - z1rpg.statmen's tables)
     "wram1": (1, 0xB751, 0xB770),       # (bank 1's tail inside the game's WRAM copy: $7EE1-$7EFF, any bank in)
     "bank2": (2, 0xB100, 0xBF2F),
     "bank5": (5, 0xB8A0, 0xBF50),

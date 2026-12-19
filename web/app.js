@@ -120,19 +120,19 @@ try {
 // (0.143, owner 2026-12-17) the dungeon's two boxes - Dungeon (1Q / random shapes / mixed chaos) and Dungeon room
 // shuffle (off / within / across: 1Q dungeons only; the shapes always across) - kept in the hidden "dungeons" box,
 // the one the build, the flagset and the browser's memory read
-// (owner 2026-12-18) 2Q dungeons: the hidden "secondq" box on, the dungeons box off (room shuffle not yet)
+// (owner 2026-12-18) 2Q dungeons: the hidden "secondq" box on; the dungeons box its rooms' shuffle (off, within, full)
 const fromDungeons = () => {
   const v = $("dungeons").value, shaped = ["shapes", "mixed"].includes(v);
-  const q2 = v === "off" && $("secondq").value === "yes";
+  const q2 = ["off", "within", "full"].includes(v) && $("secondq").value === "yes";
   $("dshape").value = shaped ? v : (q2 ? "2q" : "1q");
   $("drooms").value = shaped ? "full" : v;
-  $("drooms").disabled = shaped || q2;
+  $("drooms").disabled = shaped;                    // (0.167: 2Q dungeons' rooms shuffle too)
   $("pushq").disabled = q2;
   if (q2) $("pushq").value = "no";                  // (2Q push blocks can't go with 2Q dungeons)
 };
 const toDungeons = () => {
   const s = $("dshape").value, q2 = s === "2q" ? "yes" : "no";
-  const v = s === "1q" ? $("drooms").value : (s === "2q" ? "off" : s);
+  const v = ["1q", "2q"].includes(s) ? $("drooms").value : s;
   if ($("secondq").value !== q2) { $("secondq").value = q2; $("secondq").dispatchEvent(new Event("change")); }
   if ($("dungeons").value !== v) { $("dungeons").value = v; $("dungeons").dispatchEvent(new Event("change")); }
   fromDungeons();

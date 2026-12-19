@@ -67,8 +67,9 @@ def roll(seed) -> list:
     return [(name, what, rng.randint(lo, hi)) for name, what, lo, hi in RANGES]
 
 
-def apply(seed) -> None:
-    """Into stats' tables (before stats.build)."""
+def apply(seed, q2: bool = False) -> None:
+    """Into stats' tables (before stats.build). q2 (owner 2026-12-19, 2Q dungeons): the Stalfos throw swords (the
+    red Lynel's x 0.8); the Rope's XP the blue Moblin's (its health the red Lynel's: z1rpg.build)."""
     CUR.clear()
     for name, what, v in roll(seed):
         CUR.append((name, v))
@@ -82,7 +83,13 @@ def apply(seed) -> None:
         else:
             setattr(stats, what[0], v)
     stats.GANON_BODY = stats.DMG_HP[0x3E]
+    stats.STALFOS_SWORD = round(stats.LYNEL_SWORD[0] * 0.8) if q2 else 0
+    if q2:
+        CUR.append(("Stalfos' sword (2Q)", stats.STALFOS_SWORD))
     xp(seed)
+    if q2:
+        stats.XP_VALUE[0x28] = stats.XP_VALUE[0x03]
+        XP_CUR[:] = [(n, stats.XP_VALUE[0x28] if n == "Rope" else v) for n, v in XP_CUR]
 
 
 def xp(seed) -> None:

@@ -64,8 +64,9 @@ def label(n: int) -> int:
 
 
 def is_2q(o: dict) -> bool:
-    """(owner 2026-12-18) The "2Q" dungeon type (z1rpg.secondq): dungeons off, second quest set."""
-    return bool(o.get("secondq")) and o.get("dungeons", "off") == "off"
+    """(owner 2026-12-18) The "2Q" dungeon type (z1rpg.secondq): second quest set, dungeon rooms off (as the game has
+    them) or within / full (owner 2026-12-19: z1rpg.q2shuffle)."""
+    return bool(o.get("secondq")) and o.get("dungeons", "off") in ("off", "within", "full")
 
 
 def _z():
@@ -635,6 +636,8 @@ def _access(world, D, items: dict) -> list:
             rs = [x for x in (st.return_dest, st.left_exit, st.right_exit) if x is not None and x in own]
             if not rs:
                 continue
+            if len(rs) > 1 and any(not D.has_stairs(own[x]) for x in rs):     # (a one-way transport: the room
+                rs = [x for x in rs if not D.has_stairs(own[x])]               #  it comes up in, only)
 
             def out_ok(x, y):
                 for c in rs:
@@ -865,8 +868,21 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             from . import secondq
             layout, cellars, muggers = secondq.make(world, rng)
             ex, fq, rms = secondq.tables(cellars)
-            items = {k: k[1] for k in ex}
-            items.update({(lv, rm): rm for lv, rms_ in rms.items() for rm in rms_})
+            keys = set(ex) | {(lv, rm) for lv, rms_ in rms.items() for rm in rms_}
+            items = {k: k[1] for k in keys}
+            if o["dungeons"] in ("within", "full"):         # (owner 2026-12-19: the 2Q room shuffle)
+                from . import q2shuffle
+                try:
+                    where, moved, foreign = q2shuffle.shuffle(world, rng, o["dungeons"] == "full", D,
+                                                              o["ganonzelda"] != "no", (ex, fq))
+                except q2shuffle.Retry:
+                    continue
+                for k in keys:                  # (a floor item: with its room - within - or dealt - full)
+                    if k in moved:
+                        items[k] = moved[k]
+                    elif o["dungeons"] == "within" and k in where:
+                        items[k] = where[k]
+                muggers = [(n, where.get((n, c), c), st, am) for n, c, st, am in muggers]
         elif o["dungeons"] in ("shapes", "mixed"):
             from . import shapes, roomext, trade
             try:
@@ -900,6 +916,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
                 ganonzelda.ganon_zelda(world, rng, o["ganonzelda"])
             except RuntimeError:
                 continue
+        _bubbles(world, rng)
         roar(world)
         _light(world)
         for level in world.levels:
@@ -910,7 +927,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         if items is None:                       # (within: each item went with its room)
             items = {k: v for k, v in where.items()}
         acc = _access(world, D, items)
-        if is_2q(o):                            # (the second quest's own stairways: as the game has them - Level
+        if is_2q(o) and o["dungeons"] == "off":  # (the second quest's own stairways: as the game has them - Level
             acc = [b for b in acc if b[0] != "stairs"]  # 9's $06 comes up in a walled-in room)
         if bad or acc:
             continue
@@ -1117,6 +1134,16 @@ def _light(world) -> None:
                 r.is_dark = r.enemy_info.enemy == Enemy.THE_BEAST
 
 
+def _bubbles(world, rng) -> None:
+    """(owner 2026-12-19) A room may hold all red bubbles (they take the sword away) or all blue ones (they give it
+    back), but a mix of monsters with red bubbles always has a blue one too, as the game's mixes do ($7D-$7F: three
+    red, one blue). The rooms carry the game's mixes as they are, so this only checks it."""
+    from zora.model.enums import Enemy
+    groups = getattr(getattr(world, "enemies", None), "mixed_groups", {}) or {}
+    for code, members in groups.items():
+        assert Enemy.RED_BUBBLE not in members or Enemy.BLUE_BUBBLE in members, f"dshuffle: mix ${code:02X}"
+
+
 def _no_empty_drops(world) -> None:
     """(owner 2026-12-15) A room set to drop its item when its monsters die but holding none would drop the
     dungeons' "no item" code, $03 - the magical sword: it opens its shutters as they die instead."""
@@ -1199,7 +1226,8 @@ def setup(p: dict) -> dict:
         ex, fq, rms = secondq.tables(p["cellars"])
         base = {"FLOOR_QUEST": fq, "EXTRA": ex, "ROOMS": rms}
         trade.TRADES = secondq.trades(trade.TRADES)
-        rando.PASS_PEOPLE[:] = list(secondq.SLOTS) + [(n, c) for n, c, _, _ in p.get("muggers", ())]
+        rando.PASS_PEOPLE[:] = [(lv, move(p, lv, rm)) for lv, rm in secondq.SLOTS] + \
+            [(n, c) for n, c, _, _ in p.get("muggers", ())]
         LABELS.update(secondq.LABELS)
         trade.SCREEN_QUEST[:] = list(trade.SCREEN_QUEST) + list(p.get("screen_quest", ()))
     rando.LAYOUT.update(p.get("layout") or {})
