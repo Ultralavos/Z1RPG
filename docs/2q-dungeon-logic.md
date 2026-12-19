@@ -33,7 +33,7 @@ a room (or rooms) always lies east of it (the door between: any type - doors lat
 - Each seed: roll 0-3 muggers; each rolls a level 1-9 (5 and 8 hold two, the rest one; a full level rolls again).
   A mugger in 9 replaces the hint man. Every slot left in 1-8 gets a stat old man (7-10 of them).
 - Mugger: says "A SACRIFICE IS REQUIRED TO PASS!" and offers three random stat losses (of HP, MP, STR, INT, DEF;
-  minus signs, the stat men's ranges: HP 12-18, MP 5-7, STR/INT/DEF 3-5); take one to pass (his shutters open).
+  each amount shown under its stat the way a shop shows a price, with a minus sign: -15; the stat men's ranges: HP 12-18, MP 5-7, STR/INT/DEF 3-5); take one to pass (his shutters open).
   No stat below 1; a lower max HP / MP lowers HP / MP above it. (Check: a mugger in Level 9 - its people's table
   covers only $4B-$4E.)
 
