@@ -125,3 +125,18 @@ A push block's stairs show in the top right corner, so the new cellars bring Lin
 ## Still to settle
 
 More item cellars (later).
+
+## Dungeon logic flag (planned, owner 2026-12-19)
+
+A new flag, dungeon logic: 1Q / 2Q / random (random: one roll for the whole seed). It decides which quest's
+dungeon rules the levels use, apart from their shapes:
+
+- the rooms used (their layouts, monsters and drops), the counts of major floor items, item cellars, transports
+  (one-way ones too), old men (stat men / muggers) and hungry Goriyas, and the walls and doors (2Q: walk-throughs,
+  one-way walls, one-way shutters within its caps);
+- the names flip with the logic: under 2Q logic the levels show the second quest's numbers (2-3, 4-5, 7-8 swap).
+
+The dungeon type keeps only the shapes (each level's cells on the map): 1Q dungeons with 2Q logic are the 1Q shapes
+filled with 2Q's rooms and counts (Level 1 gets a transport, 7 and 8 a bunch); 2Q dungeons with 1Q logic the
+reverse. When logic and type differ, Rooms Off deals as Within. Random shapes and mixed chaos take their rooms,
+counts and monsters from the logic's quest too.
