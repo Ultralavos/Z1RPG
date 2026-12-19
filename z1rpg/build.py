@@ -33,7 +33,7 @@ def roll(seed: int) -> dict:
 
 
 FLAGS = ("overworld", "armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
-         "bosses", "ganonzelda", "chaos", "compass", "mapname", "secondq", "dlogic")
+         "bosses", "ganonzelda", "chaos", "compass", "mapname", "secondq", "dlogic", "bombmen", "goriya")
 # (0.140, owner 2026-12-17) "compass": a level's compass shows its item count on the HUD (off: no count); "mapname":
 # its map needed for the level's name over the minimap (off: always shown) - each "off", "on" or "random" (by seed)
 HUD_FLAGS = ("compass", "mapname")
@@ -45,7 +45,7 @@ def flags(options: dict = None) -> dict:
     """The randomizer's options as they take effect (a flag that does nothing - any roads without the overworld
     shuffle, extra entrances without random shapes - as off)."""
     o = {**rando.OPTIONS, **dshuffle.OPTIONS, **(options or {})}
-    out = {k: o.get(k, "off" if k in HUD_FLAGS else False) for k in FLAGS}
+    out = {k: o.get(k, "off" if k in HUD_FLAGS else NEW_OFF.get(k, False)) for k in FLAGS}
     out["chaos"] = out["dungeons"] == "mixed"
     out["anyroads"] = bool(out["anyroads"] and out["overworld"])
     out["extra"] = bool(out["extra"] and out["dungeons"] in ("shapes", "mixed"))
@@ -64,7 +64,9 @@ FLAG_VALUES = {"overworld": (False, True), "armos": (False, True), "anyroads": (
                "dungeons": ("off", "within", "full", "shapes"), "pushq": (False, True), "enemies": (False, True),
                "bosses": (False, True), "ganonzelda": ("no", "linked", "unlinked"), "chaos": (False, True),
                "compass": ("off", "on", "random"), "mapname": ("off", "on", "random"), "secondq": (False, True),
-               "dlogic": ("default", "1q", "2q", "random")}     # (owner 2026-12-19: the dungeon logic)
+               "dlogic": ("default", "1q", "2q", "random"),     # (owner 2026-12-19: the dungeon logic)
+               "bombmen": ("no", "yes", "random"), "goriya": ("no", "yes", "random")}   # (owner 2026-12-19: z1rpg.people)
+NEW_OFF = {"bombmen": "no", "goriya": "no"}     # (flags whose default leaves a seed's rolls as before them)
 DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
@@ -108,7 +110,8 @@ def mixed(seed: int, options: dict = None) -> int:
     import hashlib
     f = flags(options)
     key = f"{seed}|" + ",".join(f"{k}={f[k]}" for k in FLAGS if k != "chaos"     # (chaos: in dungeons' value)
-                                and not (k in HUD_FLAGS and f[k] == "off"))     # (0.140: off, the codes before them)
+                                and not (k in HUD_FLAGS and f[k] == "off")      # (0.140: off, the codes before them)
+                                and not (k in NEW_OFF and f[k] == NEW_OFF[k]))
     return int(hashlib.sha256(key.encode()).hexdigest()[:8], 16) & 0x7FFFFFFF
 
 
@@ -121,6 +124,7 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
     if info is not None:
         info["mixed_seed"] = seed
     o = dict(rando.OPTIONS, **(options or {}))
+    o0 = dict(o)                                # (as asked: "random" kept for the spoiler)
     d = {k: o.pop(k, v) for k, v in dshuffle.OPTIONS.items()}
     hud = {k: o.pop(k, "off") for k in HUD_FLAGS}
     hr = _Random(f"z1rpg-hud-{seed}")             # (0.140: "random", its own stream)
@@ -157,6 +161,8 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
                          "dungeon rooms": ("2Q dungeons" + ("" if d["dungeons"] == "off" else f", rooms {d['dungeons']}")) if d["secondq"] else d["dungeons"],
                          "dungeon logic": ("2Q" if d["q2"] else "1Q") + (" (random)" if d["dlogic"] == "random" else ""),
                          "2Q push block rooms": yn(d["pushq"]),
+                         "shuffle bomb upgrade men": yn(d["bombmen"]) + (" (random)" if o0.get("bombmen") == "random" else ""),
+                         "shuffle hungry Goriya": yn(d["goriya"]) + (" (random)" if o0.get("goriya") == "random" else ""),
                          "boss shuffle": yn(d["bosses"]), "shuffle Ganon and Zelda": d["ganonzelda"],
                          **({"extra dungeon entrances": "yes"} if d["extra"] and d["dungeons"] in ("shapes", "mixed") else {}),
                          "compass shows item count": hud["compass"] + (f" ({yn(hud_on['compass'])})" if hud["compass"] == "random" else ""),
@@ -179,6 +185,9 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
                 info["spoiler_text"] += "\n  Muggers: " + ("; ".join(
                     f"Level {dshuffle.label(n)} room ${c:02X} (" + ", ".join(f"{_SN[k]} -{v}" for k, v in zip(st, am))
                     + ")" for n, c, st, am in dp.get("muggers", ())) or "none")
+            if dp is not None and dp.get("people"):     # (owner 2026-12-19: z1rpg.people's moves)
+                from . import people as _PP
+                info["spoiler_text"] += _PP.spoiler(dp["people"]["moves"])
             info["spoiler_text"] += "".join(f"\n  Level 9 old man ({n}): {l9_said[t]}" for t, n in
                                             ((0x4B, "guardian"), (0x4C, "Ganon"), (0x4D, "Zelda"), (0x4E, "arrows"))
                                             if t in l9_said)
@@ -196,7 +205,11 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
     d["q2"] = t2 if lg == "default" else (lg == "2q" if lg != "random" else
                                           _Random(f"z1rpg-dlogic-{seed}").random() < 0.5)
     d["pushq"] = bool(d["pushq"] and not d["secondq"] and not d["q2"])
-    if d["dungeons"] != "off" or d["bosses"] or d["ganonzelda"] != "no" or d["secondq"] or d["q2"]:
+    for k in ("bombmen", "goriya"):             # (owner 2026-12-19: z1rpg.people - random one roll a seed, its own)
+        v = d.get(k, "no")
+        d[k] = v == "yes" or (v == "random" and _Random(f"z1rpg-{k}-{seed}").random() < 0.5)
+    if d["dungeons"] != "off" or d["bosses"] or d["ganonzelda"] != "no" or d["secondq"] or d["q2"] or d["bombmen"] \
+            or d["goriya"]:
         import random
         # (0.108) the game the dungeon plan reads: no enemy shuffle yet - it was there, so the plan's rooms held
         # monsters already dealt (Moblins and Lynels in levels), and the final build's deal took those for overworld
@@ -230,7 +243,26 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
            ow: dict = None, final: bool = True) -> bytes:
     R.version(src)
     choices = roll(seed)
-    if dungeons is not None and dshuffle.is_2q(dungeons["options"]):     # (z1rpg.secondq's old man rooms)
+    from . import people
+    people.CUR.clear()                          # (owner 2026-12-19: the hungry Goriyas' pictures, DRAW's)
+    people.CUR.update((dungeons or {}).get("goriya_tiles") or {})
+    ppl = (dungeons or {}).get("people")
+    if ppl is not None:                         # (owner 2026-12-19: z1rpg.people - the stat old men where they went,
+        st = choices["statmen"]["men"]          #  each with his boosts; a new one's from his own roll)
+        xr = _Random(f"z1rpg-statmen-extra-{seed}")
+        mug = {(n, c) for n, c, _, _ in dungeons.get("muggers", ())}
+        men = []
+        for k, pos in enumerate(ppl["stat"]):
+            offer = st[k][2] if k < len(st) else tuple(xr.sample(range(5), 3))
+            if pos is None:
+                continue
+            new = (pos[0], dshuffle.move(dungeons, *pos))
+            if new not in mug:
+                men.append(new + (offer,))
+        choices["statmen"]["men"] = men
+        choices["statmen"]["muggers"] = list(dungeons.get("muggers", ()))
+        choices["statmen"]["bomb_levels"] = sorted({n for n, _ in ppl["bomb"]})
+    elif dungeons is not None and dshuffle.is_2q(dungeons["options"]):     # (z1rpg.secondq's old man rooms)
         from . import secondq
         mug = {(n, c) for n, c, _, _ in dungeons.get("muggers", ())}
         choices["statmen"]["men"] = [(lv, dshuffle.move(dungeons, lv, rm), st) for (lv, rm), (_l, _r, st) in
@@ -344,6 +376,11 @@ def main(argv=None) -> int:
                    help="dungeon logic: the quest whose rooms, items, people, walls and monsters the dungeons use")
     p.add_argument("--secondq", action="store_true", help="2Q dungeons (with --dungeons off): the second quest's "
                    "levels, with 16 major items")
+    p.add_argument("--bombmen", choices=("no", "yes", "random"), default="no", help="shuffle the bomb upgrade men: "
+                   "two rolls of levels 1-8 - a rolled level keeps its own, else one takes an old man's room")
+    p.add_argument("--goriya", choices=("no", "yes", "random"), default="no", help="shuffle the hungry Goriya: a "
+                   "roll of levels 1-9 for each - it takes an old man's room (Level 9: the hint man's), a stat old "
+                   "man its")
     p.add_argument("--pushq", action="store_true", help="2Q push block rooms: push block and stair rooms roll the second quest's layouts")
     p.add_argument("--extra-entrances", action="store_true", help="random shapes only: a cut-off section of a level "
                    "gets its own entrance (at a Door Repair cave's screen) instead of an opened wall")
@@ -370,7 +407,7 @@ def main(argv=None) -> int:
     opts = {"overworld": a.overworld, "majors": a.majors, "mapcomp": a.mapcomp, "hearts": a.hearts,
             "dungeons": a.dungeons, "secondq": a.secondq, "dlogic": a.dlogic, "pushq": a.pushq, "extra": a.extra_entrances, "armos": a.armos,
             "anyroads": a.anyroads, "enemies": a.enemies, "bosses": a.bosses, "ganonzelda": a.ganonzelda,
-            "compass": a.compass, "mapname": a.mapname}
+            "compass": a.compass, "mapname": a.mapname, "bombmen": a.bombmen, "goriya": a.goriya}
     if a.flags:
         opts = from_flagset(a.flags)
     out = build(src, seed=seed, options=opts, info=info,

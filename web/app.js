@@ -170,7 +170,7 @@ optionBoxes.forEach((s) => s.addEventListener("change", () => {
 // (owner 2026-12-15) the flagset: the options as one alphanumeric code (z1rpg.build's flagset: each option's place in
 // its values, the first option the lowest digit of a mixed-radix number, base 36, at least 3 digits)
 const FLAGS = ["overworld", "armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
-  "bosses", "ganonzelda", "chaos", "compass", "mapname", "secondq", "dlogic"];   // (0.140: the HUD flags last - old codes keep
+  "bosses", "ganonzelda", "chaos", "compass", "mapname", "secondq", "dlogic", "bombmen", "goriya"];   // (0.140: the HUD flags last - old codes keep
                                                                        //  their meaning; 0.165: 2Q dungeons after them)
 // (owner 2026-12-16) "chaos": mixed chaos - the dungeon rooms' last choice, coded as random shapes with this last flag
 // set (codes from before it keep their meaning). [radix, index] of each flag:
@@ -289,7 +289,7 @@ $("build").addEventListener("click", () => {
   status("Building...");
   worker.postMessage({ type: "build", rom: rom.slice().buffer, seed: Number(seed),
                        overworld: $("overworld").value, majors: $("majors").value, mapcomp: $("mapcomp").value,
-                       hearts: $("hearts").value, dungeons: $("dungeons").value, pushq: $("pushq").value, secondq: $("secondq").value, dlogic: $("dlogic").value, extra: $("extra").value, armos: $("armos").value, anyroads: $("anyroads").value, enemies: $("enemies").value, bosses: $("bosses").value, ganonzelda: $("ganonzelda").value, compass: $("compass").value, mapname: $("mapname").value, spoiler: $("spoiler").value, player: player() });
+                       hearts: $("hearts").value, dungeons: $("dungeons").value, pushq: $("pushq").value, secondq: $("secondq").value, dlogic: $("dlogic").value, bombmen: $("bombmen").value, goriya: $("goriya").value, extra: $("extra").value, armos: $("armos").value, anyroads: $("anyroads").value, enemies: $("enemies").value, bosses: $("bosses").value, ganonzelda: $("ganonzelda").value, compass: $("compass").value, mapname: $("mapname").value, spoiler: $("spoiler").value, player: player() });
 });
 
 worker.onmessage = (ev) => {

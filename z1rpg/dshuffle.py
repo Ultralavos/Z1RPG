@@ -47,7 +47,7 @@ from . import rom as R
 MODES = ("off", "within", "full", "shapes", "mixed")   # (mixed: owner 2026-12-16, mixed chaos)
 DRAW_ORDER = (7, 6, 4, 8, 3, 1, 2, 5, 9)     # (owner 2026-12-15) the full shuffle's draws; 9 takes what's left
 OPTIONS = {"dungeons": "off", "pushq": False, "extra": False, "bosses": False, "ganonzelda": "no", "secondq": False,
-           "dlogic": "default", "q2": None}
+           "dlogic": "default", "q2": None, "bombmen": "no", "goriya": "no"}   # (owner 2026-12-19: z1rpg.people)
 GZ_MODES = ("no", "linked", "unlinked")     # (owner 2026-12-15, ZORA's: Shuffle Ganon and Zelda; linked: Ganon
                                             #  must be beaten - ZORA's Force Ganon Fight)
 BOSS_SETS = 0x8014                          # bank 3: the boss-set pointers (0 the overworld, 1-9 the levels)
@@ -874,11 +874,23 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         q2, t2 = is_2q(o), type_2q(o)
         vanilla_type = o["dungeons"] in ("off", "within", "full")
         cross = vanilla_type and q2 != t2       # (the dungeon logic flag: the other quest's logic in these shapes)
+        ppl = None
+        from . import people
+
+        def shuffle_people(muggers):            # (owner 2026-12-19: the content's people trade rooms first)
+            nonlocal ppl
+            if not (o["bombmen"] or o["goriya"]):
+                return muggers
+            ppl = people.apply(world, rng, "2Q" if q2 else "1Q", bool(o["bombmen"]), bool(o["goriya"]), muggers)
+            return ppl["muggers"]
+        if not q2:
+            shuffle_people([])
         if cross or (q2 and not vanilla_type):
             from . import secondq, shapes, roomext, trade
             geo = secondq.vanilla_geo(world, "2Q" if t2 else "1Q") if cross else None
             if q2:                              # (the second quest's rooms, people, items into the shapes)
                 _lay, cellars, muggers = secondq.make(world, rng)
+                muggers = shuffle_people(muggers)
                 ex, fq, rms = secondq.tables(cellars)
                 tables = (ex, {(lv, rm) for lv, rm, _n in fq})
             else:
@@ -897,6 +909,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         elif q2:
             from . import secondq
             layout, cellars, muggers = secondq.make(world, rng)
+            muggers = shuffle_people(muggers)
             ex, fq, rms = secondq.tables(cellars)
             keys = set(ex) | {(lv, rm) for lv, rms_ in rms.items() for rm in rms_}
             items = {k: k[1] for k in keys}
@@ -986,7 +999,10 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
              "bank3": boss_ptrs, "tiers": tiers,
              "extras": extras, "tri": {n: v["tri"] for n, v in starts.items()}, "where": where,
              "options": o, "ways": ways, "stairs": stairs, "layout": layout, "cellars": cellars, "muggers": muggers,
-             "chaos": dict(shapes.LAST_CHAOS) if o["dungeons"] == "mixed" else None,
+             "chaos": dict(shapes.LAST_CHAOS) if o["dungeons"] == "mixed" else None, "people": ppl,
+             "goriya_tiles": people.tiles_for({L.level_num: L.enemy_sprite_set.name for L in world.levels},
+                                              [(n, where.get((n, c), c)) for n, c in ppl["goriya"]], rng)
+             if ppl and o["goriya"] else None,
              "used": _used(world, layout),
              "sizes": {lv.level_num: len(lv.room_nums) for lv in world.levels},
              "items": {k: v for k, v in (items or {}).items() if v is not None}, "foreign": foreign}
@@ -1260,6 +1276,8 @@ def setup(p: dict) -> dict:
             [(n, c) for n, c, _, _ in p.get("muggers", ())]
         LABELS.update(secondq.LABELS)
         trade.SCREEN_QUEST[:] = list(trade.SCREEN_QUEST) + list(p.get("screen_quest", ()))
+    if p.get("people"):                         # (owner 2026-12-19: a stat old man in a hungry Goriya's old room)
+        rando.PASS_PEOPLE.extend((lv, move(p, lv, rm)) for lv, rm in p["people"]["pass"])
     rando.LAYOUT.update(p.get("layout") or {})
     for s_, n, r in p.get("extras", ()):
         rando.STARTS[s_] = r

@@ -83,6 +83,8 @@ def refresh(a: Asm, buf: int, glyphs) -> None:
     (the background table: $1000 + 16 * its tile; 16 bytes, the digit in color 3: white); X past it."""
     a.abs(0xAD, TOGGLE).b(0x29, 0x01).br(0xD0, "rf_go").abs(0x4C, "rf_x")             # (DRAW counts TOGGLE)
     a.label("rf_go")
+    from . import people
+    people.refresh(a)                                   # (owner 2026-12-19: a hungry something's picture)
     from . import statmen
     statmen.refresh(a, buf)                             # (owner 2026-12-18: a mugger's boosts - letters only)
     from . import horseshoe

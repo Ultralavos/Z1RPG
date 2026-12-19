@@ -65,9 +65,15 @@ def apply(rom: bytearray, choice: dict) -> None:
     from .stats import MUGR, MUGA
     muggers = choice.get("muggers", [])
     men = [(lv, rm, st, None) for lv, rm, st in choice["men"]] + [(lv, rm, st, am) for lv, rm, st, am in muggers]
+    b1 = lambda x: R.off(1, x)
+    from .people import BOMB_ROUTINE            # (owner 2026-12-19: z1rpg.people - a level with a bomb man: his
+    bomb = choice.get("bomb_levels", ())        #  routine, the stat old men's stub before it)
+    for lv in bomb:
+        if lv not in {m[0] for m in men}:
+            r = BOMB_ROUTINE
+            rom[b1(TABLE) + 2 * lv:b1(TABLE) + 2 * lv + 2] = bytes([r & 0xFF, r >> 8])
     if not men:
         return
-    b1 = lambda x: R.off(1, x)
     from . import quotes
     QUOTE = quotes.add(rom, TEXT)
     QUOTE2 = quotes.add(rom, MUG_TEXT) if muggers else QUOTE
@@ -75,6 +81,7 @@ def apply(rom: bytearray, choice: dict) -> None:
         cave_patches(rom)
     nstat = len(choice["men"])
     vanilla = {lv: rom[b1(TABLE) + 2 * lv] | rom[b1(TABLE) + 2 * lv + 1] << 8 for lv, _, _, _ in men}
+    vanilla.update({lv: BOMB_ROUTINE for lv in bomb if lv in vanilla})
 
     def build(org):
         # (owner 2026-12-15: 10 men - a table, not code per man) the level ($10) and room ($EB) looked up in the

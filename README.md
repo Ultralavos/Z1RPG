@@ -85,3 +85,11 @@ too), old men and hungry Goriyas, the walls and doors, the monsters, and the lev
 1Q dungeons with 2Q logic: the 1Q shapes on the same squares (spread over all four grids so the cellars fit) filled
 the random shapes way with 2Q's rooms and counts; 2Q dungeons with 1Q logic the reverse; random shapes and mixed
 chaos take the logic's rooms too. With the dungeon room shuffle off, the rooms stay in their own level.
+
+**Shuffle bomb upgrade men** (flag `bombmen`: no / yes / random): two rolls of levels 1-8. A rolled level that has a
+bomb upgrade man keeps him; otherwise a bomb upgrade man trades rooms with one of its old men (the same level rolled
+twice: two there; a level with one old man or bomb man room can't be rolled twice). **Shuffle hungry Goriya** (flag
+`goriya`: no / yes / random): a roll of levels 1-9 for each hungry Goriya (1Q logic one, 2Q logic two), the same way -
+in Level 9 it takes the hint man's (or mugger's) room, never the guardian's - and the old man in its old room is a stat
+old man (gone once taken from, so the way north opens). In a level whose monster pictures have no Goriya it's a hungry
+Wizzrobe, Darknut or the like (z1rpg/people.py).
