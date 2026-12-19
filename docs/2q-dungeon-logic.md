@@ -55,7 +55,8 @@ removing anything. Levels 3-6 stay in grid 3, 7-9 in grid 4.
 - The book: the rare shop (shop D, the blue ring shop's pool slot - the blue ring's; the bait stays).
 - The blue ring: the necklace trade's prize (H7; was the pineapple).
 - The Fire Rod: the lens trade's prize (G9; was the broom).
-- The wooden arrows (out of shop A): Level 1 - spot to settle. The wood sword cave (was the boomerang) is open.
+- The wooden arrows (out of shop A): Level 1's floor item in place of the boomerang (vanilla 2Q's Goriya room).
+- The boomerang: the wood sword cave (as 1Q logic has it).
 
 ## Transports (2Q vanilla: 23, one-way counted where an end has no stairs)
 
