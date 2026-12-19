@@ -39,6 +39,7 @@ CAPS = {1: (0, 0, 0, 0), 2: (0, 0, 0, 0), 3: (2, 1, 0, 0), 4: (1, 0, 0, 0), 5: (
         7: (3, 0, 5, 0), 8: (0, 0, 4, 0), 9: (10, 4, 8, 5)}
 GUARDIAN_ROOM = 0x64
 TRIES = 200
+DEBUG = {}
 
 
 class Retry(Exception):
@@ -322,8 +323,10 @@ def _write(level, deal, walls, quiet, e, qty) -> dict:
     return where
 
 
-def _doors(n, cells, deal, e, links, rng, D, vsolids):
-    """The level's walls ({cell: {side: wall}}, the one-way shutters' rooms) or None."""
+def _doors(n, cells, deal, e, links, rng, D, vsolids, shapes: bool = False):
+    """The level's walls ({cell: {side: wall}}, the one-way shutters' rooms) or None. shapes (z1rpg.shapes' 2Q
+    logic): the rooms' monsters come after the walls - a shutter wherever a person, push block stairs, the hungry
+    Goriya and the way in aren't (its room without monsters later: an open door); no one-way shutters."""
     from zora.model.enums import RoomAction as A, RoomType as T, Side, WallType as WT, Enemy
     from zora.model.room_grid import neighbor
     OPEN, SHUT, LOCK, BOMB, SOLID = WT.OPEN_DOOR, WT.SHUTTER_DOOR, WT.LOCKED_DOOR_1, WT.BOMB_HOLE, WT.SOLID_WALL
@@ -342,15 +345,18 @@ def _doors(n, cells, deal, e, links, rng, D, vsolids):
 
     def shut_ok(c):
         card = deal[c]
-        if c == e or card.action in (A.BLOCK_STAIRS, A.MONEY_OR_LIFE) or card.enemy_info.is_person \
+        if shapes:
+            return not (c == e or card.room_action in (A.BLOCK_STAIRS, A.MONEY_OR_LIFE) or card.enemy_info.is_person
+                        or card.enemy_info.enemy == Enemy.HUNGRY_GORIYA)
+        if c == e or card.room_action in (A.BLOCK_STAIRS, A.MONEY_OR_LIFE) or card.enemy_info.is_person \
                 or card.enemy_info.enemy == Enemy.HUNGRY_GORIYA:
             return False
-        return card.action in (A.ALL_DEAD, A.ALL_DEAD_ITEM, A.BLOCK_DOOR, A.RINGLEADER, A.LAST_BOSS) or \
-            (card.action == A.NONE and card.enemy_info.enemy != Enemy.NOTHING)
+        return card.room_action in (A.ALL_DEAD, A.ALL_DEAD_ITEM, A.BLOCK_DOOR, A.RINGLEADER, A.LAST_BOSS) or \
+            (card.room_action == A.NONE and card.enemy_info.enemy != Enemy.NOTHING)
 
     def never_opens(c):                         # (a one-way shutter's room: no monsters, no trigger)
         card = deal[c]
-        return (c != e and card.action == A.NONE and card.enemy_info.enemy == Enemy.NOTHING
+        return (not shapes and c != e and card.room_action == A.NONE and card.enemy_info.enemy == Enemy.NOTHING
                 and not card.enemy_info.is_person and card.room_type not in (T.ZELDA_ROOM, T.GANON_ROOM))
 
     def put(c, sd, a, b):
@@ -424,10 +430,15 @@ def _doors(n, cells, deal, e, links, rng, D, vsolids):
         seen = reach()
         if seen == cs:
             break
+        trial = {c: Tr(deal[c].room_type, walls[c]) for c in cells}
+        arr = D.arrivals(trial, links, e)       # (a side Link can get to inside the room: a moat may bar one)
+        ok_side = lambda c, sd: any(D.passes(deal[c].room_type, a, sd) for a in arr.get(c, ()))
         cand = [(c, sd) for c in sorted(seen) for sd in Side if nb(c, sd) is not None and nb(c, sd) not in seen
                 and deal[c].room_type != T.ZELDA_ROOM and deal[nb(c, sd)].room_type != T.ZELDA_ROOM
                 and not (deal[c].enemy_info.is_person and sd == N)]
+        cand = [x for x in cand if ok_side(*x)] or cand
         if not cand:
+            DEBUG["fail"] = (n, sorted(cs - seen), sorted(seen))
             return None
         c, sd = rng.choice(cand)
         put(c, sd, OPEN, OPEN)
@@ -440,7 +451,7 @@ def _doors(n, cells, deal, e, links, rng, D, vsolids):
     # a push block that opens shutters, a mugger: shutters of their own (open doors made shutters; with none, one
     # locked door or bomb wall - an open door the other side)
     for c in cells:
-        if deal[c].action not in (A.BLOCK_DOOR, A.MONEY_OR_LIFE):
+        if deal[c].room_action not in (A.BLOCK_DOOR, A.MONEY_OR_LIFE):
             continue
         mine = [sd for sd in Side if nb(c, sd) is not None]
         if any(walls[c][sd] == SHUT for sd in mine):

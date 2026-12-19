@@ -111,6 +111,39 @@ def trades(old: tuple) -> tuple:
     return tuple(out)
 
 
+# (the dungeon logic flag) the vanilla shapes spread over the four grids, each level on its own squares, so the other
+# quest's cellars find room: the first quest's levels 1-3, 7-8, 4-6, 9; the second's 1-2, 3-4, 5-6, 7-9
+GEO_GRIDS = {"1Q": {1: 1, 2: 1, 3: 1, 7: 2, 8: 2, 4: 3, 5: 3, 6: 3, 9: 4},
+             "2Q": {1: 1, 2: 1, 3: 2, 4: 2, 5: 3, 6: 3, 7: 4, 8: 4, 9: 4}}
+
+
+def vanilla_geo(world, quest: str) -> dict:
+    """(owner 2026-12-19, the dungeon logic flag) The vanilla shapes as z1rpg.shapes takes them: {level: (grid,
+    [segments])} - each segment a piece of the shape whose rooms touch (the way in's first, the way in first in it;
+    z1rpg.shapes joins each to the one before by a transport)."""
+    levels = getattr(world, "levels_1q", world.levels) if quest == "1Q" else world.levels_2q
+    out = {}
+    for lv in levels:
+        n = lv.level_num
+        left = set(lv.room_nums)
+        segs = []
+        start = lv.entrance_room
+        while left:
+            seg, todo = [], [start]
+            left.discard(start)
+            while todo:
+                c = todo.pop(0)
+                seg.append(c)
+                for q in ([c - 1] if c & 15 else []) + ([c + 1] if (c & 15) < 15 else []) + [c - 16, c + 16]:
+                    if q in left:
+                        left.discard(q)
+                        todo.append(q)
+            segs.append(seg)
+            start = min(left) if left else None
+        out[n] = (GEO_GRIDS[quest][n], segs)
+    return out
+
+
 def make(world, rng) -> tuple:
     """The second quest's levels into world (its levels and four blocks). Returns (layout, cellars: level -> the
     new item cellar's room, muggers: roll_muggers')."""
@@ -191,6 +224,7 @@ def make(world, rng) -> tuple:
         r.enemy_info = replace(r.enemy_info, enemy=Enemy(Enemy.ELDER_2 + rng.randrange(3)))
     for L in levels:
         L.triforce_room_ptr = None
+    world.levels_1q = world.levels             # (the first quest's shapes: z1rpg.shapes' mixed chaos, the logic flag)
     world.levels = levels
     world.blocks = [g1, g2, g3, g4]
     return dict(GRID_OF), cellars, muggers

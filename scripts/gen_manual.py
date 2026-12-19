@@ -67,6 +67,7 @@ flags=table(['Option','What it does'],[
  ('Shuffle major items','Major items swap places across dungeons, caves, trades and shops.'),
  ('Maps and compasses','Shuffled with the major items, or kept inside their own level.'),
  ('Heart containers','Shuffled with the major items, or kept inside their own level.'),
+ ('Dungeon logic','Same as dungeons, 1Q, 2Q or random: which quest\'s rooms, item counts, stairways, old men, walls and monsters the dungeons use, whatever their shapes. 2Q logic also swaps the level numbers 2-3, 4-5 and 7-8.'),
  ('Dungeon','1Q dungeons, 2Q dungeons (the second quest\'s levels, with two extra cellars and two extra floor items; their numbers swap 2-3, 4-5 and 7-8 as in the second quest; their rooms can be shuffled within each dungeon or across all of them, with the second quest\'s walk-through walls, one-way walls and one-way stairways), random shapes (a new shape for every level, every seed) or mixed chaos (any mix of 1Q, 2Q and random shapes).'),
  ('Dungeon room shuffle','Shuffle rooms within each dungeon or across all of them.'),
  ('Extra dungeon entrances','A cut-off part of a dungeon gets its own entrance.'),

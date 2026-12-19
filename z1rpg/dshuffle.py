@@ -46,7 +46,8 @@ from . import rom as R
 
 MODES = ("off", "within", "full", "shapes", "mixed")   # (mixed: owner 2026-12-16, mixed chaos)
 DRAW_ORDER = (7, 6, 4, 8, 3, 1, 2, 5, 9)     # (owner 2026-12-15) the full shuffle's draws; 9 takes what's left
-OPTIONS = {"dungeons": "off", "pushq": False, "extra": False, "bosses": False, "ganonzelda": "no", "secondq": False}
+OPTIONS = {"dungeons": "off", "pushq": False, "extra": False, "bosses": False, "ganonzelda": "no", "secondq": False,
+           "dlogic": "default", "q2": None}
 GZ_MODES = ("no", "linked", "unlinked")     # (owner 2026-12-15, ZORA's: Shuffle Ganon and Zelda; linked: Ganon
                                             #  must be beaten - ZORA's Force Ganon Fight)
 BOSS_SETS = 0x8014                          # bank 3: the boss-set pointers (0 the overworld, 1-9 the levels)
@@ -63,10 +64,16 @@ def label(n: int) -> int:
     return LABELS.get(n, n)
 
 
-def is_2q(o: dict) -> bool:
+def type_2q(o: dict) -> bool:
     """(owner 2026-12-18) The "2Q" dungeon type (z1rpg.secondq): second quest set, dungeon rooms off (as the game has
-    them) or within / full (owner 2026-12-19: z1rpg.q2shuffle)."""
+    them) or within / full (owner 2026-12-19: z1rpg.q2shuffle) - the second quest's shapes."""
     return bool(o.get("secondq")) and o.get("dungeons", "off") in ("off", "within", "full")
+
+
+def is_2q(o: dict) -> bool:
+    """(owner 2026-12-19) The dungeons run the second quest's logic (its rooms, items, people, monsters, numbers):
+    the dungeon logic flag ("q2", resolved by the build: default - the type's own; random - once a seed)."""
+    return bool(o["q2"]) if o.get("q2") is not None else type_2q(o)
 
 
 def _z():
@@ -864,7 +871,30 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         layout = None
         starts = {}
         cellars, muggers = None, []
-        if is_2q(o):
+        q2, t2 = is_2q(o), type_2q(o)
+        vanilla_type = o["dungeons"] in ("off", "within", "full")
+        cross = vanilla_type and q2 != t2       # (the dungeon logic flag: the other quest's logic in these shapes)
+        if cross or (q2 and not vanilla_type):
+            from . import secondq, shapes, roomext, trade
+            geo = secondq.vanilla_geo(world, "2Q" if t2 else "1Q") if cross else None
+            if q2:                              # (the second quest's rooms, people, items into the shapes)
+                _lay, cellars, muggers = secondq.make(world, rng)
+                ex, fq, rms = secondq.tables(cellars)
+                tables = (ex, {(lv, rm) for lv, rm, _n in fq})
+            else:
+                tables = (dict(roomext.EXTRA), {(lv, rm) for lv, rm, _n in trade.FLOOR_QUEST})
+            try:
+                layout, where_s, items, geo, starts = shapes.make(
+                    world, rng, o["pushq"] and not q2, D, tables, len(doors) if o["extra"] and not cross else 0,
+                    chaos=o["dungeons"] == "mixed", geo=geo, q2=q2, within=cross and o["dungeons"] != "full")
+            except shapes.Retry:
+                continue
+            where = {k: v for k, v in where_s.items()}
+            muggers = [(n, where.get((n, c), c), st, am) for n, c, st, am in muggers]
+            if q2:                              # (the 2Q tables' rooms: cellars and floor items as dealt)
+                keys = set(ex) | {(lv, rm) for lv, rms_ in rms.items() for rm in rms_}
+                items = {**{k: k[1] for k in keys}, **items}
+        elif q2:
             from . import secondq
             layout, cellars, muggers = secondq.make(world, rng)
             ex, fq, rms = secondq.tables(cellars)
@@ -927,7 +957,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         if items is None:                       # (within: each item went with its room)
             items = {k: v for k, v in where.items()}
         acc = _access(world, D, items)
-        if is_2q(o) and o["dungeons"] == "off":  # (the second quest's own stairways: as the game has them - Level
+        if q2 and t2 and o["dungeons"] == "off":  # (the second quest's own stairways: as the game has them - Level
             acc = [b for b in acc if b[0] != "stairs"]  # 9's $06 comes up in a walled-in room)
         if bad or acc:
             continue

@@ -327,7 +327,7 @@ def _segments(cells, ent):
 
 def geometry_mixed(rng, world, picks, pairs=None):
     """Mixed chaos's nine shapes: {level: (grid, [segments])}."""
-    src = {("1Q", lv.level_num): lv for lv in world.levels}
+    src = {("1Q", lv.level_num): lv for lv in getattr(world, "levels_1q", world.levels)}
     src.update({("2Q", lv.level_num): lv for lv in getattr(world, "levels_2q", [])})
     vanilla = {n: pk for n, pk in picks.items() if pk is not None}
     randoms = sorted(n for n, pk in picks.items() if pk is None)
@@ -462,12 +462,17 @@ def _holes_first(g, taken, rng):
 
 
 # ---- the plan ---------------------------------------------------------------------------------------------------
-def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: bool = False):
+def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: bool = False, geo=None, q2: bool = False,
+         within: bool = False):
     """Build the nine levels into world (four new blocks). base_tables: (EXTRA, FLOOR_QUEST rooms).
     more_ways: how many more ways in the levels may have in all (0: none - the extra dungeon entrances option off).
     Returns (layout {level: grid}, where {(level, old room): new room} for people, items {(level, old room): new
     cell} for tagged items and cellars, geo, starts {level: {"more": [ways in past the first], "tri": the way in
-    the triforce is reached from}})."""
+    the triforce is reached from}}).
+    (owner 2026-12-19, the dungeon logic flag) geo: the shapes given ({level: (grid, [[cells, the way in first]])} -
+    the vanilla shapes of the other quest's logic); q2: world's levels are the second quest's (z1rpg.secondq - its
+    rooms, people, cellars and transports, one-way ones too; its walls: z1rpg.q2shuffle's); within: each level's
+    rooms only to its own shape (past them, random layouts)."""
     from dataclasses import replace
     from zora.model.enums import RoomType as T, RoomAction as A, Enemy, Item, WallType as WT, Side, ItemPosition
     from zora.model.levels import LevelBlock
@@ -541,17 +546,33 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
                 info["groups"].append(r.enemy_info)
         base[n] = info
     palettes = [(c.palette_0, c.palette_1) for c in pool]
+    # (2Q logic) each level's stair rooms: its item cellars, two per two-way transport, one per one-way one
+    nstairs, oneways = dict(STAIRS), {n: 0 for n in lvls}
+    if q2:
+        for n, lv in lvls.items():
+            rooms = {r.room_num: r for r in lv.rooms if r.room_num in lv.room_nums}
+            its = [s for s in lv.staircase_rooms if s.room_type == T.ITEM_STAIRCASE]
+            trs = [s for s in lv.staircase_rooms if s.room_type == T.TRANSPORT_STAIRCASE]
+            ow = [s for s in trs if not (D.has_stairs(rooms[s.left_exit]) and D.has_stairs(rooms[s.right_exit]))]
+            oneways[n] = len(ow)
+            nstairs[n] = len(its) + 2 * len(trs) - len(ow)
 
     colors = None
     from zora.generate.steps.shuffle_dungeon_palettes import color_candidates
     colors = color_candidates(world)            # (from the levels' own, before any change)
-    if chaos:                                   # (owner 2026-12-16: mixed chaos)
+    geo_given = geo is not None
+    if geo is not None:                         # (the dungeon logic flag: the shapes given)
+        geo = dict(geo)
+        taken = {g: set() for g in GRIDS}
+        for n, (g, segs) in geo.items():
+            taken[g] |= {c for s in segs for c in s}
+    elif chaos:                                 # (owner 2026-12-16: mixed chaos)
         LAST_CHAOS.clear()
-        sizes = {("1Q", lv.level_num): len(lv.room_nums) for lv in world.levels}
+        sizes = {("1Q", lv.level_num): len(lv.room_nums) for lv in getattr(world, "levels_1q", world.levels)}
         sizes.update({("2Q", lv.level_num): len(lv.room_nums) for lv in getattr(world, "levels_2q", [])})
         need = {n: 1 + len(base[n]["people"]) + (1 if base[n]["goriya"] else 0) + (2 if base[n]["zelda"] else 0)
-                + STAIRS[n] + CHAOS_SPARE for n in lvls}      # (way in, people, stairs, and some to spare)
-        src = {("1Q", lv.level_num): lv for lv in world.levels}
+                + nstairs[n] + CHAOS_SPARE for n in lvls}      # (way in, people, stairs, and some to spare)
+        src = {("1Q", lv.level_num): lv for lv in getattr(world, "levels_1q", world.levels)}
         src.update({("2Q", lv.level_num): lv for lv in getattr(world, "levels_2q", [])})
         pairs = nine_pairs(src)                 # (0.160: Level 9's small shapes and their partners)
         LAST_CHAOS.update(chaos_roll(rng, sizes, need, pairs))
@@ -584,8 +605,20 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
             return [c for c in cells if c not in rs and pred(c)]
         nb = lambda c: {k: q for k, q in _nb(c).items() if q in cellset}
         from zora.model.levels import L9_ENTRY_PERSON
+        def north_needed(c):                    # (its north the only way between two parts of the shape)
+            if "N" not in nb(c):
+                return False
+            seen, todo = {c}, [c]
+            while todo:
+                x = todo.pop()
+                for k, q in nb(x).items():
+                    if q not in seen and not (x == c and k == "N"):
+                        seen.add(q)
+                        todo.append(q)
+            return nb(c)["N"] not in seen
         for old, r in base[n]["people"]:
-            ok = free_cells(lambda c: any(k in nb(c) for k in "EWS"))
+            ok = free_cells(lambda c: any(k in nb(c) for k in "EWS")
+                            and not ((geo_given or q2) and north_needed(c)))
             if n == 9 and r.enemy == L9_ENTRY_PERSON:   # (0.135, owner 2026-12-17: directly north of the way in)
                 ok = [c for c in ok if c == ent - 16 and ent >= 16]
             if not ok:
@@ -625,7 +658,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
             zr.room_num, gr.room_num = z, z + 16
             rs[z], rs[z + 16] = zr, gr
         st = []
-        for _ in range(STAIRS[n]):
+        for _ in range(nstairs[n]):
             ok = free_cells()
             if not ok:
                 raise Retry
@@ -642,11 +675,14 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
     for n in DEAL_ORDER:
         g, segs = geo[n]
         rs = rooms_of[n]
+        mine = [k for k in pool if k.lv == n] if within else pool
         for c in [c for s in segs for c in s]:
             if c in rs:
                 continue
-            if pool:
-                card = pool.pop()
+            if mine:
+                card = mine.pop()
+                if within:
+                    pool.remove(card)
                 r = Room(room_num=c, walls=WallSet(north=WT.SOLID_WALL, east=WT.SOLID_WALL, south=WT.SOLID_WALL,
                                                    west=WT.SOLID_WALL),
                          enemy_info=card.enemy_info, layout_info=card.layout_info, item_info=card.item_info,
@@ -678,16 +714,24 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
             if ns.return_dest_b is not None:
                 ns.return_dest_b = c
             out.append(ns)
-        pairs = []
+        pairs, ones = [], []
+        if oneways[n]:                          # (2Q: a one-way transport comes up in a plain room)
+            arrive = [c for c in sorted(cells) if c not in special[n] and c != segs[0][0]
+                      and rooms_of[n][c].room_type not in (T.ZELDA_ROOM, T.GANON_ROOM)]
+            rng.shuffle(arrive)
+            for _ in range(oneways[n]):
+                if not arrive or not order:
+                    raise Retry
+                ones.append((order.pop(), arrive.pop()))
         while len(order) >= 2:
             pairs.append((order.pop(), order.pop()))
         assert not order, (n, order)
         pairs += [tuple(p) for p in seg_ends]
-        for a, b in pairs:
+        for a, b in pairs + ones:
             ns = copy.deepcopy(tpl)
             ns.left_exit, ns.right_exit = a, b
             out.append(ns)
-            links.setdefault(n, []).append((a, b))
+            links.setdefault(n, []).append((a, b) if (a, b) not in ones else (a, b, "one"))
         if len(out) > 10:
             raise Retry
         stairs_of[n] = out
@@ -706,9 +750,12 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
                 if ns.room_type == T.ITEM_STAIRCASE:
                     items[(n, old)] = ns.room_num
     # ---- the doors
-    budget = [more_ways] if more_ways else None
+    budget = [more_ways] if more_ways and not q2 else None
     sections = {}
     for n in sorted(lvls):
+        if q2:                                  # (2Q logic: the walls as z1rpg.q2shuffle makes them)
+            sections[n] = _doors_q2(n, geo[n][1], rooms_of[n], links.get(n, []), base[n]["solids"], rng, D)
+            continue
         sections[n] = _doors(n, geo[n][1], rooms_of[n], links.get(n, []), base[n]["solids"], rng, D, A, T, WT, Side,
                              Enemy, budget, special[n],
                              lambda c, n=n: _way_in(base[n]["entrance"], c))
@@ -1074,6 +1121,32 @@ def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy, bu
     parts = {w: flood([w]) for w in ways}
     assert all(not (parts[a] & parts[b]) for a in ways for b in ways if a < b), (n, ways)
     return parts
+
+
+def _doors_q2(n, segs, rs, links, vsolids, rng, D):
+    """(the dungeon logic flag, 2Q logic) z1rpg.q2shuffle's walls over a shape's rooms. {way in: the cells it
+    reaches}."""
+    from zora.model.enums import Side
+    from . import q2shuffle
+    cells = sorted(c for s in segs for c in s)
+    ent = segs[0][0]
+    lk = {}
+    for ln in links:
+        a, b = ln[0], ln[1]
+        lk.setdefault(a, []).append(b)
+        if len(ln) == 2:
+            lk.setdefault(b, []).append(a)
+    for _ in range(20):
+        got = q2shuffle._doors(n, cells, rs, ent, lk, rng, D, vsolids, shapes=True)
+        if got is not None:
+            break
+    else:
+        raise Retry
+    walls, _quiet = got
+    for c in cells:
+        for sd in Side:
+            rs[c].walls[sd] = walls[c][sd]
+    return {ent: set(cells)}
 
 
 def _monsters(n, lv, rs, ent, base, seen_e, seen_b, boss_tpl, lvls, rng, A, T, WT, Side, Enemy, replace):

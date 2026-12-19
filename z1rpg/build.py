@@ -33,7 +33,7 @@ def roll(seed: int) -> dict:
 
 
 FLAGS = ("overworld", "armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
-         "bosses", "ganonzelda", "chaos", "compass", "mapname", "secondq")
+         "bosses", "ganonzelda", "chaos", "compass", "mapname", "secondq", "dlogic")
 # (0.140, owner 2026-12-17) "compass": a level's compass shows its item count on the HUD (off: no count); "mapname":
 # its map needed for the level's name over the minimap (off: always shown) - each "off", "on" or "random" (by seed)
 HUD_FLAGS = ("compass", "mapname")
@@ -63,7 +63,8 @@ FLAG_VALUES = {"overworld": (False, True), "armos": (False, True), "anyroads": (
                "majors": (False, True), "mapcomp": ("no", "yes", "inside"), "hearts": ("no", "yes", "inside"),
                "dungeons": ("off", "within", "full", "shapes"), "pushq": (False, True), "enemies": (False, True),
                "bosses": (False, True), "ganonzelda": ("no", "linked", "unlinked"), "chaos": (False, True),
-               "compass": ("off", "on", "random"), "mapname": ("off", "on", "random"), "secondq": (False, True)}
+               "compass": ("off", "on", "random"), "mapname": ("off", "on", "random"), "secondq": (False, True),
+               "dlogic": ("default", "1q", "2q", "random")}     # (owner 2026-12-19: the dungeon logic)
 DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
@@ -153,7 +154,9 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
                 options={"flagset": flagset(options), "overworld shuffle": yn(o["overworld"]), "major items": yn(o["majors"]),
                          "maps and compasses": o["mapcomp"], "heart containers": o["hearts"],
                          "shuffle Armos": yn(o["armos"]), "enemy shuffle": yn(o["enemies"]), "shuffle any roads": yn(bool(o["anyroads"] and o["overworld"])),
-                         "dungeon rooms": ("2Q dungeons" + ("" if d["dungeons"] == "off" else f", rooms {d['dungeons']}")) if d["secondq"] else d["dungeons"], "2Q push block rooms": yn(d["pushq"]),
+                         "dungeon rooms": ("2Q dungeons" + ("" if d["dungeons"] == "off" else f", rooms {d['dungeons']}")) if d["secondq"] else d["dungeons"],
+                         "dungeon logic": ("2Q" if d["q2"] else "1Q") + (" (random)" if d["dlogic"] == "random" else ""),
+                         "2Q push block rooms": yn(d["pushq"]),
                          "boss shuffle": yn(d["bosses"]), "shuffle Ganon and Zelda": d["ganonzelda"],
                          **({"extra dungeon entrances": "yes"} if d["extra"] and d["dungeons"] in ("shapes", "mixed") else {}),
                          "compass shows item count": hud["compass"] + (f" ({yn(hud_on['compass'])})" if hud["compass"] == "random" else ""),
@@ -187,8 +190,13 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
           "enemies": bool(o["enemies"])}
     dp, dsaved = None, None
     d["secondq"] = bool(d["secondq"] and d["dungeons"] in ("off", "within", "full"))
-    d["pushq"] = bool(d["pushq"] and not d["secondq"])
-    if d["dungeons"] != "off" or d["bosses"] or d["ganonzelda"] != "no" or d["secondq"]:
+    # (owner 2026-12-19) the dungeon logic: default the type's own quest, random one roll a seed (its own stream)
+    lg = d.get("dlogic", "default")
+    t2 = dshuffle.type_2q(d)
+    d["q2"] = t2 if lg == "default" else (lg == "2q" if lg != "random" else
+                                          _Random(f"z1rpg-dlogic-{seed}").random() < 0.5)
+    d["pushq"] = bool(d["pushq"] and not d["secondq"] and not d["q2"])
+    if d["dungeons"] != "off" or d["bosses"] or d["ganonzelda"] != "no" or d["secondq"] or d["q2"]:
         import random
         # (0.108) the game the dungeon plan reads: no enemy shuffle yet - it was there, so the plan's rooms held
         # monsters already dealt (Moblins and Lynels in levels), and the final build's deal took those for overworld
@@ -332,6 +340,8 @@ def main(argv=None) -> int:
     p.add_argument("--mapcomp", choices=rando.MODES, default="no", help="maps and compasses: no, yes (in the pool), inside (their level)")
     p.add_argument("--hearts", choices=rando.MODES, default="no", help="the levels' heart containers: no, yes, inside")
     p.add_argument("--dungeons", choices=dshuffle.MODES, default="off", help="dungeon room shuffle: off, within (each level's rooms over its own cells), full (rooms pooled between the levels), shapes (random dungeon shapes)")
+    p.add_argument("--dlogic", choices=("default", "1q", "2q", "random"), default="default",
+                   help="dungeon logic: the quest whose rooms, items, people, walls and monsters the dungeons use")
     p.add_argument("--secondq", action="store_true", help="2Q dungeons (with --dungeons off): the second quest's "
                    "levels, with 16 major items")
     p.add_argument("--pushq", action="store_true", help="2Q push block rooms: push block and stair rooms roll the second quest's layouts")
@@ -358,7 +368,7 @@ def main(argv=None) -> int:
     seed = a.seed if a.seed is not None else random.randrange(1 << 31)
     info = {"want_spoiler": a.spoiler}
     opts = {"overworld": a.overworld, "majors": a.majors, "mapcomp": a.mapcomp, "hearts": a.hearts,
-            "dungeons": a.dungeons, "secondq": a.secondq, "pushq": a.pushq, "extra": a.extra_entrances, "armos": a.armos,
+            "dungeons": a.dungeons, "secondq": a.secondq, "dlogic": a.dlogic, "pushq": a.pushq, "extra": a.extra_entrances, "armos": a.armos,
             "anyroads": a.anyroads, "enemies": a.enemies, "bosses": a.bosses, "ganonzelda": a.ganonzelda,
             "compass": a.compass, "mapname": a.mapname}
     if a.flags:

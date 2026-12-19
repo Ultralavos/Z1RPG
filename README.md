@@ -78,3 +78,10 @@ Zelda and Ganon), new walls the random shapes way with the second quest's walk-t
 one-way shutters (never more in a level than the second quest has), stairs to random cellars and transports, and the
 one-way transports coming up in random rooms. 2Q dungeons use the second quest's monsters: the Ropes flash (the red
 Lynel's health, the blue Moblin's XP) and the Stalfos throw swords (the red Lynel's sword x 0.8).
+
+**Dungeon logic** (flag `dlogic`: same as dungeons / 1Q / 2Q / random - one roll a seed): which quest's rules the
+dungeons use apart from their shapes - the rooms, the counts of floor items, item cellars, transports (one-way ones
+too), old men and hungry Goriyas, the walls and doors, the monsters, and the level numbers (2Q: 2-3, 4-5, 7-8 swap).
+1Q dungeons with 2Q logic: the 1Q shapes on the same squares (spread over all four grids so the cellars fit) filled
+the random shapes way with 2Q's rooms and counts; 2Q dungeons with 1Q logic the reverse; random shapes and mixed
+chaos take the logic's rooms too. With the dungeon room shuffle off, the rooms stay in their own level.

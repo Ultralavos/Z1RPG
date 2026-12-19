@@ -131,6 +131,13 @@
           <option value="shapes">Random shapes</option>
           <option value="mixed">Mixed chaos</option>
         </select></label>
+      <label data-tip="Which quest's rules the dungeons use, apart from their shapes: the rooms, the number of floor items, item cellars, transports, old men and hungry Goriyas, the walls and doors and the monsters - and the level numbers (2Q: 2-3, 4-5 and 7-8 swap). Same as dungeons: the dungeon type's own quest. Random: one roll for the seed.">Dungeon logic
+        <select id="dlogic" data-option>
+          <option value="default" selected>Same as dungeons</option>
+          <option value="1q">1Q</option>
+          <option value="2q">2Q</option>
+          <option value="random">Random</option>
+        </select></label>
       <label data-tip="1Q dungeons: Within shuffles each dungeon's rooms inside it, Across shuffles rooms between all dungeons. Random shapes and mixed chaos always shuffle across all dungeons.">Dungeon room shuffle
         <select id="drooms">
           <option value="off" selected>Off</option>
