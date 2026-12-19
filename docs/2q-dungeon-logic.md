@@ -1,7 +1,10 @@
 # 2Q dungeon logic (planning - not built yet)
 
 A dungeon option for random shapes and mixed chaos: 1Q logic (as now) or 2Q logic. With 2Q logic the levels use
-2nd quest's numbers below. After the build, the level labels swap 2-3, 4-5 and 7-8 as 2Q does.
+2nd quest's numbers below. After the build, the level labels swap 2-3, 4-5 and 7-8 as 2Q does. The counts below are by the game's own
+level number; the swap is what the player reads - LEVEL-N on the map, the HUD and the entrance, and every number
+shown: the hints, the spoiler, the Lost Hills man, the recorder, the tracker, and the numbered maps' and
+compasses' numbers (a map labeled 3 is LEVEL-3's).
 
 ## Major items per level (16, as 1Q logic)
 
