@@ -39,6 +39,8 @@ removing anything. Levels 3-6 stay in grid 3, 7-9 in grid 4.
   old man: its doors as vanilla - north open, east locked. A mugger: a north shutter, opening
   once a sacrifice is made, and the east key door kept (as vanilla 2Q's mugger and guardian rooms, which have doors on the north).
   South (the entrance) stays open; west solid.
+- Level 2, room $55 (the zigzag room north of that, Ropes): push-block stairs (the middle row's west block,
+  column 3) down to Level 2's new item cellar; its bombs a standing item (were a drop).
 
 ## Transports (2Q vanilla: 23, one-way counted where an end has no stairs)
 
