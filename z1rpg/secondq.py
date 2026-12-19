@@ -22,7 +22,8 @@ Changes to the rooms (before the item shuffle):
            old men (z1rpg.statmen), their doors open. Level 9: the guardian, and a hint man whose words are one of
            three (Ganon's part, Zelda's part, the silver arrows - z1rpg.l9hints), unless a mugger is there.
 
-Elsewhere: the hibiscus in shop A's pool slot (the arrows'); the book in shop D's (the blue ring's); the trades'
+Elsewhere: the hibiscus in shop A's pool slot (the arrows'); the book in shop D's (the blue ring's); bait in shop C
+in place of its pity heart (0.172: the second quest has two hungry Goriyas); the trades'
 prizes - the broom's (G5) the red bomb upgrade, the lens' (G9) the Fire Rod, the necklace's (H7) the blue ring.
 """
 import copy
@@ -62,7 +63,9 @@ EXTRA = {}
 FLOOR_QUEST = []
 ROOMS = {}
 # shops: (dest, ware slot, item); trades: (TRADES index, prize, its name)
-WARES = ((0x1D, 2, QREWARD), (0x20, 1, BOOK))
+WARES = ((0x1D, 2, QREWARD), (0x20, 1, BOOK),
+         (0x1F, 2, 0x04))     # (owner 2026-12-19: two hungry Goriyas - shop C sells bait, the pity heart's slot; not
+                              #  a pool slot: bought again and again, as the game's)
 SHOP_QUEST = {(0x1D, 2): HIBISCUS}
 TRADE_PRIZES = ((0, RED_BOMB, "RED BOMBS"), (3, None, "FIRE ROD"), (4, BLUE_RING, "BLUE RING"))
 
