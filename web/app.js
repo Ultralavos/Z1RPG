@@ -195,8 +195,11 @@ function setFlags(code) {
   FLAGS.forEach((id, i) => { if (id !== "chaos") $(id).selectedIndex = picks[i]; });
   if (picks[FLAGS.indexOf("chaos")] && $("dungeons").value === "shapes") $("dungeons").value = "mixed";
   typing = true;                                    // (the box keeps what is being typed)
-  FLAGS.forEach((id) => { if (id !== "chaos") $(id).dispatchEvent(new Event("change")); });
-  typing = false;
+  try {
+    FLAGS.forEach((id) => { if (id !== "chaos") $(id).dispatchEvent(new Event("change")); });
+  } finally {
+    typing = false;                                 // (0.171: never left on - the code would stop following the boxes)
+  }
   return true;
 }
 let typing = false;
@@ -207,6 +210,10 @@ $("flags").addEventListener("input", () => {
   const ok = setFlags(v);
   $("flags").classList.toggle("bad", !ok && v !== "");
 });
+// (0.171, owner 2026-12-19: a code left showing what the boxes no longer said) typed in and left: the boxes' own code
+$("flags").addEventListener("change", showFlags);
+$("dshape").addEventListener("change", showFlags);
+$("drooms").addEventListener("change", showFlags);
 $("flags").addEventListener("change", showFlags);    // (leaving the box: the code as it is now)
 $("copy-flags").addEventListener("click", async () => {
   showFlags();
