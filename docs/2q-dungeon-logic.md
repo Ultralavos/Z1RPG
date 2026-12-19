@@ -6,6 +6,13 @@ level number; the swap is what the player reads - LEVEL-N on the map, the HUD an
 shown: the hints, the spoiler, the Lost Hills man, the recorder, the tracker, and the numbered maps' and
 compasses' numbers (a map labeled 3 is LEVEL-3's).
 
+## Order and the "2Q" dungeon type
+
+Old men are picked first, then the shapes are made. First build: a new dungeon type "2Q" - vanilla 2nd quest's
+dungeons rebuilt exactly, but Levels 1 and 2 moved into their own grid (grid 1, free under 2Q - z1rpg.levels has
+four grids: 1/2 the 1Q blocks, 3/4 the 2Q blocks) at the same squares, so their new item cellars fit without
+removing anything. Levels 3-6 stay in grid 3, 7-9 in grid 4.
+
 ## Major items per level (16, as 1Q logic)
 
 | Level | Floor | Stairs | Total |
