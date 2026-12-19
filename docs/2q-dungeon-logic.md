@@ -42,6 +42,8 @@ removing anything. Levels 3-6 stay in grid 3, 7-9 in grid 4.
 - Level 2, room $55 (the zigzag room north of that, Ropes): push-block stairs (the middle row's west block,
   column 3) down to Level 2's new item cellar - the blue stick (before the item shuffle); its bombs a standing
   item (were a drop).
+- Level 6, room $23 (the double moat south-west of the lava moat $14, Vires, no item): Level 6's new floor item -
+  the necklace (before the item shuffle), dropping when the room is cleared.
 
 ## Transports (2Q vanilla: 23, one-way counted where an end has no stairs)
 
