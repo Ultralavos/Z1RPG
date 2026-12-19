@@ -122,19 +122,15 @@ GEO_GRIDS = {"1Q": {1: 1, 2: 1, 3: 1, 7: 2, 8: 2, 4: 3, 5: 3, 6: 3, 9: 4},
 
 def vanilla_geo(world, quest: str) -> dict:
     """(owner 2026-12-19, the dungeon logic flag) The vanilla shapes as z1rpg.shapes takes them: {level: (grid,
-    [segments])} - each segment a piece of the shape whose rooms join through the vanilla walls (0.173; was: rooms
-    that touch), the way in's first, the way in first in it; z1rpg.shapes joins each to the one before by a
-    transport, as vanilla's halves are."""
-    from zora.model.enums import Side, WallType as WT
+    [segments])} - each segment a piece of the shape whose rooms touch side to side (0.174 as before 0.173: a
+    vanilla wall doesn't split it), the way in's first, the way in first in it; z1rpg.shapes joins each to the one
+    before by a transport."""
+    from zora.model.enums import Side
     levels = getattr(world, "levels_1q", world.levels) if quest == "1Q" else world.levels_2q
     out = {}
     for lv in levels:
         n = lv.level_num
-        rooms = {r.room_num: r for r in lv.rooms if r.room_num in lv.room_nums}
         left = set(lv.room_nums)
-
-        def opens(c, q, sd):
-            return rooms[c].walls[sd] != WT.SOLID_WALL or rooms[q].walls[sd.opposite] != WT.SOLID_WALL
         segs = []
         start = lv.entrance_room
         while left:
@@ -145,7 +141,7 @@ def vanilla_geo(world, quest: str) -> dict:
                 seg.append(c)
                 for q, sd in (([(c - 1, Side.WEST)] if c & 15 else []) + ([(c + 1, Side.EAST)] if (c & 15) < 15
                               else []) + [(c - 16, Side.NORTH), (c + 16, Side.SOUTH)]):
-                    if q in left and opens(c, q, sd):
+                    if q in left:
                         left.discard(q)
                         todo.append(q)
             segs.append(seg)

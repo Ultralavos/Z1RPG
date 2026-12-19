@@ -574,6 +574,8 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
             ow = [s for s in trs if not (D.has_stairs(rooms[s.left_exit]) and D.has_stairs(rooms[s.right_exit]))]
             oneways[n] = len(ow)
             nstairs[n] = len(its) + 2 * len(trs) - len(ow)
+            if n == 2:                          # (owner 2026-12-19: 2Q Level 2's transport is its segment's)
+                nstairs[n] -= 2 * (len(trs) - len(ow))
 
     colors = None
     from zora.generate.steps.shuffle_dungeon_palettes import color_candidates
@@ -586,7 +588,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
             taken[g] |= {c for s in segs for c in s}
             # (0.173) a level's stairways are at most 10: too many pieces, and the smallest joins a neighbor
             its = sum(1 for s in base[n]["cellars"] if s.room_type == T.ITEM_STAIRCASE)
-            room = 10 - its - oneways[n]   # (the two-way transports join the pieces first)
+            room = 10 - its - oneways[n] - (nstairs[n] - its - oneways[n]) // 2
             segs = [list(s) for s in segs]
             while len(segs) - 1 > max(room, 0):
                 touch = lambda a, b: any(abs(x - y) == 16 or (abs(x - y) == 1 and x // 16 == y // 16)
@@ -617,25 +619,8 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
     else:
         geo, taken = geometry(rng)
     layout = {n: geo[n][0] for n in lvls}
-    # (owner 2026-12-19) the pieces of a shape are joined by the level's own two-way transports (1Q Level 5's halves
-    # by its transport, as vanilla); with more pieces than transports, a piece that touches another becomes one with it
-    # (the smallest first - the walls join them), and only a piece touching none gets a transport of its own
-    touch = lambda a, b: any(abs(x - y) == 16 or (abs(x - y) == 1 and x // 16 == y // 16) for x in a for y in b)
-    for n in lvls:
-        g, segs = geo[n]
-        segs = [list(x) for x in segs]
-        its = sum(1 for s_ in base[n]["cellars"] if s_.room_type == T.ITEM_STAIRCASE)
-        tw = (nstairs[n] - its - oneways[n]) // 2
-        while len(segs) - 1 > tw:
-            k = min((i for i in range(1, len(segs)) if any(touch(segs[i], segs[j]) for j in range(len(segs)) if j != i)),
-                    key=lambda i: len(segs[i]), default=None)
-            if k is None:
-                break
-            j = next(j for j in range(len(segs)) if j != k and touch(segs[k], segs[j]))
-            piece = segs.pop(k)
-            segs[j - (j > k)] += piece
-        geo[n] = (g, segs)
-        nstairs[n] -= 2 * min(tw, len(segs) - 1)
+    # (owner 2026-12-19) a shape's every part past the first (a part touching no other side to side) gets a transport
+    # of its own; the level's own transports are its quest's (2Q Level 2's one only reached its separate part: none)
     blocks = {g: LevelBlock([Room.blank(i) for i in range(128)]) for g in GRIDS}
     for b in blocks.values():                   # (an unused square holds no item)
         for i in range(128):
