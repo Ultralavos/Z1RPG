@@ -23,7 +23,8 @@ HOOK = bytes.fromhex("a003ad6f06850ead7006850f20796e")
 def apply(rom: bytearray, g: gate.Gate, a: Asm, maps: bool = False) -> bool:
     """VDRAW into a (bank 8's code; registered in g) and the hook - when a HUD flag is on, or (maps) z1rpg.mapv's
     numbered maps and compasses (their number slots' digits). True if so."""
-    if not (counter.COMPASS_COUNT or counter.MAP_NAME or counter.SUBMENU or maps):
+    if not (counter.COMPASS_COUNT or counter.MAP_NAME or counter.SUBMENU or maps or len(counter.WORD) == 6):
+        # (owner 2026-12-20: a six-letter word's first letter is ours, a column left of the game's record)
         return False
     a.label("VDRAW").b(0xA0, 0x03).abs(0xAD, 0x066F).b(0x85, 0x0E).abs(0xAD, 0x0670).b(0x85, 0x0F).abs(0x20, 0x6E79)
     a.b(0xA5, 0x12).abs(0xCD, LASTMD).br(0xF0, "vd_m").abs(0x8D, LASTMD).br(0xD0, "vd_f")

@@ -82,7 +82,7 @@ flags=table(['Option','What it does'],[
  ('Enemy shuffle','Enemy groups shuffle between dungeons and the overworld.'),
  ('Boss shuffle','Levels 1-8 get random bosses.'),
  ('Shuffle Ganon and Zelda','They move to other rooms of Level 9; Ganon can be required or optional.'),
- ('Player options','Reduce flashing, Up + A menu, Select swaps the B item, Link\'s colors. These don\'t change the seed.'),
+ ('Player options','Reduce flashing, Up + A menu, Select swaps the B item, Link\'s colors, and the level word (4-6 letters in place of LEVEL, or random). These don\'t change the seed.'),
  ('Spoiler log','Also download a list of where everything went.'),
 ],'')
 

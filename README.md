@@ -128,6 +128,10 @@ left empty, or a hidden secret place; a door screen left empty closes). 1-8 open
 entrances that need no item to get to or go in (no raft, ladder, bombs, candle, bracelet or recorder: open doors,
 Armos, the waterfall, graves to push) (z1rpg/owquest.py, z1rpg/rando.py).
 
+**Level word** (a player option: `--player levelword=WORD`; the page's Player tab - your own, or random from a
+list): four to six letters over the dungeon map in place of LEVEL, the dash and number always in their columns (six
+letters start a column left, four leave a blank before the dash). The tracker's board: click LEVEL to type yours.
+
 **Item counter** (flag `counter`: off / on / with compass / random) and **Level numbers** (flag `levelnum`: shown /
 hidden / hidden until map / random): a dungeon's items found / its total on the HUD - never, always in a dungeon, or
 once its compass is had; and its number over the minimap - LEVEL-N, LEVEL-? always, or LEVEL-? until its map is had.

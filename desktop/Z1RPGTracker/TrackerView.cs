@@ -98,7 +98,7 @@ namespace Z1RPGTracker
 
         // ---- drawing helpers
         static Font F(float size, FontStyle st = FontStyle.Bold) { return new Font("Segoe UI", size, st, GraphicsUnit.Pixel); }
-        readonly Font f9 = F(9), f11 = F(11), f13 = F(13), f16 = F(16), f22 = F(22), f30 = F(30);
+        readonly Font f9 = F(9), f11 = F(11), f13 = F(13), f16 = F(16), f20 = F(20), f22 = F(22), f30 = F(30);
 
         static void Box(Graphics g, RectangleF r, Color fill, Color edge, float w = 1)
         {
@@ -635,10 +635,24 @@ namespace Z1RPGTracker
                 int l = lv;
                 Add(tr, () => { S.Cur = l; Done(); }, null, "Show level " + lv + "'s rooms");
             }
-            // (owner 2026-12-17) LEVEL-N as the HUD has it: a letter over each of the map's columns
-            string head = "LEVEL-" + S.Name(S.Cur);
-            for (int i = 0; i < head.Length; i++)
-                Text(g, head[i].ToString(), f22, Color.White, new RectangleF(BX + i * (RW + DG), BY + 24, RW, 26));
+            // (owner 2026-12-17) LEVEL-N as the HUD has it: a letter over each of the map's columns; (owner 2026-12-20)
+            // the player's word (click it to type one): the dash and number always in their columns (six letters
+            // squeezed into the five columns' room, four with a blank before the dash)
+            string word = string.IsNullOrEmpty(S.LevelWord) ? "LEVEL" : S.LevelWord;
+            string before = (word.Length == 4 ? word + " " : word) + "-";
+            float step = (RW + DG) * 6f / before.Length;
+            for (int i = 0; i < before.Length; i++)
+                Text(g, before[i].ToString(), word.Length == 6 ? f20 : f22, Color.White, new RectangleF(BX + i * step + (RW + DG - step) / 2, BY + 24, step, 26));
+            Text(g, S.Name(S.Cur), f22, Color.White, new RectangleF(BX + 6 * (RW + DG), BY + 24, RW, 26));
+            Add(new RectangleF(BX, BY + 24, 6 * (RW + DG), 26), () =>
+            {
+                string w = Prompt.Ask(FindForm(), "Level word", "The word in place of LEVEL (4 to 6 letters):", word);
+                if (w == null) return;
+                w = w.Trim().ToUpperInvariant();
+                if (w.Length < 4 || w.Length > 6) return;
+                foreach (char ch in w) if (ch < 'A' || ch > 'Z') return;
+                S.LevelWord = w; Done();
+            }, () => { S.LevelWord = "LEVEL"; Done(); }, "The level word: click to type yours (right click: LEVEL)");
             Text(g, "wheel up: monsters", f9, Dim, new RectangleF(BX + 7 * (RW + DG) - 70, BY + 24, RW + 70, 12), StringAlignment.Far);
             Text(g, "down: item", f9, Dim, new RectangleF(BX + 7 * (RW + DG) - 70, BY + 36, RW + 70, 12), StringAlignment.Far);
             float gy = BY + 52;

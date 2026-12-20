@@ -250,10 +250,35 @@ function swatch(id) {
   const v = $(id).value, c = v ? parseInt(v, 16) : romTunic()[Number(id.slice(-1))];
   $(id + "-sw").style.background = NES_PALETTE[c & 0x3F];
 }
+// (owner 2026-12-20) the level word: the word over the dungeon map in place of LEVEL (z1rpg.player's levelword)
+const LEVEL_WORDS = ["BOARD", "ASYLUM", "PRISON", "CACTUS", "ARENA", "RINK", "SEWER", "WORLD", "SECTOR", "SHRINE",
+  "CAVERN", "GROTTO", "RUIN", "CRYPT", "MAZE", "ZONE", "AREA", "GAOL", "CASTLE", "PALACE"];
+const LVWORD_KEY = "z1rpg-levelword";
+function levelWord() {
+  const m = $("lvword-mode").value;
+  if (m === "random") return LEVEL_WORDS[Math.floor(Math.random() * LEVEL_WORDS.length)];
+  const w = $("lvword").value.trim().toUpperCase();
+  return m === "custom" && /^[A-Z]{4,6}$/.test(w) ? w : null;
+}
+function lvwordShow() {
+  $("lvword").hidden = $("lvword-mode").value !== "custom";
+  const w = $("lvword").value.trim();
+  $("lvword").classList.toggle("bad", $("lvword-mode").value === "custom" && !/^[A-Za-z]{4,6}$/.test(w));
+  try { localStorage.setItem(LVWORD_KEY, JSON.stringify([$("lvword-mode").value, w])); } catch (e) { /* not remembered */ }
+}
+try {
+  const [m, w] = JSON.parse(localStorage.getItem(LVWORD_KEY) || '["level", ""]');
+  $("lvword-mode").value = ["level", "custom", "random"].includes(m) ? m : "level";
+  $("lvword").value = w || "";
+} catch (e) { /* the default */ }
+$("lvword-mode").addEventListener("change", lvwordShow);
+$("lvword").addEventListener("input", () => { $("lvword").value = $("lvword").value.replace(/[^A-Za-z]/g, ""); lvwordShow(); });
+lvwordShow();
 const player = () => {
   const out = playerBoxes.filter((b) => b.checked).map((b) => b.dataset.player);
   const t = tunicSetting();
-  return t ? [...out, t] : out;
+  const w = levelWord();
+  return [...out, ...(t ? [t] : []), ...(w ? ["levelword=" + w] : [])];
 };
 const playerSave = () => {
   try {

@@ -42,7 +42,8 @@ def set_modes(counter: str, levelnum: str) -> None:
     COMPASS_COUNT, MAP_NAME = counter != "off", levelnum != "shown"
 SUB_MAP, SUB_COMPASS = 0x2800 + 32 * 26 + 1, 0x2800 + 32 * 26 + 22
 SUB_MAP_X, SUB_COMPASS_X, SUB_Y = 0x28, 0xCC, 0x76     # (the sprites: the map over column 5, the compass column 26)
-HEAD = 0x2042                           # the level's name over the minimap
+HEAD = 0x2042                           # the level's name over the minimap (LEVEL- from here, the number at $2048)
+WORD = "LEVEL"                          # (owner 2026-12-20: the player's word - z1rpg.player's levelword; the build)
 ROOM_FLAGS, TAKEN = 0x06FF, 0x10
 MEM_PTR = 0x6BAF                        # the level's room memory (low, high: its info's bytes $31/$32)
 # level: rooms holding a major item (Z1RPG 0.016: the first quest's levels with z1rpg.tweaks' swaps)
@@ -133,14 +134,17 @@ def draw(a, buf: int, tmp: int, tmp2: int, ram=None) -> None:
     a.label("hd_q").b(0xA9, QMARK).br(0xD0, "hd_nm")        # (owner 2026-12-20: LEVEL-? until the map, not blank)
     a.label("hd_s").abs(0xAD, 0x6BB1)                       # (the level's shown number: its information's $33 -
                                                              #  2Q dungeons' swap 2-3, 4-5, 7-8)
+    from .player import level_tiles
+    txt = level_tiles(WORD) + b"\x62"                       # (owner 2026-12-20: the player's word, its dash and
+    head = 0x2048 - len(txt)                                #  number in their columns - six letters a column left)
     a.label("hd_nm").b(0x48, 0xA0, 0x00)                    # (the level's mark: its number, or the bonus' heart)
-    a.label("hd_l").abs(0xB9, "hd_txt").abs(0x9D, buf + 3).b(0xE8, 0xC8, 0xC0, 0x06).br(0xD0, "hd_l")
+    a.label("hd_l").abs(0xB9, "hd_txt").abs(0x9D, buf + 3).b(0xE8, 0xC8, 0xC0, len(txt)).br(0xD0, "hd_l")
     a.b(0x68).abs(0x9D, buf + 3).abs(0x4C, "hd_h")
-    a.label("hd_b").b(0xA0, 0x07, 0xA9, BLANK)
+    a.label("hd_b").b(0xA0, len(txt) + 1, 0xA9, BLANK)
     a.label("hd_k").abs(0x9D, buf + 3).b(0xE8, 0x88).br(0xD0, "hd_k")
-    a.label("hd_h").abs(0xAE, CTX).b(0xA9, HEAD >> 8).abs(0x9D, buf).b(0xA9, HEAD & 0xFF).abs(0x9D, buf + 1)
-    a.b(0xA9, 0x07).abs(0x9D, buf + 2).b(0x8A, 0x18, 0x69, 0x0A, 0xAA).abs(0x4C, "hd_x")
-    a.label("hd_txt").b(0x15, 0x0E, 0x1F, 0x0E, 0x15, 0x62)
+    a.label("hd_h").abs(0xAE, CTX).b(0xA9, head >> 8).abs(0x9D, buf).b(0xA9, head & 0xFF).abs(0x9D, buf + 1)
+    a.b(0xA9, len(txt) + 1).abs(0x9D, buf + 2).b(0x8A, 0x18, 0x69, len(txt) + 4, 0xAA).abs(0x4C, "hd_x")
+    a.label("hd_txt").b(*txt)
     a.label("hd_x")
     # (owner 2026-12-16) the overworld's submenu ($10 0, $E1 set): below the map and compass sprites either side of
     # the triforce (SUBMENU's), the levels (1-9) Link has each for - one side a call, by the frame count ($15 bit 3)

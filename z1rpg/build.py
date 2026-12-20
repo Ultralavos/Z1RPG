@@ -343,6 +343,7 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
            ow: dict = None, final: bool = True) -> bytes:
     R.version(src)
     from . import mode
+    counter.WORD = P.level_word(player)         # (owner 2026-12-20: the player's word over the minimap)
     if not mode.RPG:
         return _build_vanilla(src, layout, seed, plan, player, dungeons, ow, final)
     choices = roll(seed)
@@ -525,7 +526,7 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
     if roomext.EXTRA:                           # (z1rpg.mapv: numbered maps and compasses on a floor)
         from . import mapv
         roomext.apply(out, savx=mapv.SAVX)
-    if counter.COMPASS_COUNT or counter.MAP_NAME or counter.SUBMENU or maps:   # (owner 2026-12-19: the HUD flags
+    if counter.COMPASS_COUNT or counter.MAP_NAME or counter.SUBMENU or maps or len(counter.WORD) == 6:   # (the HUD flags
         from . import hudv                      #  on the game's HUD - z1rpg.hudv; the counter's rooms the built game's)
         from .asm import Asm
         if counter.COMPASS_COUNT:
@@ -539,6 +540,7 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
         g = gate.Gate()
         a = Asm(space.next_free(out, "bank8"))
         hudv.apply(out, g, a, maps)
+        tweaks.blank_name(out)                  # (owner 2026-12-20: z1rpg.counter writes the name - none as it loads)
         code = a.final()
         assert space.alloc(out, "bank8", code) == a.org
         if maps:

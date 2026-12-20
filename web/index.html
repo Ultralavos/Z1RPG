@@ -271,6 +271,13 @@
         <span><i id="tunic1-sw" class="sw"></i>Blue ring <select id="tunic1"></select></span>
         <span><i id="tunic2-sw" class="sw"></i>Red ring <select id="tunic2"></select></span>
       </div>
+      <label data-tip="The word over the dungeon map in place of LEVEL (4 to 6 letters; the number stays in its column). Random: one of the list, picked each time you build.">Level word
+        <select id="lvword-mode">
+          <option value="level" selected>LEVEL</option>
+          <option value="custom">Your own</option>
+          <option value="random">Random</option>
+        </select>
+        <input id="lvword" maxlength="6" placeholder="4-6 letters" autocomplete="off" spellcheck="false" style="width:7em;text-transform:uppercase" hidden></label>
       <p class="hint">Custom graphics are fine: a ROM whose only changes are its sprites, its background and title
         tiles, its dungeon door faces and Link's colors is taken, and the game uses them. Player options don't
         change the seed: two players with the same seed and options play the same game.</p>

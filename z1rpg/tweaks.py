@@ -59,6 +59,16 @@ LENS_ROOM = 0x39
 LEVEL_INFO = 0x9300                     # bank 6: each level's information, $FC bytes (stairways at + $34)
 
 
+def blank_name(rom: bytearray) -> None:
+    """The game's LEVEL-N record blank and its number's store sunk (z1rpg.counter writes the name; RPG off: when
+    z1rpg.hudv does - owner 2026-12-20, no number showing as a level loads)."""
+    c = R.find(rom, 6, bytes.fromhex("204207150e1f0e156200ff"), "tweaks: the level's name")
+    R.put(rom, 6, c + 3, bytes([0x24] * 7))
+    c = R.find(rom, 5, bytes.fromhex("adb16bf0eb8d2568"), "tweaks: the level's number")
+    R.patch(rom, 5, c + 5, bytes.fromhex("8d2568"), bytes([0x8D, NAME_SINK & 0xFF, NAME_SINK >> 8]),
+            "tweaks: the level's number")
+
+
 def apply(rom: bytearray, pieces=(4, 8)) -> None:
     t5 = lambda g, room: R.off(6, g + 4 * 0x80 + room)
     for ga, ra, ia, gb, rb, ib in ITEM_SWAPS:
@@ -129,11 +139,7 @@ def apply(rom: bytearray, pieces=(4, 8)) -> None:
     # (owner 2026-12-14) the level's name over the minimap stays blank on entering too (z1rpg.counter writes it
     # once Link has the map): the game's record (bank 6 $9D04, copied to WRAM $681C at power-on: $2042, 7 tiles,
     # "LEVEL-" and the number InitMode3 stores at $6825) blank, the number's store (bank 5: STA $6825) to NAME_SINK
-    c = R.find(rom, 6, bytes.fromhex("204207150e1f0e156200ff"), "tweaks: the level's name")
-    R.put(rom, 6, c + 3, bytes([0x24] * 7))
-    c = R.find(rom, 5, bytes.fromhex("adb16bf0eb8d2568"), "tweaks: the level's number")
-    R.patch(rom, 5, c + 5, bytes.fromhex("8d2568"), bytes([0x8D, NAME_SINK & 0xFF, NAME_SINK >> 8]),
-            "tweaks: the level's number")
+    blank_name(rom)
     # (owner 2026-12-14) no low-health beep (fixed bank $ED1F: LDA $0604 / ORA #$40 / STA $0604 at a heart or less)
     c = R.find(rom, 7, bytes.fromhex("ad040609408d0406a510"), "tweaks: the low-health beep")
     R.patch(rom, 7, c + 3, bytes.fromhex("0940"), bytes([0x09, 0x00]), "tweaks: the low-health beep")

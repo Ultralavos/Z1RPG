@@ -9,6 +9,9 @@ only how it looks and plays for this player. The build's --player; the page's Pl
                  bank 5 $B7C8, silently: z1rpg.quest's stops included), instead of pausing (bank 7 $EC3C); the bank
                  that was in comes back after (z1rpg.banksafe's lesson: WRAM code runs next)
   tunic=AA,BB,CC Link's tunic with no ring, the blue ring and the red ring (NES colors; both copies of the table)
+  levelword=WORD (owner 2026-12-20) the word over the minimap in place of LEVEL: four to six letters, the number
+                 always in its own column - six letters start a column left, four leave a blank before the dash
+                 (the game's own record, bank 6 $9D07, and z1rpg.counter's)
 
 Custom graphics (a ROM whose only changes are its pictures and Link's colors: z1rpg.rom.custom) need no option:
 the build takes the ROM as it is."""
@@ -31,10 +34,31 @@ def _swap(rom, at, old, new):
     rom[at:at + len(new)] = new
 
 
+LEVEL_RECORD = 0x9D07                   # bank 6: the game's "LEVEL-" (20 42 07: its six tiles, then the number)
+LETTER = {**{chr(65 + i): 10 + i for i in range(26)}, " ": 0x24}
+
+
+def level_word(options) -> str:
+    """The levelword option's word (upper case, 4-6 letters), else LEVEL."""
+    for o in options or ():
+        if o.startswith("levelword="):
+            w = o[10:].strip().upper()
+            if 4 <= len(w) <= 6 and all("A" <= c <= "Z" for c in w):
+                return w
+    return "LEVEL"
+
+
+def level_tiles(word: str) -> bytes:
+    """The tiles before the dash, as they stand left of it: four letters and a blank, five, or six (a column left)."""
+    return bytes(LETTER[c] for c in (word + " " if len(word) == 4 else word))
+
+
 def parse(options) -> tuple:
     """(flags, tunic colors or None) from a list like ["noflash", "tunic=29,32,16"]."""
     flags, tunic = set(), None
     for o in options or ():
+        if o.startswith("levelword="):
+            continue
         if o.startswith("tunic="):
             tunic = tuple(int(c, 16) for c in o[6:].split(","))
             assert len(tunic) == 3 and all(0 <= c < 0x40 for c in tunic), o
@@ -46,6 +70,12 @@ def parse(options) -> tuple:
 
 def apply(rom: bytearray, options=()) -> None:
     flags, tunic = parse(options)
+    word = level_word(options)
+    if word != "LEVEL":                         # (the game's own record: its five letter places - a six-letter
+        at = R.off(6, LEVEL_RECORD)             #  word's first is z1rpg.counter's, a column left)
+        R.expect(rom, at - 3, bytes.fromhex("204207"), "player: the game's LEVEL- record")
+        if rom[at:at + 6] == bytes.fromhex("150e1f0e1562"):      # (RPG on blanks it: z1rpg.counter writes the name)
+            rom[at:at + 5] = level_tiles(word)[-5:]
     if tunic:
         for at in R.TUNIC_COPIES:
             rom[at:at + 3] = bytes(tunic)

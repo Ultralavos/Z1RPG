@@ -110,9 +110,9 @@ namespace Z1RPGTracker
         {
             if (MessageBox.Show(this, "Clear everything for a new run?", "New run", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
             bool top = S.OnTop, hd = S.Hidden, ex = S.Extra, lq = S.Q2, ro = S.RpgOff; string hm = S.HeartMode, mm = S.MapMode,
-                lg = S.Logic, oq = S.OwQuest;
+                lg = S.Logic, oq = S.OwQuest, lw = S.LevelWord;
             if (View.Running) View.StartStop();
-            S = new State { OnTop = top, HeartMode = hm, MapMode = mm, Hidden = hd, Extra = ex, Q2 = lq, Logic = lg, OwQuest = oq, RpgOff = ro };
+            S = new State { OnTop = top, HeartMode = hm, MapMode = mm, Hidden = hd, Extra = ex, Q2 = lq, Logic = lg, OwQuest = oq, RpgOff = ro, LevelWord = lw };
             if (ro) S.Items["sword"] = 0;               // (RPG off: no stick to start)
             Load_();
             S.Save();
