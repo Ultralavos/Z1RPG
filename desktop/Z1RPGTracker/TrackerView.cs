@@ -637,12 +637,17 @@ namespace Z1RPGTracker
             }
             // (owner 2026-12-17) LEVEL-N as the HUD has it: a letter over each of the map's columns; (owner 2026-12-20)
             // the player's word (click it to type one): the dash and number always in their columns (six letters
-            // squeezed into the five columns' room, four with a blank before the dash)
+            // with its first letter off to the left of the first column, as the game has it; four with a blank before
+            // the dash)
             string word = string.IsNullOrEmpty(S.LevelWord) ? "LEVEL" : S.LevelWord;
             string before = (word.Length == 4 ? word + " " : word) + "-";
-            float step = (RW + DG) * 6f / before.Length;
+            if (before.Length == 7)
+            {
+                Text(g, before.Substring(0, 1), f22, Color.White, new RectangleF(BX + 2 - 15, BY + 24, 30, 26));
+                before = before.Substring(1);
+            }
             for (int i = 0; i < before.Length; i++)
-                Text(g, before[i].ToString(), word.Length == 6 ? f20 : f22, Color.White, new RectangleF(BX + i * step + (RW + DG - step) / 2, BY + 24, step, 26));
+                Text(g, before[i].ToString(), f22, Color.White, new RectangleF(BX + i * (RW + DG), BY + 24, RW, 26));
             Text(g, S.Name(S.Cur), f22, Color.White, new RectangleF(BX + 6 * (RW + DG), BY + 24, RW, 26));
             Add(new RectangleF(BX, BY + 24, 6 * (RW + DG), 26), () =>
             {
