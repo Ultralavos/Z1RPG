@@ -320,3 +320,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - 0.195 (owner 2026-12-20): tracker - a 6-letter level word sits with its first letter off to the left of the first column (the rest, the dash and the number in their columns, as in the game) rather than squeezed.
 - 0.196 (owner 2026-12-20): the HUD word on the way into a level showed WORD-0 (the level's number not loaded yet: now blank till it is); with the enemy shuffle, a hungry one's picture comes from its level's group as the shuffle packed it (it drew half a Darknut, half a Wizzrobe).
 - 0.197 (owner 2026-12-20): RPG on - one stats row drawn a HUD call: two rows with the item counter and a six-letter level word ran the tile buffer onto $0340 (the game's; the end mark lost - HUD garbage, then a freeze, at random).
+- 0.198 (owner 2026-12-20): a killing hit puts the HP row next in the HUD's turn (its signature spoiled) - HP 0 shown through the death, not the HP before the hit.

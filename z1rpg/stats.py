@@ -407,6 +407,9 @@ def _routines(a: Asm, g: Gate):
     a.abs(0xAD, HPL).b(0x38).abs(0xED, NUML).abs(0x8D, HPL).abs(0xAD, HPH).abs(0xED, NUMH).abs(0x8D, HPH)
     a.br(0x90, "dm_d").abs(0x0D, HPL).br(0xF0, "dm_d").abs(0x4C, "sync")
     a.label("dm_d").b(0xA9, 0x00).abs(0x8D, HPL).abs(0x8D, HPH).abs(0x20, "sync")
+    # (0.198, owner 2026-12-20) the HP row next of DRAW's (its signature spoiled, the rows' turn back to it): HP 0 shown
+    # through the death (it kept the last HP - DRAW's few calls then went to the other rows)
+    a.b(0xA9, 0x00).abs(0x8D, ROW).abs(0xAD, HSIG).b(0x49, 0xFF).abs(0x8D, HSIG)
     a.abs(0x20, 0xEBA3).abs(0x8D, 0x0670).b(0x85, 0xAC, 0xA9, 0x11, 0x85, 0x12, 0xA9, 0x04, 0x85, 0x98, 0x60)
     # ---- HSTEP: one HP of a refill; the result 0 once full
     # (owner 2026-12-14) a fairy fountain's refill ($63 $40) fills MP too
