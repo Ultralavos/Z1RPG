@@ -356,10 +356,13 @@ class Logic:
             out[lv.level_num] = {"cells": cells}
         return out
 
-    def check(self, items: dict, dests: dict, pieces) -> tuple:
-        """(spots Link can't reach, beatable)."""
+    def check(self, items: dict, dests: dict, pieces, everything: bool = False) -> tuple:
+        """(spots Link can't reach, beatable). everything: Link holds every item from the start (what the places
+        themselves leave out of reach, whatever the items' places)."""
         I, E = self.I, self.E
         held = {I.WOOD_SWORD, I.BOMBS} if self.rpg else {I.BOMBS}   # (RPG off: no stick at the start)
+        if everything:
+            held = {i for i in I if int(i) < 0x20}
         hearts = [3]                            # (RPG off: the sword caves want hearts - 5 and 12)
         ice = (lambda h: I.WAND in h and I.BOOK in h) if self.rpg else (lambda h: False)
         quest = set()
@@ -489,6 +492,26 @@ def _quest_clash(game, items, ldests) -> list:
     return bad
 
 
+def _open18(game, mv, rng):
+    """(owner 2026-12-20, the overworld shuffle's "1-8 open") The shuffle's order with levels 1-8 on entrances that need no
+    item to get to or go in (z1rpg.owquest.open_screens); the rest anywhere. None if too few such entrances."""
+    from . import owquest
+    opens = [s for s in mv if s in owquest.open_screens(game.h, tuple(mv))]
+    lv = [k for k, s in enumerate(mv) if 1 <= game.dests[s] <= 8]
+    if len(opens) < len(lv):
+        return None
+    rng.shuffle(opens)
+    order = [None] * len(mv)
+    for k, s in zip(lv, opens):
+        order[k] = s
+    rest = [s for s in mv if s not in order]
+    rng.shuffle(rest)
+    for k in range(len(mv)):
+        if order[k] is None:
+            order[k] = rest.pop()
+    return order
+
+
 def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
     """The seed's shuffle: {"where": {screen: new screen}, "dests": {screen: dest}, "items": {spot: item}}."""
     o = dict(OPTIONS, **(options or {}))
@@ -499,7 +522,17 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         # the overworld
         dests = dict(game.dests)
         game.where = {}
-        if o["overworld"]:
+        ows = o.get("owshuffle") or ("all" if o["overworld"] else "none")
+        if ows == "dungeons" and o.get("owquest") in ("1qmix", "2qmix"):
+            pass                                # (z1rpg.owquest put the levels on both quests' door screens)
+        elif ows == "dungeons":                 # (owner 2026-12-20: the levels' doors among themselves)
+            mv = [s for s in game.entrances if 1 <= game.dests[s] <= 9]
+            order = list(mv)
+            rng.shuffle(order)
+            for s_old, s_new in zip(mv, order):
+                dests[s_new] = game.dests[s_old]
+                game.where[s_old] = s_new
+        elif o["overworld"]:
             mv = list(game.movable)
             if o["anyroads"]:                   # (owner 2026-12-15: ZORA's take any road caves in the shuffle)
                 roads = {game.O.screen(n) for n in ANY_ROADS}
@@ -509,6 +542,8 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
                 mv = sorted(set(mv) | {s for s in game.entrances if s in armos})
             order = list(mv)
             rng.shuffle(order)
+            if ows == "open18":                 # (owner 2026-12-20: levels 1-8 onto entrances that need no item)
+                order = _open18(game, mv, rng) or order
             for s_old, s_new in zip(mv, order):
                 dests[s_new] = game.dests[s_old]
                 game.where[s_old] = s_new

@@ -34,7 +34,7 @@ def roll(seed: int) -> dict:
 
 FLAGS = ("overworld", "armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
          "bosses", "ganonzelda", "chaos", "compass", "mapname", "secondq", "dlogic", "bombmen", "goriya", "rpg",
-         "start", "owquest")
+         "start", "owquest", "owshuffle")
 # (0.140, owner 2026-12-17) "compass": a level's compass shows its item count on the HUD (off: no count); "mapname":
 # its map needed for the level's name over the minimap (off: always shown) - each "off", "on" or "random" (by seed)
 HUD_FLAGS = ("compass", "mapname")
@@ -48,7 +48,12 @@ def flags(options: dict = None) -> dict:
     o = {**rando.OPTIONS, **dshuffle.OPTIONS, **(options or {})}
     out = {k: o.get(k, "off" if k in HUD_FLAGS else NEW_OFF.get(k, False)) for k in FLAGS}
     out["chaos"] = out["dungeons"] == "mixed"
-    out["anyroads"] = bool(out["anyroads"] and out["overworld"])
+    # (owner 2026-12-20) the overworld shuffle's five: "all" is the old yes (the same game), any other governs
+    if out["owshuffle"] == "all":
+        out["overworld"], out["owshuffle"] = True, "none"
+    elif out["owshuffle"] != "none":
+        out["overworld"] = False
+    out["anyroads"] = bool(out["anyroads"] and (out["overworld"] or out["owshuffle"] in ("open18", "random")))
     out["extra"] = bool(out["extra"] and out["dungeons"] in ("shapes", "mixed"))
     # (owner 2026-12-18) "secondq": with dungeons off the "2Q" dungeon type (z1rpg.secondq); 2Q push blocks can't go
     # with it
@@ -69,8 +74,9 @@ FLAG_VALUES = {"overworld": (False, True), "armos": (False, True), "anyroads": (
                "bombmen": ("no", "yes", "random"), "goriya": ("no", "yes", "random"),   # (owner 2026-12-19: z1rpg.people)
                "rpg": ("on", "off", "random"),  # (owner 2026-12-19: z1rpg.mode - off the game as it was made)
                "start": ("vanilla", "easy", "full", "wood"),
-               "owquest": ("1q", "2q", "1qmix", "2qmix", "random")}     # (owner 2026-12-20: z1rpg.start, z1rpg.owquest)
-NEW_OFF = {"bombmen": "no", "goriya": "no", "rpg": "on", "start": "vanilla", "owquest": "1q"}     # (flags whose default leaves a seed's rolls as before them)
+               "owquest": ("1q", "2q", "1qmix", "2qmix", "random"),
+               "owshuffle": ("none", "all", "dungeons", "open18", "random")}    # (owner 2026-12-20: z1rpg.start, z1rpg.owquest)
+NEW_OFF = {"bombmen": "no", "goriya": "no", "rpg": "on", "start": "vanilla", "owquest": "1q", "owshuffle": "none"}     # (flags whose default leaves a seed's rolls as before them)
 DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
@@ -131,6 +137,10 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
         info["mixed_seed"] = seed
     o = dict(rando.OPTIONS, **(options or {}))
     o0 = dict(o)                                # (as asked: "random" kept for the spoiler)
+    o["owshuffle"] = owquest.resolve_shuffle(o.get("owshuffle", "none"), o.get("overworld"), seed)
+    o["overworld"] = o["owshuffle"] != "none"   # (owner 2026-12-20: z1rpg.rando.plan reads the kind)
+    o["anyroads"] = bool(o.get("anyroads") and o["owshuffle"] in ("all", "open18"))
+    o["owquest"] = owquest.resolve(o.get("owquest", "1q"), seed)
     d = {k: o.pop(k, v) for k, v in dshuffle.OPTIONS.items()}
     hud = {k: o.pop(k, "off") for k in HUD_FLAGS}
     rp = o.pop("rpg", "on")                     # (owner 2026-12-19: z1rpg.mode - random one roll a seed, its own)
@@ -146,18 +156,27 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
         trade.FLOOR_QUEST[:] = []
         trade.TRADES = ()
         trade.SCREEN_QUEST[:] = []
-    else:                                       # (owner 2026-12-20: the overworld quest moves the magical sword
-        oq = owquest.resolve(o.get("owquest", "1q"), seed)     # cave - its trade follows it)
-        if oq != "1q":
-            tmp = R.expand(src)
-            owquest.apply(tmp, oq, seed)
-            mg = owquest.magical_screen(tmp)
-            if mg is not None:
-                trade.TRADES = tuple((mg,) + t[1:] if t[1] == owquest.MAGICAL else t for t in trade.TRADES)
-            trade.TAKE_ANY = owquest.screens_of(tmp, trade.TAKE_ANY_DEST)    # (their MP up: where they are now)
+    # (owner 2026-12-20) dungeons only on a mixed overworld: its roll of the levels' door screens again (z1rpg.owquest's
+    # ATTEMPT) while the dungeons' deal finds no beatable game (the major items left where they are)
+    oq = owquest.resolve(o.get("owquest", "1q"), seed)
+    tries = 8 if o["owshuffle"] == "dungeons" and oq in ("1qmix", "2qmix") else 1
     try:
-        return _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options)
+        for attempt in range(tries):
+            owquest.ATTEMPT = attempt
+            if rpg and oq != "1q":              # (the overworld quest moves the magical sword cave - its trade
+                tmp = R.expand(src)             #  follows it; and the take-any caves' MP up)
+                owquest.apply(tmp, oq, seed, o["owshuffle"])
+                mg = owquest.magical_screen(tmp)
+                trade.TRADES = tuple((mg,) + t[1:] if t[1] == owquest.MAGICAL and mg is not None else t
+                                     for t in kept[2])
+                trade.TAKE_ANY = owquest.screens_of(tmp, trade.TAKE_ANY_DEST)
+            try:
+                return _build_seed(src, layout, seed, dict(o), o0, dict(d), hud, info, player, shown, options)
+            except RuntimeError:
+                if attempt == tries - 1:
+                    raise
     finally:
+        owquest.ATTEMPT = 0
         mode.RPG = was_rpg
         roomext.EXTRA.clear()
         roomext.EXTRA.update(kept[0])
@@ -199,7 +218,7 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
             ch = roll(seed)
             info["spoiler_text"] = SP.text(
                 src, out, shown, VERSION,
-                options={"flagset": flagset(options), "overworld shuffle": yn(o["overworld"]), "major items": yn(o["majors"]),
+                options={"flagset": flagset(options), "overworld shuffle": o["owshuffle"] + (" (random)" if o0.get("owshuffle") == "random" else ""), "major items": yn(o["majors"]),
                          "maps and compasses": o["mapcomp"], "heart containers": o["hearts"],
                          "shuffle Armos": yn(o["armos"]), "enemy shuffle": yn(o["enemies"]), "shuffle any roads": yn(bool(o["anyroads"] and o["overworld"])),
                          "dungeon rooms": ("2Q dungeons" + ("" if d["dungeons"] == "off" else f", rooms {d['dungeons']}")) if d["secondq"] else d["dungeons"],
@@ -215,7 +234,7 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
                          "RPG": yn(mode.RPG) + (" (random)" if o0.get("rpg") == "random" else ""),
                          "start screen": o.get("start", "vanilla"),
                          "overworld quest": owquest.resolve(o.get("owquest", "1q"), seed)
-                         + (" (random)" if o.get("owquest") == "random" else "")},
+                         + (" (random)" if o0.get("owquest") == "random" else "")},
                 start={"HP": ch["start_hp"], "MP": ch["start_mp"], "STR": ch["str"], "INT": ch["int"],
                        "DEF": ch["def"], "luck (hidden)": ch["luck"]["start"],
                        "luck gains (levels 2-30)": "".join(str(x) for x in ch["luck"]["gains"])} if mode.RPG else {})
@@ -248,7 +267,7 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
     # (owner 2026-12-15) the overworld's own shuffles, in every build of the seed (ZORA's): the Armos, the any roads
     ow = {"armos": bool(o["armos"]), "anyroads": bool(o["anyroads"] and o["overworld"]), "seed": seed,
           "enemies": bool(o["enemies"]), "start": o.get("start", "vanilla"),   # (owner 2026-12-20: z1rpg.start)
-          "owquest": owquest.resolve(o.get("owquest", "1q"), seed)}           # (owner 2026-12-20: z1rpg.owquest)
+          "owquest": owquest.resolve(o.get("owquest", "1q"), seed), "owshuffle": o["owshuffle"]}           # (owner 2026-12-20: z1rpg.owquest)
     dp, dsaved = None, None
     d["secondq"] = bool(d["secondq"] and d["dungeons"] in ("off", "within", "full"))
     # (owner 2026-12-19) the dungeon logic: default the type's own quest, random one roll a seed (its own stream)
@@ -259,6 +278,7 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
     d["classic"] = lg == "default" and not mode.RPG   # (owner 2026-12-20: RPG off - ZORA's room items, dshuffle.classic)
     d["tchaos"] = lg == "tchaos"                # (owner 2026-12-20: Total chaos - z1rpg.ichaos, the dungeon type's quest)
     d["majors_on"] = bool(o["majors"])
+    d["ow_changed"] = o.get("owquest", "1q") != "1q"     # (owner 2026-12-20: z1rpg.owquest - its levels' doors moved)
     d["ichaos"] = lg in ("1qchaos", "2qchaos", "tchaos")  # (owner 2026-12-19: z1rpg.ichaos - the items' places rolled again)
     d["hearts"], d["mapcomp"] = o.get("hearts", "no"), o.get("mapcomp", "no")   # (what it rolls)
     d["pushq"] = bool(d["pushq"] and not d["secondq"] and not d["q2"])
@@ -340,7 +360,7 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     out = R.expand(src)
     space.reset(out)
     if ow:                                      # (owner 2026-12-20: the overworld quest - before the rest reads it)
-        owquest.apply(out, ow.get("owquest"), ow["seed"])
+        owquest.apply(out, ow.get("owquest"), ow["seed"], ow.get("owshuffle"))
     if ow and ow.get("armos"):                  # (owner 2026-12-15: ZORA's Shuffle Armos)
         rando.shuffle_armos(out, ow["seed"])
     quotes.reset(out)
@@ -438,7 +458,7 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
     out = R.expand(src)
     space.reset(out)
     if ow:                                      # (owner 2026-12-20: the overworld quest)
-        owquest.apply(out, ow.get("owquest"), ow["seed"])
+        owquest.apply(out, ow.get("owquest"), ow["seed"], ow.get("owshuffle"))
     from . import horseshoe, bonus, l9hints
     horseshoe.CUR.clear()                       # (none of the extras)
     bonus.CUR.clear()
@@ -546,6 +566,10 @@ def main(argv=None) -> int:
                    "(ZORA's): linked, Ganon must be beaten to reach Zelda; unlinked, not")
     p.add_argument("--compass", choices=("off", "on", "random"), default="off", help="a level's compass shows its item count on the HUD")
     p.add_argument("--mapname", choices=("off", "on", "random"), default="off", help="a level's map needed for its name over the minimap")
+    p.add_argument("--owshuffle", choices=("none", "all", "dungeons", "open18", "random"), default="none",
+                   help="the overworld shuffle: all caves (as --overworld), dungeons only (a mixed overworld: onto both "
+                   "quests' 15 door screens, open ones first), all caves with levels 1-8 on entrances that need no "
+                   "item, or random")
     p.add_argument("--owquest", choices=("1q", "2q", "1qmix", "2qmix", "random"), default="1q", help="the overworld "
                    "quest (ZORA's): the first's, the second's, either's secret caves dealt over both quests' places, "
                    "or random")
@@ -563,7 +587,7 @@ def main(argv=None) -> int:
             "dungeons": a.dungeons, "secondq": a.secondq, "dlogic": a.dlogic, "pushq": a.pushq, "extra": a.extra_entrances, "armos": a.armos,
             "anyroads": a.anyroads, "enemies": a.enemies, "bosses": a.bosses, "ganonzelda": a.ganonzelda,
             "compass": a.compass, "mapname": a.mapname, "bombmen": a.bombmen, "goriya": a.goriya,
-            "start": a.start, "owquest": a.owquest}
+            "start": a.start, "owquest": a.owquest, "owshuffle": a.owshuffle}
     if a.flags:
         opts = from_flagset(a.flags)
     out = build(src, seed=seed, options=opts, info=info,

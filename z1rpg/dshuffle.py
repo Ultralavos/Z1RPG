@@ -48,7 +48,8 @@ MODES = ("off", "within", "full", "shapes", "mixed")   # (mixed: owner 2026-12-1
 DRAW_ORDER = (7, 6, 4, 8, 3, 1, 2, 5, 9)     # (owner 2026-12-15) the full shuffle's draws; 9 takes what's left
 OPTIONS = {"dungeons": "off", "pushq": False, "extra": False, "bosses": False, "ganonzelda": "no", "secondq": False,
            "dlogic": "default", "q2": None, "bombmen": "no", "goriya": "no",
-           "ichaos": False, "classic": False, "tchaos": False, "majors_on": False}             # (z1rpg.ichaos also reads the plan's "hearts" and "mapcomp", the build's)   # (owner 2026-12-19: z1rpg.people)
+           "ichaos": False, "classic": False, "tchaos": False, "majors_on": False,
+           "ow_changed": False}             # (z1rpg.ichaos also reads the plan's "hearts" and "mapcomp", the build's)   # (owner 2026-12-19: z1rpg.people)
 GZ_MODES = ("no", "linked", "unlinked")     # (owner 2026-12-15, ZORA's: Shuffle Ganon and Zelda; linked: Ganon
                                             #  must be beaten - ZORA's Force Ganon Fight)
 BOSS_SETS = 0x8014                          # bank 3: the boss-set pointers (0 the overworld, 1-9 the levels)
@@ -1109,7 +1110,11 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         try:
             game = rando.Game(src, bytes(trial))
             logic = rando.Logic(game)
-            left, win = logic.check(dict(game.items), dict(game.dests), pieces)
+            # (owner 2026-12-20) the major item shuffle on and the overworld not the game's own (the overworld quest's
+            # or its shuffle's dungeons put a level behind what it holds): what the places leave out with every item
+            # - z1rpg.rando's plan then deals the items and checks the seed
+            every = bool(o.get("majors_on") and o.get("ow_changed"))
+            left, win = logic.check(dict(game.items), dict(game.dests), pieces, everything=every)
         finally:
             restore(saved)
         # (0.106, owner 2026-12-15) the trades in the logic as everywhere: a trade counts once its wanted quest item
