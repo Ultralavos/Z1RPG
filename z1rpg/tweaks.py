@@ -101,7 +101,7 @@ def apply(rom: bytearray, pieces=(4, 8)) -> None:
         rom[o] = (rom[o] & 0xC0) | now
         rom[o + 0x3C] = price
     from .trade import TAKE_ANY, TAKE_ANY_DEST, QREWARD
-    for screen in TAKE_ANY:
+    for screen in TAKE_ANY:                     # (z1rpg.owquest: the overworld quest's take-any screens)
         assert rom[R.off(6, LEVEL_BLOCK_DEST + screen)] >> 2 == TAKE_ANY_DEST, f"tweaks: screen {screen:#x}'s take-any cave"
     o = R.off(6, WARES + 3 * (TAKE_ANY_DEST - 0x10) + 1)
     assert rom[o] & 0x3F == 0x3F, "tweaks: the take-any caves' middle"

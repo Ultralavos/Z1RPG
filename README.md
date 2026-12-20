@@ -113,6 +113,13 @@ the boss, Ganon and Zelda and enemy shuffles, the hint caves and Level 9's old m
 on the game's own HUD; the pay hint caves keep Z1RPG's prices. Maps and compasses shuffled anywhere are drawn with their
 level's number away from it, as with RPG on (z1rpg/mode.py, z1rpg/mapv.py).
 
+**Overworld quest** (flag `owquest`: 1Q / 2Q / 1Q mixed / 2Q mixed / random - ZORA's): 2Q, the second quest's
+overworld (its secret caves shown, the first quest's gone, its dungeon doors, its A12, D13 and H5, the recorder opening
+its lakes); 1Q mixed and 2Q mixed, that quest's secret caves dealt over all 31 secret places of both quests (the rest
+hidden; 2Q mixed also takes the second quest's seven caves on ordinary screens, and keeps Levels 5 and 7 at their
+first-quest doors); random, one of the four a seed. Played from a first-quest file. With RPG on, the hibiscus trade
+follows the magical sword cave (2Q: A10) and the take-any caves' MP up follows the take-any caves (z1rpg/owquest.py).
+
 **Start screen** (flag `start`: vanilla / easy / full / wood): where Link starts - H8, one of ZORA's 51 start
 screens (easy), one of its 90 (full), or the wood sword cave's screen (the screen below where Link can't start
 there). Link starts only on land he walks to H8 and back from, so the logic is the same as from H8; the start

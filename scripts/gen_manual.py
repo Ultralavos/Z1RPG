@@ -61,6 +61,7 @@ dun=table(['Level','Floor item','Stair items','Also'],[
  ('5','1','1','"'),('6','1','1','"'),('7','1','1','"'),('8','—','2','"'),('9','—','2','map, compass')],'')
 
 flags=table(['Option','What it does'],[
+ ('Overworld quest','1Q, 2Q, 1Q mixed, 2Q mixed or random: which quest\'s overworld. Mixed deals that quest\'s secret caves over both quests\' secret places. With RPG on, the hibiscus trade follows the magical sword cave.'),
  ('Start screen','Vanilla, easy, full or wood sword screen: where Link starts. Easy picks one of 51 screens, full one of 90 anywhere on the map, wood sword screen the wood sword cave\'s screen. The start screen never has monsters.'),
  ('Shuffle overworld','Caves, shops and dungeon entrances swap places.'),
  ('Shuffle Armos','The Armos that hides an item moves to another Armos screen.'),

@@ -223,6 +223,13 @@ class Game:
                 self.items[sp] = SWORD
         self.dests = {s: out[R.off(6, LEVEL_BLOCK_DEST + s)] >> 2 for s in range(128)}
         self.ways = {s: O.ways_in(self.h, s, 1, False) for s in range(128)}
+        from . import owquest                           # (owner 2026-12-20: the overworld quest - the lakes the
+        rec = owquest.recorder_screens(out)             #  recorder opens are its list's, as turned round)
+        for s, ks in self.ways.items():
+            ks = [k for k in ks if k != "recorder"]
+            if s in rec and self.dests[s] and out[O.F + s] >> 6 in (0, 1):
+                ks.append("recorder")
+            self.ways[s] = ks
         self.entrances = [s for s in range(128) if self.dests[s] and self.ways[s]]
         keep = {O.screen(n) for n in KEEP + ANY_ROADS}
         self.movable = [s for s in self.entrances if s not in keep]

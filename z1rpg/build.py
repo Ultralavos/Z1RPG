@@ -12,7 +12,7 @@ import random
 from random import Random as _Random
 import sys
 
-from . import economy, upgrade, luck
+from . import economy, upgrade, luck, owquest
 from . import VERSION, rom as R, space, save, levels, stats, gate, stick, enemies, rods, quest, trade, quotes, abilities, statmen, tweaks, drops, redbomb, counter, roomext, mapcomp, rando, banksafe, player as P, dshuffle
 
 
@@ -34,7 +34,7 @@ def roll(seed: int) -> dict:
 
 FLAGS = ("overworld", "armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
          "bosses", "ganonzelda", "chaos", "compass", "mapname", "secondq", "dlogic", "bombmen", "goriya", "rpg",
-         "start")
+         "start", "owquest")
 # (0.140, owner 2026-12-17) "compass": a level's compass shows its item count on the HUD (off: no count); "mapname":
 # its map needed for the level's name over the minimap (off: always shown) - each "off", "on" or "random" (by seed)
 HUD_FLAGS = ("compass", "mapname")
@@ -68,8 +68,9 @@ FLAG_VALUES = {"overworld": (False, True), "armos": (False, True), "anyroads": (
                "dlogic": ("default", "1q", "2q", "random", "1qchaos", "2qchaos", "tchaos"),     # (owner 2026-12-19: the dungeon logic)
                "bombmen": ("no", "yes", "random"), "goriya": ("no", "yes", "random"),   # (owner 2026-12-19: z1rpg.people)
                "rpg": ("on", "off", "random"),  # (owner 2026-12-19: z1rpg.mode - off the game as it was made)
-               "start": ("vanilla", "easy", "full", "wood")}    # (owner 2026-12-20: z1rpg.start)
-NEW_OFF = {"bombmen": "no", "goriya": "no", "rpg": "on", "start": "vanilla"}     # (flags whose default leaves a seed's rolls as before them)
+               "start": ("vanilla", "easy", "full", "wood"),
+               "owquest": ("1q", "2q", "1qmix", "2qmix", "random")}     # (owner 2026-12-20: z1rpg.start, z1rpg.owquest)
+NEW_OFF = {"bombmen": "no", "goriya": "no", "rpg": "on", "start": "vanilla", "owquest": "1q"}     # (flags whose default leaves a seed's rolls as before them)
 DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
@@ -139,12 +140,21 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
         info["rpg"] = rpg
     was_rpg, mode.RPG = mode.RPG, rpg
     from . import trade, roomext
-    kept = (dict(roomext.EXTRA), list(trade.FLOOR_QUEST), trade.TRADES, list(trade.SCREEN_QUEST))
+    kept = (dict(roomext.EXTRA), list(trade.FLOOR_QUEST), trade.TRADES, list(trade.SCREEN_QUEST), trade.TAKE_ANY)
     if not rpg:                                 # (RPG off: none of Z1RPG's floor items, trades or quest items)
         roomext.EXTRA.clear()
         trade.FLOOR_QUEST[:] = []
         trade.TRADES = ()
         trade.SCREEN_QUEST[:] = []
+    else:                                       # (owner 2026-12-20: the overworld quest moves the magical sword
+        oq = owquest.resolve(o.get("owquest", "1q"), seed)     # cave - its trade follows it)
+        if oq != "1q":
+            tmp = R.expand(src)
+            owquest.apply(tmp, oq, seed)
+            mg = owquest.magical_screen(tmp)
+            if mg is not None:
+                trade.TRADES = tuple((mg,) + t[1:] if t[1] == owquest.MAGICAL else t for t in trade.TRADES)
+            trade.TAKE_ANY = owquest.screens_of(tmp, trade.TAKE_ANY_DEST)    # (their MP up: where they are now)
     try:
         return _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options)
     finally:
@@ -154,6 +164,7 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
         trade.FLOOR_QUEST[:] = kept[1]
         trade.TRADES = kept[2]
         trade.SCREEN_QUEST[:] = kept[3]
+        trade.TAKE_ANY = kept[4]
 
 
 def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
@@ -202,7 +213,9 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
                          "compass shows item count": hud["compass"] + (f" ({yn(hud_on['compass'])})" if hud["compass"] == "random" else ""),
                          "map needed to show level number": hud["mapname"] + (f" ({yn(hud_on['mapname'])})" if hud["mapname"] == "random" else ""),
                          "RPG": yn(mode.RPG) + (" (random)" if o0.get("rpg") == "random" else ""),
-                         "start screen": o.get("start", "vanilla")},
+                         "start screen": o.get("start", "vanilla"),
+                         "overworld quest": owquest.resolve(o.get("owquest", "1q"), seed)
+                         + (" (random)" if o.get("owquest") == "random" else "")},
                 start={"HP": ch["start_hp"], "MP": ch["start_mp"], "STR": ch["str"], "INT": ch["int"],
                        "DEF": ch["def"], "luck (hidden)": ch["luck"]["start"],
                        "luck gains (levels 2-30)": "".join(str(x) for x in ch["luck"]["gains"])} if mode.RPG else {})
@@ -234,7 +247,8 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
         return out
     # (owner 2026-12-15) the overworld's own shuffles, in every build of the seed (ZORA's): the Armos, the any roads
     ow = {"armos": bool(o["armos"]), "anyroads": bool(o["anyroads"] and o["overworld"]), "seed": seed,
-          "enemies": bool(o["enemies"]), "start": o.get("start", "vanilla")}   # (owner 2026-12-20: z1rpg.start)
+          "enemies": bool(o["enemies"]), "start": o.get("start", "vanilla"),   # (owner 2026-12-20: z1rpg.start)
+          "owquest": owquest.resolve(o.get("owquest", "1q"), seed)}           # (owner 2026-12-20: z1rpg.owquest)
     dp, dsaved = None, None
     d["secondq"] = bool(d["secondq"] and d["dungeons"] in ("off", "within", "full"))
     # (owner 2026-12-19) the dungeon logic: default the type's own quest, random one roll a seed (its own stream)
@@ -325,6 +339,8 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
                                               tuple(_Random(f"z1rpg-statmen-extra-{seed}").sample(range(5), 3))))
     out = R.expand(src)
     space.reset(out)
+    if ow:                                      # (owner 2026-12-20: the overworld quest - before the rest reads it)
+        owquest.apply(out, ow.get("owquest"), ow["seed"])
     if ow and ow.get("armos"):                  # (owner 2026-12-15: ZORA's Shuffle Armos)
         rando.shuffle_armos(out, ow["seed"])
     quotes.reset(out)
@@ -421,6 +437,8 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
     """(owner 2026-12-19) RPG off (z1rpg.mode): the game as it was made, the shuffles' work only."""
     out = R.expand(src)
     space.reset(out)
+    if ow:                                      # (owner 2026-12-20: the overworld quest)
+        owquest.apply(out, ow.get("owquest"), ow["seed"])
     from . import horseshoe, bonus, l9hints
     horseshoe.CUR.clear()                       # (none of the extras)
     bonus.CUR.clear()
@@ -528,6 +546,9 @@ def main(argv=None) -> int:
                    "(ZORA's): linked, Ganon must be beaten to reach Zelda; unlinked, not")
     p.add_argument("--compass", choices=("off", "on", "random"), default="off", help="a level's compass shows its item count on the HUD")
     p.add_argument("--mapname", choices=("off", "on", "random"), default="off", help="a level's map needed for its name over the minimap")
+    p.add_argument("--owquest", choices=("1q", "2q", "1qmix", "2qmix", "random"), default="1q", help="the overworld "
+                   "quest (ZORA's): the first's, the second's, either's secret caves dealt over both quests' places, "
+                   "or random")
     p.add_argument("--start", choices=("vanilla", "easy", "full", "wood"), default="vanilla", help="the start screen: "
                    "H8, one of ZORA's 51 (easy) or 90 (full), or the wood sword cave's screen")
     p.add_argument("--spoiler", action="store_true", help="print where everything went")
@@ -542,7 +563,7 @@ def main(argv=None) -> int:
             "dungeons": a.dungeons, "secondq": a.secondq, "dlogic": a.dlogic, "pushq": a.pushq, "extra": a.extra_entrances, "armos": a.armos,
             "anyroads": a.anyroads, "enemies": a.enemies, "bosses": a.bosses, "ganonzelda": a.ganonzelda,
             "compass": a.compass, "mapname": a.mapname, "bombmen": a.bombmen, "goriya": a.goriya,
-            "start": a.start}
+            "start": a.start, "owquest": a.owquest}
     if a.flags:
         opts = from_flagset(a.flags)
     out = build(src, seed=seed, options=opts, info=info,
