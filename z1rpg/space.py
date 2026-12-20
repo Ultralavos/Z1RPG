@@ -19,6 +19,8 @@ REGIONS = {
     "bank1q": (1, 0xB870, 0xBF50),
     "bank1b": (1, 0x8CAE, 0x8D00),      # (0.168: a free run in bank 1's code - z1rpg.statmen's tables)
     "wram1": (1, 0xB751, 0xB770),       # (bank 1's tail inside the game's WRAM copy: $7EE1-$7EFF, any bank in)
+    "wram2": (1, 0xB770, 0xB86F),       # (RPG off only - z1rpg.mapv: the power-on copy made to run to $7FFF: WRAM
+                                        #  $7F00-$7FFE, any bank in)
     "bank2": (2, 0xB100, 0xBF2F),
     "bank5": (5, 0xB8A0, 0xBF50),
     "bank4": (4, 0xB480, 0xBF00),

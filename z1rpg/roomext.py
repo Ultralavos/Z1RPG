@@ -14,18 +14,20 @@ EXTRA = {(2, 0x15): 0x3E,               # (owner 2026-12-14) Level 2's cellar: t
          (7, 0x39): 0x3E}               # (owner 2026-12-14) Level 7's triple Digdogger: the magnifying lens
 
 
-def apply(rom: bytearray, extra: dict = None) -> None:
+def apply(rom: bytearray, extra: dict = None, savx: int = None) -> None:
+    """savx: X kept there (RPG off: z1rpg.mapv's; else stats' SAVX2)."""
+    SAVX2_ = SAVX2 if savx is None else savx
     extra = dict(EXTRA if extra is None else extra)
     items = sorted(extra.items())
     a = Asm(space.next_free(rom, "bank5"))
-    a.label("ext").abs(0x8E, SAVX2)
+    a.label("ext").abs(0x8E, SAVX2_)
     if items:
         a.b(0xA2, len(items) - 1)
         a.label("ex_l").abs(0xBD, "ex_lv").b(0xC5, 0x10).br(0xD0, "ex_n").b(0x98).abs(0xDD, "ex_rm").br(0xD0, "ex_n")
         a.abs(0xBD, "ex_it").abs(0x4C, "ex_d")
         a.label("ex_n").b(0xCA).br(0x10, "ex_l")
     a.abs(0xB9, 0x6A7E).b(0x29, 0x1F)
-    a.label("ex_d").abs(0xAE, SAVX2).b(0x60)
+    a.label("ex_d").abs(0xAE, SAVX2_).b(0x60)
     if items:
         a.label("ex_lv").b(*[lv for (lv, _), _ in items])
         a.label("ex_rm").b(*[rm for (_, rm), _ in items])

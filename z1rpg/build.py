@@ -446,8 +446,13 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
         from . import enemymix
         enemymix.apply(out, src, ow["seed"])
     economy.apply_vanilla(out, seed)            # (the shops' prices spread; the rest the game's own)
-    if counter.COMPASS_COUNT or counter.MAP_NAME:   # (owner 2026-12-19: the HUD flags on the game's HUD -
-        from . import hudv                          #  z1rpg.hudv; the counter's rooms the built game's)
+    maps = bool(plan and plan.get("options", {}).get("mapcomp") == "yes")
+    counter.SUBMENU = bool(plan and plan.get("options", {}).get("mapcomp", "no") != "no")
+    if roomext.EXTRA:                           # (z1rpg.mapv: numbered maps and compasses on a floor)
+        from . import mapv
+        roomext.apply(out, savx=mapv.SAVX)
+    if counter.COMPASS_COUNT or counter.MAP_NAME or counter.SUBMENU or maps:   # (owner 2026-12-19: the HUD flags
+        from . import hudv                      #  on the game's HUD - z1rpg.hudv; the counter's rooms the built game's)
         from .asm import Asm
         if counter.COMPASS_COUNT:
             gm = rando.Game(src, bytes(out))
@@ -459,11 +464,16 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
             counter.ROOMS.update({lv: tuple(rooms.get(lv, ())) for lv in range(1, 10)})
         g = gate.Gate()
         a = Asm(space.next_free(out, "bank8"))
-        hudv.apply(out, g, a)
+        hudv.apply(out, g, a, maps)
         code = a.final()
         assert space.alloc(out, "bank8", code) == a.org
+        if maps:
+            from . import mapv
+            mapv.wram(out, g)
         gate.install(out, g, a)
         hudv.hook(out, g)
+        if counter.SUBMENU:
+            counter.submenu(out)
     P.apply(out, player)
     return bytes(R.finish(out))
 

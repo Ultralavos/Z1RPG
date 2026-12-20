@@ -479,9 +479,6 @@ def _quest_clash(game, items, ldests) -> list:
 def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
     """The seed's shuffle: {"where": {screen: new screen}, "dests": {screen: dest}, "items": {spot: item}}."""
     o = dict(OPTIONS, **(options or {}))
-    from . import mode
-    if not mode.RPG and o["mapcomp"] == "yes":  # (RPG off: a level's map and compass work only in it - for now
-        o["mapcomp"] = "inside"                 #  inside their own levels)
     game = Game(src, out)
     logic = Logic(game)
     from .trade import TRADES

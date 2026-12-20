@@ -92,8 +92,8 @@ take-any caves; the dungeons only the game's own rooms, stairs and old men (2Q: 
 no horseshoe. The other flags still work: the overworld and item shuffles (the wood and magical swords, the letter
 and the shops' wares stay home; nothing progressive), the dungeon types, room shuffles, logic and people shuffles,
 the boss, Ganon and Zelda and enemy shuffles, the hint caves and Level 9's old men (only what the game has). The HUD flags work
-on the game's own HUD; the pay hint caves keep Z1RPG's prices. For now maps and compasses shuffle only inside their own
-levels with it off (z1rpg/mode.py).
+on the game's own HUD; the pay hint caves keep Z1RPG's prices. Maps and compasses shuffled anywhere are drawn with their
+level's number away from it, as with RPG on (z1rpg/mode.py, z1rpg/mapv.py).
 
 **Shuffle bomb upgrade men** (flag `bombmen`: no / yes / random): two rolls of levels 1-8. A rolled level that has a
 bomb upgrade man keeps him; otherwise a bomb upgrade man trades rooms with one of its old men (the same level rolled
