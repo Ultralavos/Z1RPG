@@ -11,9 +11,12 @@ namespace Z1RPGTracker
         readonly TextBox notes = new TextBox();
         readonly FlowLayoutPanel bar = new FlowLayoutPanel();
         readonly Timer tick = new Timer { Interval = 250 }, saver = new Timer { Interval = 400 };
-        readonly CheckBox onTop = new CheckBox(), hidden = new CheckBox(), extra = new CheckBox(), q2 = new CheckBox();
-        readonly ComboBox hearts = new ComboBox(), maps = new ComboBox();
+        readonly CheckBox onTop = new CheckBox(), hidden = new CheckBox(), extra = new CheckBox();
+        readonly ComboBox hearts = new ComboBox(), maps = new ComboBox(), logic = new ComboBox(), owq = new ComboBox();
+        readonly CheckBox rpgOff = new CheckBox();
         static readonly string[] Modes = { "no", "inside", "full" };
+        static readonly string[] Logics = { "1q", "2q", "1qchaos", "2qchaos", "total" };
+        static readonly string[] Quests = { "1q", "2q", "1qmix", "2qmix" };
         State S;
         bool loading;
 
@@ -32,17 +35,29 @@ namespace Z1RPGTracker
             bar.Dock = DockStyle.Top; bar.BackColor = Bar; bar.Padding = new Padding(6, 5, 6, 4); bar.WrapContents = true;
             bar.AutoSize = true; bar.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             bar.Controls.Add(Btn("New run", NewRun));
-            Drop(hearts, "Heart containers", new[] { "Not shuffled", "In their own level", "Anywhere" }, v => S.HeartMode = v);
-            Drop(maps, "Maps and compasses", new[] { "Not shuffled", "In their own level", "Anywhere" }, v => S.MapMode = v);
+            Drop(hearts, "Heart containers", new[] { "Not shuffled", "In their own level", "Anywhere" }, Modes, v => S.HeartMode = v);
+            Drop(maps, "Maps and compasses", new[] { "Not shuffled", "In their own level", "Anywhere" }, Modes, v => S.MapMode = v);
+            // (owner 2026-12-20) the seed's dungeon logic (the levels' boxes), overworld quest (its entrance screens) and RPG
+            Drop(logic, "Dungeon logic", new[] { "1Q", "2Q", "1Q chaos", "2Q chaos", "Total chaos" }, Logics, v => S.Logic = v);
+            Drop(owq, "Overworld", new[] { "1Q", "2Q", "1Q mixed", "2Q mixed" }, Quests, v => S.OwQuest = v);
+            rpgOff.Text = "RPG off"; rpgOff.AutoSize = true; rpgOff.ForeColor = Ink; rpgOff.Margin = new Padding(10, 6, 4, 0);
+            rpgOff.CheckedChanged += (o, e) =>
+            {
+                if (loading) return;
+                Reshape(() =>
+                {
+                    S.RpgOff = rpgOff.Checked;
+                    if (S.RpgOff && S.Get("sword") == 1 && S.Got("sword") == 0) S.Items["sword"] = 0;   // (no stick to start)
+                    else if (!S.RpgOff && S.Get("sword") == 0) S.Items["sword"] = 1;
+                });
+            };
+            bar.Controls.Add(rpgOff);
             hidden.Text = "Hidden level numbers"; hidden.AutoSize = true; hidden.ForeColor = Ink; hidden.Margin = new Padding(12, 6, 4, 0);
             hidden.CheckedChanged += (o, e) => { if (loading) return; Reshape(() => S.Hidden = hidden.Checked); };
             bar.Controls.Add(hidden);
             extra.Text = "Extra entrances"; extra.AutoSize = true; extra.ForeColor = Ink; extra.Margin = new Padding(10, 6, 4, 0);
             extra.CheckedChanged += (o, e) => { if (loading) return; S.Extra = extra.Checked; Changed(); };
             bar.Controls.Add(extra);
-            q2.Text = "2Q dungeon logic"; q2.AutoSize = true; q2.ForeColor = Ink; q2.Margin = new Padding(10, 6, 4, 0);
-            q2.CheckedChanged += (o, e) => { if (loading) return; Reshape(() => S.Q2 = q2.Checked); };
-            bar.Controls.Add(q2);
             onTop.Text = "On top"; onTop.AutoSize = true; onTop.ForeColor = Ink; onTop.Margin = new Padding(10, 6, 4, 0);
             onTop.CheckedChanged += (o, e) => { if (loading) return; TopMost = onTop.Checked; S.OnTop = onTop.Checked; Changed(); };
             bar.Controls.Add(onTop);
@@ -74,7 +89,9 @@ namespace Z1RPGTracker
             maps.SelectedIndex = Math.Max(0, Array.IndexOf(Modes, S.MapMode));
             hidden.Checked = S.Hidden;
             extra.Checked = S.Extra;
-            q2.Checked = S.Q2;
+            logic.SelectedIndex = Math.Max(0, Array.IndexOf(Logics, S.LogicMode));
+            owq.SelectedIndex = Math.Max(0, Array.IndexOf(Quests, S.OwQuest ?? "1q"));
+            rpgOff.Checked = S.RpgOff;
             View.S = S;
             loading = false;
             View.Invalidate();
@@ -92,20 +109,22 @@ namespace Z1RPGTracker
         void NewRun()
         {
             if (MessageBox.Show(this, "Clear everything for a new run?", "New run", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
-            bool top = S.OnTop, hd = S.Hidden, ex = S.Extra, lq = S.Q2; string hm = S.HeartMode, mm = S.MapMode;
+            bool top = S.OnTop, hd = S.Hidden, ex = S.Extra, lq = S.Q2, ro = S.RpgOff; string hm = S.HeartMode, mm = S.MapMode,
+                lg = S.Logic, oq = S.OwQuest;
             if (View.Running) View.StartStop();
-            S = new State { OnTop = top, HeartMode = hm, MapMode = mm, Hidden = hd, Extra = ex, Q2 = lq };
+            S = new State { OnTop = top, HeartMode = hm, MapMode = mm, Hidden = hd, Extra = ex, Q2 = lq, Logic = lg, OwQuest = oq, RpgOff = ro };
+            if (ro) S.Items["sword"] = 0;               // (RPG off: no stick to start)
             Load_();
             S.Save();
         }
 
-        void Drop(ComboBox c, string label, string[] items, Action<string> set)
+        void Drop(ComboBox c, string label, string[] items, string[] values, Action<string> set)
         {
             bar.Controls.Add(new Label { Text = label, AutoSize = true, ForeColor = Ink, Margin = new Padding(12, 7, 2, 0) });
             c.DropDownStyle = ComboBoxStyle.DropDownList; c.FlatStyle = FlatStyle.Flat; c.Width = 130;
             c.BackColor = Color.FromArgb(44, 48, 60); c.ForeColor = Ink; c.Margin = new Padding(2, 3, 4, 0);
             c.Items.AddRange(items);
-            c.SelectedIndexChanged += (o, e) => { if (loading || c.SelectedIndex < 0) return; Reshape(() => set(Modes[c.SelectedIndex])); };
+            c.SelectedIndexChanged += (o, e) => { if (loading || c.SelectedIndex < 0) return; Reshape(() => set(values[c.SelectedIndex])); };
             bar.Controls.Add(c);
         }
 

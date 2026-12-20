@@ -46,6 +46,13 @@ namespace Z1RPGTracker
         public bool Hidden;
         public bool Extra;                                                          // (owner 2026-12-18) extra entrances: a level on more than one screen
         public bool Q2;                                                             // (owner 2026-12-19) 2Q dungeon logic: the levels' boxes
+        // (owner 2026-12-20) the seed's dungeon logic (1q, 2q, 1qchaos, 2qchaos, total; none saved: Q2's), overworld
+        // quest (1q, 2q, 1qmix, 2qmix) and RPG (off: the game's own items, swords not progressive)
+        public string Logic;
+        public string OwQuest = "1q";
+        public bool RpgOff;
+        public string LogicMode { get { return Logic ?? (Q2 ? "2q" : "1q"); } }
+        public bool LogicQ2 { get { return LogicMode == "2q" || LogicMode == "2qchaos"; } }
         public Dictionary<string, int> Assign = new Dictionary<string, int>();
         public Dictionary<string, string> HidKinds = new Dictionary<string, string>();
 
@@ -68,7 +75,7 @@ namespace Z1RPGTracker
         public string Kinds(int c)
         {
             int n = LevelNum(c);
-            if (n > 0) return Data.Boxes(n, HeartMode, MapMode, Q2);
+            if (n > 0) return Data.Boxes(n, HeartMode, MapMode, LogicQ2, LogicMode, !RpgOff);
             var b = (HeartMode == "no" ? "H" : "F") + "FSS" + (MapMode != "no" ? "FF" : "");
             var k = b.ToCharArray();
             for (int i = 0; i < k.Length; i++)

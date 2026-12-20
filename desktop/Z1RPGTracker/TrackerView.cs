@@ -74,6 +74,7 @@ namespace Z1RPGTracker
                 string key = Data.PoolItems[i, 0];
                 int n = int.Parse(Data.PoolItems[i, 3]);
                 if (key == "heart") n = S.HeartMode == "no" ? 1 : 9;
+                if (key == "sword" && S.RpgOff) n = 3;              // (owner 2026-12-20: RPG off - the game's three swords)
                 int left = n - used(key);
                 if (left <= 0) continue;
                 picks.Add(new Pick { Pic = Data.PoolItems[i, 1], Name = Data.PoolItems[i, 2], P = Data.Progressive(key),
@@ -213,8 +214,8 @@ namespace Z1RPGTracker
                     continue;
                 }
                 FindPic(g, it, Shrink(br, 3));
-                Text(g, kind == 'S' ? "S" : "F", f9, Color.FromArgb(150, 120, 120), new RectangleF(br.Right - 9, br.Bottom - 11, 9, 11));
-                string where = kind == 'S' ? "a stair item" : "a floor item";
+                Text(g, kind == 'S' ? "S" : kind == '?' ? "?" : "F", f9, Color.FromArgb(150, 120, 120), new RectangleF(br.Right - 9, br.Bottom - 11, 9, 11));
+                string where = kind == 'S' ? "a stair item" : kind == '?' ? "an item (floor or stair)" : "a floor item";
                 var bh = Add(br, () => PickFind("Level " + nm + ": " + where, S.LevelNum(l), it, v => { if (v == null) S.LevelItems.Remove(k2); else S.LevelItems[k2] = v; }),
                     () => { S.LevelItems.Remove(k2); Done(); }, (it == null ? "Level " + nm + ": " + where : Data.FindName(it)) + (unknown ? " (middle click: floor / stair)" : ""));
                 int sl2 = slot;
@@ -272,10 +273,13 @@ namespace Z1RPGTracker
                     continue;
                 }
                 int lvl = S.Shown(d);
-                Pic(g, d.Pic(lvl), Shrink(r, 2), lvl > 0);
+                // (owner 2026-12-20) RPG off: the swords are the game's three (wood, white, magical - no stick)
+                int off = S.RpgOff && d.Key == "sword" ? 1 : 0, max = S.RpgOff && d.Key == "sword" ? 3 : d.Max;
+                lvl = Math.Min(lvl, max);
+                Pic(g, d.Pic(lvl > 0 ? lvl + off : 0), Shrink(r, 2), lvl > 0);
                 var dd = d;
-                Add(r, () => { int v = S.Shown(dd); S.Items[dd.Key] = v >= dd.Max ? 0 : v + 1; Done(); },
-                    () => { int v = S.Get(dd.Key); S.Items[dd.Key] = v > 0 ? v - 1 : 0; Done(); }, d.LevelName(Math.Max(lvl, 1)));
+                Add(r, () => { int v = Math.Min(S.Shown(dd), max); S.Items[dd.Key] = v >= max ? 0 : v + 1; Done(); },
+                    () => { int v = S.Get(dd.Key); S.Items[dd.Key] = v > 0 ? v - 1 : 0; Done(); }, d.LevelName(Math.Max(lvl, 1) + off));
             }
         }
 
@@ -357,12 +361,12 @@ namespace Z1RPGTracker
             Text(g, tri + "/8 triforce", f13, Gold, new RectangleF(x0 + 48, y0 + 126, 144, 18), StringAlignment.Near);
             Text(g, beaten + "/9 levels beaten", f13, Ink, new RectangleF(x0 + 48, y0 + 146, 144, 18), StringAlignment.Near);
             int left = 0;
-            foreach (int s in Data.Entrances)
+            foreach (int s in Data.Entrances(S.OwQuest))
             {
                 bool cx; S.OwX.TryGetValue(s.ToString(), out cx);
                 if (!cx && !S.Ow.ContainsKey(s.ToString())) left++;
             }
-            Text(g, left + " of " + Data.Entrances.Length + " entrance screens left", f11, Dim, new RectangleF(x0, y0 + 172, 192, 16), StringAlignment.Near);
+            Text(g, left + " of " + Data.Entrances(S.OwQuest).Length + " entrance screens left", f11, Dim, new RectangleF(x0, y0 + 172, 192, 16), StringAlignment.Near);
             Text(g, "Left click: mark    Right click: take back", f11, Dim, new RectangleF(x0 - 368, y0 + 226, 560, 16), StringAlignment.Near);
             Text(g, "Overworld: click an entrance screen for what's there, right click: nothing there (A: an Armos screen)", f11, Dim, new RectangleF(x0 - 368, y0 + 244, 560, 16), StringAlignment.Near);
         }
@@ -372,7 +376,8 @@ namespace Z1RPGTracker
         void Overworld(Graphics g)
         {
             float cw = W / Data.OwCols, ch = OH / Data.OwRows;
-            var map = Images.Get("overworld_1q");
+            var map = Images.Get(S.OwQuest == "2q" ? "overworld_2q" :        // (owner 2026-12-20: the overworld
+                                 S.OwQuest == "1qmix" || S.OwQuest == "2qmix" ? "overworld_mix" : "overworld_1q");   //  quest's)
             if (map != null)
             {
                 var im = g.InterpolationMode; g.InterpolationMode = InterpolationMode.HighQualityBilinear;
@@ -387,7 +392,7 @@ namespace Z1RPGTracker
                     var r = new RectangleF((s % 16) * cw, OY + (s / 16) * ch, cw, ch);
                     g.DrawRectangle(grid, r.X, r.Y, r.Width, r.Height);
                     if (s == Data.CoastScreen) { Coast(g, r); continue; }
-                    if (!Data.IsEntrance(s)) { g.FillRectangle(shade, r); continue; }    // (no entrance in the first quest)
+                    if (!Data.IsEntrance(s, S.OwQuest)) { g.FillRectangle(shade, r); continue; }    // (no entrance in the overworld's quest)
                     bool x; S.OwX.TryGetValue(s.ToString(), out x);
                     string spot; S.Ow.TryGetValue(s.ToString(), out spot);
                     if (x) g.FillRectangle(dark, r);
@@ -413,7 +418,7 @@ namespace Z1RPGTracker
         bool CanCheck(int s)
         {
             string need;
-            if (!Data.Needs.TryGetValue(s, out need)) return true;
+            if (!Data.Needs(S.OwQuest).TryGetValue(s, out need)) return true;
             var d = Data.Item(need);
             return d != null && S.Shown(d) > 0;
         }
@@ -866,6 +871,7 @@ namespace Z1RPGTracker
                 string key = Data.PoolItems[i, 0];
                 int n = int.Parse(Data.PoolItems[i, 3]);
                 if (key == "heart") n = S.HeartMode == "no" ? 1 : 9;
+                if (key == "sword" && S.RpgOff) n = 3;              // (owner 2026-12-20: RPG off - the game's three swords)
                 int left = n - used(key);
                 if (left <= 0) continue;
                 picks.Add(new Pick { Pic = Data.PoolItems[i, 1], Name = Data.PoolItems[i, 2] + (left > 1 ? " (" + left + " left)" : ""),

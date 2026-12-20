@@ -116,12 +116,24 @@ namespace Z1RPGTracker
         /// <summary>A level's found boxes: H its heart container (taken or not), F a floor item, S a stair (cellar) item.
         /// Hearts "no": the heart box; "inside": a floor box (the last one left becomes the heart); "full": a floor box.
         /// Maps and compasses "inside" / "full": two more floor boxes.</summary>
-        public static string Boxes(int lv, string hearts, string maps, bool q2 = false)
+        public static string Boxes(int lv, string hearts, string maps, bool q2 = false, string logic = null, bool rpg = true)
         {
+            // (owner 2026-12-20) Total chaos: a level holds 0-7 of the mix's items - seven boxes, each floor or stair
+            // (?), with its heart box and, kept to their own level, its heart, map and compass
+            if (logic == "total")
+            {
+                string t = "";
+                if (lv <= 8) t += hearts == "no" ? "H" : hearts == "inside" ? "?" : "";
+                t += "???????";
+                if (maps == "inside") t += "??";
+                return t;
+            }
             string b = "";
             if (lv <= 8) b += hearts == "no" ? "H" : "F";
-            b += (q2 ? Q2Boxes : Q1Boxes)[lv];
+            b += (q2 ? (rpg ? Q2Boxes : Q2BoxesV) : (rpg ? Q1Boxes : Q1BoxesV))[lv];
             if (maps != "no") b += "FF";
+            // (owner 2026-12-20) 1Q / 2Q chaos: as many items, each floor or stair (?)
+            if (logic == "1qchaos" || logic == "2qchaos") b = b.Replace('F', '?').Replace('S', '?');
             return b;
         }
 
@@ -129,10 +141,13 @@ namespace Z1RPGTracker
         // first quest's dungeon logic, and the second quest's (its levels 2-3, 4-5 and 7-8 named the other's)
         static readonly string[] Q1Boxes = { "", "FS", "FS", "S", "S", "FS", "FS", "FS", "SS", "SS" };
         static readonly string[] Q2Boxes = { "", "FS", "S", "FS", "SS", "S", "FS", "FS", "SS", "SS" };
+        // (owner 2026-12-20) RPG off: the game's own items (no Z1RPG extras), by the number the level shows
+        static readonly string[] Q1BoxesV = { "", "FS", "F", "S", "S", "S", "S", "S", "SS", "SS" };
+        static readonly string[] Q2BoxesV = { "", "F", "S", "F", "", "", "", "S", "SS", "F" };
 
         // (owner 2026-12-19) what a first quest entrance screen needs to be checked (none listed: nothing): bombs for a
         // bomb wall, a candle for a bush, the power bracelet for a rock, the recorder for the lake, the raft for the docks
-        public static readonly Dictionary<int, string> Needs = new Dictionary<int, string>
+        public static readonly Dictionary<int, string> Needs1 = new Dictionary<int, string>
         {
             { 1, "bomb" }, { 3, "bomb" }, { 5, "bomb" }, { 7, "bomb" }, { 13, "bomb" }, { 16, "bomb" }, { 18, "bomb" },
             { 19, "bomb" }, { 20, "bomb" }, { 22, "bomb" }, { 30, "bomb" }, { 38, "bomb" }, { 39, "bomb" }, { 44, "bomb" },
@@ -144,6 +159,38 @@ namespace Z1RPGTracker
             { 29, "bracelet" }, { 35, "bracelet" }, { 73, "bracelet" }, { 121, "bracelet" },
             { 66, "recorder" }, { 47, "raft" }, { 69, "raft" },
         };
+        // (owner 2026-12-20) the overworld quest's (z1rpg.owquest): the second quest's needs, and a mixed one's - every
+        // secret place of both quests (D13 its second-quest lake)
+        public static readonly Dictionary<int, string> Needs2 = new Dictionary<int, string>
+        {
+            { 0, "bomb" }, { 1, "bomb" }, { 2, "bomb" }, { 3, "bomb" }, { 6, "recorder" }, { 7, "bomb" }, { 9, "bracelet" },
+            { 13, "bomb" }, { 16, "bomb" }, { 17, "bracelet" }, { 18, "bomb" }, { 19, "bomb" }, { 20, "bomb" }, { 21, "bomb" },
+            { 22, "bomb" }, { 24, "bomb" }, { 25, "bomb" }, { 27, "bracelet" }, { 29, "bracelet" }, { 30, "bomb" },
+            { 35, "bracelet" }, { 38, "bomb" }, { 40, "candle" }, { 41, "recorder" }, { 43, "recorder" }, { 45, "bomb" },
+            { 47, "raft" }, { 48, "recorder" }, { 51, "bomb" }, { 58, "recorder" }, { 60, "recorder" }, { 69, "raft" },
+            { 70, "candle" }, { 72, "candle" }, { 73, "bracelet" }, { 75, "candle" }, { 77, "candle" }, { 81, "candle" },
+            { 83, "candle" }, { 86, "candle" }, { 88, "recorder" }, { 91, "candle" }, { 96, "recorder" }, { 99, "candle" },
+            { 104, "candle" }, { 106, "candle" }, { 108, "candle" }, { 110, "recorder" }, { 114, "recorder" },
+            { 118, "bomb" }, { 120, "candle" }, { 121, "bracelet" }, { 124, "bomb" }, { 125, "bomb" },
+        };
+        public static readonly Dictionary<int, string> NeedsM = new Dictionary<int, string>
+        {
+            { 0, "bomb" }, { 1, "bomb" }, { 2, "bomb" }, { 3, "bomb" }, { 5, "bomb" }, { 6, "recorder" }, { 7, "bomb" },
+            { 9, "bracelet" }, { 13, "bomb" }, { 16, "bomb" }, { 17, "bracelet" }, { 18, "bomb" }, { 19, "bomb" },
+            { 20, "bomb" }, { 21, "bomb" }, { 22, "bomb" }, { 24, "bomb" }, { 25, "bomb" }, { 27, "bracelet" },
+            { 29, "bracelet" }, { 30, "bomb" }, { 35, "bracelet" }, { 38, "bomb" }, { 39, "bomb" }, { 40, "candle" },
+            { 41, "recorder" }, { 43, "recorder" }, { 44, "bomb" }, { 45, "bomb" }, { 47, "raft" }, { 48, "recorder" },
+            { 51, "bomb" }, { 58, "recorder" }, { 60, "recorder" }, { 66, "recorder" }, { 69, "raft" }, { 70, "candle" },
+            { 71, "candle" }, { 72, "candle" }, { 73, "bracelet" }, { 75, "candle" }, { 77, "candle" }, { 81, "candle" },
+            { 83, "candle" }, { 86, "candle" }, { 88, "recorder" }, { 91, "candle" }, { 96, "recorder" }, { 98, "candle" },
+            { 99, "candle" }, { 103, "bomb" }, { 104, "candle" }, { 106, "candle" }, { 107, "candle" }, { 108, "candle" },
+            { 109, "candle" }, { 110, "recorder" }, { 113, "bomb" }, { 114, "recorder" }, { 118, "bomb" }, { 120, "candle" },
+            { 121, "bracelet" }, { 123, "bomb" }, { 124, "bomb" }, { 125, "bomb" },
+        };
+        public static Dictionary<int, string> Needs(string quest)
+        {
+            return quest == "2q" ? Needs2 : quest == "1qmix" || quest == "2qmix" ? NeedsM : Needs1;
+        }
 
         public static string FindPic(string key)
         {
@@ -218,15 +265,34 @@ namespace Z1RPGTracker
         // (owner 2026-12-17) the screens that can be clicked: every first quest entrance (open, bombed, burned, pushed,
         // a gravestone, the waterfall, the Armos), and the five screens the Armos item can swap between (C5, B13, D5,
         // D14, E15 - C5 has no entrance of its own)
-        public static readonly int[] Entrances =
+        public static readonly int[] Entrances1 =
         {
             1, 3, 4, 5, 7, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 22, 26, 28, 29, 30, 31, 33, 34, 35, 36, 37, 38, 39, 40,
             44, 45, 47, 51, 52, 55, 60, 61, 66, 68, 69, 70, 71, 72, 73, 74, 75, 77, 78, 81, 86, 91, 94, 98, 99, 100, 102,
             103, 104, 106, 107, 109, 111, 112, 113, 116, 117, 118, 119, 120, 121, 123, 124, 125,
         };
+        // (owner 2026-12-20) the second quest's entrance screens (z1rpg.owquest's 2Q), and a mixed overworld's: both
+        // quests' (every secret place may hold one)
+        public static readonly int[] Entrances2 =
+        {
+            0, 1, 2, 3, 4, 6, 7, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 27, 28, 29, 30, 31, 32, 34,
+            35, 36, 37, 38, 40, 41, 43, 45, 47, 48, 51, 52, 55, 58, 60, 61, 68, 69, 70, 72, 73, 74, 75, 77, 78, 81, 83, 86,
+            88, 91, 94, 96, 99, 100, 102, 104, 106, 108, 110, 111, 112, 114, 116, 117, 118, 119, 120, 121, 124, 125,
+        };
+        public static readonly int[] EntrancesM =
+        {
+            0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 27, 28, 29, 30, 31,
+            32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 43, 44, 45, 47, 48, 51, 52, 55, 58, 60, 61, 66, 68, 69, 70, 71, 72, 73,
+            74, 75, 77, 78, 81, 83, 86, 88, 91, 94, 96, 98, 99, 100, 102, 103, 104, 106, 107, 108, 109, 110, 111, 112,
+            113, 114, 116, 117, 118, 119, 120, 121, 123, 124, 125,
+        };
+        public static int[] Entrances(string quest)
+        {
+            return quest == "2q" ? Entrances2 : quest == "1qmix" || quest == "2qmix" ? EntrancesM : Entrances1;
+        }
         public static readonly int[] ArmosScreens = { 36, 28, 52, 61, 78 };
         public const int CoastScreen = 95;      // F16: the coast heart's item (left click: got it; right click: seen)
-        public static bool IsEntrance(int s) { return System.Array.IndexOf(Entrances, s) >= 0; }
+        public static bool IsEntrance(int s, string quest) { return System.Array.IndexOf(Entrances(quest), s) >= 0; }
         public static string ScreenName(int s) { return (char)('A' + s / 16) + (s % 16 + 1).ToString(); }
 
         // (owner 2026-12-17) a room's monsters (the board: mouse wheel up) - key (its picture en_KEY), name
