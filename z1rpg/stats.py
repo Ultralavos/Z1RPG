@@ -800,7 +800,9 @@ def _routines(a: Asm, g: Gate):
     a.label("dr_f").abs(0x8C, FRW).abs(0xAD, REF).b(0x29, 0x1F).br(0xD0, "dr_nf")
     for sig in (WSIG, QSIG, MSIG):
         a.abs(0xAD, sig).b(0x49, 0xFF).abs(0x8D, sig)
-    a.label("dr_nf").b(0xA9, 0x02).abs(0x8D, BUD).abs(0xAD, TOGGLE).b(0x29, 0x01).br(0xF0, "dr_b2").abs(0xCE, BUD)
+    # (0.197) one row drawn a call: with the counter's and a six-letter level word's records two rows ran the tile
+    # buffer to $0340 - the game's byte (its end mark lost: the HUD garbled, the game froze)
+    a.label("dr_nf").b(0xA9, 0x01).abs(0x8D, BUD)
     a.label("dr_b2").b(0xA9, 0x02).abs(0x8D, SCN)                          # (0.148: two rows looked at a call)
     a.label("dr_sc").b(0x8A, 0x48).abs(0xAD, ROW).abs(0x20, "rsig").abs(0xAC, ROW).abs(0xD9, HSIG)
     a.br(0xF0, "dr_same").abs(0x99, HSIG)
