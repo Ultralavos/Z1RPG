@@ -126,6 +126,11 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 ## Later
 - The Gambitomizer's enemies and relics (not yet).
 - A randomizer: dungeon shapes, entrances, shrines, items.
+- (owner 2026-12-20, future flag) Enchanter woman: on / off / random, in both modes. RPG on: her ten upgrades as now
+  (z1rpg.upgrade). RPG off: only the five that work without MP and stats - bow (free arrows), raft (every map),
+  recorder (to unbeaten levels), magical boomerang (fetches a key, bombs or 5 rupees), blue candle (burns any number
+  of times a screen). Off: H6's cave is the game's own hint cave again. RPG off needs her cave's words and ware
+  (TCAVE, the ware's picture) ported from the RPG build.
 
 ## Save RAM (one file)
 | Range | Use |
