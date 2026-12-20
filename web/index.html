@@ -86,6 +86,7 @@
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" id="tab-ow" aria-selected="true" data-panel="panel-ow">Overworld</button>
       <button class="tab" role="tab" id="tab-dg" aria-selected="false" data-panel="panel-dg">Dungeons</button>
+      <button class="tab" role="tab" id="tab-it" aria-selected="false" data-panel="panel-it">Items</button>
       <button class="tab" role="tab" id="tab-en" aria-selected="false" data-panel="panel-en">Enemies</button>
       <button class="tab" role="tab" id="tab-player" aria-selected="false" data-panel="panel-player">Player</button>
     </div>
@@ -113,23 +114,6 @@
         </select></label>
     </div>
     <div id="panel-dg" role="tabpanel" hidden>
-      <label data-tip="Major items swap places across dungeons, caves, trades and shops.">Shuffle major items
-        <select id="majors" data-option>
-          <option value="no" selected>No</option>
-          <option value="yes">Yes</option>
-        </select></label>
-      <label data-tip="Yes: shuffled with the major items. Inside: they stay in their own level.">Maps and compasses
-        <select id="mapcomp" data-option>
-          <option value="no" selected>No</option>
-          <option value="yes">Yes</option>
-          <option value="inside">Inside their level</option>
-        </select></label>
-      <label data-tip="Yes: shuffled with the major items. Inside: they stay in their own level.">Heart containers
-        <select id="hearts" data-option>
-          <option value="no" selected>No</option>
-          <option value="yes">Yes</option>
-          <option value="inside">Inside their level</option>
-        </select></label>
       <label data-tip="1Q dungeons: dungeons use their first quest shapes. 2Q dungeons: the second quest's dungeons, with 16 major items. Random shapes: each level is drawn into a random shape, different each seed. Mixed chaos: every dungeon could be a 1Q shape, a 2Q shape or a random shape.">Dungeon
         <select id="dshape">
           <option value="1q" selected>1Q dungeons</option>
@@ -168,18 +152,6 @@
           <option value="no" selected>No</option>
           <option value="yes">Yes</option>
         </select></label>
-      <label data-tip="On: a dungeon's item count shows once you have its compass. Off: no item count.">Compass shows item count
-        <select id="compass" data-option>
-          <option value="off" selected>Off</option>
-          <option value="on">On</option>
-          <option value="random">Random</option>
-        </select></label>
-      <label data-tip="On: LEVEL-N shows only once you have that dungeon's map. Off: always shown.">Map needed to show level number
-        <select id="mapname" data-option>
-          <option value="off" selected>Off</option>
-          <option value="on">On</option>
-          <option value="random">Random</option>
-        </select></label>
       <label data-tip="Push block and stair rooms use second quest layouts.">2Q push block rooms
         <select id="pushq" data-option>
           <option value="no" selected>No</option>
@@ -195,6 +167,37 @@
         <select id="goriya" data-option>
           <option value="no" selected>No</option>
           <option value="yes">Yes</option>
+          <option value="random">Random</option>
+        </select></label>
+    </div>
+    <div id="panel-it" role="tabpanel" hidden>
+      <label data-tip="Major items swap places across dungeons, caves, trades and shops.">Shuffle major items
+        <select id="majors" data-option>
+          <option value="no" selected>No</option>
+          <option value="yes">Yes</option>
+        </select></label>
+      <label data-tip="Yes: shuffled with the major items. Inside: they stay in their own level.">Maps and compasses
+        <select id="mapcomp" data-option>
+          <option value="no" selected>No</option>
+          <option value="yes">Yes</option>
+          <option value="inside">Inside their level</option>
+        </select></label>
+      <label data-tip="Yes: shuffled with the major items. Inside: they stay in their own level.">Heart containers
+        <select id="hearts" data-option>
+          <option value="no" selected>No</option>
+          <option value="yes">Yes</option>
+          <option value="inside">Inside their level</option>
+        </select></label>
+      <label data-tip="On: a dungeon's item count shows once you have its compass. Off: no item count.">Compass shows item count
+        <select id="compass" data-option>
+          <option value="off" selected>Off</option>
+          <option value="on">On</option>
+          <option value="random">Random</option>
+        </select></label>
+      <label data-tip="On: LEVEL-N shows only once you have that dungeon's map. Off: always shown.">Map needed to show level number
+        <select id="mapname" data-option>
+          <option value="off" selected>Off</option>
+          <option value="on">On</option>
           <option value="random">Random</option>
         </select></label>
     </div>
