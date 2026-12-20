@@ -82,7 +82,27 @@ def _z():
     _paths()
     from gambit import dungeons as D
     parse_exits()
+    _turnstile(D)
     return D
+
+
+def _turnstile(D) -> None:
+    """(owner 2026-12-20) The turnstile room: Link coming in from the north or south only turns west or east, from the
+    west or east only north or south - never straight through (as the emulator measured it: zora.generate.dungeon_walk's
+    MEASURED_TURNSTILE_ROW, the logic's walk). Straight on, it is a block: the walls' cut-off part repair then moves a
+    transport's end past it (else a bomb wall around it). gambit.dungeons.passes gains the rule (its walks call it)."""
+    if getattr(D.passes, "turnstile", False):
+        return
+    from zora.model.enums import RoomType, Side
+    base = D.passes
+    ns = {Side.NORTH, Side.SOUTH}
+
+    def passes(room_type, a, b):
+        if a is not None and room_type == RoomType.TURNSTILE_ROOM:
+            return a == b or ((a in ns) != (b in ns))
+        return base(room_type, a, b)
+    passes.turnstile = True
+    D.passes = passes
 
 
 def parse_world(h: bytes, src: bytes = None, grids: dict = None):

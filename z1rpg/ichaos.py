@@ -26,6 +26,12 @@ def apply(world, rng, options: dict, keep=frozenset()) -> dict:
     tpl = next((s for L in world.levels for s in L.staircase_rooms if s.room_type == T.ITEM_STAIRCASE), None)
     nothing = int(Item.NOTHING)
     out = {}
+    # (owner 2026-12-20) a map's free squares: a new cellar takes one (z1rpg.shapes deals stair rooms into the squares
+    # its levels leave; 2Q's maps are nearly full) - two kept back
+    spare = {}
+    for L in world.levels:
+        k = id(L.block)
+        spare[k] = spare.get(k, 128 - 2) - len(L.room_nums) - len(L.staircase_nums)
     for L in world.levels:
         n = L.level_num
         rooms = {r.room_num: r for r in L.rooms if r.room_num in L.room_nums}
@@ -59,7 +65,8 @@ def apply(world, rng, options: dict, keep=frozenset()) -> dict:
             c = free.pop()
             rooms[c].item_info = replace(rooms[c].item_info, item=Item(code))
         # (a level's stairways: ten at most - one kept for a cut-off part's transport; the rest to the floor after all)
-        room_for = max(0, 9 - len(L.staircase_nums))   # (after the removals)
+        room_for = max(0, min(9 - len(L.staircase_nums),    # (after the removals)
+                              before + spare[id(L.block)]))  # (the map's free squares)
         while len(to_cellar) > room_for and free:
             c = free.pop()
             rooms[c].item_info = replace(rooms[c].item_info, item=Item(to_cellar.pop()))
@@ -74,5 +81,6 @@ def apply(world, rng, options: dict, keep=frozenset()) -> dict:
             if getattr(s, "return_dest_b", None) is not None:
                 s.return_dest_b = L.entrance_room
             L.staircase_rooms.append(s)
+        spare[id(L.block)] -= len(to_cellar) - before
         out[n] = (before, len(to_cellar))
     return out
