@@ -66,7 +66,10 @@ def apply(out: bytearray, src: bytes, seed) -> dict:
                                                   for r in lv.block.rooms)), None)
     tier = tiers.get(goriya.enemy_sprite_set, 0) if goriya else 0
     staged = Staged()
-    with MX._lenient(), MX._constants(consts):
+    packed, pack0 = {}, SEG.pack_enemies         # (0.196: each group's packed pictures - a hungry one's tile per level)
+    SEG.pack_enemies = lambda *a_, **k_: packed.setdefault("p", pack0(*a_, **k_))
+    try:
+      with MX._lenient(), MX._constants(consts):
         OWM.shuffle_overworld_monsters(gw, gw.overworld, rng)
         deal, gtile, redrawn = SEG.shuffle_enemy_groups(blocks, gw, tier, rng, gw.overworld,
                                                         gw.enemies.hp[Enemy.ZOL], staged, True, False)
@@ -84,6 +87,8 @@ def apply(out: bytearray, src: bytes, seed) -> dict:
         gw.overworld_wizzrobe_patch = staged.red_wizzrobe_overworld
         gw.object_type_operand_873d = SEG.OBJECT_TYPE_OPERAND
         new = bytearray(serialize_to_rom(gw, snap))
+    finally:
+        SEG.pack_enemies = pack0
     # (grids 3 and 4: the reader's second quest, which no level reads - written here)
     for at, before, block in zip((LEVEL_1_6_DATA_ADDRESS_Q2, LEVEL_7_9_DATA_ADDRESS_Q2), q2, gw.blocks_2q):
         after = encode_level_block(block, code)
@@ -96,8 +101,16 @@ def apply(out: bytearray, src: bytes, seed) -> dict:
     for i in changed:
         out[i] = new[i]
     _moblin(out)
+    # (0.196) a hungry one's tile choices in each level group (0-2: the A, B, C picture sets), ZORA's way
+    # (PS-EGRP-06: the candidates' first tiles, never the seed monster's; Wallmaster's $AC; none: $8E)
+    hungry = {}
+    for g, slots in (packed.get("p") or {}).items():
+        c = [slots[e][0] for e in SEG.GORIYA_CANDIDATES if e in slots and e != deal.seed]
+        if SEG.E.WALLMASTER in slots:
+            c.append(SEG.WALLMASTER_GORIYA_TILE)
+        hungry[g] = c or [SEG.GORIYA_FALLBACK_TILE]
     return dict(groups={g: [e.name for e in deal.members(g)] for g in sorted(deal.groups)}, seed=deal.seed.name,
-                rooms=redrawn, bytes=len(changed))
+                rooms=redrawn, bytes=len(changed), hungry=hungry)
 
 
 def _moblin(out: bytearray) -> None:

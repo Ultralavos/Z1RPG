@@ -123,6 +123,10 @@ def draw(a, buf: int, tmp: int, tmp2: int, ram=None) -> None:
     if bonus.CUR:
         a.abs(0xAD, bonus.ACTIVE).br(0xF0, "hd_nb").b(0xA9, bonus.HEART_TILE).br(0xD0, "hd_nm")
         a.label("hd_nb")
+    # (0.196) the level's information not loaded yet (its shown number 0: Link on the way in, the overworld's on the
+    # screen - it showed WORD-0): blank
+    a.abs(0xAD, 0x6BB1).br(0xD0, "hd_in").abs(0x4C, "hd_b")
+    a.label("hd_in")
     a.b(0xA5, 0x10).b(0xC9, 10).br(0xB0, "hd_x")
     if not MAP_NAME:
         a.abs(0x4C, "hd_s")

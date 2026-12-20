@@ -457,7 +457,17 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     rando.push_again(out)                       # (0.155: the any roads' rocks move every visit)
     if ow and ow.get("enemies"):                # (owner 2026-12-15: the enemy shuffle, ZORA's groups)
         from . import enemymix
-        enemymix.apply(out, src, ow["seed"])
+        em = enemymix.apply(out, src, ow["seed"])
+        # (0.196) each hungry one's picture from its level's group as the enemy shuffle packed it (the pictures
+        # moved: the plain sets' tiles drew halves of two monsters); DRAW's table, bank 8
+        sets = (dungeons or {}).get("goriya_sets") or {}
+        if people.CUR and "hg_t" in code.labels and em.get("hungry"):
+            hr = _Random(f"z1rpg-hungry-{seed}")
+            at = R.off(8, code.labels["hg_t"])
+            for lv in sorted(people.CUR):
+                opts = em["hungry"].get("ABC".index(sets.get(lv, "A")), [people.VANILLA_TILE])
+                people.CUR[lv] = opts[hr.randrange(len(opts))]
+                out[at + lv] = people.CUR[lv]
     if final and ow:                            # (owner 2026-12-20: the start screen - last of the overworld's)
         from . import start as ST
         ST.apply(out, src, ow.get("start"), ow["seed"])

@@ -1092,6 +1092,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
              "goriya_tiles": people.tiles_for({L.level_num: L.enemy_sprite_set.name for L in world.levels},
                                               [(n, where.get((n, c), c)) for n, c in ppl["goriya"]], rng)
              if ppl and o["goriya"] else None,
+             "goriya_sets": {L.level_num: L.enemy_sprite_set.name for L in world.levels},
              "used": _used(world, layout),
              "sizes": {lv.level_num: len(lv.room_nums) for lv in world.levels},
              "items": {k: v for k, v in (items or {}).items() if v is not None}, "foreign": foreign}
