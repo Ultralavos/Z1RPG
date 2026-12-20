@@ -446,6 +446,24 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
         from . import enemymix
         enemymix.apply(out, src, ow["seed"])
     economy.apply_vanilla(out, seed)            # (the shops' prices spread; the rest the game's own)
+    if counter.COMPASS_COUNT or counter.MAP_NAME:   # (owner 2026-12-19: the HUD flags on the game's HUD -
+        from . import hudv                          #  z1rpg.hudv; the counter's rooms the built game's)
+        from .asm import Asm
+        if counter.COMPASS_COUNT:
+            gm = rando.Game(src, bytes(out))
+            rooms = {}
+            for sp, it in gm.items.items():
+                if sp[0] in ("room", "cellar") and it in rando.MAJOR and it != rando.HEART:
+                    rooms.setdefault(sp[1], []).append(sp[2])
+            counter.ROOMS.clear()
+            counter.ROOMS.update({lv: tuple(rooms.get(lv, ())) for lv in range(1, 10)})
+        g = gate.Gate()
+        a = Asm(space.next_free(out, "bank8"))
+        hudv.apply(out, g, a)
+        code = a.final()
+        assert space.alloc(out, "bank8", code) == a.org
+        gate.install(out, g, a)
+        hudv.hook(out, g)
     P.apply(out, player)
     return bytes(R.finish(out))
 

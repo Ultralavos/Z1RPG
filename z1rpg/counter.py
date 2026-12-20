@@ -45,9 +45,12 @@ ROOMS = {1: (0x44, 0x7F),               # book (was the boomerang), Ice Rod (cel
          9: (0x00, 0x4F)}               # red ring, silver arrows (cellars)               # red ring, silver arrows (cellars)
 
 
-def draw(a, buf: int, tmp: int, tmp2: int) -> None:
-    """In stats' DRAW, X the tile buffer's next record: the counter's record (4 tiles); X past it."""
+def draw(a, buf: int, tmp: int, tmp2: int, ram=None) -> None:
+    """In stats' DRAW, X the tile buffer's next record: the counter's record (4 tiles); X past it. ram: (CTX, NUML,
+    MSIG) of its own (RPG off: z1rpg.hudv's), else stats'."""
     from .stats import CTX, NUML, MSIG
+    if ram:
+        CTX, NUML, MSIG = ram
     from . import bonus
     # (0.148: lag) the counter's and the name's records only when what they show changed (stats' MSIG: the level,
     # the maps and compasses had, the submenu, the room and (in a level) its item taken; and DRAW's forcing)

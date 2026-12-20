@@ -106,8 +106,8 @@ def apply(rom: bytearray, seed) -> dict:
 
 
 def apply_vanilla(rom: bytearray, seed) -> dict:
-    """(owner 2026-12-19) RPG off: only the shops' prices spread (+-20%, its own roll); secrets, the door repair, the
-    bomb upgrade and the hint caves the game's own."""
+    """(owner 2026-12-19) RPG off: the shops' prices spread (+-20%, its own roll) and the pay hint caves' prices
+    Z1RPG's; secrets, the door repair and the bomb upgrade the game's own."""
     e = roll(seed)
     shown = {"shops": {}}
     k = 0
@@ -120,6 +120,9 @@ def apply_vanilla(rom: bytearray, seed) -> dict:
             row.append(rom[o])
             k += 1
         shown["shops"][d] = row
+    for i, d in enumerate(HINT_CAVES):
+        for slot in range(3):
+            rom[_price_at(d, slot)] = e["hint_prices"][3 * i + slot]
     return shown
 
 
