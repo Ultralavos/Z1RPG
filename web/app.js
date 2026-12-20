@@ -316,3 +316,12 @@ $("get-rom").addEventListener("click", () => last && download(last.rom, last.bas
 $("get-ips").addEventListener("click", () => last && download(last.ips, last.base + ".ips"));
 $("get-spoiler").addEventListener("click", () => last && last.spoiler &&
   download(new TextEncoder().encode(last.spoiler), last.base + "-spoiler.txt"));
+
+// (owner 2026-12-20) RPG off: the dungeon logic's "same as dungeons" is Classic (ZORA's room items: z1rpg.dshuffle's classic)
+function dlogicLabel() {
+  const o = document.querySelector('#dlogic option[value="default"]');
+  const r = $("rpg").value;
+  o.textContent = r === "off" ? "Classic" : r === "random" ? "Same as dungeons (Classic if RPG rolls off)" : "Same as dungeons";
+}
+$("rpg").addEventListener("change", dlogicLabel);
+dlogicLabel();

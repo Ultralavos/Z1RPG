@@ -89,6 +89,13 @@ chaos take the logic's rooms too. With the dungeon room shuffle off, the rooms s
 containers, maps and compasses when those are shuffled) has a 50/50 chance to be a floor item (standing or dropped)
 or in an item cellar. Each level keeps its number of items; cellars nobody needs go, and new cellars open from
 random stair rooms when more items than usual roll a cellar.
+With RPG off, same as dungeons is **Classic**: the dungeon type's own quest with ZORA's room items. A room item
+stands only on one of its level's four item squares that ZORA's table allows for the room's layout (some layouts
+hold no item in some levels - the item moves to the nearest room that can hold it). In random shapes and mixed
+chaos, as in ZORA's shapes, an item room with monsters drops its item two times in three (else it stands), each
+item's square is drawn from the allowed ones, push-block stair rooms hold no item, and a plain room whose layout
+seats no square is drawn again from ZORA's layouts; bombs and rupees no room can seat are left out, as ZORA's shapes
+do. 2Q dungeons keep the game's own squares (ZORA's table is the first quest's) (z1rpg/dshuffle.py classic).
 
 **RPG** (flag `rpg`: on - the default - / off / random): off, the original game - its caves, old men, items and
 their places, hearts and its HUD, its enemies and damage, no XP, its shops (their prices still spread +-20%), its

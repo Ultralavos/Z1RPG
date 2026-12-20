@@ -192,7 +192,7 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
                          "maps and compasses": o["mapcomp"], "heart containers": o["hearts"],
                          "shuffle Armos": yn(o["armos"]), "enemy shuffle": yn(o["enemies"]), "shuffle any roads": yn(bool(o["anyroads"] and o["overworld"])),
                          "dungeon rooms": ("2Q dungeons" + ("" if d["dungeons"] == "off" else f", rooms {d['dungeons']}")) if d["secondq"] else d["dungeons"],
-                         "dungeon logic": ("2Q" if d["q2"] else "1Q") + (" chaos" if d.get("ichaos") else "")
+                         "dungeon logic": ("classic, " if d.get("classic") else "") + ("2Q" if d["q2"] else "1Q") + (" chaos" if d.get("ichaos") else "")
                          + (" (random)" if d["dlogic"] == "random" else ""),
                          "2Q push block rooms": yn(d["pushq"]),
                          "shuffle bomb upgrade men": yn(d["bombmen"]) + (" (random)" if o0.get("bombmen") == "random" else ""),
@@ -242,6 +242,7 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
     t2 = dshuffle.type_2q(d)
     d["q2"] = t2 if lg == "default" else (lg in ("2q", "2qchaos") if lg != "random" else
                                           _Random(f"z1rpg-dlogic-{seed}").random() < 0.5)
+    d["classic"] = lg == "default" and not mode.RPG   # (owner 2026-12-20: RPG off - ZORA's room items, dshuffle.classic)
     d["ichaos"] = lg in ("1qchaos", "2qchaos")  # (owner 2026-12-19: z1rpg.ichaos - the items' places rolled again)
     d["hearts"], d["mapcomp"] = o.get("hearts", "no"), o.get("mapcomp", "no")   # (what it rolls)
     d["pushq"] = bool(d["pushq"] and not d["secondq"] and not d["q2"])

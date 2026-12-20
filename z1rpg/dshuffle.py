@@ -48,7 +48,7 @@ MODES = ("off", "within", "full", "shapes", "mixed")   # (mixed: owner 2026-12-1
 DRAW_ORDER = (7, 6, 4, 8, 3, 1, 2, 5, 9)     # (owner 2026-12-15) the full shuffle's draws; 9 takes what's left
 OPTIONS = {"dungeons": "off", "pushq": False, "extra": False, "bosses": False, "ganonzelda": "no", "secondq": False,
            "dlogic": "default", "q2": None, "bombmen": "no", "goriya": "no",
-           "ichaos": False}             # (z1rpg.ichaos also reads the plan's "hearts" and "mapcomp", the build's)   # (owner 2026-12-19: z1rpg.people)
+           "ichaos": False, "classic": False}             # (z1rpg.ichaos also reads the plan's "hearts" and "mapcomp", the build's)   # (owner 2026-12-19: z1rpg.people)
 GZ_MODES = ("no", "linked", "unlinked")     # (owner 2026-12-15, ZORA's: Shuffle Ganon and Zelda; linked: Ganon
                                             #  must be beaten - ZORA's Force Ganon Fight)
 BOSS_SETS = 0x8014                          # bank 3: the boss-set pointers (0 the overworld, 1-9 the levels)
@@ -1032,6 +1032,9 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             acc = [b for b in acc if b[0] != "stairs"]  # 9's $06 comes up in a walled-in room)
         if bad or acc:
             continue
+        # (classic: the first quest's rules - ZORA's table is its; 2Q dungeons keep the game's own squares)
+        if o.get("classic") and not q2 and classic(world, D, items, rng, o["dungeons"] in ("shapes", "mixed")):
+            continue
         _no_empty_drops(world)
         h = bytearray(rando.hybrid(src, out))
         code = getattr(world.dungeon_nothing_code, "value", world.dungeon_nothing_code)
@@ -1247,6 +1250,134 @@ def _bubbles(world, rng) -> None:
     groups = getattr(getattr(world, "enemies", None), "mixed_groups", {}) or {}
     for code, members in groups.items():
         assert Enemy.RED_BUBBLE not in members or Enemy.BLUE_BUBBLE in members, f"dshuffle: mix ${code:02X}"
+
+
+def classic(world, D, items: dict, rng, shaped: bool) -> list:
+    """(owner 2026-12-20) Classic dungeon logic (RPG off, "same as dungeons"; 1Q dungeons, random shapes and mixed chaos -
+    2Q dungeons keep the game's own squares): ZORA's room items. A room item stands
+    only on one of its level's four item squares that ZORA's table allows for the room's layout (zora's T5_BASE rows,
+    zora.generate.shapes.t5_positions.item_slots_for - some layouts take none in some levels), and Link must reach it;
+    one with no such square goes to the nearest empty room that has one (bombs and rupees with none: left out, as ZORA's
+    shapes do). Random shapes and mixed chaos (ZORA's shapes)
+    also: no item in a push-block stair room, each item's square drawn from the allowed ones, and an item room whose
+    monsters' trigger is plain drops its item two times in three (ZORA's SH-ROOM-13). Returns what found no place."""
+    from dataclasses import replace
+    from zora.generate.shapes.t5_positions import item_slots_for
+    from zora.model.enums import Item, ItemPosition, RoomAction as A, Side, WallType as WT
+    from gambit.items import BARRED_TYPES
+    SMALL = (Item.BOMBS, Item.FIVE_RUPEES)
+    bad = []
+    for level in world.levels:
+        n = level.level_num
+        rooms = {r.room_num: r for r in level.rooms}
+        own = {c: rooms[c] for c in level.room_nums if c in rooms}
+        arr = D.arrivals(own, D._dlinks(level, own), level.entrance_room)
+        ups = _ups(level)
+        table = list(level.item_position_table)
+
+        def slots(r, c):
+            if shaped and r.room_action == A.BLOCK_STAIRS:
+                return []
+            return [k for k in item_slots_for(r.layout_code, table, False)
+                    if _reach_kind(r, arr.get(c, set()), ups.get(c, set()), table[k], D) is not None]
+        homeless = []
+        for c, r in sorted(own.items()):
+            if r.item_info.item in (Item.NOTHING, Item.TRIFORCE):
+                continue
+            ks = slots(r, c)
+            if ks:
+                if shaped:
+                    r.item_position = ItemPosition(rng.choice(ks))
+                elif int(r.item_position) not in ks:
+                    r.item_position = ItemPosition(ks[0])
+            else:
+                homeless.append(c)
+        # (the ones no square holds: the dungeon items first, then keys - their doors need them - then bombs and
+        # rupees, which ZORA's shapes leave out when no room seats them, SH-ROOM-12 rule 2)
+        rank = lambda c: (own[c].item_info.item in SMALL, own[c].item_info.item != Item.KEY, c)
+        for c in sorted(homeless, key=rank):
+            r = own[c]
+            if shaped and _redraw(r, c, arr, ups, table, rng, D):      # (ZORA's SH-ROOM-12 rule 2: the room redrawn)
+                continue
+            dist = lambda d: abs((d & 15) - (c & 15)) + abs((d >> 4) - (c >> 4))
+            tracked = lambda d: any(key[0] == n and v == d for key, v in items.items())
+            # (an empty room, nearest first; else - not for bombs or rupees - one holding bombs or rupees, which
+            #  give way: ZORA's shapes draw a room's one item)
+            order = sorted(own, key=lambda d: (own[d].item_info.item != Item.NOTHING, dist(d), d))
+            for d in order:
+                t = own[d]
+                free = t.item_info.item == Item.NOTHING or (
+                    t.item_info.item in SMALL and r.item_info.item not in SMALL and not tracked(d))
+                if d == c or not free or t.is_person or t.room_type in BARRED_TYPES \
+                        or t.room_action == A.MONEY_OR_LIFE or d not in arr:
+                    continue
+                kt = slots(t, d)
+                if not kt:
+                    continue
+                t.item_info = replace(t.item_info, item=r.item_info.item)
+                t.item_position = ItemPosition(rng.choice(kt) if shaped else kt[0])
+                r.item_info = replace(r.item_info, item=Item.NOTHING)
+                if r.room_action == A.ALL_DEAD_ITEM:
+                    shut = WT.SHUTTER_DOOR in [r.walls[sd] for sd in Side]
+                    r.secret_info = replace(r.secret_info, trigger=A.ALL_DEAD if shut else A.NONE)
+                    if t.room_action in (A.NONE, A.ALL_DEAD) and t.enemy_info.enemy.value:
+                        t.secret_info = replace(t.secret_info, trigger=A.ALL_DEAD_ITEM)
+                for key, v in list(items.items()):
+                    if key[0] == n and v == c:
+                        items[key] = d
+                level.triforce_room_ptr = None
+                break
+            else:
+                if r.item_info.item in SMALL and not tracked(c):
+                    r.item_info = replace(r.item_info, item=Item.NOTHING)
+                    if r.room_action == A.ALL_DEAD_ITEM:
+                        r.secret_info = replace(r.secret_info, trigger=A.ALL_DEAD)
+                else:
+                    bad.append(("classic", n, c))
+        if not shaped:
+            continue
+        for c, r in sorted(own.items()):        # (ZORA's drops: two in three)
+            if r.item_info.item in (Item.NOTHING, Item.TRIFORCE) or r.is_person \
+                    or r.room_action not in (A.NONE, A.ALL_DEAD, A.ALL_DEAD_ITEM) or not r.enemy_info.enemy.value:
+                continue
+            r.secret_info = replace(r.secret_info, trigger=A.ALL_DEAD_ITEM if rng.random() < 2 / 3 else A.ALL_DEAD)
+    return bad
+
+
+REDRAW_BARRED = (0x1A, 0x1B, 0x1C, 0x21, 0x26, 0x27, 0x28, 0x29)   # (ZORA's reserved layouts, SH-ROOM-08, and the
+                                                                    #  old man's)
+
+
+def _redraw(r, c, arr, ups, table, rng, D) -> bool:
+    """(owner 2026-12-20, classic) ZORA's shapes erase a room whose layout seats no item and draw it again: a plain room
+    (no push block, stairs or trigger of its own, no stairway up into it) takes a random plain layout of ZORA's table
+    that seats one of its level's four squares on foot, keeps every door's floor joined and suits its monsters.
+    True when it did (the item on a drawn square)."""
+    from dataclasses import replace
+    from zora.generate.shapes.t5_positions import T5_BASE, item_slots_for
+    from zora.model.enums import Enemy, ItemPosition, RoomAction as A, RoomType
+    if r.layout_code >= 0x40 or int(r.room_type) in REDRAW_BARRED or r.is_person or c in ups \
+            or r.enemy_info.enemy in (Enemy.HUNGRY_GORIYA, Enemy.THE_BEAST) \
+            or r.room_action not in (A.NONE, A.ALL_DEAD, A.ALL_DEAD_ITEM) or D.has_stairs(r):
+        return False
+    came = arr.get(c, set())
+    old = r.layout_info
+    pool = [lay for lay in T5_BASE if lay < 0x40 and lay not in REDRAW_BARRED]
+    rng.shuffle(pool)
+    for lay in pool:
+        land, water = _squares(lay)
+        doors = [set(D.DOOR_SQUARES[sd]) for sd in D.DOOR_SQUARES]
+        reach = _spread(doors[0], land, water, False)
+        if not all(q & land and q <= reach for q in doors):
+            continue
+        r.layout_info = replace(old, room_type=RoomType(lay))
+        ks = [k for k in item_slots_for(lay, table, False)
+              if _reach_kind(r, came, set(), table[k], D) == "foot"]
+        if ks and not _barred(r):
+            r.item_position = ItemPosition(rng.choice(ks))
+            return True
+        r.layout_info = old
+    return False
 
 
 def _no_empty_drops(world) -> None:
