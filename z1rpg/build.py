@@ -33,7 +33,8 @@ def roll(seed: int) -> dict:
 
 
 FLAGS = ("overworld", "armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
-         "bosses", "ganonzelda", "chaos", "compass", "mapname", "secondq", "dlogic", "bombmen", "goriya", "rpg")
+         "bosses", "ganonzelda", "chaos", "compass", "mapname", "secondq", "dlogic", "bombmen", "goriya", "rpg",
+         "start")
 # (0.140, owner 2026-12-17) "compass": a level's compass shows its item count on the HUD (off: no count); "mapname":
 # its map needed for the level's name over the minimap (off: always shown) - each "off", "on" or "random" (by seed)
 HUD_FLAGS = ("compass", "mapname")
@@ -66,8 +67,9 @@ FLAG_VALUES = {"overworld": (False, True), "armos": (False, True), "anyroads": (
                "compass": ("off", "on", "random"), "mapname": ("off", "on", "random"), "secondq": (False, True),
                "dlogic": ("default", "1q", "2q", "random", "1qchaos", "2qchaos"),     # (owner 2026-12-19: the dungeon logic)
                "bombmen": ("no", "yes", "random"), "goriya": ("no", "yes", "random"),   # (owner 2026-12-19: z1rpg.people)
-               "rpg": ("on", "off", "random")}  # (owner 2026-12-19: z1rpg.mode - off the game as it was made)
-NEW_OFF = {"bombmen": "no", "goriya": "no", "rpg": "on"}     # (flags whose default leaves a seed's rolls as before them)
+               "rpg": ("on", "off", "random"),  # (owner 2026-12-19: z1rpg.mode - off the game as it was made)
+               "start": ("vanilla", "easy", "full", "wood")}    # (owner 2026-12-20: z1rpg.start)
+NEW_OFF = {"bombmen": "no", "goriya": "no", "rpg": "on", "start": "vanilla"}     # (flags whose default leaves a seed's rolls as before them)
 DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
@@ -199,7 +201,8 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
                          **({"extra dungeon entrances": "yes"} if d["extra"] and d["dungeons"] in ("shapes", "mixed") else {}),
                          "compass shows item count": hud["compass"] + (f" ({yn(hud_on['compass'])})" if hud["compass"] == "random" else ""),
                          "map needed to show level number": hud["mapname"] + (f" ({yn(hud_on['mapname'])})" if hud["mapname"] == "random" else ""),
-                         "RPG": yn(mode.RPG) + (" (random)" if o0.get("rpg") == "random" else "")},
+                         "RPG": yn(mode.RPG) + (" (random)" if o0.get("rpg") == "random" else ""),
+                         "start screen": o.get("start", "vanilla")},
                 start={"HP": ch["start_hp"], "MP": ch["start_mp"], "STR": ch["str"], "INT": ch["int"],
                        "DEF": ch["def"], "luck (hidden)": ch["luck"]["start"],
                        "luck gains (levels 2-30)": "".join(str(x) for x in ch["luck"]["gains"])} if mode.RPG else {})
@@ -231,7 +234,7 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
         return out
     # (owner 2026-12-15) the overworld's own shuffles, in every build of the seed (ZORA's): the Armos, the any roads
     ow = {"armos": bool(o["armos"]), "anyroads": bool(o["anyroads"] and o["overworld"]), "seed": seed,
-          "enemies": bool(o["enemies"])}
+          "enemies": bool(o["enemies"]), "start": o.get("start", "vanilla")}   # (owner 2026-12-20: z1rpg.start)
     dp, dsaved = None, None
     d["secondq"] = bool(d["secondq"] and d["dungeons"] in ("off", "within", "full"))
     # (owner 2026-12-19) the dungeon logic: default the type's own quest, random one roll a seed (its own stream)
@@ -401,6 +404,9 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     if ow and ow.get("enemies"):                # (owner 2026-12-15: the enemy shuffle, ZORA's groups)
         from . import enemymix
         enemymix.apply(out, src, ow["seed"])
+    if final and ow:                            # (owner 2026-12-20: the start screen - last of the overworld's)
+        from . import start as ST
+        ST.apply(out, src, ow.get("start"), ow["seed"])
     economy.apply(out, seed)                    # (owner 2026-12-15: secrets, door repair, shops, bomb upgrade, hints' prices)
     P.apply(out, player)
     horseshoe.write(out)                        # (after the enemy shuffle: the room stays empty)
@@ -448,6 +454,9 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
     if ow and ow.get("enemies"):
         from . import enemymix
         enemymix.apply(out, src, ow["seed"])
+    if final and ow:                            # (owner 2026-12-20: the start screen)
+        from . import start as ST
+        ST.apply(out, src, ow.get("start"), ow["seed"])
     economy.apply_vanilla(out, seed)            # (the shops' prices spread; the rest the game's own)
     maps = bool(plan and plan.get("options", {}).get("mapcomp") == "yes")
     counter.SUBMENU = bool(plan and plan.get("options", {}).get("mapcomp", "no") != "no")
@@ -516,6 +525,8 @@ def main(argv=None) -> int:
                    "(ZORA's): linked, Ganon must be beaten to reach Zelda; unlinked, not")
     p.add_argument("--compass", choices=("off", "on", "random"), default="off", help="a level's compass shows its item count on the HUD")
     p.add_argument("--mapname", choices=("off", "on", "random"), default="off", help="a level's map needed for its name over the minimap")
+    p.add_argument("--start", choices=("vanilla", "easy", "full", "wood"), default="vanilla", help="the start screen: "
+                   "H8, one of ZORA's 51 (easy) or 90 (full), or the wood sword cave's screen")
     p.add_argument("--spoiler", action="store_true", help="print where everything went")
     p.add_argument("--flags", help="the page's flagset (its options as one code): instead of the option flags")
     p.add_argument("--player", default="", help="player options, comma-separated: noflash, ctrl1, selectswap, "
@@ -527,7 +538,8 @@ def main(argv=None) -> int:
     opts = {"overworld": a.overworld, "majors": a.majors, "mapcomp": a.mapcomp, "hearts": a.hearts,
             "dungeons": a.dungeons, "secondq": a.secondq, "dlogic": a.dlogic, "pushq": a.pushq, "extra": a.extra_entrances, "armos": a.armos,
             "anyroads": a.anyroads, "enemies": a.enemies, "bosses": a.bosses, "ganonzelda": a.ganonzelda,
-            "compass": a.compass, "mapname": a.mapname, "bombmen": a.bombmen, "goriya": a.goriya}
+            "compass": a.compass, "mapname": a.mapname, "bombmen": a.bombmen, "goriya": a.goriya,
+            "start": a.start}
     if a.flags:
         opts = from_flagset(a.flags)
     out = build(src, seed=seed, options=opts, info=info,

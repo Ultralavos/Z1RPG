@@ -61,6 +61,7 @@ dun=table(['Level','Floor item','Stair items','Also'],[
  ('5','1','1','"'),('6','1','1','"'),('7','1','1','"'),('8','—','2','"'),('9','—','2','map, compass')],'')
 
 flags=table(['Option','What it does'],[
+ ('Start screen','Vanilla, easy, full or wood sword screen: where Link starts. Easy picks one of 51 screens, full one of 90 anywhere on the map, wood sword screen the wood sword cave\'s screen. The start screen never has monsters.'),
  ('Shuffle overworld','Caves, shops and dungeon entrances swap places.'),
  ('Shuffle Armos','The Armos that hides an item moves to another Armos screen.'),
  ('Shuffle any roads','The four Any Road caves shuffle too (with the overworld shuffle).'),

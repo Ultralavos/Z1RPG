@@ -65,13 +65,18 @@ def item_name(it):
     return f"{LINES[n]} Upgrade ({n})" if n in LINES and n != "Sword" else ("Sword Upgrade" if n == "Sword" else n)
 
 
+def _start(out):
+    from . import start
+    return start.screen(out)
+
+
 def text(src, out, seed, version, options=None, start=None):
     """The log, every line at most WIDTH columns, ending in a newline."""
     from . import rando, trade
     from .rando import MAJOR, HEART, R, WARES
     g = rando.Game(src, out)
     lines = [f"Z1RPG {version} spoiler log: Basic", RULE, f"Seed: {seed}",
-             "Level 9: needs 8 triforce pieces", f"Start screen: {screen_name(0x77)}"]
+             "Level 9: needs 8 triforce pieces", f"Start screen: {screen_name(_start(out))}"]
     if options:
         lines += wrapped("Options: " + ", ".join(f"{k} {v}" for k, v in options.items()))
     if start:

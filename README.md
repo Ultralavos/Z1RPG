@@ -99,6 +99,11 @@ the boss, Ganon and Zelda and enemy shuffles, the hint caves and Level 9's old m
 on the game's own HUD; the pay hint caves keep Z1RPG's prices. Maps and compasses shuffled anywhere are drawn with their
 level's number away from it, as with RPG on (z1rpg/mode.py, z1rpg/mapv.py).
 
+**Start screen** (flag `start`: vanilla / easy / full / wood): where Link starts - H8, one of ZORA's 51 start
+screens (easy), one of its 90 (full), or the wood sword cave's screen (the screen below where Link can't start
+there). Link starts only on land he walks to H8 and back from, so the logic is the same as from H8; the start
+screen's monsters trade places with H8's, so it starts empty (z1rpg/start.py, the Gambitomizer's start pass).
+
 **Shuffle bomb upgrade men** (flag `bombmen`: no / yes / random): two rolls of levels 1-8. A rolled level that has a
 bomb upgrade man keeps him; otherwise a bomb upgrade man trades rooms with one of its old men (the same level rolled
 twice: two there; a level with one old man or bomb man room can't be rolled twice). **Shuffle hungry Goriya** (flag
