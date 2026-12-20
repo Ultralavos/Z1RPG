@@ -412,7 +412,31 @@ namespace Z1RPGTracker
                         spot != null && spot.StartsWith("t_") ? ": a trade" : ""));
                     hits.AddRange(later); later.Clear();            // (a shop's wares over its screen)
                 }
+            // (owner 2026-12-20) the start screen: a thin green circle; the box above the map's right end changes it
+            // (click it, then the screen - any screen; right click: back to H8)
+            var sr = new RectangleF((S.Start % 16) * cw, OY + (S.Start / 16) * ch, cw, ch);
+            using (var gp = new Pen(Color.FromArgb(235, 60, 230, 90), 1.6f))
+                g.DrawEllipse(gp, sr.X + 3, sr.Y + 2, sr.Width - 6, sr.Height - 4);
+            var bx = new RectangleF(W - 168, OY - 22, 164, 18);
+            Box(g, bx, pickStart ? Color.FromArgb(30, 70, 40) : Panel, Color.FromArgb(60, 230, 90), 1f);
+            Text(g, pickStart ? "Click the start screen..." : "Start: " + Data.ScreenName(S.Start) + " (change)", f11,
+                Color.FromArgb(120, 240, 140), bx);
+            Add(bx, () => { pickStart = !pickStart; Done(); }, () => { S.Start = 119; pickStart = false; Done(); },
+                "The start screen: click, then click its screen (right click: H8)");
+            if (pickStart)
+            {
+                using (var tint = new SolidBrush(Color.FromArgb(40, 60, 230, 90)))
+                    g.FillRectangle(tint, 0, OY, W, OH);
+                for (int s = 0; s < 128; s++)
+                {
+                    int sc = s;
+                    Add(new RectangleF((s % 16) * cw, OY + (s / 16) * ch, cw, ch),
+                        () => { S.Start = sc; pickStart = false; Done(); }, () => { pickStart = false; Done(); },
+                        "Start at " + Data.ScreenName(s));
+                }
+            }
         }
+        bool pickStart;
 
         /// <summary>(owner 2026-12-19) Can the screen's entrance be checked with the items had (Data.Needs)?</summary>
         bool CanCheck(int s)

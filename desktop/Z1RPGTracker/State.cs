@@ -51,6 +51,7 @@ namespace Z1RPGTracker
         public string Logic;
         public string OwQuest = "1q";
         public bool RpgOff;
+        public int Start = 119;                                                    // (owner 2026-12-20) the start screen (H8)
         public string LogicMode { get { return Logic ?? (Q2 ? "2q" : "1q"); } }
         public bool LogicQ2 { get { return LogicMode == "2q" || LogicMode == "2qchaos"; } }
         public Dictionary<string, int> Assign = new Dictionary<string, int>();
