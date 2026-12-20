@@ -152,10 +152,6 @@ fromDungeons();
 // extra dungeon entrances: random shapes only
 const extraOk = () => {
   $("extra").disabled = !["shapes", "mixed"].includes($("dungeons").value);
-  if ($("overworld").value === "yes") {             // (owner 2026-12-20: an old code's yes is All caves - the same game)
-    $("overworld").value = "no";
-    if ($("owshuffle").value === "none") $("owshuffle").value = "all";
-  }
   $("anyroads").disabled = !["all", "open18", "random"].includes($("owshuffle").value);   // (with the caves shuffled)
   for (const id of ["extra", "anyroads"])           // (0.170, owner 2026-12-19: an option that can't go with the
     if ($(id).disabled && $(id).selectedIndex) {    //  others is off - in the box and in the flags)
@@ -164,7 +160,6 @@ const extraOk = () => {
     }
 };
 $("dungeons").addEventListener("change", extraOk);
-$("overworld").addEventListener("change", extraOk);
 $("owshuffle").addEventListener("change", extraOk);
 extraOk();
 optionBoxes.forEach((s) => s.addEventListener("change", () => {
@@ -174,8 +169,8 @@ optionBoxes.forEach((s) => s.addEventListener("change", () => {
 
 // (owner 2026-12-15) the flagset: the options as one alphanumeric code (z1rpg.build's flagset: each option's place in
 // its values, the first option the lowest digit of a mixed-radix number, base 36, at least 3 digits)
-const FLAGS = ["overworld", "armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
-  "bosses", "ganonzelda", "chaos", "compass", "mapname", "secondq", "dlogic", "bombmen", "goriya", "rpg", "start", "owquest", "owshuffle", "counter", "levelnum"];   // (0.140: the HUD flags last - old codes keep
+const FLAGS = ["armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
+  "bosses", "ganonzelda", "chaos", "secondq", "dlogic", "bombmen", "goriya", "rpg", "start", "owquest", "owshuffle", "counter", "levelnum"];   // (0.140: the HUD flags last - old codes keep
                                                                        //  their meaning; 0.165: 2Q dungeons after them)
 // (owner 2026-12-16) "chaos": mixed chaos - the dungeon rooms' last choice, coded as random shapes with this last flag
 // set (codes from before it keep their meaning). [radix, index] of each flag:
@@ -318,8 +313,8 @@ $("build").addEventListener("click", () => {
   $("result").hidden = true;
   status("Building...");
   worker.postMessage({ type: "build", rom: rom.slice().buffer, seed: Number(seed),
-                       overworld: $("overworld").value, majors: $("majors").value, mapcomp: $("mapcomp").value,
-                       hearts: $("hearts").value, dungeons: $("dungeons").value, pushq: $("pushq").value, secondq: $("secondq").value, dlogic: $("dlogic").value, bombmen: $("bombmen").value, goriya: $("goriya").value, rpg: $("rpg").value, start: $("start").value, owquest: $("owquest").value, owshuffle: $("owshuffle").value, counter: $("counter").value, levelnum: $("levelnum").value, extra: $("extra").value, armos: $("armos").value, anyroads: $("anyroads").value, enemies: $("enemies").value, bosses: $("bosses").value, ganonzelda: $("ganonzelda").value, compass: $("compass").value, mapname: $("mapname").value, spoiler: $("spoiler").value, player: player() });
+                       overworld: "no", majors: $("majors").value, mapcomp: $("mapcomp").value,
+                       hearts: $("hearts").value, dungeons: $("dungeons").value, pushq: $("pushq").value, secondq: $("secondq").value, dlogic: $("dlogic").value, bombmen: $("bombmen").value, goriya: $("goriya").value, rpg: $("rpg").value, start: $("start").value, owquest: $("owquest").value, owshuffle: $("owshuffle").value, counter: $("counter").value, levelnum: $("levelnum").value, extra: $("extra").value, armos: $("armos").value, anyroads: $("anyroads").value, enemies: $("enemies").value, bosses: $("bosses").value, ganonzelda: $("ganonzelda").value, spoiler: $("spoiler").value, player: player() });
 });
 
 worker.onmessage = (ev) => {
@@ -357,17 +352,3 @@ $("rpg").addEventListener("change", dlogicLabel);
 dlogicLabel();
 
 
-// (owner 2026-12-20) an old code's compass / mapname "on" is the item counter's "with compass" / the level numbers'
-// "hidden until map" (the same game); "random" their new random
-function oldHud() {
-  for (const [old, now, same] of [["compass", "counter", "compass"], ["mapname", "levelnum", "map"]]) {
-    const v = $(old).value;
-    if (v === "off") continue;
-    $(old).value = "off";
-    if ($(now).selectedIndex === 0) $(now).value = v === "on" ? same : "random";
-    $(now).dispatchEvent(new Event("change"));
-  }
-}
-$("compass").addEventListener("change", oldHud);
-$("mapname").addEventListener("change", oldHud);
-oldHud();

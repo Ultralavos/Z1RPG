@@ -32,12 +32,25 @@ def roll(seed: int) -> dict:
             "luck": luck.roll(rng)}                     # (owner 2026-12-16; last, so the rolls before stay)
 
 
-FLAGS = ("overworld", "armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
-         "bosses", "ganonzelda", "chaos", "compass", "mapname", "secondq", "dlogic", "bombmen", "goriya", "rpg",
+FLAGS = ("armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
+         "bosses", "ganonzelda", "chaos", "secondq", "dlogic", "bombmen", "goriya", "rpg",
          "start", "owquest", "owshuffle", "counter", "levelnum")
-# (0.140, owner 2026-12-17) "compass": a level's compass shows its item count on the HUD (off: no count); "mapname":
-# its map needed for the level's name over the minimap (off: always shown) - each "off", "on" or "random" (by seed)
-HUD_FLAGS = ("compass", "mapname")
+# (owner 2026-12-20) the old flags "overworld" (yes / no), "compass" and "mapname" (off / on / random) are gone from the
+# flags code - the overworld shuffle's five ways and the item counter / level numbers took their place; as options
+# (the build's callers, the CLI) they still mean "all", "compass" and "map" (legacy)
+
+
+def legacy(options: dict = None) -> dict:
+    """The old options in the new: overworld yes - the overworld shuffle's "all"; compass / mapname "on" - the item
+    counter's "compass" / the level numbers' "map" ("random": their random)."""
+    o = dict(options or {})
+    if o.pop("overworld", False) and o.get("owshuffle", "none") == "none":
+        o["owshuffle"] = "all"
+    for old, new, off, on in (("compass", "counter", "off", "compass"), ("mapname", "levelnum", "shown", "map")):
+        v = o.pop(old, "off")
+        if v != "off" and o.get(new, off) == off:
+            o[new] = on if v == "on" else "random"
+    return o
 # (owner 2026-12-16) "chaos": the dungeon rooms' mixed chaos (options' dungeons "mixed") - in the flagset dungeons'
 # random shapes with this last flag set, so the codes before it keep their meaning
 
@@ -45,22 +58,10 @@ HUD_FLAGS = ("compass", "mapname")
 def flags(options: dict = None) -> dict:
     """The randomizer's options as they take effect (a flag that does nothing - any roads without the overworld
     shuffle, extra entrances without random shapes - as off)."""
-    o = {**rando.OPTIONS, **dshuffle.OPTIONS, **(options or {})}
-    out = {k: o.get(k, "off" if k in HUD_FLAGS else NEW_OFF.get(k, False)) for k in FLAGS}
+    o = {**rando.OPTIONS, **dshuffle.OPTIONS, **legacy(options)}
+    out = {k: o.get(k, NEW_OFF.get(k, False)) for k in FLAGS}
     out["chaos"] = out["dungeons"] == "mixed"
-    # (owner 2026-12-20) the overworld shuffle's five: "all" is the old yes (the same game), any other governs
-    if out["owshuffle"] == "all":
-        out["overworld"], out["owshuffle"] = True, "none"
-    elif out["owshuffle"] != "none":
-        out["overworld"] = False
-    out["anyroads"] = bool(out["anyroads"] and (out["overworld"] or out["owshuffle"] in ("open18", "random")))
-    # (owner 2026-12-20) the item counter's "with compass" and the level numbers' "hidden until map" are the old
-    # compass / mapname "on" (the same game); any other governs
-    for new, old, same in (("counter", "compass", "compass"), ("levelnum", "mapname", "map")):
-        if out[new] == same:
-            out[old], out[new] = "on", NEW_OFF[new]
-        elif out[new] != NEW_OFF[new]:
-            out[old] = "off"
+    out["anyroads"] = bool(out["anyroads"] and out["owshuffle"] in ("all", "open18", "random"))
     out["extra"] = bool(out["extra"] and out["dungeons"] in ("shapes", "mixed"))
     # (owner 2026-12-18) "secondq": with dungeons off the "2Q" dungeon type (z1rpg.secondq); 2Q push blocks can't go
     # with it
@@ -72,11 +73,11 @@ def flags(options: dict = None) -> dict:
 # (owner 2026-12-15) the flagset: the page's options as one alphanumeric code (the page's app.js the same) - each
 # flag's place in its values, FLAGS[0] the lowest digit of a mixed-radix number, written base 36 (a new flag goes
 # last, its first value the default: old codes keep their meaning)
-FLAG_VALUES = {"overworld": (False, True), "armos": (False, True), "anyroads": (False, True), "extra": (False, True),
+FLAG_VALUES = {"armos": (False, True), "anyroads": (False, True), "extra": (False, True),
                "majors": (False, True), "mapcomp": ("no", "yes", "inside"), "hearts": ("no", "yes", "inside"),
                "dungeons": ("off", "within", "full", "shapes"), "pushq": (False, True), "enemies": (False, True),
                "bosses": (False, True), "ganonzelda": ("no", "linked", "unlinked"), "chaos": (False, True),
-               "compass": ("off", "on", "random"), "mapname": ("off", "on", "random"), "secondq": (False, True),
+               "secondq": (False, True),
                "dlogic": ("default", "1q", "2q", "random", "1qchaos", "2qchaos", "tchaos"),     # (owner 2026-12-19: the dungeon logic)
                "bombmen": ("no", "yes", "random"), "goriya": ("no", "yes", "random"),   # (owner 2026-12-19: z1rpg.people)
                "rpg": ("on", "off", "random"),  # (owner 2026-12-19: z1rpg.mode - off the game as it was made)
@@ -84,20 +85,17 @@ FLAG_VALUES = {"overworld": (False, True), "armos": (False, True), "anyroads": (
                "owquest": ("1q", "2q", "1qmix", "2qmix", "random"),
                "owshuffle": ("none", "all", "dungeons", "open18", "random"),
                "counter": ("off", "on", "compass", "random"),      # (owner 2026-12-20: z1rpg.counter's COUNTER,
-               "levelnum": ("shown", "hidden", "map", "random")}   #  LEVELNUM - the old compass / mapname "on" their
-                                                                   #  "compass" / "map")    # (owner 2026-12-20: z1rpg.start, z1rpg.owquest)
+               "levelnum": ("shown", "hidden", "map", "random")}   #  LEVELNUM)
 NEW_OFF = {"bombmen": "no", "goriya": "no", "rpg": "on", "start": "vanilla", "owquest": "1q", "owshuffle": "none",
            "counter": "off", "levelnum": "shown"}     # (flags whose default leaves a seed's rolls as before them)
 DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
 def flagset(options: dict = None) -> str:
-    o = {**rando.OPTIONS, **dshuffle.OPTIONS, **(options or {})}
+    o = {**rando.OPTIONS, **dshuffle.OPTIONS, **legacy(options)}
     o["chaos"] = o["dungeons"] == "mixed"
     if o["chaos"]:
         o["dungeons"] = "shapes"
-    for k in HUD_FLAGS:
-        o.setdefault(k, "off")
     for k, v in NEW_OFF.items():
         o.setdefault(k, v)
     n = 0
@@ -133,7 +131,6 @@ def mixed(seed: int, options: dict = None) -> int:
     import hashlib
     f = flags(options)
     key = f"{seed}|" + ",".join(f"{k}={f[k]}" for k in FLAGS if k != "chaos"     # (chaos: in dungeons' value)
-                                and not (k in HUD_FLAGS and f[k] == "off")      # (0.140: off, the codes before them)
                                 and not (k in NEW_OFF and f[k] == NEW_OFF[k]))
     return int(hashlib.sha256(key.encode()).hexdigest()[:8], 16) & 0x7FFFFFFF
 
@@ -143,17 +140,18 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
     """The game. options: z1rpg.rando's (none: no shuffle); info, if given, gets the shuffle's plan; player:
     z1rpg.player's options (how it looks and plays, not what the seed is)."""
     src = R.prepare(src)
+    options = legacy(options)                   # (owner 2026-12-20: the old overworld / compass / mapname options)
     shown, seed = seed, mixed(seed, options)    # (the number the player sees; the one the rolls use)
     if info is not None:
         info["mixed_seed"] = seed
     o = dict(rando.OPTIONS, **(options or {}))
     o0 = dict(o)                                # (as asked: "random" kept for the spoiler)
-    o["owshuffle"] = owquest.resolve_shuffle(o.get("owshuffle", "none"), o.get("overworld"), seed)
+    o["owshuffle"] = owquest.resolve_shuffle(o.get("owshuffle", "none"), False, seed)
     o["overworld"] = o["owshuffle"] != "none"   # (owner 2026-12-20: z1rpg.rando.plan reads the kind)
     o["anyroads"] = bool(o.get("anyroads") and o["owshuffle"] in ("all", "open18"))
     o["owquest"] = owquest.resolve(o.get("owquest", "1q"), seed)
     d = {k: o.pop(k, v) for k, v in dshuffle.OPTIONS.items()}
-    hud = {k: o.pop(k, "off") for k in HUD_FLAGS}
+    hud = {}
     rp = o.pop("rpg", "on")                     # (owner 2026-12-19: z1rpg.mode - random one roll a seed, its own)
     from . import mode
     rpg = rp == "on" or (rp == "random" and _Random(f"z1rpg-rpg-{seed}").random() < 0.5)
@@ -170,7 +168,8 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
     # (owner 2026-12-20) dungeons only on a mixed overworld: its roll of the levels' door screens again (z1rpg.owquest's
     # ATTEMPT) while the dungeons' deal finds no beatable game (the major items left where they are)
     oq = owquest.resolve(o.get("owquest", "1q"), seed)
-    tries = 8 if o["owshuffle"] == "dungeons" and oq in ("1qmix", "2qmix") else 1
+    # (0.194) and any seed whose dungeons' deal finds none: the deal's roll again (a rare shapes / extra seed)
+    tries = 8 if o["owshuffle"] == "dungeons" and oq in ("1qmix", "2qmix") else 4
     try:
         for attempt in range(tries):
             owquest.ATTEMPT = attempt
@@ -199,19 +198,12 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
 
 def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
     from . import mode
-    hr = _Random(f"z1rpg-hud-{seed}")             # (0.140: "random", its own stream)
-    rolls = [hr.random() < 0.5 for _ in HUD_FLAGS]
-    hud_on = {k: hud[k] == "on" or (hud[k] == "random" and r) for k, r in zip(HUD_FLAGS, rolls)}
     # (owner 2026-12-20) the item counter (off / on / with compass) and the level numbers (shown / hidden / until the
     # map); unset, the old flags' (on: with compass / until the map); random one of the three, its own stream
     h2 = _Random(f"z1rpg-hud2-{seed}")
     cm, ln = o.get("counter", "off"), o.get("levelnum", "shown")
     cm = h2.choice(("off", "on", "compass")) if cm == "random" else cm
     ln = h2.choice(("shown", "hidden", "map")) if ln == "random" else ln
-    if cm == "off" and hud_on["compass"]:
-        cm = "compass"
-    if ln == "shown" and hud_on["mapname"]:
-        ln = "map"
     counter.set_modes(cm, ln)
 
     def done(out, plan=None):
@@ -250,8 +242,8 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
                          "shuffle hungry Goriya": yn(d["goriya"]) + (" (random)" if o0.get("goriya") == "random" else ""),
                          "boss shuffle": yn(d["bosses"]), "shuffle Ganon and Zelda": d["ganonzelda"],
                          **({"extra dungeon entrances": "yes"} if d["extra"] and d["dungeons"] in ("shapes", "mixed") else {}),
-                         "item counter": counter.COUNTER + (" (random)" if "random" in (o.get("counter"), hud["compass"]) else ""),
-                         "level numbers": counter.LEVELNUM + (" (random)" if "random" in (o.get("levelnum"), hud["mapname"]) else ""),
+                         "item counter": counter.COUNTER + (" (random)" if o.get("counter") == "random" else ""),
+                         "level numbers": counter.LEVELNUM + (" (random)" if o.get("levelnum") == "random" else ""),
                          "RPG": yn(mode.RPG) + (" (random)" if o0.get("rpg") == "random" else ""),
                          "start screen": o.get("start", "vanilla"),
                          "overworld quest": owquest.resolve(o.get("owquest", "1q"), seed)
@@ -315,7 +307,8 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
         # monsters already dealt (Moblins and Lynels in levels), and the final build's deal took those for overworld
         # monsters and drew the overworld group's (Darknuts, Wizzrobes) in levels that don't load their pictures
         base0 = _build(src, layout, seed, ow=dict(ow, enemies=False), final=False)
-        dp = dshuffle.plan(src, base0, d, random.Random(f"z1rpg-dungeons-{seed}"), roll(seed)["sword_pieces"])
+        dp = dshuffle.plan(src, base0, d, random.Random(f"z1rpg-dungeons-{seed}"
+                                                       + (f"-{owquest.ATTEMPT}" if owquest.ATTEMPT else "")), roll(seed)["sword_pieces"])
         if info is not None:
             info["dungeons"] = dp
         dsaved = dshuffle.setup(dp)

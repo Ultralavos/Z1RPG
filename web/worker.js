@@ -36,7 +36,7 @@ def run_build(rom_bytes, seed, overworld, majors, mapcomp, hearts, spoiler, play
                "secondq": secondq == "yes" and dungeons in ("off", "within", "full"),
                "extra": extra == "yes" and dungeons in ("shapes", "mixed"), "armos": armos == "yes",
                "anyroads": anyroads == "yes" and (overworld == "yes" or owshuffle in ("all", "open18", "random")), "enemies": enemies == "yes",
-               "bosses": bosses == "yes", "ganonzelda": ganonzelda, "compass": compass, "mapname": mapname,
+               "bosses": bosses == "yes", "ganonzelda": ganonzelda,
                "dlogic": dlogic, "bombmen": bombmen, "goriya": goriya, "rpg": rpg, "start": start, "owquest": owquest, "owshuffle": owshuffle, "counter": counter, "levelnum": levelnum}
     out = B.build(src, seed=seed, options=options, info=info, player=player)
     log = (f"Z1RPG {VERSION}: {R.version(src)}, seed {seed}, flags {B.flagset(options)}, overworld {overworld}, major items {majors}, "

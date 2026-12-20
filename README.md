@@ -120,8 +120,7 @@ hidden; 2Q mixed also takes the second quest's seven caves on ordinary screens, 
 first-quest doors); random, one of the four a seed. Played from a first-quest file. With RPG on, the hibiscus trade
 follows the magical sword cave (2Q: A10) and the take-any caves' MP up follows the take-any caves (z1rpg/owquest.py).
 
-**Shuffle overworld** (flag `owshuffle`: none / all caves / dungeons only / 1-8 open / random; the old flag
-`overworld`'s yes is all caves, the same game): dungeons only swaps the nine levels' doors among themselves - with a
+**Shuffle overworld** (flag `owshuffle`: none / all caves / dungeons only / 1-8 open / random): dungeons only swaps the nine levels' doors among themselves - with a
 mixed overworld quest, onto both quests' 15 door screens: D8, H5, E6, A12 and C3 each roll a level, the other four
 levels go to four of D13, D5, B12, D1, E3, G13, G14, B10, A1 and A6 (a cave on a chosen screen moves to a door screen
 left empty, or a hidden secret place; a door screen left empty closes). 1-8 open is all caves with levels 1-8 always on
@@ -134,8 +133,7 @@ letters start a column left, four leave a blank before the dash). The tracker's 
 
 **Item counter** (flag `counter`: off / on / with compass / random) and **Level numbers** (flag `levelnum`: shown /
 hidden / hidden until map / random): a dungeon's items found / its total on the HUD - never, always in a dungeon, or
-once its compass is had; and its number over the minimap - LEVEL-N, LEVEL-? always, or LEVEL-? until its map is had.
-The old flags `compass` / `mapname` "on" are "with compass" / "hidden until map", the same game (z1rpg/counter.py).
+once its compass is had; and its number over the minimap - LEVEL-N, LEVEL-? always, or LEVEL-? until its map is had. (z1rpg/counter.py).
 
 **Start screen** (flag `start`: vanilla / easy / full / wood): where Link starts - H8, one of ZORA's 51 start
 screens (easy), one of its 90 (full), or the wood sword cave's screen (the screen below where Link can't start
