@@ -183,10 +183,16 @@ class Game:
             for st in lvo.block.staircases:
                 if st.room_type == RoomType.ITEM_STAIRCASE and st.return_dest in lvo.room_nums:
                     it = item_at(lv, st.room_num)
-                    if isinstance(it, tuple) or it in MAJOR:
-                        sp = ("cellar", lv, st.room_num)
+                    sp = ("cellar", lv, st.room_num)
+                    if isinstance(it, tuple) and it[0] in ("map", "compass"):     # (z1rpg.ichaos: a cellar can hold
+                        self.mapcomp.append(sp)                                     #  its level's map, compass or
+                    elif it == HEART and lv <= 8:                                   #  heart container)
+                        self.hearts.append(sp)
+                    elif isinstance(it, tuple) or it in MAJOR:
                         self.majors.append(sp)
-                        self.items[sp] = it
+                    else:
+                        continue
+                    self.items[sp] = it
         for d in CAVES:
             sp = ("cave", d)
             self.majors.append(sp)

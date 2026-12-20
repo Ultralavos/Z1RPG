@@ -190,6 +190,15 @@ def geometry(rng):
 # where they were when that square is free (two from the same vanilla grid together), else moved along their rows
 # or into another grid, each with its way in a random room of it with none of its rooms south; then the random shapes - Level 9's first, then the others from the largest down.
 LAST_CHAOS = {}                         # level -> ("1Q" / "2Q", level) or None (a random shape): the last make's
+COUNT_CONTENT = False                   # (z1rpg.ichaos: a level's stair rooms counted from its content)
+EXTRA_STAIRS = {}       # (z1rpg.ichaos: {level: new item cellars} - the content's block has no square spare for them)
+
+
+def _stairs(lv) -> list:
+    """The level's stairways as the content has them: its own, then z1rpg.ichaos' new item cellars."""
+    return list(lv.staircase_rooms) + EXTRA_STAIRS.get(lv.level_num, [])
+
+
 LAST_NEED = {}                          # (mixed chaos: each level's fewest rooms, the last build's)
 CHAOS_SPARE = 0                         # (a vanilla shape's rooms past what the level must hold)
 NINE_FROM = {"1Q": tuple(range(1, 10)), "2Q": tuple(range(1, 10))}    # (0.160, owner 2026-12-18: any level; was
@@ -517,7 +526,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
     for n, lv in lvls.items():
         rooms = {r.room_num: r for r in lv.rooms if r.room_num in lv.room_nums}
         info = dict(people=[], goriya=None, zelda=None, ganon=None, entrance=copy.deepcopy(rooms[lv.entrance_room]),
-                    groups=[], majors=[], solids=0, cellars=[copy.deepcopy(s) for s in lv.staircase_rooms],
+                    groups=[], majors=[], solids=0, cellars=[copy.deepcopy(s) for s in _stairs(lv)],
                     qty=lv.qty_table, table=list(lv.item_position_table))
         for c, r in rooms.items():
             e = r.enemy_info.enemy
@@ -567,11 +576,12 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
     # (2Q logic) each level's stair rooms: its item cellars, two per two-way transport, one per one-way one
     nstairs, oneways = dict(STAIRS), {n: 0 for n in lvls}
     from . import mode
-    if q2 or not mode.RPG:                      # (RPG off: the game's own counts - 1Q Level 2 has no cellar)
+    if q2 or not mode.RPG or COUNT_CONTENT:     # (RPG off: the game's own counts - 1Q Level 2 has no cellar;
+                                                #  1Q chaos: the rolled cellars - z1rpg.ichaos)
         for n, lv in lvls.items():
             rooms = {r.room_num: r for r in lv.rooms if r.room_num in lv.room_nums}
-            its = [s for s in lv.staircase_rooms if s.room_type == T.ITEM_STAIRCASE]
-            trs = [s for s in lv.staircase_rooms if s.room_type == T.TRANSPORT_STAIRCASE]
+            its = [s for s in _stairs(lv) if s.room_type == T.ITEM_STAIRCASE]
+            trs = [s for s in _stairs(lv) if s.room_type == T.TRANSPORT_STAIRCASE]
             ow = [s for s in trs if not (D.has_stairs(rooms[s.left_exit]) and D.has_stairs(rooms[s.right_exit]))]
             oneways[n] = len(ow)
             nstairs[n] = len(its) + 2 * len(trs) - len(ow)

@@ -127,7 +127,7 @@ const fromDungeons = () => {
   $("dshape").value = shaped ? v : (q2 ? "2q" : "1q");
   $("drooms").value = shaped ? "full" : v;
   $("drooms").disabled = shaped;                    // (0.167: 2Q dungeons' rooms shuffle too)
-  const q2l = $("dlogic").value === "2q" || ($("dlogic").value === "default" && q2);
+  const q2l = ["2q", "2qchaos"].includes($("dlogic").value) || ($("dlogic").value === "default" && q2);
   $("pushq").disabled = q2l;
   if (q2l) $("pushq").value = "no";                 // (2Q push blocks can't go with 2Q dungeons or 2Q logic)
   if (shaped && $("secondq").value === "yes") $("secondq").value = "no";   // (2Q dungeons: not with shapes)

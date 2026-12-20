@@ -47,7 +47,8 @@ from . import rom as R
 MODES = ("off", "within", "full", "shapes", "mixed")   # (mixed: owner 2026-12-16, mixed chaos)
 DRAW_ORDER = (7, 6, 4, 8, 3, 1, 2, 5, 9)     # (owner 2026-12-15) the full shuffle's draws; 9 takes what's left
 OPTIONS = {"dungeons": "off", "pushq": False, "extra": False, "bosses": False, "ganonzelda": "no", "secondq": False,
-           "dlogic": "default", "q2": None, "bombmen": "no", "goriya": "no"}   # (owner 2026-12-19: z1rpg.people)
+           "dlogic": "default", "q2": None, "bombmen": "no", "goriya": "no",
+           "ichaos": False}             # (z1rpg.ichaos also reads the plan's "hearts" and "mapcomp", the build's)   # (owner 2026-12-19: z1rpg.people)
 GZ_MODES = ("no", "linked", "unlinked")     # (owner 2026-12-15, ZORA's: Shuffle Ganon and Zelda; linked: Ganon
                                             #  must be beaten - ZORA's Force Ganon Fight)
 BOSS_SETS = 0x8014                          # bank 3: the boss-set pointers (0 the overworld, 1-9 the levels)
@@ -911,7 +912,13 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         cellars, muggers = None, []
         q2, t2 = is_2q(o), type_2q(o)
         vanilla_type = o["dungeons"] in ("off", "within", "full")
-        cross = vanilla_type and q2 != t2       # (the dungeon logic flag: the other quest's logic in these shapes)
+        cross = vanilla_type and (q2 != t2 or bool(o.get("ichaos")))   # (the dungeon logic flag: the other quest's
+        # logic in these shapes; 1Q / 2Q chaos: the cellars rolled again - the shapes deal the stair rooms)
+        from . import ichaos as _ic
+        shapes_mod = __import__("z1rpg.shapes", fromlist=["x"])
+        shapes_mod.COUNT_CONTENT = bool(o.get("ichaos"))
+        shapes_mod.EXTRA_STAIRS.clear()
+        ic_info = {}
         ppl = None
         from . import people
 
@@ -936,6 +943,11 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
                 tables = (ex, {(lv, rm) for lv, rm, _n in fq})
             else:
                 tables = (dict(roomext.EXTRA), {(lv, rm) for lv, rm, _n in trade.FLOOR_QUEST})
+            if o.get("ichaos"):                 # (owner 2026-12-19: 1Q / 2Q chaos - the items' places rolled again)
+                kept = set(tables[0]) | set(tables[1])
+                if q2:
+                    kept |= {(lv, rm) for lv, rms_ in rms.items() for rm in rms_}
+                ic_info = _ic.apply(world, rng, options, kept)
             try:
                 layout, where_s, items, geo, starts = shapes.make(
                     world, rng, o["pushq"] and not q2, D, tables, len(doors) if o["extra"] and not cross else 0,
@@ -969,6 +981,9 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
                 muggers = [(n, where.get((n, c), c), st, am) for n, c, st, am in muggers]
         elif o["dungeons"] in ("shapes", "mixed"):
             from . import shapes, roomext, trade
+            if o.get("ichaos"):                 # (owner 2026-12-19: 1Q / 2Q chaos - the items' places rolled again)
+                ic_info = _ic.apply(world, rng, options, set(roomext.EXTRA) |
+                                    {(lv, rm) for lv, rm, _n in trade.FLOOR_QUEST})
             try:
                 layout, where_s, items, geo, starts = shapes.make(
                     world, rng, o["pushq"], D,
