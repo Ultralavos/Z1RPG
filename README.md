@@ -89,13 +89,11 @@ chaos take the logic's rooms too. With the dungeon room shuffle off, the rooms s
 containers, maps and compasses when those are shuffled) has a 50/50 chance to be a floor item (standing or dropped)
 or in an item cellar. Each level keeps its number of items; cellars nobody needs go, and new cellars open from
 random stair rooms when more items than usual roll a cellar.
-With RPG off, same as dungeons is **Classic**: the dungeon type's own quest with ZORA's room items. A room item
-stands only on one of its level's four item squares that ZORA's table allows for the room's layout (some layouts
-hold no item in some levels - the item moves to the nearest room that can hold it). In random shapes and mixed
-chaos, as in ZORA's shapes, an item room with monsters drops its item two times in three (else it stands), each
-item's square is drawn from the allowed ones, push-block stair rooms hold no item, and a plain room whose layout
-seats no square is drawn again from ZORA's layouts; bombs and rupees no room can seat are left out, as ZORA's shapes
-do. 2Q dungeons keep the game's own squares (ZORA's table is the first quest's) (z1rpg/dshuffle.py classic).
+With RPG off, same as dungeons is **Classic**: items only drop on tiles in rooms that vanilla uses (an item whose
+room has no such tile moves to the nearest room that does). In 1Q a push-block stair room never has a standing item.
+In random shapes and mixed chaos push-block stair rooms hold no item either, an item room with monsters drops its item
+two times in three (else it stands), and a plain room with no usable tile gets a vanilla layout that has one
+(z1rpg/dshuffle.py classic).
 **Total chaos** follows the dungeon type's own quest, except for the items. With the major item shuffle on, the
 dungeons' items of the mix (major items, plus heart containers, maps and compasses when they are shuffled anywhere)
 are dealt to the levels again: levels 1 to 9 each roll 50/50 for one more, round and round, until all are dealt (seven
@@ -117,8 +115,7 @@ level's number away from it, as with RPG on (z1rpg/mode.py, z1rpg/mapv.py).
 overworld (its secret caves shown, the first quest's gone, its dungeon doors, its A12, D13 and H5, the recorder opening
 its lakes); 1Q mixed and 2Q mixed, that quest's secret caves dealt over all 31 secret places of both quests (the rest
 hidden; 2Q mixed also takes the second quest's seven caves on ordinary screens, and keeps Levels 5 and 7 at their
-first-quest doors); random, one of the four a seed. Played from a first-quest file. With RPG on, the hibiscus trade
-follows the magical sword cave (2Q: A10) and the take-any caves' MP up follows the take-any caves (z1rpg/owquest.py).
+first-quest doors); random, one of the four a seed. Played from a first-quest file. (z1rpg/owquest.py).
 
 **Shuffle overworld** (flag `owshuffle`: none / all caves / dungeons only / 1-8 open / random): dungeons only swaps the nine levels' doors among themselves - with a
 mixed overworld quest, onto both quests' 15 door screens: D8, H5, E6, A12 and C3 each roll a level, the other four
