@@ -51,6 +51,8 @@ MAJOR = {0x01, 0x02, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D,
          0x1C, 0x1D, 0x1E, 0x24, 0x2B}
 CAVES = (0x10, 0x12, 0x13, 0x18)        # the wood sword cave, the white and magical sword caves, the letter cave
 WHITE_CAVE, MAGICAL_CAVE = 0x12, 0x13
+STAY_HOME = (("cave", 0x10), ("cave", 0x13), ("cave", 0x18))   # (owner 2026-12-19: RPG off - the wood and magical
+                                                                 #  swords and the letter aren't shuffled)
 FIX_TRIES, DEALS = 300, 60
 # (owner 2026-12-14) a pool shop slot's price by what lands there
 PRICES = {0x06: 60, 0x07: 60, 0x08: 80, 0x09: 80, 0x12: 225, 0x13: 225, 0x01: 225, 0x02: 225, 0x03: 225,
@@ -209,8 +211,9 @@ class Game:
                 q = [sq[s] for s in range(128) if dests[s] == d and s in sq]
                 if q:
                     self.items[sp] = (trade.QREWARD, q[0])
-        for sp, it in self.items.items():               # (progressive: every sword is "a sword")
-            if it in SWORDS:
+        from . import mode
+        for sp, it in self.items.items():               # (progressive: every sword is "a sword"; RPG off: none -
+            if it in SWORDS and mode.RPG:               #  the game's own items, each itself)
                 self.items[sp] = SWORD
         self.dests = {s: out[R.off(6, LEVEL_BLOCK_DEST + s)] >> 2 for s in range(128)}
         self.ways = {s: O.ways_in(self.h, s, 1, False) for s in range(128)}
@@ -228,7 +231,9 @@ class Logic:
         from gambit import majors as M
         from .rods import OW_FREEZE
         self.g = game
-        self.ow = M.Overworld(game.h)
+        from . import mode
+        self.rpg = mode.RPG                     # (owner 2026-12-19: off - the game's own rules: no Ice Rod freeze, no
+        self.ow = M.Overworld(game.h)           #  progressive items, the sword caves' hearts)
         # (owner 2026-12-14) the Ice Rod with the book freezes OW_FREEZE's water (z1rpg.rods): the walk's graphs
         # with those squares as ground
         plain = dict(self.ow.graphs)
@@ -244,7 +249,7 @@ class Logic:
             iced = {ladder: self.ow._graph(ladder) for ladder in (False, True)}
         finally:
             M.O.layout = lay
-        self.graph_sets = {False: plain, True: iced}
+        self.graph_sets = {False: plain, True: iced if self.rpg else plain}
         from zora.generate.dungeon_walk import walk_level, is_family_blocked, LOGIC_WALK
         from zora.model.enums import Item, Enemy
         self.walk_level, self.blocked, self.rules, self.I, self.E = walk_level, is_family_blocked, LOGIC_WALK, Item, Enemy
@@ -324,8 +329,8 @@ class Logic:
         h = {int(x) for x in held}
         if I.WOOD_ARROWS not in held and I.SILVER_ARROWS not in held:
             h.discard(int(I.BOW))                       # (a bow shoots nothing without arrows)
-        if I.WAND in held and I.BOOK in held:           # (owner 2026-12-14) the Ice Rod with the book freezes a
-            h.add(int(I.LADDER))                        #  level's water (z1rpg.rods' ICE): the ladder's way across
+        if I.WAND in held and I.BOOK in held and self.rpg:     # (owner 2026-12-14) the Ice Rod with the book freezes
+            h.add(int(I.LADDER))                        #  a level's water (z1rpg.rods' ICE): the ladder's way across
         return frozenset(h)
 
     def _full(self) -> dict:
@@ -341,7 +346,9 @@ class Logic:
     def check(self, items: dict, dests: dict, pieces) -> tuple:
         """(spots Link can't reach, beatable)."""
         I, E = self.I, self.E
-        held = {I.WOOD_SWORD, I.BOMBS}
+        held = {I.WOOD_SWORD, I.BOMBS} if self.rpg else {I.BOMBS}   # (RPG off: no stick at the start)
+        hearts = [3]                            # (RPG off: the sword caves want hearts - 5 and 12)
+        ice = (lambda h: I.WAND in h and I.BOOK in h) if self.rpg else (lambda h: False)
         quest = set()
         got = set()
         triforces = set()
@@ -357,7 +364,7 @@ class Logic:
         def mc_ok(n):
             return all((k, n) in mc or (k, n) not in mc_all for k in ("map", "compass"))
         while True:
-            self.ow.graphs = self.graph_sets[I.WAND in held and I.BOOK in held]
+            self.ow.graphs = self.graph_sets[ice(held)]
             reached = self.ow.reach(held)
             entered = {s for s in self.g.entrances if self.entered(s, held, reached)}
             open_dests = {dests[s] for s in entered}
@@ -394,19 +401,22 @@ class Logic:
                             ok = sp[2] in wk.cellars
                         else:
                             ok = sp[2] in wk.reached and not self.blocked(lvo.block.room(sp[2]), wh) and \
-                                (sp not in self.g.ladder_spots or I.LADDER in held or
-                                 (I.WAND in held and I.BOOK in held))
+                                (sp not in self.g.ladder_spots or I.LADDER in held or ice(held))
                 elif kind == "cave":
                     d = sp[1]
-                    ok = d in open_dests and (d != WHITE_CAVE or len(triforces) >= pieces[0]) and \
-                        (d != MAGICAL_CAVE or len(triforces) >= pieces[1])
+                    if self.rpg:
+                        ok = d in open_dests and (d != WHITE_CAVE or len(triforces) >= pieces[0]) and \
+                            (d != MAGICAL_CAVE or len(triforces) >= pieces[1])
+                    else:
+                        ok = d in open_dests and (d != WHITE_CAVE or hearts[0] >= 5) and \
+                            (d != MAGICAL_CAVE or hearts[0] >= 12)
                 elif kind == "shop":
                     ok = sp[1] in open_dests
                 elif kind == "trade":
                     from .trade import TRADES
                     ok = ("trade", sp[1]) in open_dests and TRADES[sp[1]][2] in quest
                 elif kind == "coast":
-                    ok = (I.LADDER in held or (I.WAND in held and I.BOOK in held)) and \
+                    ok = (I.LADDER in held or ice(held)) and \
                         any(nd[0] == COAST_SCREEN for nd in reached)
                 elif kind == "armos":
                     s = self.g.armos_screen
@@ -422,8 +432,10 @@ class Logic:
                         else:
                             mc.add(it)
                     elif it < 0x20:
-                        for lo, hi in PROGRESSIVE:                  # (0.113, 0.114: progressive - the first
-                            if it in (lo, hi):                      #  reached the lower, the second the higher)
+                        if it == HEART:
+                            hearts[0] += 1
+                        for lo, hi in (PROGRESSIVE if self.rpg else ()):    # (0.113, 0.114: progressive - the
+                            if it in (lo, hi):                      #  first reached the lower, the second the higher)
                                 it = hi if I(lo) in held else lo
                         held.add(I(it))
                     new = True
@@ -467,6 +479,9 @@ def _quest_clash(game, items, ldests) -> list:
 def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
     """The seed's shuffle: {"where": {screen: new screen}, "dests": {screen: dest}, "items": {spot: item}}."""
     o = dict(OPTIONS, **(options or {}))
+    from . import mode
+    if not mode.RPG and o["mapcomp"] == "yes":  # (RPG off: a level's map and compass work only in it - for now
+        o["mapcomp"] = "inside"                 #  inside their own levels)
     game = Game(src, out)
     logic = Logic(game)
     from .trade import TRADES
@@ -496,7 +511,9 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             ldests[game.where.get(t[0], t[0])] = ("trade", k)
         # the items
         items = dict(game.items)
-        live = list(game.majors) if o["majors"] else []
+        from . import mode
+        live = [sp for sp in game.majors if mode.RPG or (sp not in STAY_HOME and sp[0] != "shop")] \
+            if o["majors"] else []              # (RPG off: the shops' wares stay theirs too)
         if o["mapcomp"] == "yes":
             live += game.mapcomp
         if o["hearts"] == "yes":

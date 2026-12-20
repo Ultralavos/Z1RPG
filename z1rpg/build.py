@@ -33,7 +33,7 @@ def roll(seed: int) -> dict:
 
 
 FLAGS = ("overworld", "armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
-         "bosses", "ganonzelda", "chaos", "compass", "mapname", "secondq", "dlogic", "bombmen", "goriya")
+         "bosses", "ganonzelda", "chaos", "compass", "mapname", "secondq", "dlogic", "bombmen", "goriya", "rpg")
 # (0.140, owner 2026-12-17) "compass": a level's compass shows its item count on the HUD (off: no count); "mapname":
 # its map needed for the level's name over the minimap (off: always shown) - each "off", "on" or "random" (by seed)
 HUD_FLAGS = ("compass", "mapname")
@@ -65,8 +65,9 @@ FLAG_VALUES = {"overworld": (False, True), "armos": (False, True), "anyroads": (
                "bosses": (False, True), "ganonzelda": ("no", "linked", "unlinked"), "chaos": (False, True),
                "compass": ("off", "on", "random"), "mapname": ("off", "on", "random"), "secondq": (False, True),
                "dlogic": ("default", "1q", "2q", "random"),     # (owner 2026-12-19: the dungeon logic)
-               "bombmen": ("no", "yes", "random"), "goriya": ("no", "yes", "random")}   # (owner 2026-12-19: z1rpg.people)
-NEW_OFF = {"bombmen": "no", "goriya": "no"}     # (flags whose default leaves a seed's rolls as before them)
+               "bombmen": ("no", "yes", "random"), "goriya": ("no", "yes", "random"),   # (owner 2026-12-19: z1rpg.people)
+               "rpg": ("on", "off", "random")}  # (owner 2026-12-19: z1rpg.mode - off the game as it was made)
+NEW_OFF = {"bombmen": "no", "goriya": "no", "rpg": "on"}     # (flags whose default leaves a seed's rolls as before them)
 DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
@@ -77,6 +78,8 @@ def flagset(options: dict = None) -> str:
         o["dungeons"] = "shapes"
     for k in HUD_FLAGS:
         o.setdefault(k, "off")
+    for k, v in NEW_OFF.items():
+        o.setdefault(k, v)
     n = 0
     for k in reversed(FLAGS):
         vals = FLAG_VALUES[k]
@@ -127,6 +130,32 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
     o0 = dict(o)                                # (as asked: "random" kept for the spoiler)
     d = {k: o.pop(k, v) for k, v in dshuffle.OPTIONS.items()}
     hud = {k: o.pop(k, "off") for k in HUD_FLAGS}
+    rp = o.pop("rpg", "on")                     # (owner 2026-12-19: z1rpg.mode - random one roll a seed, its own)
+    from . import mode
+    rpg = rp == "on" or (rp == "random" and _Random(f"z1rpg-rpg-{seed}").random() < 0.5)
+    if info is not None:
+        info["rpg"] = rpg
+    was_rpg, mode.RPG = mode.RPG, rpg
+    from . import trade, roomext
+    kept = (dict(roomext.EXTRA), list(trade.FLOOR_QUEST), trade.TRADES, list(trade.SCREEN_QUEST))
+    if not rpg:                                 # (RPG off: none of Z1RPG's floor items, trades or quest items)
+        roomext.EXTRA.clear()
+        trade.FLOOR_QUEST[:] = []
+        trade.TRADES = ()
+        trade.SCREEN_QUEST[:] = []
+    try:
+        return _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options)
+    finally:
+        mode.RPG = was_rpg
+        roomext.EXTRA.clear()
+        roomext.EXTRA.update(kept[0])
+        trade.FLOOR_QUEST[:] = kept[1]
+        trade.TRADES = kept[2]
+        trade.SCREEN_QUEST[:] = kept[3]
+
+
+def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
+    from . import mode
     hr = _Random(f"z1rpg-hud-{seed}")             # (0.140: "random", its own stream)
     rolls = [hr.random() < 0.5 for _ in HUD_FLAGS]
     hud_on = {k: hud[k] == "on" or (hud[k] == "random" and r) for k, r in zip(HUD_FLAGS, rolls)}
@@ -136,14 +165,16 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
         """(owner 2026-12-15) info["want_spoiler"]: the spoiler log (z1rpg.spoiler) into info["spoiler_text"],
         read while the build's tables are in place. (owner 2026-12-15) The pay hint caves' hints: from the build's
         items (z1rpg.economy)."""
+        cave_said = {}
         if layout is not None and dp is None:  # (a grid layout given by hand - the tests': not one ZORA reads)
             said = economy.pick({}, seed)
         else:
             said = economy.hints(src, out, plan, seed, roll(seed)["sword_pieces"])
         out = bytearray(out)
         economy.write(out, said)
-        from . import cavequote
-        cave_said = cavequote.write(out, src, plan)
+        if mode.RPG:                            # (RPG off: the wood sword and letter caves' own words)
+            from . import cavequote
+            cave_said = cavequote.write(out, src, plan)
         from . import l9hints
         l9_said = l9hints.write(out, src, plan)
         out = bytes(out)
@@ -166,13 +197,15 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
                          "boss shuffle": yn(d["bosses"]), "shuffle Ganon and Zelda": d["ganonzelda"],
                          **({"extra dungeon entrances": "yes"} if d["extra"] and d["dungeons"] in ("shapes", "mixed") else {}),
                          "compass shows item count": hud["compass"] + (f" ({yn(hud_on['compass'])})" if hud["compass"] == "random" else ""),
-                         "map needed to show level number": hud["mapname"] + (f" ({yn(hud_on['mapname'])})" if hud["mapname"] == "random" else "")},
+                         "map needed to show level number": hud["mapname"] + (f" ({yn(hud_on['mapname'])})" if hud["mapname"] == "random" else ""),
+                         "RPG": yn(mode.RPG) + (" (random)" if o0.get("rpg") == "random" else "")},
                 start={"HP": ch["start_hp"], "MP": ch["start_mp"], "STR": ch["str"], "INT": ch["int"],
                        "DEF": ch["def"], "luck (hidden)": ch["luck"]["start"],
-                       "luck gains (levels 2-30)": "".join(str(x) for x in ch["luck"]["gains"])})
+                       "luck gains (levels 2-30)": "".join(str(x) for x in ch["luck"]["gains"])} if mode.RPG else {})
             info["spoiler_text"] += economy.spoiler(out, seed, said)
-            from . import horseshoe
-            info["spoiler_text"] += horseshoe.spoiler()
+            if mode.RPG:
+                from . import horseshoe
+                info["spoiler_text"] += horseshoe.spoiler()
             info["spoiler_text"] += "".join(f"\n  {n}: {cave_said[d]}" for d, n in ((0x10, "Wood Sword Cave"),
                                                                                 (0x18, "Letter Cave")) if d in cave_said)
             if dp is not None and dp.get("chaos"):     # (owner 2026-12-16: mixed chaos's shapes)
@@ -191,8 +224,9 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
             info["spoiler_text"] += "".join(f"\n  Level 9 old man ({n}): {l9_said[t]}" for t, n in
                                             ((0x4B, "guardian"), (0x4C, "Ganon"), (0x4D, "Zelda"), (0x4E, "arrows"))
                                             if t in l9_said)
-            from . import damage
-            info["spoiler_text"] += damage.spoiler()
+            if mode.RPG:
+                from . import damage
+                info["spoiler_text"] += damage.spoiler()
         return out
     # (owner 2026-12-15) the overworld's own shuffles, in every build of the seed (ZORA's): the Armos, the any roads
     ow = {"armos": bool(o["armos"]), "anyroads": bool(o["anyroads"] and o["overworld"]), "seed": seed,
@@ -244,6 +278,9 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
 def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, player=(), dungeons: dict = None,
            ow: dict = None, final: bool = True) -> bytes:
     R.version(src)
+    from . import mode
+    if not mode.RPG:
+        return _build_vanilla(src, layout, seed, plan, player, dungeons, ow, final)
     choices = roll(seed)
     from . import people
     people.CUR.clear()                          # (owner 2026-12-19: the hungry Goriyas' pictures, DRAW's)
@@ -364,6 +401,52 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     economy.apply(out, seed)                    # (owner 2026-12-15: secrets, door repair, shops, bomb upgrade, hints' prices)
     P.apply(out, player)
     horseshoe.write(out)                        # (after the enemy shuffle: the room stays empty)
+    return bytes(R.finish(out))
+
+
+def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, player=(),
+                   dungeons: dict = None, ow: dict = None, final: bool = True) -> bytes:
+    """(owner 2026-12-19) RPG off (z1rpg.mode): the game as it was made, the shuffles' work only."""
+    out = R.expand(src)
+    space.reset(out)
+    from . import horseshoe, bonus, l9hints
+    horseshoe.CUR.clear()                       # (none of the extras)
+    bonus.CUR.clear()
+    if ow and ow.get("armos"):
+        rando.shuffle_armos(out, ow["seed"])
+    quotes.reset(out)                           # (owner 2026-12-19: the pay hint caves' and Level 9's old men's
+    economy.reserve(out)                        #  hints still Z1RPG's - only what the game has)
+    l9hints.reserve(out)
+    quotes.finish(out)
+    if dungeons is not None:
+        dshuffle.install(out, dungeons)
+        dshuffle.exit_hook(out, bool(dungeons.get("extras")))
+    levels.apply(out, layout)
+    if layout and any(g in (3, 4) for g in layout.values()):
+        save.apply_vanilla(out)                 # (grids 3 and 4's room memory: one file, kept in its save RAM)
+    if dungeons is not None and dshuffle.is_2q(dungeons["options"]):
+        for at in (0x934D, 0x938D):             # (the second quest's Ropes and Stalfos: its quest tests)
+            R.patch(out, 4, at, b"\xf0", b"\xd0", "build: 2Q's Ropes and Stalfos")
+    ppl = (dungeons or {}).get("people")
+    if ppl:                                     # (z1rpg.people: a bomb man's level his routine; the hungry one's
+        from . import people                    #  picture - one for all levels, as ZORA's)
+        from .statmen import TABLE
+        for lv in sorted({n for n, _ in ppl["bomb"]}):
+            R.put(out, 1, TABLE + 2 * lv, people.BOMB_ROUTINE.to_bytes(2, "little"))
+        tiles = dungeons.get("goriya_tiles") or {}
+        if tiles and not (ow and ow.get("enemies")):   # (the enemy shuffle sets it itself, ZORA's way)
+            out[R.off(1, people.HEAP_TILE + 0x3870)] = tiles[min(tiles)]
+    if plan is not None:
+        rando.write(out, plan)
+    if dungeons is not None:
+        dshuffle.entrances(out, dungeons, plan)
+    if final and plan is not None:
+        rando.recorder_safe(out)
+    if ow and ow.get("enemies"):
+        from . import enemymix
+        enemymix.apply(out, src, ow["seed"])
+    economy.apply_vanilla(out, seed)            # (the shops' prices spread; the rest the game's own)
+    P.apply(out, player)
     return bytes(R.finish(out))
 
 

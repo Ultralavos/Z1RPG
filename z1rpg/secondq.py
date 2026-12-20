@@ -71,7 +71,9 @@ TRADE_PRIZES = ((0, RED_BOMB, "RED BOMBS"), (3, None, "FIRE ROD"), (4, BLUE_RING
 
 
 def tables(cellars: dict) -> tuple:
-    """(EXTRA, FLOOR_QUEST, ROOMS) with the new cellars' rooms (level -> room)."""
+    """(EXTRA, FLOOR_QUEST, ROOMS) with the new cellars' rooms (level -> room). RPG off: none."""
+    if not cellars:
+        return {}, [], {}
     extra = {(1, cellars[1]): QREWARD, LENS_CELLAR: QREWARD, NECKLACE_ROOM: QREWARD, BROOM_ROOM: QREWARD}
     floor = [(1, cellars[1], PINEAPPLE), (LENS_CELLAR[0], LENS_CELLAR[1], LENS),
              (NECKLACE_ROOM[0], NECKLACE_ROOM[1], NECKLACE), (BROOM_ROOM[0], BROOM_ROOM[1], BROOM)]
@@ -172,6 +174,9 @@ def make(world, rng) -> tuple:
     for L in levels:
         L.is_second_quest = False               # (read and written as the first quest's slots)
         L.screen_status_ram_offset = old[L.level_num].screen_status_ram_offset   # (z1rpg.levels sets it)
+    from . import mode
+    if not mode.RPG:                            # (owner 2026-12-19: RPG off - the second quest as it is: its own
+        return _finish(world, levels, g1, g2, g3, g4), {}, []   #  cellars, items and old men)
     # the new item cellars
     used = {c for n in (1, 2) for c in list(lv[n].room_nums) + list(lv[n].staircase_nums)}
     free = [c for c in range(0x7F, -1, -1) if c not in used]
@@ -230,7 +235,13 @@ def make(world, rng) -> tuple:
         r.enemy_info = replace(r.enemy_info, enemy=Enemy(Enemy.ELDER_2 + rng.randrange(3)))
     for L in levels:
         L.triforce_room_ptr = None
+    return _finish(world, levels, g1, g2, g3, g4), cellars, muggers
+
+
+def _finish(world, levels, g1, g2, g3, g4) -> dict:
+    for L in levels:
+        L.triforce_room_ptr = None
     world.levels_1q = world.levels             # (the first quest's shapes: z1rpg.shapes' mixed chaos, the logic flag)
     world.levels = levels
     world.blocks = [g1, g2, g3, g4]
-    return dict(GRID_OF), cellars, muggers
+    return dict(GRID_OF)

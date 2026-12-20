@@ -43,7 +43,9 @@ def apply(world, rng, q: str, bombmen: bool, goriya: bool, muggers: list) -> dic
     lv = {L.level_num: L for L in world.levels}
     room = lambda p: lv[p[0]].block.room(p[1])
     mug = {(n, c) for n, c, _, _ in muggers}
-    stat = {p: p for p in stat_list(q) if p not in mug}          # original room -> where that man is now
+    # original room -> where that man is now (RPG off: only the game's own old men - z1rpg.secondq's new ones
+    # aren't there)
+    stat = {p: p for p in stat_list(q) if p not in mug and room(p).enemy_info.is_person}
     bombs, gors = list(BOMB[q]), list(GORIYA[q])
     out = {"pass": [], "moves": [], "extra": []}
     guard = lv[9].entrance_room - 16

@@ -921,8 +921,10 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
                 return muggers
             ppl = people.apply(world, rng, "2Q" if q2 else "1Q", bool(o["bombmen"]), bool(o["goriya"]), muggers)
             return ppl["muggers"]
-        if not q2:
+        from . import mode
+        if not q2 and mode.RPG:
             spread_1q(world, src)               # (owner 2026-12-19: Levels 4-6 in grid 3, Level 5's room off the map)
+        if not q2:
             shuffle_people([])
         if cross or (q2 and not vanilla_type):
             from . import secondq, shapes, roomext, trade
@@ -990,7 +992,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
                 for card, c in w.items():
                     if card.token is not None and card.token[1][0] == n:
                         items[card.token[1]] = c
-        if layout is None and not q2:           # (the first quest's own shapes: spread_1q's grids)
+        if layout is None and not q2 and mode.RPG:     # (the first quest's own shapes: spread_1q's grids)
             layout = dict(SPREAD)
         # (owner 2026-12-15) the boss shuffle and Shuffle Ganon and Zelda, ZORA's, after the rooms
         tiers = _shuffle_bosses(world, rng) if o["bosses"] else {}
@@ -1041,14 +1043,14 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
              "extras": extras, "tri": {n: v["tri"] for n, v in starts.items()}, "where": where,
              "options": o, "ways": ways, "stairs": stairs, "layout": layout, "cellars": cellars, "muggers": muggers,
              "chaos": dict(shapes.LAST_CHAOS) if o["dungeons"] == "mixed" else None, "people": ppl,
-             "hidden": not q2,                  # (spread_1q: Level 5's room off the map, his own stat old man)
+             "hidden": not q2 and mode.RPG,                  # (spread_1q: Level 5's room off the map, his own stat old man)
              "goriya_tiles": people.tiles_for({L.level_num: L.enemy_sprite_set.name for L in world.levels},
                                               [(n, where.get((n, c), c)) for n, c in ppl["goriya"]], rng)
              if ppl and o["goriya"] else None,
              "used": _used(world, layout),
              "sizes": {lv.level_num: len(lv.room_nums) for lv in world.levels},
              "items": {k: v for k, v in (items or {}).items() if v is not None}, "foreign": foreign}
-        if is_2q(o):                            # (z1rpg.secondq: the shops' new wares, the hibiscus' shop screens)
+        if is_2q(o) and mode.RPG:               # (z1rpg.secondq: the shops' new wares, the hibiscus' shop screens)
             p["wares"] = [(rando.WARES + 3 * (dd - 0x10) + slot, code) for dd, slot, code in secondq.WARES]
             p["screen_quest"] = [(s_, n) for (dd, slot), n in secondq.SHOP_QUEST.items() for s_ in range(128)
                                  if out[R.off(6, rando.LEVEL_BLOCK_DEST + s_)] >> 2 == dd]
@@ -1309,7 +1311,11 @@ def setup(p: dict) -> dict:
              "LAYOUT": dict(rando.LAYOUT), "STARTS": dict(rando.STARTS), "EXTRA_STARTS": dict(EXTRA_STARTS),
              "HINT": trade.HINT[:], "TRADES": trade.TRADES, "SCREEN_QUEST": list(trade.SCREEN_QUEST)}
     base = saved
-    if is_2q(p["options"]):                     # (z1rpg.secondq: the second quest's tables, not the first's)
+    from . import mode
+    if is_2q(p["options"]) and not mode.RPG:    # (RPG off: the second quest's own - only its level names)
+        from . import secondq
+        LABELS.update(secondq.LABELS)
+    elif is_2q(p["options"]):                   # (z1rpg.secondq: the second quest's tables, not the first's)
         from . import secondq
         ex, fq, rms = secondq.tables(p["cellars"])
         base = {"FLOOR_QUEST": fq, "EXTRA": ex, "ROOMS": rms}

@@ -105,6 +105,24 @@ def apply(rom: bytearray, seed) -> dict:
     return shown
 
 
+def apply_vanilla(rom: bytearray, seed) -> dict:
+    """(owner 2026-12-19) RPG off: only the shops' prices spread (+-20%, its own roll); secrets, the door repair, the
+    bomb upgrade and the hint caves the game's own."""
+    e = roll(seed)
+    shown = {"shops": {}}
+    k = 0
+    for d in SHOPS:
+        row = []
+        for slot in range(3):
+            o = _price_at(d, slot)
+            if rom[o]:
+                rom[o] = max(1, min(255, round(rom[o] * e["shop"][k])))
+            row.append(rom[o])
+            k += 1
+        shown["shops"][d] = row
+    return shown
+
+
 # ---- the hints ------------------------------------------------------------------------------------------------------
 RESERVE = ["X" * 24] * 3                # (the most one quote holds: three full rows)
 _kept = {}
@@ -146,7 +164,7 @@ def statements(game, items: dict, logic, ldests: dict, pieces) -> dict:
     for k in LOOK:
         if k in traded:
             out["trade"].append(f"A GOOD TRADE CAN GET YOU {ITEMS[k][1]}.")
-    for k in NOT_HERE:
+    for k in (NOT_HERE if TRADES else ()):     # (RPG off: no trades - nothing to say of them)
         if k not in traded:
             out["no trade"].append(f"YOU WON'T GET {ITEMS[k][1]} BY TRADING.")
     from . import horseshoe                     # (0.140, owner 2026-12-17: the hidden horseshoe's level)

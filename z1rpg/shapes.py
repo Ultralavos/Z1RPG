@@ -566,7 +566,8 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
     palettes = [(c.palette_0, c.palette_1) for c in pool]
     # (2Q logic) each level's stair rooms: its item cellars, two per two-way transport, one per one-way one
     nstairs, oneways = dict(STAIRS), {n: 0 for n in lvls}
-    if q2:
+    from . import mode
+    if q2 or not mode.RPG:                      # (RPG off: the game's own counts - 1Q Level 2 has no cellar)
         for n, lv in lvls.items():
             rooms = {r.room_num: r for r in lv.rooms if r.room_num in lv.room_nums}
             its = [s for s in lv.staircase_rooms if s.room_type == T.ITEM_STAIRCASE]
@@ -574,7 +575,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
             ow = [s for s in trs if not (D.has_stairs(rooms[s.left_exit]) and D.has_stairs(rooms[s.right_exit]))]
             oneways[n] = len(ow)
             nstairs[n] = len(its) + 2 * len(trs) - len(ow)
-            if n == 2:                          # (owner 2026-12-19: 2Q Level 2's transport is its segment's)
+            if n == 2 and q2:                   # (owner 2026-12-19: 2Q Level 2's transport is its segment's)
                 nstairs[n] -= 2 * (len(trs) - len(ow))
 
     colors = None

@@ -86,6 +86,14 @@ too), old men and hungry Goriyas, the walls and doors, the monsters, and the lev
 the random shapes way with 2Q's rooms and counts; 2Q dungeons with 1Q logic the reverse; random shapes and mixed
 chaos take the logic's rooms too. With the dungeon room shuffle off, the rooms stay in their own level.
 
+**RPG** (flag `rpg`: on - the default - / off / random): off, the original game - its caves, old men, items and
+their places, hearts and its HUD, its enemies and damage, no XP, its shops (their prices still spread +-20%), its
+take-any caves; the dungeons only the game's own rooms, stairs and old men (2Q: the second quest's as it has them);
+no horseshoe. The other flags still work: the overworld and item shuffles (the wood and magical swords, the letter
+and the shops' wares stay home; nothing progressive), the dungeon types, room shuffles, logic and people shuffles,
+the boss, Ganon and Zelda and enemy shuffles, the hint caves and Level 9's old men (only what the game has). For now
+maps and compasses shuffle only inside their own levels with it off, and the HUD flags don't show (z1rpg/mode.py).
+
 **Shuffle bomb upgrade men** (flag `bombmen`: no / yes / random): two rolls of levels 1-8. A rolled level that has a
 bomb upgrade man keeps him; otherwise a bomb upgrade man trades rooms with one of its old men (the same level rolled
 twice: two there; a level with one old man or bomb man room can't be rolled twice). **Shuffle hungry Goriya** (flag

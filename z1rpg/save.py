@@ -43,16 +43,76 @@ CELLS = 0x80
 HCOPY_AT = None                         # (bank 8) the helpers' copy at power-on: the gate's HCOPY (z1rpg.build)
 
 
-def _copy(a: Asm, to_saved: bool) -> None:
+def _copy(a: Asm, to_saved: bool, stats: bool = True) -> None:
     for g in (3, 4):
         src, dst = (GRID_WORK[g], GRID_SAVED[g]) if to_saved else (GRID_SAVED[g], GRID_WORK[g])
         lb = f"cp{to_saved}{g}"
         a.b(0xA0, CELLS - 1).label(lb).abs(0xB9, src).abs(0x99, dst).b(0x88).br(0x10, lb)
+    if not stats:
+        return
     src, dst = (ST.STATS, ST.SAVED) if to_saved else (ST.SAVED, ST.STATS)
     lb = f"cps{to_saved}"
     a.b(0xA0, ST.N_STATS - 1).label(lb).abs(0xB9, src).abs(0x99, dst).b(0x88).br(0x10, lb)
     from .luck import LUCK, LUCK_S                                            # (owner 2026-12-16: luck, saved too)
     a.abs(0xAD, LUCK if to_saved else LUCK_S).abs(0x8D, LUCK_S if to_saved else LUCK)
+
+
+def apply_vanilla(rom: bytearray) -> dict:
+    """(owner 2026-12-19) RPG off (z1rpg.mode) with grids 3 or 4 in use: their room memory kept as with RPG on - one
+    file (files 2 and 3's save RAM its room), a load copies saved -> working (a new file clears them first), a save
+    working -> saved. The rest of the menus the game's own."""
+    a = Asm(space.next_free(rom, "bank2"))
+    a.label("load").abs(0xAD, MARKER).b(0xC9, MARKER_VALUE).br(0xF0, "l_cp")
+    a.b(0xA9, MARKER_VALUE).abs(0x8D, MARKER).b(0xA9, 0x00)
+    for g in (3, 4):
+        a.b(0xA0, CELLS - 1).label(f"cl{g}").abs(0x99, GRID_SAVED[g]).b(0x88).br(0x10, f"cl{g}")
+    a.label("l_cp")
+    _copy(a, False, stats=False)
+    a.abs(0x4C, 0xEBA1)
+    a.label("save")
+    _copy(a, True, stats=False)
+    a.abs(0x4C, 0x9D2A)
+    _menus(a)
+    code = a.final()
+    assert space.alloc(rom, "bank2", code) == a.org
+    _menu_patches(rom, dict(a.labels))
+    return dict(a.labels)
+
+
+def _menus(a: Asm) -> None:
+    """The one-file menus' routines (both modes)."""
+    a.label("reg_next").b(0xE6, SLOT, 0xA5, 0x12, 0xC9, 0x0F).br(0xD0, "r_w")
+    a.b(0xA4, SLOT, 0xC0, 0x01).br(0xD0, "r_w").b(0xA9, 0x03, 0x85, SLOT)
+    a.label("r_w").b(0xA4, SLOT, 0xC0, 0x04).br(0xD0, "r_ret").b(0xA0, 0x00, 0x84, SLOT)
+    a.label("r_ret").b(0x60)
+    a.label("reg_used").b(0xC0, 0x01).br(0xF0, "u_yes").b(0xC0, 0x02).br(0xF0, "u_yes").abs(0xB9, 0x0633).b(0x60)
+    a.label("u_yes").b(0xA9, 0x01, 0x60)
+    a.label("keep").b(0xB1, 0x06).abs(0x99, 0x0633).br(0xD0, "k_ret")
+    a.b(0xC0, 0x01).br(0xF0, "k_yes").b(0xC0, 0x02).br(0xF0, "k_yes").b(0xA9, 0x00)
+    a.label("k_ret").b(0x60)
+    a.label("k_yes").b(0xA9, 0x00, 0x91, 0x0A, 0xA9, 0x01, 0x60)
+    a.label("chk1").b(0xA9, 0x00).abs(0x8D, 0x0634).abs(0x8D, 0x0635)
+    a.b(0xA2, 0x0F, 0xA9, 0x24).label("nm").abs(0x9D, 0x0640).b(0xCA).br(0x10, "nm")
+    a.b(0xA5, SLOT, 0xC9, 0x01, 0x60)
+    a.label("row_skip").b(0xE6, SLOT, 0xE6, 0x13, 0x60)
+
+
+def _menu_patches(rom: bytearray, L: dict) -> None:
+    j = lambda op, lab: bytes([op, L[lab] & 0xFF, L[lab] >> 8])
+    R.patch(rom, 2, 0xA635, bytes.fromhex("4ca1eb"), j(0x4C, "load"), "save: the file's start")
+    R.patch(rom, 2, 0xA72B, bytes.fromhex("202a9d"), j(0x20, "save"), "save: the save")
+    R.patch(rom, 2, 0xA20F, bytes.fromhex("e616a416c004d004a0008416"), j(0x20, "reg_next") + bytes([0xA4, SLOT]),
+            "save: the cursor's next row")
+    R.patch(rom, 2, 0xA24E, bytes.fromhex("b93306"), j(0x20, "reg_used"), "save: register's used files")
+    R.patch(rom, 2, 0x9EC8, bytes.fromhex("b93306"), j(0x20, "reg_used"), "save: register's first free file")
+    R.patch(rom, 2, 0x9069, bytes.fromhex("b106993306"), j(0x20, "keep"), "save: unregistered files erased")
+    R.patch(rom, 2, 0xA2FE, bytes.fromhex("a516c903"), j(0x20, "chk1") + b"\xEA", "save: the files' check")
+    R.patch(rom, 2, 0xA69C, bytes.fromhex("c903"), bytes.fromhex("c901"), "save: the files' Links")
+    b2 = R.off(2, 0x8000)
+    tbl = bytes(rom).index(bytes.fromhex("c4a4c4a4c4a41ea5"), b2, b2 + 0x4000) + 2
+    rom[tbl:tbl + 4] = bytes([L["row_skip"] & 0xFF, L["row_skip"] >> 8] * 2)
+    qs = bytes(rom).index(bytes.fromhex("993306b92d06a00091cc"), b2, b2 + 0x4000) + 3
+    rom[qs:qs + 3] = bytes([0xA9, 0x00, 0xEA])
 
 
 def apply(rom: bytearray, gt, start: dict = None, helpers=None) -> dict:
