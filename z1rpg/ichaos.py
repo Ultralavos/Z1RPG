@@ -8,6 +8,14 @@ Done to the content (the logic's quest's levels, before z1rpg.shapes deals them)
 room's item gone, a new item cellar (a copy of the level's, or any level's) holding it; a cellar's item to the floor
 - the cellar gone, the item in a room of the level with none (no way in, person, stair, Zelda's, Ganon's or the
 hungry Goriya's room). Z1RPG's own extras (a floor item past $1F, a quest item, the 2Q tables') stay where they are.
+
+Total chaos (owner 2026-12-20; "dlogic" "tchaos": the dungeon type's own quest otherwise): with the major item shuffle
+on, the dungeons' items of the mix (the major items; heart containers, maps and compasses shuffled anywhere - "yes") are
+dealt to the levels again: level 1 to 9 and round again, each a 50/50 roll for one more (seven a level at most), until
+all are dealt; items kept to their own level ("inside") stay in it. Every item then rolls floor or cellar as above. Each
+level also rolls its item squares: the centre one ($89, the Triforce's) stays, the other three are random squares of
+the room but the ones in front of the doors (z1rpg.dshuffle.tchaos_fix then keeps every one of these items on a square
+Link reaches and out of the rooms that can't hold one).
 """
 import copy
 
@@ -20,9 +28,11 @@ def apply(world, rng, options: dict, keep=frozenset()) -> dict:
     from . import dshuffle, shapes
     shapes.EXTRA_STAIRS.clear()
     D = dshuffle._z()
-    hearts = options.get("hearts", "no") != "no"
-    mapcomp = options.get("mapcomp", "no") != "no"
-    ok_code = lambda c: c in MAJOR or (hearts and c == HEART) or (mapcomp and c in (MAP, COMPASS))
+    total = bool(options.get("tchaos"))
+    hearts, mapcomp = options.get("hearts", "no"), options.get("mapcomp", "no")
+    ok_code = lambda c: c in MAJOR or (hearts != "no" and c == HEART) or (mapcomp != "no" and c in (MAP, COMPASS))
+    in_mix = lambda c: total and options.get("majors_on") and (
+        c in MAJOR or (hearts == "yes" and c == HEART) or (mapcomp == "yes" and c in (MAP, COMPASS)))
     tpl = next((s for L in world.levels for s in L.staircase_rooms if s.room_type == T.ITEM_STAIRCASE), None)
     nothing = int(Item.NOTHING)
     out = {}
@@ -32,6 +42,8 @@ def apply(world, rng, options: dict, keep=frozenset()) -> dict:
     for L in world.levels:
         k = id(L.block)
         spare[k] = spare.get(k, 128 - 2) - len(L.room_nums) - len(L.staircase_nums)
+    # every rolled item out of its place: {level: [codes]} (the mix's in a pool)
+    codes, before, pool = {}, {}, []
     for L in world.levels:
         n = L.level_num
         rooms = {r.room_num: r for r in L.rooms if r.room_num in L.room_nums}
@@ -40,23 +52,37 @@ def apply(world, rng, options: dict, keep=frozenset()) -> dict:
                  and r.room_type not in (T.ZELDA_ROOM, T.GANON_ROOM)]
         cel = [s for s in L.staircase_rooms if s.room_type == T.ITEM_STAIRCASE
                and (n, s.return_dest) not in keep and (n, s.room_num) not in keep and ok_code(int(s.item))]
-        slots = [("floor", c, code) for c, code in floor] + [("cellar", s, int(s.item)) for s in cel]
-        if not slots:
+        before[n] = (len(cel), cel[0] if cel else None)
+        codes[n] = []
+        for c, code in floor:
+            rooms[c].item_info = replace(rooms[c].item_info, item=Item(nothing))
+            (pool if in_mix(code) else codes[n]).append(code)
+        for x in cel:
+            L.staircase_nums = [c for c in L.staircase_nums if c != x.room_num]
+            (pool if in_mix(int(x.item)) else codes[n]).append(int(x.item))
+    if pool:                                    # (Total chaos: levels 1-9 round and round, 50/50 one more each)
+        rng.shuffle(pool)
+        levels = sorted(codes)
+        got = {n: 0 for n in levels}
+        while pool:
+            for n in levels:
+                if pool and got[n] < 7 and rng.random() < 0.5:
+                    got[n] += 1
+                    codes[n].append(pool.pop())
+    if total:
+        _squares(world, rng)
+    for L in world.levels:
+        n = L.level_num
+        rooms = {r.room_num: r for r in L.rooms if r.room_num in L.room_nums}
+        if not codes[n] and not before[n][0]:
             continue
-        rolls = [rng.random() < 0.5 for _ in slots]        # (True: a cellar)
-        to_cellar = [code for (k, _x, code), r in zip(slots, rolls) if r]
-        to_floor = [code for (k, _x, code), r in zip(slots, rolls) if not r]
-        before = len(cel)
-        # take every rolled item out of its place, then put each in its new kind of place
-        for k, x, code in slots:
-            if k == "floor":
-                rooms[x].item_info = replace(rooms[x].item_info, item=Item(nothing))
-            else:
-                L.staircase_nums = [c for c in L.staircase_nums if c != x.room_num]
+        rolls = [rng.random() < 0.5 for _ in codes[n]]       # (True: a cellar)
+        to_cellar = [code for code, r in zip(codes[n], rolls) if r]
+        to_floor = [code for code, r in zip(codes[n], rolls) if not r]
+        bad = (T.ZELDA_ROOM, T.GANON_ROOM) + ((T.TURNSTILE_ROOM, T.CIRCLE_WALL, T.SINGLE_BLOCK_ROOM) if total else ())
         free = [c for c, r in sorted(rooms.items())
                 if c != L.entrance_room and int(r.item_info.item) == nothing and not r.is_person
-                and not D.has_stairs(r) and r.enemy_info.enemy != Enemy.HUNGRY_GORIYA
-                and r.room_type not in (T.ZELDA_ROOM, T.GANON_ROOM)]
+                and not D.has_stairs(r) and r.enemy_info.enemy != Enemy.HUNGRY_GORIYA and r.room_type not in bad]
         rng.shuffle(free)
         for code in to_floor:
             if not free:                                    # (no room for it on the floor: a cellar after all)
@@ -66,11 +92,11 @@ def apply(world, rng, options: dict, keep=frozenset()) -> dict:
             rooms[c].item_info = replace(rooms[c].item_info, item=Item(code))
         # (a level's stairways: ten at most - one kept for a cut-off part's transport; the rest to the floor after all)
         room_for = max(0, min(9 - len(L.staircase_nums),    # (after the removals)
-                              before + spare[id(L.block)]))  # (the map's free squares)
+                              before[n][0] + spare[id(L.block)]))  # (the map's free squares)
         while len(to_cellar) > room_for and free:
             c = free.pop()
             rooms[c].item_info = replace(rooms[c].item_info, item=Item(to_cellar.pop()))
-        src = cel[0] if cel else tpl
+        src = before[n][1] or tpl
         for k, code in enumerate(to_cellar):
             s = copy.deepcopy(src)
             s.room_num = 0x80 + k                       # (no square yet - z1rpg.shapes gives it one; its own tag)
@@ -80,7 +106,22 @@ def apply(world, rng, options: dict, keep=frozenset()) -> dict:
             s.return_dest = L.entrance_room             # (z1rpg.shapes deals the stair rooms: any room here)
             if getattr(s, "return_dest_b", None) is not None:
                 s.return_dest_b = L.entrance_room
-            L.staircase_rooms.append(s)
-        spare[id(L.block)] -= len(to_cellar) - before
-        out[n] = (before, len(to_cellar))
+        spare[id(L.block)] -= len(to_cellar) - before[n][0]
+        out[n] = (before[n][0], len(to_cellar), len(codes[n]))
     return out
+
+
+CENTRE = 0x89                                   # (the Triforce's square, the cellars' item: column 8, row 9)
+DOOR_FRONT = {(5, 0), (6, 0), (5, 6), (6, 6), (0, 3), (11, 3)}      # (column, row: in front of N, S, W, E)
+
+
+def _squares(world, rng) -> None:
+    """(Total chaos) Each level's four item squares: the centre kept, three random others, none in front of a door."""
+    sq = lambda x, y: (x + 2) << 4 | (y + 6)
+    every = [sq(x, y) for y in range(7) for x in range(12) if (x, y) not in DOOR_FRONT and sq(x, y) != CENTRE]
+    for L in world.levels:
+        t = list(L.item_position_table)
+        k = t.index(CENTRE) if CENTRE in t else 0
+        others = rng.sample(every, 3)
+        t = [CENTRE if i == k else others.pop() for i in range(4)]
+        L.item_position_table = t

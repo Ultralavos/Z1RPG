@@ -65,7 +65,7 @@ FLAG_VALUES = {"overworld": (False, True), "armos": (False, True), "anyroads": (
                "dungeons": ("off", "within", "full", "shapes"), "pushq": (False, True), "enemies": (False, True),
                "bosses": (False, True), "ganonzelda": ("no", "linked", "unlinked"), "chaos": (False, True),
                "compass": ("off", "on", "random"), "mapname": ("off", "on", "random"), "secondq": (False, True),
-               "dlogic": ("default", "1q", "2q", "random", "1qchaos", "2qchaos"),     # (owner 2026-12-19: the dungeon logic)
+               "dlogic": ("default", "1q", "2q", "random", "1qchaos", "2qchaos", "tchaos"),     # (owner 2026-12-19: the dungeon logic)
                "bombmen": ("no", "yes", "random"), "goriya": ("no", "yes", "random"),   # (owner 2026-12-19: z1rpg.people)
                "rpg": ("on", "off", "random"),  # (owner 2026-12-19: z1rpg.mode - off the game as it was made)
                "start": ("vanilla", "easy", "full", "wood")}    # (owner 2026-12-20: z1rpg.start)
@@ -192,7 +192,7 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
                          "maps and compasses": o["mapcomp"], "heart containers": o["hearts"],
                          "shuffle Armos": yn(o["armos"]), "enemy shuffle": yn(o["enemies"]), "shuffle any roads": yn(bool(o["anyroads"] and o["overworld"])),
                          "dungeon rooms": ("2Q dungeons" + ("" if d["dungeons"] == "off" else f", rooms {d['dungeons']}")) if d["secondq"] else d["dungeons"],
-                         "dungeon logic": ("classic, " if d.get("classic") else "") + ("2Q" if d["q2"] else "1Q") + (" chaos" if d.get("ichaos") else "")
+                         "dungeon logic": ("classic, " if d.get("classic") else "") + ("2Q" if d["q2"] else "1Q") + (" total chaos" if d.get("tchaos") else " chaos" if d.get("ichaos") else "")
                          + (" (random)" if d["dlogic"] == "random" else ""),
                          "2Q push block rooms": yn(d["pushq"]),
                          "shuffle bomb upgrade men": yn(d["bombmen"]) + (" (random)" if o0.get("bombmen") == "random" else ""),
@@ -240,10 +240,12 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
     # (owner 2026-12-19) the dungeon logic: default the type's own quest, random one roll a seed (its own stream)
     lg = d.get("dlogic", "default")
     t2 = dshuffle.type_2q(d)
-    d["q2"] = t2 if lg == "default" else (lg in ("2q", "2qchaos") if lg != "random" else
+    d["q2"] = t2 if lg in ("default", "tchaos") else (lg in ("2q", "2qchaos") if lg != "random" else
                                           _Random(f"z1rpg-dlogic-{seed}").random() < 0.5)
     d["classic"] = lg == "default" and not mode.RPG   # (owner 2026-12-20: RPG off - ZORA's room items, dshuffle.classic)
-    d["ichaos"] = lg in ("1qchaos", "2qchaos")  # (owner 2026-12-19: z1rpg.ichaos - the items' places rolled again)
+    d["tchaos"] = lg == "tchaos"                # (owner 2026-12-20: Total chaos - z1rpg.ichaos, the dungeon type's quest)
+    d["majors_on"] = bool(o["majors"])
+    d["ichaos"] = lg in ("1qchaos", "2qchaos", "tchaos")  # (owner 2026-12-19: z1rpg.ichaos - the items' places rolled again)
     d["hearts"], d["mapcomp"] = o.get("hearts", "no"), o.get("mapcomp", "no")   # (what it rolls)
     d["pushq"] = bool(d["pushq"] and not d["secondq"] and not d["q2"])
     for k in ("bombmen", "goriya"):             # (owner 2026-12-19: z1rpg.people - random one roll a seed, its own)
@@ -502,7 +504,7 @@ def main(argv=None) -> int:
     p.add_argument("--mapcomp", choices=rando.MODES, default="no", help="maps and compasses: no, yes (in the pool), inside (their level)")
     p.add_argument("--hearts", choices=rando.MODES, default="no", help="the levels' heart containers: no, yes, inside")
     p.add_argument("--dungeons", choices=dshuffle.MODES, default="off", help="dungeon room shuffle: off, within (each level's rooms over its own cells), full (rooms pooled between the levels), shapes (random dungeon shapes)")
-    p.add_argument("--dlogic", choices=("default", "1q", "2q", "random", "1qchaos", "2qchaos"), default="default",
+    p.add_argument("--dlogic", choices=("default", "1q", "2q", "random", "1qchaos", "2qchaos", "tchaos"), default="default",
                    help="dungeon logic: the quest whose rooms, items, people, walls and monsters the dungeons use")
     p.add_argument("--secondq", action="store_true", help="2Q dungeons (with --dungeons off): the second quest's "
                    "levels, with 16 major items")

@@ -128,7 +128,7 @@
           <option value="shapes">Random shapes</option>
           <option value="mixed">Mixed chaos</option>
         </select></label>
-      <label data-tip="Which quest's rules the dungeons use, apart from their shapes: the rooms, the number of floor items, item cellars, transports, old men and hungry Goriyas, the walls and doors and the monsters - and the level numbers (2Q: 2-3, 4-5 and 7-8 swap). Same as dungeons: the dungeon type's own quest. Random: one roll for the seed. Classic (RPG off): the dungeon type's own quest with ZORA's room items - each layout's item squares as ZORA allows them (some layouts hold no item in some levels) and, in random shapes and mixed chaos, ZORA's drops (two in three) and no items in push-block stair rooms.">Dungeon logic
+      <label data-tip="Which quest's rules the dungeons use, apart from their shapes: the rooms, the number of floor items, item cellars, transports, old men and hungry Goriyas, the walls and doors and the monsters - and the level numbers (2Q: 2-3, 4-5 and 7-8 swap). Same as dungeons: the dungeon type's own quest. Random: one roll for the seed. Classic (RPG off): the dungeon type's own quest with ZORA's room items - each layout's item squares as ZORA allows them (some layouts hold no item in some levels) and, in random shapes and mixed chaos, ZORA's drops (two in three) and no items in push-block stair rooms. Total chaos: the dungeon type's own quest, but the dungeons' items are dealt to the levels again (with the major item shuffle: a 50/50 roll per level, round and round, up to seven a level), each lies on the floor or in an item cellar (50/50), and each level rolls three new item squares besides the centre one.">Dungeon logic
         <select id="dlogic" data-option>
           <option value="default" selected>Same as dungeons</option>
           <option value="1q">1Q</option>
@@ -136,6 +136,7 @@
           <option value="random">Random</option>
           <option value="1qchaos">1Q chaos</option>
           <option value="2qchaos">2Q chaos</option>
+          <option value="tchaos">Total chaos</option>
         </select></label>
       <label data-tip="1Q dungeons: Within shuffles each dungeon's rooms inside it, Across shuffles rooms between all dungeons. Random shapes and mixed chaos always shuffle across all dungeons.">Dungeon room shuffle
         <select id="drooms">

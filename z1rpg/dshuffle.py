@@ -48,7 +48,7 @@ MODES = ("off", "within", "full", "shapes", "mixed")   # (mixed: owner 2026-12-1
 DRAW_ORDER = (7, 6, 4, 8, 3, 1, 2, 5, 9)     # (owner 2026-12-15) the full shuffle's draws; 9 takes what's left
 OPTIONS = {"dungeons": "off", "pushq": False, "extra": False, "bosses": False, "ganonzelda": "no", "secondq": False,
            "dlogic": "default", "q2": None, "bombmen": "no", "goriya": "no",
-           "ichaos": False, "classic": False}             # (z1rpg.ichaos also reads the plan's "hearts" and "mapcomp", the build's)   # (owner 2026-12-19: z1rpg.people)
+           "ichaos": False, "classic": False, "tchaos": False, "majors_on": False}             # (z1rpg.ichaos also reads the plan's "hearts" and "mapcomp", the build's)   # (owner 2026-12-19: z1rpg.people)
 GZ_MODES = ("no", "linked", "unlinked")     # (owner 2026-12-15, ZORA's: Shuffle Ganon and Zelda; linked: Ganon
                                             #  must be beaten - ZORA's Force Ganon Fight)
 BOSS_SETS = 0x8014                          # bank 3: the boss-set pointers (0 the overworld, 1-9 the levels)
@@ -1056,6 +1056,8 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         if bad or acc:
             continue
         # (classic: the first quest's rules - ZORA's table is its; 2Q dungeons keep the game's own squares)
+        if o.get("tchaos") and tchaos_fix(world, D, items):
+            continue
         if o.get("classic") and not q2 and classic(world, D, items, rng, o["dungeons"] in ("shapes", "mixed")):
             continue
         _no_empty_drops(world)
@@ -1402,6 +1404,57 @@ def _redraw(r, c, arr, ups, table, rng, D) -> bool:
             return True
         r.layout_info = old
     return False
+
+
+def tchaos_fix(world, D, items: dict) -> list:
+    """(owner 2026-12-20) Total chaos: a dungeon item (a major item, heart container, map or compass) never in the way
+    in, an old man's or the hungry Goriya's room, Zelda's, a turnstile, circle block or single block room - it goes to
+    the nearest empty room that holds it on a square Link reaches (z1rpg.dshuffle._access has seen to the squares).
+    Returns what found no place."""
+    from dataclasses import replace
+    from zora.model.enums import Enemy, Item, ItemPosition, RoomAction as A, RoomType as T, Side, WallType as WT
+    from gambit.items import BARRED_TYPES
+    from .rando import MAJOR, HEART, MAP, COMPASS
+    NO = (T.ZELDA_ROOM, T.TURNSTILE_ROOM, T.CIRCLE_WALL, T.SINGLE_BLOCK_ROOM)
+    bad = []
+    for level in world.levels:
+        n = level.level_num
+        rooms = {r.room_num: r for r in level.rooms}
+        own = {c: rooms[c] for c in level.room_nums if c in rooms}
+        arr = D.arrivals(own, D._dlinks(level, own), level.entrance_room)
+        ups = _ups(level)
+        table = level.item_position_table
+        barred = lambda c, r: (c == level.entrance_room or r.is_person or r.enemy_info.enemy == Enemy.HUNGRY_GORIYA
+                               or r.room_type in NO)
+        for c, r in sorted(own.items()):
+            code = int(r.item_info.item)
+            if not (code in MAJOR or code in (HEART, MAP, COMPASS)) or not barred(c, r):
+                continue
+            dist = lambda d: abs((d & 15) - (c & 15)) + abs((d >> 4) - (c >> 4))
+            for d in sorted(own, key=lambda d: (dist(d), d)):
+                t = own[d]
+                if d == c or t.item_info.item != Item.NOTHING or barred(d, t) or t.room_type in BARRED_TYPES \
+                        or t.room_action in (A.MONEY_OR_LIFE, A.BLOCK_STAIRS) or d not in arr:
+                    continue
+                ks = [k for k in range(4) if _reach_kind(t, arr.get(d, set()), ups.get(d, set()), table[k], D)]
+                if not ks:
+                    continue
+                t.item_info = replace(t.item_info, item=r.item_info.item)
+                t.item_position = ItemPosition(ks[0])
+                r.item_info = replace(r.item_info, item=Item.NOTHING)
+                if r.room_action == A.ALL_DEAD_ITEM:
+                    shut = WT.SHUTTER_DOOR in [r.walls[sd] for sd in Side]
+                    r.secret_info = replace(r.secret_info, trigger=A.ALL_DEAD if shut else A.NONE)
+                    if t.room_action in (A.NONE, A.ALL_DEAD) and t.enemy_info.enemy.value:
+                        t.secret_info = replace(t.secret_info, trigger=A.ALL_DEAD_ITEM)
+                for key, v in list(items.items()):
+                    if key[0] == n and v == c:
+                        items[key] = d
+                level.triforce_room_ptr = None
+                break
+            else:
+                bad.append(("tchaos", n, c))
+    return bad
 
 
 def _empty_turnstiles(world) -> None:

@@ -96,6 +96,13 @@ chaos, as in ZORA's shapes, an item room with monsters drops its item two times 
 item's square is drawn from the allowed ones, push-block stair rooms hold no item, and a plain room whose layout
 seats no square is drawn again from ZORA's layouts; bombs and rupees no room can seat are left out, as ZORA's shapes
 do. 2Q dungeons keep the game's own squares (ZORA's table is the first quest's) (z1rpg/dshuffle.py classic).
+**Total chaos** follows the dungeon type's own quest, except for the items. With the major item shuffle on, the
+dungeons' items of the mix (major items, plus heart containers, maps and compasses when they are shuffled anywhere)
+are dealt to the levels again: levels 1 to 9 each roll 50/50 for one more, round and round, until all are dealt (seven
+a level at most); items kept in their own level stay there. Every item then rolls 50/50 floor or item cellar. Each
+level keeps its centre item square (the Triforce's) and rolls three random others, never in front of a door; an item
+always stands where Link can reach it and never in the way in, an old man's, the hungry Goriya's, Zelda's, a turnstile,
+circle block or single block room (z1rpg/ichaos.py, z1rpg/dshuffle.py tchaos_fix).
 
 **RPG** (flag `rpg`: on - the default - / off / random): off, the original game - its caves, old men, items and
 their places, hearts and its HUD, its enemies and damage, no XP, its shops (their prices still spread +-20%), its
