@@ -34,7 +34,7 @@ def roll(seed: int) -> dict:
 
 FLAGS = ("overworld", "armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
          "bosses", "ganonzelda", "chaos", "compass", "mapname", "secondq", "dlogic", "bombmen", "goriya", "rpg",
-         "start", "owquest", "owshuffle")
+         "start", "owquest", "owshuffle", "counter", "levelnum")
 # (0.140, owner 2026-12-17) "compass": a level's compass shows its item count on the HUD (off: no count); "mapname":
 # its map needed for the level's name over the minimap (off: always shown) - each "off", "on" or "random" (by seed)
 HUD_FLAGS = ("compass", "mapname")
@@ -54,6 +54,13 @@ def flags(options: dict = None) -> dict:
     elif out["owshuffle"] != "none":
         out["overworld"] = False
     out["anyroads"] = bool(out["anyroads"] and (out["overworld"] or out["owshuffle"] in ("open18", "random")))
+    # (owner 2026-12-20) the item counter's "with compass" and the level numbers' "hidden until map" are the old
+    # compass / mapname "on" (the same game); any other governs
+    for new, old, same in (("counter", "compass", "compass"), ("levelnum", "mapname", "map")):
+        if out[new] == same:
+            out[old], out[new] = "on", NEW_OFF[new]
+        elif out[new] != NEW_OFF[new]:
+            out[old] = "off"
     out["extra"] = bool(out["extra"] and out["dungeons"] in ("shapes", "mixed"))
     # (owner 2026-12-18) "secondq": with dungeons off the "2Q" dungeon type (z1rpg.secondq); 2Q push blocks can't go
     # with it
@@ -75,8 +82,12 @@ FLAG_VALUES = {"overworld": (False, True), "armos": (False, True), "anyroads": (
                "rpg": ("on", "off", "random"),  # (owner 2026-12-19: z1rpg.mode - off the game as it was made)
                "start": ("vanilla", "easy", "full", "wood"),
                "owquest": ("1q", "2q", "1qmix", "2qmix", "random"),
-               "owshuffle": ("none", "all", "dungeons", "open18", "random")}    # (owner 2026-12-20: z1rpg.start, z1rpg.owquest)
-NEW_OFF = {"bombmen": "no", "goriya": "no", "rpg": "on", "start": "vanilla", "owquest": "1q", "owshuffle": "none"}     # (flags whose default leaves a seed's rolls as before them)
+               "owshuffle": ("none", "all", "dungeons", "open18", "random"),
+               "counter": ("off", "on", "compass", "random"),      # (owner 2026-12-20: z1rpg.counter's COUNTER,
+               "levelnum": ("shown", "hidden", "map", "random")}   #  LEVELNUM - the old compass / mapname "on" their
+                                                                   #  "compass" / "map")    # (owner 2026-12-20: z1rpg.start, z1rpg.owquest)
+NEW_OFF = {"bombmen": "no", "goriya": "no", "rpg": "on", "start": "vanilla", "owquest": "1q", "owshuffle": "none",
+           "counter": "off", "levelnum": "shown"}     # (flags whose default leaves a seed's rolls as before them)
 DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
@@ -191,7 +202,17 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
     hr = _Random(f"z1rpg-hud-{seed}")             # (0.140: "random", its own stream)
     rolls = [hr.random() < 0.5 for _ in HUD_FLAGS]
     hud_on = {k: hud[k] == "on" or (hud[k] == "random" and r) for k, r in zip(HUD_FLAGS, rolls)}
-    counter.COMPASS_COUNT, counter.MAP_NAME = hud_on["compass"], hud_on["mapname"]
+    # (owner 2026-12-20) the item counter (off / on / with compass) and the level numbers (shown / hidden / until the
+    # map); unset, the old flags' (on: with compass / until the map); random one of the three, its own stream
+    h2 = _Random(f"z1rpg-hud2-{seed}")
+    cm, ln = o.get("counter", "off"), o.get("levelnum", "shown")
+    cm = h2.choice(("off", "on", "compass")) if cm == "random" else cm
+    ln = h2.choice(("shown", "hidden", "map")) if ln == "random" else ln
+    if cm == "off" and hud_on["compass"]:
+        cm = "compass"
+    if ln == "shown" and hud_on["mapname"]:
+        ln = "map"
+    counter.set_modes(cm, ln)
 
     def done(out, plan=None):
         """(owner 2026-12-15) info["want_spoiler"]: the spoiler log (z1rpg.spoiler) into info["spoiler_text"],
@@ -229,8 +250,8 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
                          "shuffle hungry Goriya": yn(d["goriya"]) + (" (random)" if o0.get("goriya") == "random" else ""),
                          "boss shuffle": yn(d["bosses"]), "shuffle Ganon and Zelda": d["ganonzelda"],
                          **({"extra dungeon entrances": "yes"} if d["extra"] and d["dungeons"] in ("shapes", "mixed") else {}),
-                         "compass shows item count": hud["compass"] + (f" ({yn(hud_on['compass'])})" if hud["compass"] == "random" else ""),
-                         "map needed to show level number": hud["mapname"] + (f" ({yn(hud_on['mapname'])})" if hud["mapname"] == "random" else ""),
+                         "item counter": counter.COUNTER + (" (random)" if "random" in (o.get("counter"), hud["compass"]) else ""),
+                         "level numbers": counter.LEVELNUM + (" (random)" if "random" in (o.get("levelnum"), hud["mapname"]) else ""),
                          "RPG": yn(mode.RPG) + (" (random)" if o0.get("rpg") == "random" else ""),
                          "start screen": o.get("start", "vanilla"),
                          "overworld quest": owquest.resolve(o.get("owquest", "1q"), seed)
@@ -566,6 +587,10 @@ def main(argv=None) -> int:
                    "(ZORA's): linked, Ganon must be beaten to reach Zelda; unlinked, not")
     p.add_argument("--compass", choices=("off", "on", "random"), default="off", help="a level's compass shows its item count on the HUD")
     p.add_argument("--mapname", choices=("off", "on", "random"), default="off", help="a level's map needed for its name over the minimap")
+    p.add_argument("--counter", choices=("off", "on", "compass", "random"), default="off", help="the item counter: "
+                   "a level's items found / total on the HUD - never, always, or once its compass is had")
+    p.add_argument("--levelnum", choices=("shown", "hidden", "map", "random"), default="shown", help="the level "
+                   "numbers over the minimap: shown, LEVEL-? always, or LEVEL-? until the level's map is had")
     p.add_argument("--owshuffle", choices=("none", "all", "dungeons", "open18", "random"), default="none",
                    help="the overworld shuffle: all caves (as --overworld), dungeons only (a mixed overworld: onto both "
                    "quests' 15 door screens, open ones first), all caves with levels 1-8 on entrances that need no "
@@ -587,6 +612,7 @@ def main(argv=None) -> int:
             "dungeons": a.dungeons, "secondq": a.secondq, "dlogic": a.dlogic, "pushq": a.pushq, "extra": a.extra_entrances, "armos": a.armos,
             "anyroads": a.anyroads, "enemies": a.enemies, "bosses": a.bosses, "ganonzelda": a.ganonzelda,
             "compass": a.compass, "mapname": a.mapname, "bombmen": a.bombmen, "goriya": a.goriya,
+            "counter": a.counter, "levelnum": a.levelnum,
             "start": a.start, "owquest": a.owquest, "owshuffle": a.owshuffle}
     if a.flags:
         opts = from_flagset(a.flags)

@@ -128,6 +128,11 @@ left empty, or a hidden secret place; a door screen left empty closes). 1-8 open
 entrances that need no item to get to or go in (no raft, ladder, bombs, candle, bracelet or recorder: open doors,
 Armos, the waterfall, graves to push) (z1rpg/owquest.py, z1rpg/rando.py).
 
+**Item counter** (flag `counter`: off / on / with compass / random) and **Level numbers** (flag `levelnum`: shown /
+hidden / hidden until map / random): a dungeon's items found / its total on the HUD - never, always in a dungeon, or
+once its compass is had; and its number over the minimap - LEVEL-N, LEVEL-? always, or LEVEL-? until its map is had.
+The old flags `compass` / `mapname` "on" are "with compass" / "hidden until map", the same game (z1rpg/counter.py).
+
 **Start screen** (flag `start`: vanilla / easy / full / wood): where Link starts - H8, one of ZORA's 51 start
 screens (easy), one of its 90 (full), or the wood sword cave's screen (the screen below where Link can't start
 there). Link starts only on land he walks to H8 and back from, so the logic is the same as from H8; the start

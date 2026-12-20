@@ -28,6 +28,18 @@ SUBMENU = False                         # (the build sets it: maps and compasses
 # always)
 COMPASS_COUNT = False
 MAP_NAME = False
+# (owner 2026-12-20; the build sets them: its "counter" and "levelnum" flags - COMPASS_COUNT and MAP_NAME follow)
+# COUNTER: "off" no count, "on" always in a level, "compass" once its compass is had; LEVELNUM: "shown" the level's
+# number, "hidden" LEVEL-? always, "map" LEVEL-? until its map is had
+COUNTER = "off"
+LEVELNUM = "shown"
+QMARK = 0x2E                            # (the game's "?")
+
+
+def set_modes(counter: str, levelnum: str) -> None:
+    global COUNTER, LEVELNUM, COMPASS_COUNT, MAP_NAME
+    COUNTER, LEVELNUM = counter, levelnum
+    COMPASS_COUNT, MAP_NAME = counter != "off", levelnum != "shown"
 SUB_MAP, SUB_COMPASS = 0x2800 + 32 * 26 + 1, 0x2800 + 32 * 26 + 22
 SUB_MAP_X, SUB_COMPASS_X, SUB_Y = 0x28, 0xCC, 0x76     # (the sprites: the map over column 5, the compass column 26)
 HEAD = 0x2042                           # the level's name over the minimap
@@ -72,6 +84,8 @@ def draw(a, buf: int, tmp: int, tmp2: int, ram=None) -> None:
         a.label("ct_go")
     if not COMPASS_COUNT:
         a.abs(0x4C, "ct_b")
+    if COUNTER == "on":                                     # (owner 2026-12-20: always, in a level)
+        a.b(0xA5, 0x10).br(0xF0, "ct_b").b(0xC9, 10).br(0xB0, "ct_b").b(0xAA).abs(0x4C, "ct_s")
     a.b(0xA5, 0x10).br(0xF0, "ct_b").b(0xC9, 10).br(0xB0, "ct_b").b(0xAA, 0xE0, 9).br(0xD0, "ct_8")
     a.abs(0xAD, 0x0669).b(0x29, 0x01).br(0xD0, "ct_s").br(0xF0, "ct_b")
     a.label("ct_8").abs(0xBD, "ct_bit").abs(0x2D, 0x0667).br(0xF0, "ct_b")
@@ -111,9 +125,12 @@ def draw(a, buf: int, tmp: int, tmp2: int, ram=None) -> None:
     a.b(0xA5, 0x10).b(0xC9, 10).br(0xB0, "hd_x")
     if not MAP_NAME:
         a.abs(0x4C, "hd_s")
+    if LEVELNUM == "hidden":                                # (owner 2026-12-20: LEVEL-? always)
+        a.abs(0x4C, "hd_q")
     a.b(0xA8, 0xC0, 9).br(0xD0, "hd_8")
-    a.abs(0xAD, 0x066A).b(0x29, 0x01).br(0xD0, "hd_s").br(0xF0, "hd_b")
-    a.label("hd_8").abs(0xB9, "ct_bit").abs(0x2D, 0x0668).br(0xF0, "hd_b")
+    a.abs(0xAD, 0x066A).b(0x29, 0x01).br(0xD0, "hd_s").br(0xF0, "hd_q")
+    a.label("hd_8").abs(0xB9, "ct_bit").abs(0x2D, 0x0668).br(0xF0, "hd_q").br(0xD0, "hd_s")
+    a.label("hd_q").b(0xA9, QMARK).br(0xD0, "hd_nm")        # (owner 2026-12-20: LEVEL-? until the map, not blank)
     a.label("hd_s").abs(0xAD, 0x6BB1)                       # (the level's shown number: its information's $33 -
                                                              #  2Q dungeons' swap 2-3, 4-5, 7-8)
     a.label("hd_nm").b(0x48, 0xA0, 0x00)                    # (the level's mark: its number, or the bonus' heart)

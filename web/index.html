@@ -212,13 +212,27 @@
           <option value="yes">Yes</option>
           <option value="inside">Inside their level</option>
         </select></label>
-      <label data-tip="On: a dungeon's item count shows once you have its compass. Off: no item count.">Compass shows item count
+      <label data-tip="A dungeon's items found / its total on the HUD. On: always, in a dungeon. With compass: once you have that dungeon's compass. Off: never.">Item counter
+        <select id="counter" data-option>
+          <option value="off" selected>Off</option>
+          <option value="on">On</option>
+          <option value="compass">With compass</option>
+          <option value="random">Random</option>
+        </select></label>
+      <label data-tip="The dungeon's number over the minimap. Hidden: LEVEL-? always. Hidden until map: LEVEL-? until you have that dungeon's map.">Level numbers
+        <select id="levelnum" data-option>
+          <option value="shown" selected>Shown</option>
+          <option value="hidden">Hidden</option>
+          <option value="map">Hidden until map</option>
+          <option value="random">Random</option>
+        </select></label>
+      <label hidden>(old codes' compass count)
         <select id="compass" data-option>
           <option value="off" selected>Off</option>
           <option value="on">On</option>
           <option value="random">Random</option>
         </select></label>
-      <label data-tip="On: LEVEL-N shows only once you have that dungeon's map. Off: always shown.">Map needed to show level number
+      <label hidden>(old codes' map for the level number)
         <select id="mapname" data-option>
           <option value="off" selected>Off</option>
           <option value="on">On</option>
