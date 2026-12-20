@@ -204,8 +204,11 @@ def _barred(card) -> bool:
     from zora.generate.shapes.enemies import monster_barred
     from zora.generate.shapes.bosses import boss_barred
     from zora.generate.shapes.tables import LANMOLA_BAD_LAYOUTS
-    from zora.model.enums import Enemy
+    from zora.model.enums import Enemy, RoomType
     rt = int(card.room_type)
+    if card.room_type == RoomType.TURNSTILE_ROOM and card.enemy_info.enemy != Enemy.NOTHING:
+        return True                             # (owner 2026-12-20: a turnstile room's monsters freeze the game as
+                                                #  they appear - the game's own are all empty; ZORA's SH-ENEMY-03)
     if card.enemy_info.enemy in (Enemy.RED_LANMOLA, Enemy.BLUE_LANMOLA) and card.room_type in LANMOLA_BAD_LAYOUTS:
         return True                             # (owner 2026-12-15: the rooms Lanmolas crash the game in)
     return monster_barred(card.enemy_info.monster_value, rt) or \
@@ -1036,6 +1039,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         if o.get("classic") and not q2 and classic(world, D, items, rng, o["dungeons"] in ("shapes", "mixed")):
             continue
         _no_empty_drops(world)
+        _empty_turnstiles(world)
         h = bytearray(rando.hybrid(src, out))
         code = getattr(world.dungeon_nothing_code, "value", world.dungeon_nothing_code)
         for slot, block in enumerate(world.blocks):
@@ -1378,6 +1382,19 @@ def _redraw(r, c, arr, ups, table, rng, D) -> bool:
             return True
         r.layout_info = old
     return False
+
+
+def _empty_turnstiles(world) -> None:
+    """(owner 2026-12-20) No monsters in a turnstile room, whatever put them there: the game hangs as they appear
+    (seen: a 2Q chaos seed's Level 4, entered from the south). Its trigger then fires as Link comes in."""
+    from dataclasses import replace
+    from zora.model.enums import Enemy, RoomType
+    for lv in world.levels:
+        rooms = {r.room_num: r for r in lv.rooms}
+        for c in lv.room_nums:
+            r = rooms.get(c)
+            if r is not None and r.room_type == RoomType.TURNSTILE_ROOM and r.enemy_info.enemy != Enemy.NOTHING:
+                r.enemy_info = replace(r.enemy_info, enemy=Enemy.NOTHING, count_index=0)
 
 
 def _no_empty_drops(world) -> None:
