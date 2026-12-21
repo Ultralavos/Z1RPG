@@ -173,12 +173,9 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
     try:
         for attempt in range(tries):
             owquest.ATTEMPT = attempt
-            if rpg and oq != "1q":              # (the overworld quest moves the magical sword cave - its trade
-                tmp = R.expand(src)             #  follows it; and the take-any caves' MP up)
+            if rpg and oq != "1q":              # (the overworld quest moves the take-any caves: their MP up)
+                tmp = R.expand(src)
                 owquest.apply(tmp, oq, seed, o["owshuffle"])
-                mg = owquest.magical_screen(tmp)
-                trade.TRADES = tuple((mg,) + t[1:] if t[1] == owquest.MAGICAL and mg is not None else t
-                                     for t in kept[2])
                 trade.TAKE_ANY = owquest.screens_of(tmp, trade.TAKE_ANY_DEST)
             try:
                 return _build_seed(src, layout, seed, dict(o), o0, dict(d), hud, info, player, shown, options)

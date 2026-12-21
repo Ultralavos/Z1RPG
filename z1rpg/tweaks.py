@@ -7,8 +7,8 @@
              the magical boomerang, the wood sword cave's sword -> the boomerang.
   room       (owner 2026-12-15: Level 1's Wallmaster room south of Aquamentus, $45, is the grid room again - its
              double moat of 2026-12-14 undone)
-  sword caves (owner 2026-12-14) the candle shop at F15 and the shop at E7 become the white and magical sword
-             caves; their swords want the seed's triforce pieces (3-5 / 6-8), not hearts.
+  sword caves (owner 2026-12-14) the white and magical sword caves' swords want the seed's triforce pieces (3-5 /
+             6-8), not hearts (owner 2026-12-21: the caves in their own places again, A11 and C2).
   shops      (owner 2026-12-14) the shield / bombs / arrows and shield / key / blue candle shops: the shield becomes
              the mini potion (5 rupees); the shield / bait / heart shops: the bait becomes bombs (20 rupees).
   take any   (owner 2026-12-14) the take-any caves' empty middle: the MP up (z1rpg.quest's MP_UP: max MP + 15).
@@ -28,11 +28,11 @@ ITEM_SWAPS = ((GRID1, 0x7F, 0x0A, GRID1, 0x75, 0x10),       # Level 1's bow <-> 
 # sword cave's sword (the overworld block's cave wares, bank 6 $8600: cave 0's middle) the boomerang
 ITEM_SETS = ((GRID1, 0x4F, 0x1E, 0x01), (GRID2, 0x6F, 0x1D, 0x1E))
 SWORD_CAVE_WARE, SWORD, BOOMERANG = 0x8601, 0x01, 0x1D
-# (owner 2026-12-14) the candle shop at F15 ($5E) becomes the white sword cave's kind (dest $12), the shop at E7 ($46)
-# the magical sword cave's ($13); their swords' check (bank 1 $88FC: Y $40 / $B0 against the hearts, $066F) asks
+# (owner 2026-12-14) the white / magical sword caves (owner 2026-12-21: no longer moved onto F15's and E7's shops);
+# their swords' check (bank 1 $88FC: Y $40 / $B0 against the hearts, $066F) asks
 # for triforce pieces instead (TCHK: the seed's - owner 2026-12-14: 3-5 for the white sword cave's person $6C,
 # else 6-8)
-SWORD_SHOPS = ((0x5E, 0x1E, 0x12), (0x46, 0x1F, 0x13))
+SWORD_SHOPS = ()                       # (owner 2026-12-21: none - the sword caves back at A11 and C2)
 LEVEL_BLOCK_DEST = 0x8480
 # (owner 2026-12-14) shops (the cave wares, bank 6 $8600 + 3 x (dest - $10); prices + $3C): the shield / bombs /
 # arrows shops and the shield / key / blue candle shops sell the mini potion (z1rpg.drops: MP + MINI_MP) for 5

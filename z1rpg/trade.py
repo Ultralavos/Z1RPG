@@ -10,9 +10,9 @@ The words are built from what the trade holds (owner 2026-12-14: "BRING ME A <wa
 <reward>." - by seed once rewards are placed), each its own quote (z1rpg.quotes).
 
   G5 ($64, a potion shop): an old man; the broom for the Fire Rod (its own item, z1rpg.stick's FIRE_ROD_ITEM).
-  A11 ($0A, the white sword cave): a Peahat; the pineapple for (owner 2026-12-14: for now) the wood sword - item 1,
-     the next weapon tier.
-  C2 ($21, the magical sword cave): an old man; the hibiscus for a sword (item 3, the next tier as ever).
+  A2 ($01, a door repair - behind a wall to bomb; owner 2026-12-21, was A11): a Peahat; the pineapple for (owner
+     2026-12-14: for now) the wood sword - item 1, the next weapon tier.
+  A5 ($04, a potion shop; owner 2026-12-21, was C2): an old man; the hibiscus for a sword (item 3, the next tier).
   G9 ($68, a door repair - behind a wall to bomb): an old man; the magnifying lens for the broom.
   H7 ($76, a money making game - behind a wall to bomb): an old woman; the necklace for the pineapple.
 The old man takes the trade person's look while Link is in that cave (DRAW's upkeep: his sprite's frame, WRAM FRAMES
@@ -44,8 +44,8 @@ CHARS = {**{str(d): d for d in range(10)}, **{chr(65 + i): 10 + i for i in range
 DONE = 0x0678                           # (an inventory byte the game never uses: saved with the file)
 TRADES = (
     (0x64, 0x1A, 2, (DONE, 0x08), FIRE_ROD_ITEM, "FIRE ROD", None),        # G5, the potion shop
-    (0x0A, 0x12, 4, (DONE, 0x10), SWORD, "WOOD SWORD", PEAHAT),            # A11, the white sword cave
-    (0x21, 0x13, 5, (DONE, 0x01), MAGICAL, "MAGICAL SWORD", None),         # C2, the magical sword cave
+    (0x01, 0x17, 4, (DONE, 0x10), SWORD, "WOOD SWORD", PEAHAT),            # A2, a door repair
+    (0x04, 0x1A, 5, (DONE, 0x01), MAGICAL, "MAGICAL SWORD", None),         # A5, a potion shop
     (0x68, 0x17, 6, (DONE, 0x02), BROOM_ITEM, "BROOM", None),              # G9, a door repair
     (0x76, 0x16, 3, (DONE, 0x04), PINEAPPLE_ITEM, "PINEAPPLE", OLD_WOMAN), # H7, a money making game
 )

@@ -13,7 +13,7 @@ first-quest file, so every shown secret has quest bits 0 and every hidden one 3 
       those levels keep their first-quest doors), after the seven second-quest entrances on ordinary screens (OW-QST-01).
 
 The cave walk, the overworld shuffle and the logic then read the overworld as written. The magical sword cave moves in
-all but 1Q (2Q: A10): its trade follows it (z1rpg.build, trade.TRADES)."""
+all but 1Q (2Q: A10)."""
 import random
 
 MODES = ("1q", "2q", "1qmix", "2qmix", "random")
