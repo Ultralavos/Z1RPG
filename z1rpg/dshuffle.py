@@ -670,13 +670,18 @@ def _access(world, D, items: dict) -> list:
                 continue
             if len(rs) > 1 and any(not D.has_stairs(own[x]) for x in rs):     # (a one-way transport: the room
                 rs = [x for x in rs if not D.has_stairs(own[x])]               #  it comes up in, only)
+            chute = [x for x in rs if own[x].room_type == own[x].room_type.VERTICAL_CHUTE_ROOM
+                     and own[x].room_action == A.BLOCK_STAIRS]
+            if chute:                           # (0.216: the push-block chute - Link comes up east of it, leaves east)
+                rs = chute
 
             def out_ok(x, y):
                 for c in rs:
                     r = own[c]
                     land, water = _squares(r.layout_code)
                     sides = [sd for sd in Side if r.walls[sd] != WT.SOLID_WALL
-                             and (neighbor(c, sd) in own or (c == level.entrance_room and sd == Side.SOUTH))]
+                             and (neighbor(c, sd) in own or (c == level.entrance_room and sd == Side.SOUTH))
+                             and (not chute or sd == Side.EAST)]
                     goal = {q for sd in sides for q in D.DOOR_SQUARES[sd]}
                     if not (_spread({(x - 2, y + 1 - 6)}, land, water, True) & goal):
                         return False

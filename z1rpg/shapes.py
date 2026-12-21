@@ -759,12 +759,24 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
             zr.room_num, gr.room_num = z, z + 16
             rs[z], rs[z + 16] = zr, gr
         st = []
+        # (0.216, owner 2026-12-21: 2Q logic) a stair room may be the second quest's push-block vertical chute (2Q
+        # Level 9's $15): one end of a two-way transport for the counts, one way for the logic - Link comes up east of
+        # the chute and leaves east (its east wall open, a bomb wall or a walk-through: z1rpg.q2shuffle), never
+        # reaching its stairs; one a level at most, only with a two-way transport of the level's own to be
+        two_way = nstairs[n] - sum(1 for x in base[n]["cellars"] if x.room_type == T.ITEM_STAIRCASE) - oneways[n]
+        chute_ok = q2 and two_way >= 2
         for _ in range(nstairs[n]):
             ok = free_cells()
             if not ok:
                 raise Retry
             c = rng.choice(ok)
-            t, blk = rng.choice(stair_types)
+            t, blk = rng.choice(stair_types + ([(T.VERTICAL_CHUTE_ROOM, True)] if chute_ok else []))
+            if t == T.VERTICAL_CHUTE_ROOM:
+                e_ = nb(c).get("E")
+                if e_ is None or e_ == ent or (e_ in rs and rs[e_].room_type in (T.ZELDA_ROOM, T.GANON_ROOM)):
+                    t, blk = rng.choice(stair_types)
+                else:
+                    chute_ok = False
             rs[c] = _plain(c, t, blk, rng.choice(palettes), Room, WallSet, SecretInfo, ItemInfo, LayoutInfo,
                            EnemyInfo, A, Enemy, Item, nothing, WT)
             st.append(c)
@@ -807,6 +819,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
                                               if s.room_type == T.TRANSPORT_STAIRCASE)
         order = list(st)
         rng.shuffle(order)
+        order.sort(key=lambda c: rooms_of[n][c].room_type != T.VERTICAL_CHUTE_ROOM)   # (the chute first: popped last)
         out = []
         for s in item_c:
             c = order.pop()
@@ -831,6 +844,8 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
         for a, b in pairs + ones:
             ns = copy.deepcopy(tpl)
             ns.left_exit, ns.right_exit = a, b
+            if T.VERTICAL_CHUTE_ROOM in (rooms_of[n][a].room_type, rooms_of[n][b].room_type):
+                ns.exit_x, ns.exit_y = 0x0C, 0x05       # (east of the chute, as 2Q Level 9's)
             out.append(ns)
             links.setdefault(n, []).append((a, b) if (a, b) not in ones else (a, b, "one"))
         if len(out) > 10:
@@ -887,7 +902,8 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
     # ---- the items
     elig = lambda c, r, n: (r.item_info.item == Item(nothing) and c not in ways[n] and not r.is_person
                             and r.room_type not in BARRED_TYPES and r.room_type not in (T.ZELDA_ROOM, T.GANON_ROOM)
-                            and r.enemy_info.enemy != Enemy.HUNGRY_GORIYA and r.room_action != A.MONEY_OR_LIFE)
+                            and r.enemy_info.enemy != Enemy.HUNGRY_GORIYA and r.room_action != A.MONEY_OR_LIFE
+                            and not (r.room_type == T.VERTICAL_CHUTE_ROOM and r.room_action == A.BLOCK_STAIRS))
 
     def put(r, code):
         r.item_info = replace(r.item_info, item=Item(code))
@@ -1123,7 +1139,8 @@ def _plain(c, t, blk, pal, Room, WallSet, SecretInfo, ItemInfo, LayoutInfo, Enem
     stairs)."""
     from .dshuffle import _consts
     push, _s = _consts()
-    act = A.BLOCK_STAIRS if (blk and t in push) else A.NONE
+    from zora.model.enums import RoomType as T
+    act = A.BLOCK_STAIRS if (blk and (t in push or t == T.VERTICAL_CHUTE_ROOM)) else A.NONE
     return Room(room_num=c, walls=WallSet(north=WT.SOLID_WALL, east=WT.SOLID_WALL, south=WT.SOLID_WALL,
                                           west=WT.SOLID_WALL),
                 enemy_info=EnemyInfo(Enemy.NOTHING), layout_info=LayoutInfo(t, blk), item_info=ItemInfo(Item(nothing)),
@@ -1138,7 +1155,7 @@ def _swap_stair(rs, pairs, special, seen, cells, reach, rng, T, keep=()):
     if not pairs:
         return None
     ends = [(p, i) for p in pairs for i in (0, 1) if p[i] in seen and p[i] in rs
-            and rs[p[i]].room_type != T.NARROW_STAIR_ROOM]
+            and rs[p[i]].room_type not in (T.NARROW_STAIR_ROOM, T.VERTICAL_CHUTE_ROOM)]
     away = [c for c in sorted(cells - seen) if c not in special and c not in keep and not rs[c].is_person
             and rs[c].room_type not in (T.ZELDA_ROOM, T.GANON_ROOM)]
     tries = [(p, i, y) for p, i in ends for y in away]
@@ -1438,7 +1455,8 @@ def _doors_q2(n, segs, rs, links, vsolids, rng, D, special=(), swaps=None):
                 out[c] = Tr(rs[c].room_type, w)
             return out
         cand = [(c, sd) for c in cells if rs[c].room_action == A.BLOCK_STAIRS for sd in Side
-                if walls[c][sd] == WT.OPEN_DOOR and _nb(c).get({Side.NORTH: "N", Side.EAST: "E", Side.SOUTH: "S",
+                if not (rs[c].room_type == rs[c].room_type.VERTICAL_CHUTE_ROOM and sd == Side.EAST)
+                and walls[c][sd] == WT.OPEN_DOOR and _nb(c).get({Side.NORTH: "N", Side.EAST: "E", Side.SOUTH: "S",
                                                                 Side.WEST: "W"}[sd]) in walls]
         rng.shuffle(cand)
         for c, sd in cand:

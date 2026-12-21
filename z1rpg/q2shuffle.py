@@ -413,6 +413,11 @@ def _doors(n, cells, deal, e, links, rng, D, vsolids, shapes: bool = False, swap
         for sd, a, b in fixed:
             if nb(c, sd) is not None:
                 put(c, sd, a, b)
+    for c in cells:                             # (0.216) the push-block vertical chute: Link comes up east of it -
+        card = deal[c]                          #  its east a way out (open, a bomb wall or a walk-through), last
+        if card.room_type == T.VERTICAL_CHUTE_ROOM and card.room_action == A.BLOCK_STAIRS and nb(c, E) is not None:
+            t = rng.choice((OPEN, BOMB, WT.WALK_THROUGH_WALL_1))
+            put(c, E, t, t)
     # (0.170: Level 9) the way in's only way on is north, through the triforce guardian's room: its east and west
     # solid, its north open; the guardian's other doors shutters (they open when he is gone - ALL_DEAD: the game leaves
     # him out once Link has the eight pieces of the triforce)
