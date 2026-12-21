@@ -33,7 +33,9 @@ STALFOS, RED_GORIYA, BLUE_GORIYA = 0x2A, 0x06, 0x05
 RED_DARKNUT, BLUE_DARKNUT = 0x0B, 0x0C
 VIRE, ZOL = 0x12, 0x13
 GIBDO, POLS = 0x30, 0x16
-RED_WIZZROBE, BLUE_WIZZROBE, LIKE_LIKE = 0x23, 0x24, 0x17
+# (0.201, owner 2026-12-21) $23 is the blue Wizzrobe, $24 the red (the game's health nibbles 10 and 4 - ZORA's names
+# have them the other way: the blue ones fell faster)
+RED_WIZZROBE, BLUE_WIZZROBE, LIKE_LIKE = 0x24, 0x23, 0x17
 WALLMASTER, AQUAMENTUS, MANHANDLA = 0x27, 0x3D, 0x3C
 LITTLE_DIGDOGGER = 0x18                 # (the recorder's split: the Digdogger's real fight)
 RED_GOHMA, BLUE_GOHMA = 0x34, 0x33
