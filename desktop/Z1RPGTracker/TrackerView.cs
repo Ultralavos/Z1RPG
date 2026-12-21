@@ -339,18 +339,47 @@ namespace Z1RPGTracker
         public void StartStop()
         {
             if (Running) { S.TimerMs = Elapsed(); Running = false; }
-            else { started = DateTime.UtcNow; Running = true; }
+            else
+            {
+                if (S.TimerMs == 0) pickStart = true;   // (owner 2026-12-21: a run's start - pick its start screen)
+                started = DateTime.UtcNow; Running = true;
+            }
             Done();
         }
+
+        public void ResetTimer() { Running = false; S.TimerMs = 0; Done(); }
 
         void Side(Graphics g)
         {
             float x0 = 800, y0 = 4;
-            var tr = new RectangleF(x0, y0, 192, 44);
+            var tr = new RectangleF(x0, y0, 164, 44);
             long ms = Elapsed();
             string t = string.Format("{0}:{1:00}:{2:00}", ms / 3600000, ms / 60000 % 60, ms / 1000 % 60);
             Text(g, t, f30, Running ? Green : Ink, tr);
             Add(tr, StartStop, () => { if (!Running) { S.TimerMs = 0; Done(); } }, "Timer: click to start or pause; right click (paused) to reset");
+            // (owner 2026-12-21) beside it: pause / go on, and reset
+            var pb = new RectangleF(x0 + 166, y0 + 3, 24, 18);
+            var rb = new RectangleF(x0 + 166, y0 + 24, 24, 18);
+            Box(g, pb, Panel, Edge); Box(g, rb, Panel, Edge);
+            using (var br = new SolidBrush(Ink))
+            {
+                float cx = pb.X + pb.Width / 2, cy = pb.Y + pb.Height / 2;
+                if (Running)
+                {
+                    g.FillRectangle(br, cx - 5, cy - 5, 3.5f, 10);
+                    g.FillRectangle(br, cx + 1.5f, cy - 5, 3.5f, 10);
+                }
+                else g.FillPolygon(br, new[] { new PointF(cx - 4, cy - 6), new PointF(cx - 4, cy + 6), new PointF(cx + 6, cy) });
+            }
+            using (var p = new Pen(Ink, 2f))
+            {
+                float cx = rb.X + rb.Width / 2, cy = rb.Y + rb.Height / 2;
+                g.DrawArc(p, cx - 6, cy - 6, 12, 12, -60, 300);
+                using (var br = new SolidBrush(Ink))
+                    g.FillPolygon(br, new[] { new PointF(cx + 1, cy - 9.5f), new PointF(cx + 6.5f, cy - 6), new PointF(cx + 1, cy - 2.5f) });
+            }
+            Add(pb, StartStop, null, Running ? "Pause the timer" : (S.TimerMs == 0 ? "Start the timer" : "Go on with the timer"));
+            Add(rb, ResetTimer, null, "Reset the timer to 0:00:00");
             // the upgrade woman: her item, bought or not
             var ur = new RectangleF(x0, y0 + 50, 192, 66);
             Box(g, ur, Panel, Edge);
