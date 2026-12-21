@@ -512,6 +512,24 @@ def _open18(game, mv, rng):
     return order
 
 
+def _wood_open(game, mv, order, rng):
+    """(owner 2026-12-20, RPG off) The shuffle's order with the wood sword cave (dest $10) on an entrance that needs no
+    item to get to or go in (z1rpg.owquest.open_screens) - swapped with one there that holds no level 1-8 the
+    "1-8 open" put there."""
+    from . import owquest
+    k = next((k for k, s in enumerate(mv) if game.dests[s] == 0x10), None)
+    opens = owquest.open_screens(game.h, tuple(mv))
+    if k is None or order[k] in opens:
+        return order
+    cand = [j for j, s in enumerate(order) if s in opens and not 1 <= game.dests[mv[j]] <= 8]
+    if not cand:
+        return order
+    j = rng.choice(cand)
+    order = list(order)
+    order[k], order[j] = order[j], order[k]
+    return order
+
+
 def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
     """The seed's shuffle: {"where": {screen: new screen}, "dests": {screen: dest}, "items": {spot: item}}."""
     o = dict(OPTIONS, **(options or {}))
@@ -544,6 +562,9 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             rng.shuffle(order)
             if ows == "open18":                 # (owner 2026-12-20: levels 1-8 onto entrances that need no item)
                 order = _open18(game, mv, rng) or order
+            from . import mode
+            if not mode.RPG:                    # (owner 2026-12-20) RPG off: the wood sword cave on an entrance that
+                order = _wood_open(game, mv, order, rng)    #  needs no item (Link has no stick)
             for s_old, s_new in zip(mv, order):
                 dests[s_new] = game.dests[s_old]
                 game.where[s_old] = s_new
