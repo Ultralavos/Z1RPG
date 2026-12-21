@@ -204,12 +204,27 @@ function setFlags(code) {
   return true;
 }
 let typing = false;
-const showFlags = () => { if (typing) return; $("flags").value = flagCode(); $("flags").classList.remove("bad"); };
+// (owner 2026-12-20) presets: a preset fills in the flags; any option changed (the code no longer a preset's) - Custom
+const presetOf = (code) => [...$("preset").options].find((o) => o.value && o.value === code);
+const showPreset = (code) => { const o = presetOf(code); $("preset").value = o ? o.value : ""; };
+const showFlags = () => {
+  if (typing) return;
+  const code = flagCode();
+  $("flags").value = code; $("flags").classList.remove("bad");
+  showPreset(code);
+};
 FLAGS.forEach((id) => { if (id !== "chaos") $(id).addEventListener("change", showFlags); });
 $("flags").addEventListener("input", () => {
   const v = $("flags").value.trim();
   const ok = setFlags(v);
   $("flags").classList.toggle("bad", !ok && v !== "");
+  showPreset(ok ? flagCode() : "");
+});
+$("preset").addEventListener("change", () => {
+  const code = $("preset").value;
+  if (!code) return;                                // (Custom: the options as they are)
+  setFlags(code);
+  showFlags();
 });
 // (0.171, owner 2026-12-19: a code left showing what the boxes no longer said) typed in and left: the boxes' own code
 $("flags").addEventListener("change", showFlags);
