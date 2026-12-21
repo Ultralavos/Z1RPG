@@ -47,7 +47,7 @@ def run_build(rom_bytes, seed, overworld, majors, mapcomp, hearts, spoiler, play
     text = info.get("spoiler_text", "")
     # (owner 2026-12-21) the file code: the four pictures above the first file (z1rpg.title)
     icons = [[n, f"img/code/{i:02d}.png"] for n, i in zip(info.get("filecode", []), info.get("filecode_idx", []))]
-    log += "\nFile code: " + ", ".join(n for n, _ in icons)
+    log += "\\nFile code: " + ", ".join(n for n, _ in icons)
     return out, R.make_ips(src, out), log, text, icons
 `;
 
