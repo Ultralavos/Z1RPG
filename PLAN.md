@@ -126,6 +126,14 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 ## Later
 - The Gambitomizer's enemies and relics (not yet).
 - A randomizer: dungeon shapes, entrances, shrines, items.
+- (owner 2026-12-21, next - waiting on the minor drop rules before building) Random shapes' door roll (shapes._doors)
+  by dungeon logic. 1Q: open 26, shutter 20, bomb 17, locked 17, solid 20 (of 100). 2Q: open 28, shutter 24, locked
+  10, bomb 10, walk-through 9, solid 19. Open and shutter: the other side open or shutter 50/50 (where a shutter is
+  allowed). Caps per level from that quest's own levels - solid (1Q: 0 0 0 1 6 4 13 6 34; 2Q: 2 1 5 6 13 2 8 6 7) and,
+  2Q, walk-through (0 0 1 1 5 2 3 0 6): past a cap, rolled again without it. 2Q also: a walk-through 50/50 one-way
+  (solid the other side) up to the level's count (0 0 1 0 2 0 0 0 4), an open door 50/50 into a solid wall up to its
+  count (0 0 0 0 1 0 0 0 5), and shutters in push-block stair rooms (one-way: the block opens only the stairs) up to its
+  count (0 0 0 0 0 0 4 3 0).
 - (owner 2026-12-20, future flag) Enchanter woman: on / off / random, in both modes. RPG on: her ten upgrades as now
   (z1rpg.upgrade). RPG off: only the five that work without MP and stats - bow (free arrows), raft (every map),
   recorder (to unbeaten levels), magical boomerang (fetches a key, bombs or 5 rupees), blue candle (burns any number
