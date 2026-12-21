@@ -155,6 +155,12 @@ def ganon_zelda(world, rng, mode: str) -> None:
                 r.walls[sd] = walls[c][sd]
         for n, sd in gated:
             rooms[n].secret_info = SecretInfo(RoomAction.LAST_BOSS, rooms[n].item_position)
+        # (owner 2026-12-21) a room they left keeps no Zelda or Ganon layout: plain (as open as any - the walks stand;
+        # it showed Zelda's room with an east door and a monster)
+        from dataclasses import replace as _rp
+        for c in moved:
+            if rooms[c].room_type in (RoomType.ZELDA_ROOM, RoomType.GANON_ROOM):
+                rooms[c].layout_info = _rp(rooms[c].layout_info, room_type=RoomType.PLAIN_ROOM)
         level.boss_room = g
         level.triforce_room_ptr = None
         return

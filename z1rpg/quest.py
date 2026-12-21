@@ -199,7 +199,7 @@ def helpers2() -> Asm:
     from .gate import GATE
     from .mapcomp import LAST
     # (owner 2026-12-14) the game's codes below $1F through bank 8's PV first: a ring, a boomerang, a sword shows
-    # what taking it gives (the next ring, boomerang, weapon tier); $FF the blue stick (x_tile's last)
+    # what taking it gives (the next ring, boomerang, weapon tier); the blue stick and (0.202) the Ice Rod as picture codes past NEW_ITEMS
     from .mapcomp import helpers3
     h3 = helpers3().labels
     # (0.148: lag - PV through the gate every frame for a key lying) not for $14-$1C (the bracelet to the shield:
@@ -207,8 +207,8 @@ def helpers2() -> Asm:
     # (codes $1F-$23 through PV too: it gives them back as they are)
     a.label("FD").b(0xAA, 0xE0, 0x24).br(0xB0, "fd_n")
     a.b(0xE0, 0x14).br(0x90, "fd_pv").b(0xE0, 0x1D).br(0x90, "fd_v")
-    a.label("fd_pv").b(0xA2, ROUTINES.index("PV")).abs(0x20, GATE).b(0xAA, 0xE0, 0xFF).br(0xD0, "fd_v")
-    a.b(0xA2, 0x24 + len(NEW_ITEMS)).br(0xD0, "fd_o")
+    # (PV's codes from $24 up: the pictures past NEW_ITEMS - the blue stick, (0.202) the Ice Rod in blue)
+    a.label("fd_pv").b(0xA2, ROUTINES.index("PV")).abs(0x20, GATE).b(0xAA, 0xE0, 0x24).br(0xB0, "fd_o")
     a.label("fd_v").abs(0xBD, 0x72C8).abs(0x4C, 0xE721)                    # (the game's codes, and any past ours)
     # (z1rpg.mapcomp) a map or compass: bank 8's MCG its picture's tile (A); drawn here (the caller's bank: $7940's
     # path needs it); then MCO its number (a second sprite)

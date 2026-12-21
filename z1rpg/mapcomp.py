@@ -32,16 +32,19 @@ def helpers3() -> Asm:
     # TAKE has done its part): TakeItem returns
     a.label("TK").b(0xAA, 0xE0, FIRE_ROD_ITEM).br(0xD0, "tk_1").b(0xA2, 0x10)
     a.label("tk_1").b(0xE0, FIRST).br(0x90, "tk_2").b(0xE0, LAST + 1).br(0xB0, "tk_2")
-    a.b(0x8A, 0x38, 0xE9, FIRST, 0xA0, 0x17, 0xC9, 0x09).br(0x90, "tk_m").b(0xE9, 0x09, 0xA0, 0x16)
-    a.label("tk_m").b(0x18, 0x69, 0x01, 0xC5, 0x10).br(0xD0, "tk_s").b(0x98, 0xAA)
+    # (0.202: the level number straight from the code - SBC #FIRST - 1, three bytes fewer)
+    a.b(0x8A, 0x38, 0xE9, FIRST - 1, 0xA0, 0x17, 0xC9, 0x0A).br(0x90, "tk_m").b(0xE9, 0x09, 0xA0, 0x16)
+    a.label("tk_m").b(0xC5, 0x10).br(0xD0, "tk_s").b(0x98, 0xAA)
     a.label("tk_2").b(0xE0, 0x24).br(0xB0, "tk_s").abs(0xBD, 0x72A4).b(0x60)
     a.label("tk_s").b(0x68, 0x68, 0x60)
     # (z1rpg.quest's FD) the new items' pictures and palettes by code - $24 (moved here from helpers 2), then the
     # blue stick's (owner 2026-12-14: a sword item when the next weapon is the blue stick shows it)
     from .quest import NEW_ITEMS
     from .stick import V_TILE
-    a.label("x_tile").b(*[t for t, _ in NEW_ITEMS], V_TILE)
-    a.label("x_pal").b(*[p for _, p in NEW_ITEMS], 0x01)
+    # (after NEW_ITEMS: the blue stick, then (0.202) the Ice Rod in its own blue - the game's draw took the wand slot's
+    # palette, red with the Fire Rod in use)
+    a.label("x_tile").b(*[t for t, _ in NEW_ITEMS], V_TILE, 0x4A)
+    a.label("x_pal").b(*[p for _, p in NEW_ITEMS], 0x01, 0x01)
     assert a.org + len(a.final()) <= 0x608F, "mapcomp: helpers 3 run into stats' DTIER ($608F; file 1's room memory $6092)"
     return a
 

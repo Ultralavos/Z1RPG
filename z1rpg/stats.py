@@ -221,15 +221,18 @@ def _progressive(a: Asm) -> None:
     """(owner 2026-12-14) Progressive rings and boomerangs: the first taken is the blue ring / the boomerang, the
     second the red / the magical, whichever was placed. PG (z1rpg.stick's TAKE, the item's code): a ring or a
     boomerang -> the one Link gets. PV (z1rpg.quest's FD, an item's picture): the same, and a sword (1-3) -> the next
-    weapon tier's: $FF the blue stick, then the wood (1), white (2), magical sword (3)."""
+    weapon tier's: the blue stick (a picture code past NEW_ITEMS), then the wood (1), white (2), magical sword (3)."""
     from .gate import ARG
     from .stick import TIER as _T
     a.label("PG").b(0xBA).abs(0xBD, ARG).abs(0x20, "pgm").abs(0x20, "pgs").abs(0x4C, "pv_x")
     a.label("PV").b(0xBA).abs(0xBD, ARG).b(0xC9, 0x04).br(0xB0, "pv_n").b(0xC9, 0x01).br(0x90, "pv_n")
     a.abs(0xAC, DTIER).abs(0xB9, "pv_sw").abs(0x4C, "pv_x")      # (0.134: the tier shown - kept while held up)
-    a.label("pv_n").abs(0x20, "pgm")
+    # (0.202) the Ice Rod ($10): its own blue picture's code (quest's FD: $24 + NEW_ITEMS + 1, after the blue stick's)
+    from .quest import NEW_ITEMS as _NI
+    a.label("pv_n").b(0xC9, 0x10).br(0xD0, "pv_m").b(0xA9, 0x25 + len(_NI)).br(0xD0, "pv_x")
+    a.label("pv_m").abs(0x20, "pgm")
     a.label("pv_x").b(0xBA).abs(0x9D, ARG).b(0x60)
-    a.label("pv_sw").b(0xFF, 0x01, 0x02, 0x03, 0x03, 0x03)
+    a.label("pv_sw").b(0x24 + len(_NI), 0x01, 0x02, 0x03, 0x03, 0x03)      # (the blue stick: FD's picture past NEW_ITEMS)
     a.label("pgm").b(0xC9, 0x12).br(0xF0, "pg_r").b(0xC9, 0x13).br(0xD0, "pg_b")
     a.label("pg_r").abs(0xAD, 0x0662).b(0xC9, 0x01, 0xA9, 0x12, 0x69, 0x00, 0x60)
     a.label("pg_b").b(0xC9, 0x1D).br(0xF0, "pg_m").b(0xC9, 0x1E).br(0xD0, "pg_x")
