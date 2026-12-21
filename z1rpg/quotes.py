@@ -11,6 +11,8 @@ from . import rom as R, space
 QUOTES, COUNT = 0x8000, 0x26
 READ = bytes.fromhex("ac1504b90080850 0c8b90080".replace(" ", ""))
 _extra = {}
+ALIAS = {}                              # (owner 2026-12-21) {a game quote: a new quote} - the game's number reads the new
+                                        # words (the Lost Hills old man's hint: z1rpg.economy)
 
 
 def reset(rom) -> None:
@@ -29,7 +31,10 @@ def add(rom: bytearray, rows) -> int:
 def finish(rom: bytearray) -> None:
     """The table's copy (the game's 38 and the new ones) and the reads' patch."""
     o = R.off(1, QUOTES)
-    table = bytes(rom[o:o + 2 * COUNT]) + b"".join(bytes([a & 0xFF, a >> 8]) for a in _extra.get(id(rom), []))
+    table = bytearray(rom[o:o + 2 * COUNT]) + b"".join(bytes([a & 0xFF, a >> 8]) for a in _extra.get(id(rom), []))
+    for old, new in ALIAS.items():
+        table[2 * old:2 * old + 2] = table[2 * new:2 * new + 2]
+    table = bytes(table)
     at = space.alloc(rom, "bank1q", table)
     c = R.find(rom, 1, READ, "quotes: the reads")
     lo, hi = at & 0xFF, at >> 8

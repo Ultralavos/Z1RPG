@@ -21,6 +21,10 @@ $1C): a kind at random (of those with something true to say), then one of its tr
   no trade    "YOU WON'T GET A <item> BY TRADING."  (the not here items) no trade's reward
   horseshoe   "DID YOU FIND THE LUCK HORSESHOE IN LEVEL <n>?"  (0.140, owner 2026-12-17) the hidden horseshoe room's
                                                     level (z1rpg.horseshoe); its price always HORSESHOE_PRICE
+  levels      "LEVEL <n> IS <area>."   (owner 2026-12-21) the Gambitomizer's areas and words (gambit.secret's REGION,
+                                                    HEAD): each level's area
+With no extra dungeon entrances (owner 2026-12-21), the dead-end tree old man (B13, dest $15: quote $03) says a seventh
+hint of the pool, free.
 Their words are known only once the build's items are (the shuffles): six quotes are kept (RESERVE, the most a
 quote can hold) while the game is built, and filled at the end (write).
 """
@@ -37,6 +41,7 @@ BOMB_COST, BOMB_COUNT, SPACE = (75, 125), (2, 6), 0x24
 HINT_CAVES, HINT_PRICE = (0x1B, 0x1C), (1, 60)
 PAY_TABLE, PAY_WAS = 0x893B, bytes.fromhex("14141614181a")
 N_HINTS = 6
+LOST_HILLS_QUOTE = 0x03                 # (B13's old man (dest $15, bank 1 $85A2's $06): "SECRET IS IN THE TREE AT THE DEAD-END.")
 HORSESHOE_HINT = "DID YOU FIND THE LUCK HORSESHOE IN LEVEL {}?"
 HORSESHOE_CHANCE = 0.25                 # (owner 2026-12-17: the seeds whose hints may say it)
 HORSESHOE_PRICE = 75                    # (0.140, owner 2026-12-17: that hint's price, whatever was rolled)
@@ -139,6 +144,15 @@ def reserve(rom: bytearray) -> None:
     assert all(2 * n < 0x100 for n in nums)
     rom[o:o + 6] = bytes(2 * n for n in nums)
     _kept["at"] = list(quotes._extra[id(rom)][-N_HINTS:])
+    # (owner 2026-12-21) the dead-end tree old man (B13, the Lost Hills old man): with no extra dungeon entrances to name (z1rpg.trade's HINT), a
+    # hint of the pool - his game quote ($03) reads a kept one
+    from . import trade
+    quotes.ALIAS.pop(LOST_HILLS_QUOTE, None)
+    _kept.pop("tree", None)
+    if not trade.HINT:
+        n = quotes.add(rom, RESERVE)
+        quotes.ALIAS[LOST_HILLS_QUOTE] = n
+        _kept["tree"] = quotes._extra[id(rom)][-1]
 
 
 def statements(game, items: dict, logic, ldests: dict, pieces) -> dict:
@@ -170,6 +184,9 @@ def statements(game, items: dict, logic, ldests: dict, pieces) -> dict:
     for k in (NOT_HERE if TRADES else ()):     # (RPG off: no trades - nothing to say of them)
         if k not in traded:
             out["no trade"].append(f"YOU WON'T GET {ITEMS[k][1]} BY TRADING.")
+    # (owner 2026-12-21) where the levels are: the Gambitomizer's areas and words (gambit.secret's REGION, HEAD) -
+    # "LEVEL 5 IS UP ON DEATH MOUNTAIN."
+    out["levels"] = levels_said(game.out if hasattr(game, "out") else None)
     from . import horseshoe                     # (0.140, owner 2026-12-17: the hidden horseshoe's level)
     if horseshoe.CUR:
         out["horseshoe"] = [HORSESHOE_HINT.format(label(horseshoe.CUR["level"]))]
@@ -187,20 +204,39 @@ def statements(game, items: dict, logic, ldests: dict, pieces) -> dict:
     return out
 
 
+def levels_said(rom) -> list:
+    """Each level's area, the Gambitomizer's words (a level with ways in in more than one area: each)."""
+    if rom is None:
+        return []
+    from .rando import _paths
+    _paths()
+    from gambit.secret import REGION, HEAD
+    from .owquest import screens_of
+    from .dshuffle import label
+    out = []
+    for lv in range(1, 10):
+        for a in sorted({REGION[s] for s in screens_of(rom, lv)}):
+            out.append(f"LEVEL {label(lv)} IS {HEAD[a]}")
+    return out
+
+
 def pick(said: dict, seed) -> list:
     """Six hints: a kind at random (one with something left to say), then one of its statements."""
     rng = random.Random(f"z1rpg-hints-{seed}")
     left = {k: list(v) for k, v in said.items() if v}
     if "horseshoe" in left and random.Random(f"z1rpg-hs-hint-{seed}").random() >= HORSESHOE_CHANCE:
         del left["horseshoe"]                   # (owner 2026-12-17: a lower chance - in the pool only so often)
+    n = N_HINTS + (1 if _kept.get("tree") else 0)          # (owner 2026-12-21: the Lost Hills old man's, last)
     out = []
-    while len(out) < N_HINTS and left:
+    while len(out) < n and left:
         k = rng.choice(sorted(left))
         out.append(left[k].pop(rng.randrange(len(left[k]))))
         if not left[k]:
             del left[k]
-    while len(out) < N_HINTS:
+    while len(out) < n:
         out.append("IT'S A SECRET TO EVERYBODY.")
+    if n > N_HINTS and out[N_HINTS].startswith(HORSESHOE_HINT.split("{")[0]):   # (the horseshoe's: a paid one)
+        out[0], out[N_HINTS] = out[N_HINTS], out[0]
     return out
 
 
@@ -228,7 +264,7 @@ def write(rom: bytearray, said: list) -> None:
     for i, text in enumerate(said):
         if text.startswith(HORSESHOE_HINT.split("{")[0]):
             rom[_price_at(HINT_CAVES[i // 3], i % 3)] = HORSESHOE_PRICE
-    for at, text in zip(_kept["at"], said):
+    for at, text in zip(_kept["at"] + ([_kept["tree"]] if _kept.get("tree") else []), said):
         rows = wrap(text)
         assert len(rows) <= 3, text
         data = words(rows)
@@ -255,4 +291,6 @@ def spoiler(rom: bytes, seed, said: list) -> str:
     for i, d in enumerate(HINT_CAVES):
         for s in range(3):
             lines.append(f"  {CAVES[d]}, {price(d, s)} rupees: {said[3 * i + s]}")
+    if len(said) > N_HINTS:
+        lines.append(f"  Dead-end tree old man, B13 (free): {said[N_HINTS]}")
     return "\n".join(lines) + "\n"
