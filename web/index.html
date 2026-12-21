@@ -56,6 +56,11 @@
   .tunics select { width: auto; min-width: 130px; }
   .tunics .sw { width: 14px; height: 14px; border: 1px solid #888; display: inline-block; }
   @media (max-width: 520px) { label { grid-template-columns: 1fr; gap: 4px; } }
+  #filecode { display: flex; gap: 10px; margin: 6px 0 12px; flex-wrap: wrap; }
+  #filecode figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 64px; }
+  #filecode img { width: 32px; height: 32px; image-rendering: pixelated; background: #000; padding: 6px; border-radius: 4px; }
+  #filecode figcaption { font-size: 12px; color: var(--muted); text-align: center; }
+  .filecode-label { margin: 12px 0 0; color: var(--muted); font-size: 14px; }
 </style>
 </head>
 <body>
@@ -296,6 +301,8 @@
       <button id="get-ips" class="secondary">Download the patch (.ips)</button>
       <button id="get-spoiler" class="secondary" hidden>Download the spoiler log (.txt)</button>
     </div>
+    <p class="filecode-label">File code (above the first file in the game: the same four pictures means the same game)</p>
+    <div id="filecode"></div>
     <p id="log"></p>
   </section>
 </main>

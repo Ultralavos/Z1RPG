@@ -44,6 +44,14 @@ def next_free(rom, region: str) -> int:
     return _next.get((id(rom), region), REGIONS[region][1])
 
 
+def resume(rom, region: str) -> None:
+    """(0.204) A finished ROM's copy (a new object): the region's next free byte past what is already written."""
+    bank, lo, hi = REGIONS[region]
+    o = R.off(bank, lo)
+    used = [i for i, x in enumerate(rom[o:o + hi - lo]) if x != 0xFF]
+    _next[(id(rom), region)] = lo + (used[-1] + 1 if used else 0)
+
+
 def alloc(rom: bytearray, region: str, data: bytes) -> int:
     """Put data in the region's next free bytes (checked $FF); its CPU address."""
     bank, lo, hi = REGIONS[region]

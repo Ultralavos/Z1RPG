@@ -210,6 +210,15 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
         """(owner 2026-12-15) info["want_spoiler"]: the spoiler log (z1rpg.spoiler) into info["spoiler_text"],
         read while the build's tables are in place. (owner 2026-12-15) The pay hint caves' hints: from the build's
         items (z1rpg.economy)."""
+        # (owner 2026-12-21) the file code: four pictures above the first file, from the version and the rolls' seed
+        from . import title
+        out = bytearray(out)
+        from . import mode
+        icons = title.code(seed, mode.RPG)
+        title.apply(out, icons)
+        if info is not None:
+            info["filecode"] = title.names(icons)
+            info["filecode_idx"] = icons
         cave_said = {}
         if layout is not None and dp is None:  # (a grid layout given by hand - the tests': not one ZORA reads)
             said = economy.pick({}, seed)
@@ -276,7 +285,7 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
             if mode.RPG:
                 from . import damage
                 info["spoiler_text"] += damage.spoiler()
-        return out
+        return bytes(out)
     # (owner 2026-12-15) the overworld's own shuffles, in every build of the seed (ZORA's): the Armos, the any roads
     ow = {"armos": bool(o["armos"]), "anyroads": bool(o["anyroads"] and o["overworld"]), "seed": seed,
           "enemies": bool(o["enemies"]), "start": o.get("start", "vanilla"),   # (owner 2026-12-20: z1rpg.start)

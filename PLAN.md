@@ -342,3 +342,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
   The map first of a level's unique items, within MAP_REACH (bomb / walk-through walls past the way in, its own
   counting open): 1Q logic 1-6 none, 7-9 one bomb; 2Q logic 1-4 none, 5-8 one bomb, 9 two of either (the first
   placing only).
+- 0.204 (owner 2026-12-21): the file code, as the Gambitomizer's (z1rpg.title): four item pictures above the first file (where "- S E L E C T -" was) from a hash of the version and the rolls' seed (the seed and every flag, not the player's options); the page shows the same four (web/img/code). One picture each - the game's 28 and (RPG on only: they are not loaded with RPG off) the stick, broom, necklace, pineapple, hibiscus, magnifying lens and MP jar. space.resume: a finished ROM's copy finds its free bytes again.

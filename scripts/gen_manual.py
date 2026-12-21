@@ -95,6 +95,7 @@ body=f'''
 <section id="make" class="page" data-n="2"><h2>Making your game</h2>
 <p>Z1RPG is made from your own copy of <i>The Legend of Zelda</i> (USA, PRG0 or PRG1). Everything happens in your browser at <b>ultralavos.github.io/Z1RPG</b>; your ROM never leaves your computer.</p>
 <ol><li>Choose your ROM.</li><li>Type a seed, or leave it blank for a random one.</li><li>Pick your options on the Overworld, Dungeons, Items, Enemies and Player tabs, paste a flags code, or choose a preset under the flags box (changing any option makes it Custom).</li><li>Press <b>Build</b> and download the game (.nes), the patch (.ips) or the spoiler log.</li></ol>
+<p>The page shows a <b>file code</b>: four pictures that also appear above the first file on the game's file select. Players with the same four pictures are playing the same game.</p>
 <p>The <b>seed</b> and the <b>flags</b> code together make a game. Share both and a friend gets the exact same game. Every shuffled seed can be finished.</p>
 {flags}
 <p class="note">A ROM with custom graphics works too, as long as only its pictures and Link's colors were changed.</p>
