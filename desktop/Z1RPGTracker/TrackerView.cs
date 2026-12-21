@@ -194,7 +194,15 @@ namespace Z1RPGTracker
                 Pic(g, "triforce", tr, has);
                 Add(tr, () => { Toggle(S.Tri, l); Done(); }, () => { S.Tri.Remove(l); Done(); }, "Level " + lv + "'s triforce");
             }
-            else Text(g, "Z", f16, S.Level(9) == 2 ? Gold : Dim, new RectangleF(x + 6, iy, 28, 26));
+            else
+            {
+                // (owner 2026-12-21) Zelda saved: click the Z - level 9 beaten and the timer stopped (its time kept);
+                // right click: not yet
+                var zr = new RectangleF(x + 6, iy, 28, 26);
+                Text(g, "Z", f16, S.Level(9) == 2 ? Gold : Dim, zr);
+                Add(zr, () => { S.LevelState["9"] = 2; if (Running) StartStop(); else Done(); },
+                    () => { S.LevelState["9"] = 0; Done(); }, "Zelda saved: click to stop the timer (right click: not yet)");
+            }
             var mr = new RectangleF(x + 2, iy + 30, 18, 22);
             var cr = new RectangleF(x + 20, iy + 30, 18, 22);
             Pic(g, "map", mr, S.Maps.Contains(lv) || S.Got("map" + lv) > 0);

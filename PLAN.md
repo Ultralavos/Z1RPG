@@ -346,3 +346,4 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - 0.205 (owner 2026-12-21): the low-health beep back - RPG on at 5% of max HP or less (stats' sync sets LOWHP, $6512: HP x 20 <= max HP; tweaks: the fixed bank's heart check reads it), RPG off the game's (a heart or less); the player option nobeep (the page's No low-health beep) turns it off in both.
 - 0.206 (owner 2026-12-21): tracker - a placed trade or enchanter woman on the map shows a red X in its corner while the mouse is over it: click it to take the marker off (a trade's prize and traded mark with it; her item and enchanted mark).
 - 0.207 (owner 2026-12-21): tracker - starting the timer from 0:00:00 opens the start screen pick; small pause / go on and reset buttons beside the timer.
+- 0.208 (owner 2026-12-21): tracker - the Z under level 9: click it when Zelda is saved (level 9 beaten, the timer stopped with its time); right click undoes the mark.
