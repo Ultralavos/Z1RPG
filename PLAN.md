@@ -134,6 +134,15 @@ Base game first, randomizer later. Each step is playable on its own and checked 
   (solid the other side) up to the level's count (0 0 1 0 2 0 0 0 4), an open door 50/50 into a solid wall up to its
   count (0 0 0 0 1 0 0 0 5), and shutters in push-block stair rooms (one-way: the block opens only the stairs) up to its
   count (0 0 0 0 0 0 4 3 0).
+- (owner 2026-12-21, with the door roll - not built yet) Random shapes' minor items: one pool, the quest's keys, bombs
+  and rupees scaled by the shapes' rooms against the quest's (+15% rooms: +15% each). Dealt after the majors and unique
+  items, level 1 to 9 and round again until dealt, each eligible empty room in turn: 1Q 50% gets one (key 45, bomb 20,
+  rupee 15, none 20), 2Q 40% (key 50, bomb 15, rupee 20, none 15); a kind no longer in the pool: rolled again among
+  what is left. Dropped 80% / standing 20%; standing in a push-block room (and with no monsters). Doors: a solid or
+  walk-through past its cap rolled again without it and without locked.
+- (owner 2026-12-21, not built yet) The map placed first of a level's unique items, by the fewest bomb / walk-through
+  walls Link must pass to reach it (the entrance room's own count as open; locked doors open): 1Q logic levels 1-6 none,
+  7-9 one bomb wall; 2Q logic 1-4 none, 5-8 one bomb wall (no walk-through), 9 two of either.
 - (owner 2026-12-20, future flag) Enchanter woman: on / off / random, in both modes. RPG on: her ten upgrades as now
   (z1rpg.upgrade). RPG off: only the five that work without MP and stats - bow (free arrows), raft (every map),
   recorder (to unbeaten levels), magical boomerang (fetches a key, bombs or 5 rupees), blue candle (burns any number
