@@ -21,6 +21,8 @@ $1C): a kind at random (of those with something true to say), then one of its tr
   no trade    "YOU WON'T GET A <item> BY TRADING."  (the not here items) no trade's reward
   horseshoe   "DID YOU FIND THE LUCK HORSESHOE IN LEVEL <n>?"  (0.140, owner 2026-12-17) the hidden horseshoe room's
                                                     level (z1rpg.horseshoe); its price always HORSESHOE_PRICE
+  chain       "THE <x> WILL LEAD TO <y>."  (owner 2026-12-21) y, needed to beat the seed, can't be had without x (any two in order on a chain: x's
+                                                    spot emptied, y's no longer reached); x an item or a quest item
   levels      "LEVEL <n> IS <area>."   (owner 2026-12-21) the Gambitomizer's areas and words (gambit.secret's REGION,
                                                     HEAD): each level's area
 With no extra dungeon entrances (owner 2026-12-21), the dead-end tree old man (B13, dest $15: quote $03) says a seventh
@@ -190,6 +192,7 @@ def statements(game, items: dict, logic, ldests: dict, pieces) -> dict:
     from . import horseshoe                     # (0.140, owner 2026-12-17: the hidden horseshoe's level)
     if horseshoe.CUR:
         out["horseshoe"] = [HORSESHOE_HINT.format(label(horseshoe.CUR["level"]))]
+    out["chain"] = chains(items, logic, ldests, pieces, kind_of)
     logic.check(items, ldests, pieces)
     if logic.zelda:
         for k, t in enumerate(TRADES):
@@ -202,6 +205,54 @@ def statements(game, items: dict, logic, ldests: dict, pieces) -> dict:
             if logic.zelda:
                 out["no need"].append(f"YOU DON'T NEED TO TRADE AWAY THE {ITEM_NAMES[t[2]]}.")
     return out
+
+
+# (owner 2026-12-21) item chains: "THE RECORDER WILL LEAD TO THE BOW." - without the first, the second can't be had
+# (a chain of any length: the first's spot emptied, the second's spot no longer reached)
+LEAD_NAMES = {"weapon": "A WEAPON", "candle": "A CANDLE", "ring": "A RING", "arrow": "SOME ARROWS", "bow": "THE BOW",
+              "raft": "THE RAFT", "recorder": "THE RECORDER", "bracelet": "THE POWER BRACELET",
+              "ladder": "THE LADDER", "key": "THE MAGIC KEY"}
+
+
+def chains(items: dict, logic, ldests, pieces, kind_of) -> list:
+    """Every "X WILL LEAD TO Y." that is true: X an item (or a quest item) whose spot, emptied, leaves Y's out of
+    reach, Y one needed to beat the seed (two in order on a chain to Zelda)."""
+    from .trade import ITEM_NAMES
+
+    def name(it):
+        if isinstance(it, tuple):
+            return "THE " + ITEM_NAMES[it[1]] if it[0] not in ("map", "compass") and it[1] in ITEM_NAMES else None
+        k = kind_of.get(it)
+        return LEAD_NAMES[k] if k else None
+    left0, _ = logic.check(items, ldests, pieces)
+    left0 = set(left0)
+    if not logic.zelda:
+        return []
+    # (owner 2026-12-21) y needed to beat the seed: its spot emptied, Zelda out of reach - any two in order on such a
+    # chain, not only its ends
+    needed = set()
+    for sp, it in items.items():
+        if name(it) is None or sp in left0:
+            continue
+        less = dict(items)
+        less[sp] = 0x3F
+        logic.check(less, ldests, pieces)
+        if not logic.zelda:
+            needed.add(sp)
+    out = []
+    for sp, it in sorted(items.items(), key=str):
+        x = name(it)
+        if x is None or sp in left0:
+            continue
+        less = dict(items)
+        less[sp] = 0x3F                         # (nothing)
+        left, _ = logic.check(less, ldests, pieces)
+        for y_sp in sorted((set(left) - left0 - {sp}) & needed, key=str):
+            y = name(items[y_sp])
+            if y and y != x:
+                lead = x[2:] if x.startswith("A ") else x[5:] if x.startswith("SOME ") else x
+                out.append(f"{'THE ' + lead if not x.startswith('THE ') else x} WILL LEAD TO {y}.")
+    return sorted(set(out))
 
 
 def levels_said(rom) -> list:
