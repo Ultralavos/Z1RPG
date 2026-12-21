@@ -142,7 +142,8 @@ Base game first, randomizer later. Each step is playable on its own and checked 
   walk-through past its cap rolled again without it and without locked.
 - (owner 2026-12-21, not built yet) The map placed first of a level's unique items, by the fewest bomb / walk-through
   walls Link must pass to reach it (the entrance room's own count as open; locked doors open): 1Q logic levels 1-6 none,
-  7-9 one bomb wall; 2Q logic 1-4 none, 5-8 one bomb wall (no walk-through), 9 two of either.
+  7-9 one bomb wall; 2Q logic 1-4 none, 5-8 one bomb wall (no walk-through), 9 two of either. Only the first
+  placing: with the map / compass shuffle the map may then go anywhere the shuffle puts it.
 - (owner 2026-12-20, future flag) Enchanter woman: on / off / random, in both modes. RPG on: her ten upgrades as now
   (z1rpg.upgrade). RPG off: only the five that work without MP and stats - bow (free arrows), raft (every map),
   recorder (to unbeaten levels), magical boomerang (fetches a key, bombs or 5 rupees), blue candle (burns any number
