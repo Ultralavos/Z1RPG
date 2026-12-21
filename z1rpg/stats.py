@@ -77,6 +77,8 @@ LASTRM, LASTLV = T + 26, T + 27         # the room and level DRAW saw last (the 
 CTX = T + 28                            # (z1rpg.counter: the record's place)
 SAVX2 = T + 29                          # (z1rpg.roomext: X kept)
 SCRATCH_END = T + 30                    # (save RAM free after this)
+LOWHP = 0x6512                          # (owner 2026-12-21, save RAM past z1rpg.luck's) 1: HP at 5% of max HP or less -
+                                        # the low-health beep's (z1rpg.tweaks; sync sets it)
 # (0.146, owner 2026-12-17: draw only what changed - lag) RAM, the stack page's unused bottom (the stack never comes
 # below $01A0; z1rpg.bonus' $0166/$0167 beside): each HUD row's signature last drawn (HSIG, 5), the weapons' (WSIG),
 # (0.148) the quest item upkeep's (QSIG), the minimap extras' (MSIG: z1rpg.counter); weapons unchanged this call
@@ -267,7 +269,13 @@ def _routines(a: Asm, g: Gate):
     _progressive(a)
     from .drops import MINI_MP, SMALL_HEART_HP, FAIRY_HP, FAIRY_MP
     # ---- SYNC: the hearts mirror from HP / max HP
-    a.label("sync").abs(0xAD, MHH).br(0xF0, "sy_s")
+    # (owner 2026-12-21) after the mirror, LOWHP: 1 when HP x 20 <= max HP (max HP less HP twenty times, never below
+    # zero), else 0
+    a.label("sync").abs(0x20, "sy_0").abs(0xAD, MHL).abs(0x8D, NUML).abs(0xAD, MHH).abs(0x8D, NUMH).b(0xA2, 20)
+    a.label("sy_lw").abs(0xAD, NUML).b(0x38).abs(0xED, HPL).abs(0x8D, NUML).abs(0xAD, NUMH).abs(0xED, HPH)
+    a.abs(0x8D, NUMH).br(0x90, "sy_hi").b(0xCA).br(0xD0, "sy_lw").b(0xA9, 0x01).abs(0x8D, LOWHP).b(0x60)
+    a.label("sy_hi").b(0xA9, 0x00).abs(0x8D, LOWHP).b(0x60)
+    a.label("sy_0").abs(0xAD, MHH).br(0xF0, "sy_s")
     # max HP over 255: sixteen containers, HP scaled to 256ths of max HP (full only when HP = max HP)
     a.b(0xA9, 0xF0).abs(0x8D, TMP2).abs(0xAD, HPL).abs(0x0D, HPH).br(0xD0, "sy_nz").abs(0x4C, "sy_z")
     a.label("sy_nz")

@@ -8,6 +8,8 @@ only how it looks and plays for this player. The build's --player; the page's Pl
   selectswap     Select moves the B item to the next one Link can use (the item screen's own cursor routine,
                  bank 5 $B7C8, silently: z1rpg.quest's stops included), instead of pausing (bank 7 $EC3C); the bank
                  that was in comes back after (z1rpg.banksafe's lesson: WRAM code runs next)
+  nobeep         (owner 2026-12-21) no low-health beep (RPG on: at 5% of max HP; off: a heart or less): its ORA #$40
+                 into $0604 an ORA #$00
   tunic=AA,BB,CC Link's tunic with no ring, the blue ring and the red ring (NES colors; both copies of the table)
   levelword=WORD (owner 2026-12-20) the word over the minimap in place of LEVEL: four to six letters, the number
                  always in its own column - six letters start a column left, four leave a blank before the dash
@@ -24,7 +26,8 @@ CTRL1 = (0x140EA, "a5fb", "a5fa")
 PAUSE = 0xEC3C                          # bank 7: LDA $E0 / EOR #1 / STA $E0 / BNE / LDA #$0F / STA $4015
 PAUSE_BYTES = bytes.fromhex("a5e0490185e0d005a90f8d1540")
 CURSOR, SWITCH, BANK_NO = 0xB7C8, 0xFFAC, 0xBFD2    # (BANK_NO: every switchable bank's own number, z1rpg.gate)
-OPTIONS = ("noflash", "ctrl1", "selectswap")
+OPTIONS = ("noflash", "ctrl1", "selectswap", "nobeep")
+BEEP = bytes.fromhex("ad040609408d0406a510")   # (fixed bank: LDA $0604 / ORA #$40 / STA $0604 - the beep's sound)
 TUNIC_DEFAULT = (0x29, 0x32, 0x16)
 
 
@@ -84,6 +87,9 @@ def apply(rom: bytearray, options=()) -> None:
             _swap(rom, at, old, new)
     if "ctrl1" in flags:
         _swap(rom, *CTRL1)
+    if "nobeep" in flags:
+        c = R.find(rom, 7, BEEP, "player: the low-health beep")
+        R.patch(rom, 7, c + 3, bytes.fromhex("0940"), bytes([0x09, 0x00]), "player: the low-health beep")
     if "selectswap" in flags:
         # bank 5: the next B item (the menu's last direction kept), then the caller's bank back: the return address
         # moves up over the pushed bank number, which goes to the bank switch (its RTS returns to the caller)

@@ -140,6 +140,11 @@ def apply(rom: bytearray, pieces=(4, 8)) -> None:
     # once Link has the map): the game's record (bank 6 $9D04, copied to WRAM $681C at power-on: $2042, 7 tiles,
     # "LEVEL-" and the number InitMode3 stores at $6825) blank, the number's store (bank 5: STA $6825) to NAME_SINK
     blank_name(rom)
-    # (owner 2026-12-14) no low-health beep (fixed bank $ED1F: LDA $0604 / ORA #$40 / STA $0604 at a heart or less)
-    c = R.find(rom, 7, bytes.fromhex("ad040609408d0406a510"), "tweaks: the low-health beep")
-    R.patch(rom, 7, c + 3, bytes.fromhex("0940"), bytes([0x09, 0x00]), "tweaks: the low-health beep")
+    # (owner 2026-12-21, was 2026-12-14: none) the low-health beep at 5% of max HP or less (fixed bank: LDA $066F /
+    # AND #$0F / BNE - a heart or less - becomes NOP NOP / LDA LOWHP / BEQ: z1rpg.stats' sync sets it); the player's
+    # nobeep turns it off
+    from .stats import LOWHP
+    old = bytes.fromhex("ad6f06290fd008ad04060940")
+    c = R.find(rom, 7, old, "tweaks: the low-health beep")
+    R.patch(rom, 7, c, old[:7], bytes([0xEA, 0xEA, 0xAD, LOWHP & 0xFF, LOWHP >> 8, 0xF0, 0x08]),
+            "tweaks: the low-health beep")
