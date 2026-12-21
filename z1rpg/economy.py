@@ -214,6 +214,10 @@ LEAD_NAMES = {"weapon": "A WEAPON", "candle": "A CANDLE", "ring": "A RING", "arr
               "ladder": "THE LADDER", "key": "THE MAGIC KEY"}
 
 
+SAME = {"SOME ARROWS": "THE ARROWS WILL LEAD TO MORE ARROWS.", "A CANDLE": "ONE CANDLE WILL LEAD TO ANOTHER.",
+        "A RING": "ONE RING WILL LEAD TO ANOTHER.", "A WEAPON": "ONE WEAPON WILL LEAD TO ANOTHER."}
+
+
 def chains(items: dict, logic, ldests, pieces, kind_of) -> list:
     """Every "X WILL LEAD TO Y." that is true: X an item (or a quest item) whose spot, emptied, leaves Y's out of
     reach, Y one needed to beat the seed (two in order on a chain to Zelda)."""
@@ -249,6 +253,9 @@ def chains(items: dict, logic, ldests, pieces, kind_of) -> list:
         left, _ = logic.check(less, ldests, pieces)
         for y_sp in sorted((set(left) - left0 - {sp}) & needed, key=str):
             y = name(items[y_sp])
+            if y and y == x and x in SAME:      # (owner 2026-12-21: one of a kind leading to another - arrows past
+                out.append(SAME[x])             #  a Gohma to the silver arrows)
+                continue
             if y and y != x:
                 lead = x[2:] if x.startswith("A ") else x[5:] if x.startswith("SOME ") else x
                 out.append(f"{'THE ' + lead if not x.startswith('THE ') else x} WILL LEAD TO {y}.")
