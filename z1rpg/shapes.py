@@ -1105,6 +1105,9 @@ def _guardian_north(lvls, rooms_of, sections, special, where, A, T, WT, Side):
     for sd in (Side.NORTH, Side.EAST, Side.WEST):
         if r.walls[sd] != WT.SOLID_WALL:
             r.walls[sd] = WT.SHUTTER_DOOR
+            m = neighbor(c, sd)                 # (0.215, owner 2026-12-21) the room beyond: an open door to his
+            if m in rs:                         #  shutter (was whatever it rolled - a locked door, a bomb wall)
+                rs[m].walls[sd.opposite] = WT.OPEN_DOOR
     r.secret_info = replace(r.secret_info, trigger=A.ALL_DEAD)
 
 
