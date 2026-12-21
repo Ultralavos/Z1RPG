@@ -22,6 +22,25 @@ namespace Z1RPGTracker
         class Hit
         {
             public RectangleF R; public Action L, Rt, Up, Down, Mid; public string Tip;
+            public bool Removable;              // (owner 2026-12-21: a trade or the enchanter on the map - a red X while hovered)
+        }
+        PointF mouseQ = new PointF(-1, -1);     // the mouse, in the board's own units
+        RectangleF hotMarker = RectangleF.Empty;
+
+        // (owner 2026-12-21) a placed trade or enchanter woman under the mouse: a red X in its top right corner - click
+        // it to take the marker off the map (and what it held)
+        void RemoveX(Graphics g, RectangleF r, Action remove)
+        {
+            if (!r.Contains(mouseQ)) return;
+            var xr = new RectangleF(r.Right - 12, r.Y + 1, 11, 11);
+            using (var b = new SolidBrush(Color.FromArgb(235, 200, 30, 30))) g.FillRectangle(b, xr);
+            using (var p = new Pen(Color.White, 2f))
+            {
+                g.DrawLine(p, xr.X + 3, xr.Y + 3, xr.Right - 3, xr.Bottom - 3);
+                g.DrawLine(p, xr.Right - 3, xr.Y + 3, xr.X + 3, xr.Bottom - 3);
+            }
+            var h = new Hit { R = xr, L = () => { remove(); Done(); }, Tip = "Remove it from the map" };
+            later.Add(h);
         }
         readonly List<Hit> hits = new List<Hit>(), later = new List<Hit>();
         readonly ToolTip tip = new ToolTip { InitialDelay = 400, ReshowDelay = 100 };
@@ -548,7 +567,14 @@ namespace Z1RPGTracker
                 "Trade: " + Data.FindName(want) + (gives == null ? " for ? - click to pick the prize" : " for " + Data.FindName(gives) +
                 (traded ? " (traded)" : " (seen)") + ". Click: traded, right click: seen, middle click: change"));
             h.Mid = pick;
+            h.Removable = true;
             hits.Remove(h); later.Add(h);
+            RemoveX(g, r, () =>
+            {
+                S.Ow.Remove(screen.ToString());
+                S.TradeGives.Remove(want);
+                S.TradeDone.Remove(want);
+            });
         }
 
         void Check(Graphics g, RectangleF r)
@@ -595,7 +621,13 @@ namespace Z1RPGTracker
                 upName == null ? "The enchanter woman: click to pick what she enchants" : "The enchanter woman: " + upName +
                 (S.UpgradeBought ? " (enchanted)" : "") + ". Click: enchanted, right click: not yet, middle click: change");
             h.Mid = PickUpgrade;
+            h.Removable = true;
             hits.Remove(h); later.Add(h);
+            RemoveX(g, r, () =>
+            {
+                foreach (var kv in new List<KeyValuePair<string, string>>(S.Ow)) if (kv.Value == "upgrade") S.Ow.Remove(kv.Key);
+                S.Upgrade = null; S.UpgradeBought = false;
+            });
         }
 
         void PickOwItem(string spot, int screen)
@@ -1026,12 +1058,24 @@ namespace Z1RPGTracker
             else if (e.Delta < 0 && h.Down != null) h.Down();
         }
 
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            mouseQ = new PointF(-1, -1);
+            if (hotMarker != RectangleF.Empty) { hotMarker = RectangleF.Empty; Invalidate(); }
+        }
+
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
+            mouseQ = new PointF((e.X - ox) / k, (e.Y - oy) / k);
             var h = At(e.Location);
             string t = h == null ? null : h.Tip;
             if (t != tipNow) { tipNow = t; tip.SetToolTip(this, t ?? ""); }
+            // (a trade or the enchanter hovered or left: redrawn with or without its X)
+            var hot = h != null && h.Removable ? h.R : RectangleF.Empty;
+            if (h != null && !h.Removable && h.Tip == "Remove it from the map") hot = hotMarker;
+            if (hot != hotMarker) { hotMarker = hot; Invalidate(); }
         }
     }
 }
