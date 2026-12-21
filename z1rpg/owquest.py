@@ -6,11 +6,13 @@ first-quest file, so every shown secret has quest bits 0 and every hidden one 3 
       and H5's layouts) and its twenty second-quest secrets shown, the eleven first-quest ones gone; A12 and E3 keep no
       entrance (the first quest's Level 5 and 7 doors, ZORA's leftovers); the recorder opens the second quest's ten
       lakes and not E3's (its list's first entry off, its quest test turned round: ZORA's OW-QST-04).
-  1Q mixed: the eleven first-quest secret entrances dealt over all 31 secret places of both quests (ZORA's OW-MIX-02
-      deal), the dealt places shown, the rest hidden; each place keeps its own inner palette. The recorder opens every
+  1Q mixed (owner 2026-12-21): Levels 7-9 and the magical sword cave each at its first- or second-quest place (50/50;
+      Level 7 at B10 leaves E3's lake shut), the take-any caves on 3 of 6 places, the potion shop and four secrets on
+      5 of the 18 secret places left (_deal_1q); the dealt places shown, the rest hidden; each keeps its inner palette. The recorder opens every
       listed screen where a secret was dealt, E3 too; D13 takes its second-quest lake (OW-MIX-04).
-  2Q mixed: the same with the second quest's eighteen secret entrances (B10's and B12's - Levels 7 and 5 - stay out:
-      those levels keep their first-quest doors), after the seven second-quest entrances on ordinary screens (OW-QST-01).
+  2Q mixed (owner 2026-12-21): the seven second-quest entrances on ordinary screens (OW-QST-01: Level 3 at D5), Level 5
+      at B12, Level 6 at D1; Levels 7-9, the magical sword cave and the take-any caves as 1Q mixed; the second quest's
+      eleven other secret caves, one at A12 (never a fountain), ten on 10 of the 16 secret places left (_deal_2q).
 
 The cave walk, the overworld shuffle and the logic then read the overworld as written. The magical sword cave moves in
 all but 1Q (2Q: A10)."""
@@ -20,7 +22,6 @@ MODES = ("1q", "2q", "1qmix", "2qmix", "random")
 FIRST_SECRETS = (5, 33, 39, 44, 71, 98, 103, 107, 109, 113, 123)
 SECOND_SECRETS = (0, 2, 6, 9, 17, 21, 24, 25, 27, 32, 41, 43, 48, 58, 83, 88, 96, 108, 110, 114)
 SECRETS = FIRST_SECRETS + SECOND_SECRETS
-SECOND_DEALT = tuple(s for s in SECOND_SECRETS if s not in (25, 27))
 SECOND_REGULAR = {14: 0x7B, 15: 0x83, 34: 0x84, 52: 0x0F, 60: 0x0B, 69: 0x12, 116: 0x7A}   # (table B: code, palette)
 LEFTOVERS = (11, 66)                    # (A12, E3: the first quest's Level 5 and 7 doors - none in 2Q)
 D13 = 60
@@ -33,15 +34,6 @@ def resolve(mode: str, seed: int) -> str:
     if mode == "random":
         return random.Random(f"z1rpg-owquest-{seed}").choice(MODES[:4])
     return mode if mode in MODES else "1q"
-
-
-def _deal(rng, count: int) -> list:
-    """ZORA's OW-MIX-02: k = 1..count, an exchange with a uniform later place; the first count places."""
-    places = list(SECRETS)
-    for k in range(count):
-        j = k + rng.randrange(len(places) - k)
-        places[k], places[j] = places[j], places[k]
-    return places[:count]
 
 
 def apply(rom: bytearray, mode: str, seed: int, shuffle: str = "none") -> None:
@@ -66,12 +58,17 @@ def apply(rom: bytearray, mode: str, seed: int, shuffle: str = "none") -> None:
         rom[lst] = 0xFF
         return
     rng = random.Random(f"z1rpg-owquest-deal-{seed}")
-    src = FIRST_SECRETS if mode == "1qmix" else SECOND_DEALT
-    codes = [rom[O.B + s] >> 2 for s in src]
-    if mode == "2qmix":
+    if mode == "1qmix":
+        dealt = _deal_1q(rng, rom)
+    else:
+        dealt = _deal_2q(rng, rom)
         for s, v in SECOND_REGULAR.items():
             rom[O.B + s] = v
-    dealt = dict(zip(_deal(rng, len(codes)), codes))
+    if E3_LEVEL7_AT in dealt:               # (Level 7 at B10: E3's lake no entrance, its recorder entry off)
+        rom[O.B + E3] &= 0x03
+        rom[lst] = 0xFF
+    if A12 in dealt:                        # (2Q mixed: Level 5 at B12 - A12's door one of the dealt caves)
+        rom[O.B + A12] = dealt[A12] << 2 | (rom[O.B + A12] & 0x03)
     for s in SECRETS:
         if s in dealt:
             rom[O.B + s] = dealt[s] << 2 | (rom[O.B + s] & 0x03)
@@ -85,7 +82,7 @@ def apply(rom: bytearray, mode: str, seed: int, shuffle: str = "none") -> None:
     rom[O.A + D13] = 0x72
     rom[O.F + D13] = 0x01
     if shuffle == "dungeons":
-        place_dungeons(rom, seed)
+        place_dungeons(rom, seed, mode)
 
 
 def recorder_screens(rom: bytes) -> set:
@@ -105,6 +102,66 @@ def magical_screen(rom: bytes):
     return next((s for s in range(128) if rom[O.B + s] >> 2 == MAGICAL and rom[O.F + s] >> 6 in (0, 1)), None)
 
 
+# (owner 2026-12-21) 1Q mixed's deal: Level 7 E3 or B10, Level 8 G14 or G13, Level 9 A6 or A1, the magical sword cave
+# C2 or A10 (50/50 each); the three take-any caves on 3 of A7, C1, C13, D11, E8 and H12; the potion shop (C8), the
+# large secrets (G3, G12) and the medium secrets (G8, H2) on 5 of the 18 secret places left
+E3, E3_LEVEL7_AT = 66, 25
+PAIRS = ((109, 108), (5, 0), (33, 9))   # (the first quest's place, the second's: Levels 8 and 9, the magical sword)
+TAKE_ANY_PLACES = (6, 32, 44, 58, 71, 123)
+TAKE_ANY_FROM = (44, 71, 123)
+REST_FROM = (39, 98, 107, 103, 113)     # (C8 the potion shop, G3 / G12 large, G8 / H2 medium secrets)
+
+
+def _deal_1q(rng, rom) -> dict:
+    """1Q mixed: {secret place: its cave} (owner 2026-12-21)."""
+    from gambit import overworld as O
+    code = lambda s: rom[O.B + s] >> 2
+    dealt = {}
+    if rng.random() < 0.5:
+        dealt[E3_LEVEL7_AT] = code(E3)
+    for first, second in PAIRS:
+        dealt[rng.choice((first, second))] = code(first)
+    assert len({code(s) for s in TAKE_ANY_FROM}) == 1, "owquest: the take-any caves"
+    for s in rng.sample(TAKE_ANY_PLACES, 3):
+        dealt[s] = code(TAKE_ANY_FROM[0])
+    used = {E3_LEVEL7_AT} | {s for pr in PAIRS for s in pr} | set(TAKE_ANY_PLACES)
+    rest = [s for s in SECRETS if s not in used]
+    assert len(rest) == 18, "owquest: 1Q mixed's places"
+    for s, c in zip(rng.sample(rest, len(REST_FROM)), [code(s) for s in REST_FROM]):
+        dealt[s] = c
+    return dealt
+
+
+# (owner 2026-12-21) 2Q mixed's deal: Level 5 at B12 and Level 6 at D1 (Level 3 at D5: SECOND_REGULAR); Levels 7-9, the
+# magical sword cave and the take-any caves as 1Q mixed; the second quest's other eleven secret caves: one at A12 (its
+# Level 5 door), ten on 10 of the 16 secret places left
+A12, B12, D1 = 11, 27, 48
+
+
+def _deal_2q(rng, rom) -> dict:
+    """2Q mixed: {secret place: its cave} (owner 2026-12-21)."""
+    from gambit import overworld as O
+    code = lambda s: rom[O.B + s] >> 2
+    dealt = {B12: code(B12), D1: code(D1)}
+    if rng.random() < 0.5:
+        dealt[E3_LEVEL7_AT] = code(E3_LEVEL7_AT)
+    for first, second in PAIRS:
+        dealt[rng.choice((first, second))] = code(second)
+    take = [s for s in SECOND_SECRETS if s in TAKE_ANY_PLACES]
+    assert len({code(s) for s in take}) == 1 and len(take) == 3, "owquest: the second quest's take-any caves"
+    for s in rng.sample(TAKE_ANY_PLACES, 3):
+        dealt[s] = code(take[0])
+    used = {E3_LEVEL7_AT, B12, D1} | {s for pr in PAIRS for s in pr} | set(TAKE_ANY_PLACES)
+    codes = [code(s) for s in SECOND_SECRETS if s not in used]
+    rest = [s for s in SECRETS if s not in used]
+    assert len(codes) == 11 and len(rest) == 16, "owquest: 2Q mixed's places"
+    rng.shuffle(codes)
+    dealt[A12] = codes.pop()                # (owner 2026-12-21: A12 is never a fountain - its door always a cave)
+    for s, c in zip(rng.sample(rest, len(codes)), codes):
+        dealt[s] = c
+    return dealt
+
+
 def screens_of(rom: bytes, dest: int) -> tuple:
     """The shown screens whose entrance is this cave."""
     from gambit import overworld as O
@@ -115,13 +172,13 @@ def screens_of(rom: bytes, dest: int) -> tuple:
 # to go in (on foot from the start, no raft, ladder, bombs, candle, bracelet or recorder)
 SHUFFLES = ("none", "all", "dungeons", "open18", "random")
 NO_ITEM = ("open", "waterfall", "armos", "grave", "stairs")
-# (owner 2026-12-20) both quests' dungeon doors, 15 screens: D8, H5, E6, A12 and C3 always take a level (a roll each, in
-# that order), the other four levels go to four of the rest at random
-FIRST_SPOTS = (0x37, 0x74, 0x45, 0x0B, 0x22)
-OTHER_SPOTS = (0x3C, 0x34, 0x1B, 0x30, 0x42, 0x6C, 0x6D, 0x19, 0x00, 0x05)
-SPOTS = FIRST_SPOTS + OTHER_SPOTS
+# (owner 2026-12-21) both quests' dungeon doors, 15 screens: the mixed quest's own Level 1-6 doors always take a level,
+# the last three levels go to three of the other nine
+FIRST_1Q = (0x37, 0x3C, 0x74, 0x45, 0x0B, 0x22)       # (D8, D13, H5, E6, A12, C3)
+FIRST_2Q = (0x37, 0x3C, 0x34, 0x45, 0x1B, 0x30)       # (D8, D13, D5, E6, B12, D1)
+SPOTS = (0x37, 0x3C, 0x74, 0x45, 0x0B, 0x22, 0x34, 0x1B, 0x30, 0x42, 0x19, 0x6C, 0x6D, 0x00, 0x05)
 _open_cache = {}
-ATTEMPT = 0                             # (z1rpg.build: place_dungeons' roll again while no beatable game comes of it)
+ATTEMPT = 0                             # (z1rpg.build: place_dungeons' / the dungeons' deal's roll again while no beatable game)
 
 
 def resolve_shuffle(mode: str, overworld: bool, seed: int) -> str:
@@ -178,11 +235,12 @@ def open_screens(rom: bytes, screens) -> set:
     return out
 
 
-def place_dungeons(rom: bytearray, seed: int) -> None:
-    """(Dungeons only, a mixed overworld) The nine levels onto 9 of the 15 dungeon door screens of both quests: D8, H5,
-    E6, A12 and C3 each roll a level, the other four levels go to four of D13, D5, B12, D1, E3, G13, G14, B10, A1 and
-    A6 at random. A cave on a chosen screen moves into one a level left (else a hidden secret place, shown); a door
-    screen left with nothing closes (A12 the fountain, E3's and D13's lakes no entrance - their recorder
+def place_dungeons(rom: bytearray, seed: int, mode: str) -> None:
+    """(Dungeons only, a mixed overworld; owner 2026-12-21) The nine levels onto 9 of the 15 dungeon door screens of
+    both quests: the quest's own Level 1-6 doors each roll a level (1Q mixed D8, D13, H5, E6, A12, C3; 2Q mixed D8,
+    D13, D5, E6, B12, D1), the last three levels go to three of the other nine (the other quest's 1-6 doors, E3, B10,
+    G13, G14, A1, A6) at random. A cave on a chosen screen moves to one of the door screens left, at random (shown);
+    a door screen left with nothing closes (E3's and D13's lakes no entrance - their recorder
     entries off - H5 and C3 their second-quest caves, any other a medium secret; a secret place hidden again)."""
     from gambit import overworld as O
     from . import rom as R
@@ -195,23 +253,24 @@ def place_dungeons(rom: bytearray, seed: int) -> None:
             levels.append(dest(s))
             rom[O.B + s] &= 0x03
     rng.shuffle(levels)
-    chosen = list(FIRST_SPOTS) + rng.sample(OTHER_SPOTS, len(levels) - len(FIRST_SPOTS))
+    first = FIRST_1Q if mode == "1qmix" else FIRST_2Q
+    others = [s for s in SPOTS if s not in first]
+    chosen = list(first) + rng.sample(others, len(levels) - len(first))
     displaced = []
     for s, lv in zip(chosen, levels):
         if shown(s) and dest(s) > 9:
             displaced.append(dest(s))
         rom[O.B + s] = lv << 2 | (rom[O.B + s] & 0x03)
         rom[O.F + s] &= 0x3F
-    empty = [s for s in SPOTS if s not in chosen and shown(s) and dest(s) == 0]
-    empty.sort(key=lambda s: s in SECRETS)                          # (secret places last)
-    for s in empty:
-        if displaced:
-            rom[O.B + s] = displaced.pop() << 2 | (rom[O.B + s] & 0x03)
-        elif s in SECRETS:
+    free = [s for s in SPOTS if s not in chosen and (not shown(s) or dest(s) == 0)]
+    rng.shuffle(free)                       # (owner 2026-12-21: a displaced cave to any door screen left, at random)
+    while displaced and free:
+        s = free.pop()
+        rom[O.B + s] = displaced.pop() << 2 | (rom[O.B + s] & 0x03)
+        rom[O.F + s] &= 0x3F
+    for s in (s for s in free if shown(s)):                         # (the rest close)
+        if s in SECRETS:
             rom[O.F + s] |= 0xC0
-        elif s == 0x0B:                                             # (A12: the second quest's fountain)
-            rom[O.D + s] = 0x7B
-            rom[O.C + s] = 0x2F
         elif s in (0x42, D13):                                      # (a lake with no entrance)
             pass
         elif s in (0x22, 0x74):                                     # (C3, H5: the second quest's caves)

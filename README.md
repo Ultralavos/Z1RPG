@@ -113,14 +113,18 @@ level's number away from it, as with RPG on (z1rpg/mode.py, z1rpg/mapv.py).
 
 **Overworld quest** (flag `owquest`: 1Q / 2Q / 1Q mixed / 2Q mixed / random - ZORA's): 2Q, the second quest's
 overworld (its secret caves shown, the first quest's gone, its dungeon doors, its A12, D13 and H5, the recorder opening
-its lakes); 1Q mixed and 2Q mixed, that quest's secret caves dealt over all 31 secret places of both quests (the rest
-hidden; 2Q mixed also takes the second quest's seven caves on ordinary screens, and keeps Levels 5 and 7 at their
-first-quest doors); random, one of the four a seed. Played from a first-quest file. (z1rpg/owquest.py).
+its lakes); 1Q mixed, Levels 7, 8 and 9 and the magical sword cave each at its first- or second-quest place (50/50:
+E3 or B10, G14 or G13, A6 or A1, C2 or A10), the three take-any caves on 3 of A7, C1, C13, D11, E8 and H12, and the
+potion shop and the four large / medium secrets on 5 of the 18 other secret places (the rest hidden); 2Q mixed, the
+second quest's seven caves on ordinary screens (Level 3 at D5), Level 5 at B12, Level 6 at D1, Levels 7-9, the
+magical sword cave and the take-any caves as 1Q mixed, and the second quest's other eleven secret caves: one at A12
+(never a fountain), ten on 10 of the 16 secret places left (the rest hidden); random, one of the four a seed. Played from a first-quest file. (z1rpg/owquest.py).
 
 **Shuffle overworld** (flag `owshuffle`: none / all caves / dungeons only / 1-8 open / random): dungeons only swaps the nine levels' doors among themselves - with a
-mixed overworld quest, onto both quests' 15 door screens: D8, H5, E6, A12 and C3 each roll a level, the other four
-levels go to four of D13, D5, B12, D1, E3, G13, G14, B10, A1 and A6 (a cave on a chosen screen moves to a door screen
-left empty, or a hidden secret place; a door screen left empty closes). 1-8 open is all caves with levels 1-8 always on
+mixed overworld quest, onto both quests' 15 door screens: that quest's Level 1-6 doors each roll a level (1Q mixed D8,
+D13, H5, E6, A12, C3; 2Q mixed D8, D13, D5, E6, B12, D1), the last three levels go to three of the other nine (the
+other quest's 1-6 doors, E3, B10, G13, G14, A1, A6; a cave on a chosen screen moves to one of the door screens left, at
+random; a door screen left empty closes). 1-8 open is all caves with levels 1-8 always on
 entrances that need no item to get to or go in (no raft, ladder, bombs, candle, bracelet or recorder: open doors,
 Armos, the waterfall, graves to push) (z1rpg/owquest.py, z1rpg/rando.py).
 

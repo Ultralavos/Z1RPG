@@ -54,6 +54,7 @@ WHITE_CAVE, MAGICAL_CAVE = 0x12, 0x13
 STAY_HOME = (("cave", 0x10), ("cave", 0x13), ("cave", 0x18))   # (owner 2026-12-19: RPG off - the wood and magical
                                                                  #  swords and the letter aren't shuffled)
 FIX_TRIES, DEALS = 300, 60
+_OW_CACHE = {}                          # (Logic: the overworld's walk graphs by its bytes)
 # (owner 2026-12-14) a pool shop slot's price by what lands there
 PRICES = {0x06: 60, 0x07: 60, 0x08: 80, 0x09: 80, 0x12: 225, 0x13: 225, 0x01: 225, 0x02: 225, 0x03: 225,
           0x0C: 60, 0x14: 60, 0x05: 80, 0x0D: 80, 0x1D: 75, 0x1E: 75, 0x11: 150, 0x0B: 200, 0x10: 150, 0x24: 150,
@@ -242,11 +243,34 @@ class Logic:
     def __init__(self, game: Game):
         _paths()
         from gambit import majors as M
-        from .rods import OW_FREEZE
         self.g = game
         from . import mode
         self.rpg = mode.RPG                     # (owner 2026-12-19: off - the game's own rules: no Ice Rod freeze, no
-        self.ow = M.Overworld(game.h)           #  progressive items, the sword caves' hearts)
+                                                #  progressive items, the sword caves' hearts)
+        # (0.213) the overworld's walk graphs kept for the next Logic of the same overworld (z1rpg.dshuffle's plan
+        # builds one a try, ~5 s each): the key its layouts (bank 5), screen tables, Armos and recorder bytes
+        import hashlib
+        h, O_ = game.h, M.O
+        key = (self.rpg, hashlib.sha1(b"".join((bytes(h[R.off(5, 0x8000):R.off(5, 0x8000) + 0x4000]),
+                                                 bytes(h[O_.LEVEL_BLOCK:O_.LEVEL_BLOCK + 0x300]),
+                                                 bytes(h[O_.ARMOS_SCREENS:O_.ARMOS_SCREENS + 14]),
+                                                 bytes(h[R.off(7, 0xEF66):R.off(7, 0xEFA3)])))).digest())
+        if key in _OW_CACHE:
+            self.ow, self.graph_sets = _OW_CACHE[key]
+        else:
+            self._overworld(game, M)
+            if len(_OW_CACHE) > 3:
+                _OW_CACHE.clear()
+            _OW_CACHE[key] = (self.ow, self.graph_sets)
+        from zora.generate.dungeon_walk import walk_level, is_family_blocked, LOGIC_WALK
+        from zora.model.enums import Item, Enemy
+        self.walk_level, self.blocked, self.rules, self.I, self.E = walk_level, is_family_blocked, LOGIC_WALK, Item, Enemy
+        self.starts = dict(STARTS)      # (the extra dungeon entrances: screen -> way in room; rando.plan moves them)
+        self.full = self._full()
+
+    def _overworld(self, game, M):
+        from .rods import OW_FREEZE
+        self.ow = M.Overworld(game.h)
         # (owner 2026-12-14) the Ice Rod with the book freezes OW_FREEZE's water (z1rpg.rods): the walk's graphs
         # with those squares as ground
         plain = dict(self.ow.graphs)
@@ -263,11 +287,6 @@ class Logic:
         finally:
             M.O.layout = lay
         self.graph_sets = {False: plain, True: iced if self.rpg else plain}
-        from zora.generate.dungeon_walk import walk_level, is_family_blocked, LOGIC_WALK
-        from zora.model.enums import Item, Enemy
-        self.walk_level, self.blocked, self.rules, self.I, self.E = walk_level, is_family_blocked, LOGIC_WALK, Item, Enemy
-        self.starts = dict(STARTS)      # (the extra dungeon entrances: screen -> way in room; rando.plan moves them)
-        self.full = self._full()
 
     def walk(self, lvo, rooms, held, **kw):
         """ZORA's walk from each of the level's ways in that Link came in by (rooms), as one. (owner 2026-12-18) A
@@ -614,8 +633,10 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
                 break
             bad = clash or left or [sp for sp in live if items[sp] in (0x0A, 0x09)] or live[:1]
             a = rng.choice([sp for sp in bad if sp in live] or live)
-            b = rng.choice([sp for sp in live if sp != a])
+            b = rng.choice([sp for sp in live if sp != a and sp not in left] or [sp for sp in live if sp != a])
             items[a], items[b] = items[b], items[a]
+        if not live and ows == "dungeons" and o.get("owquest") in ("1qmix", "2qmix"):
+            break                               # (nothing a deal changes: z1rpg.owquest's levels rolled again)
     raise RuntimeError("rando: no deal passed the logic check")
 
 

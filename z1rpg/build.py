@@ -165,10 +165,9 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
         trade.FLOOR_QUEST[:] = []
         trade.TRADES = ()
         trade.SCREEN_QUEST[:] = []
-    # (owner 2026-12-20) dungeons only on a mixed overworld: its roll of the levels' door screens again (z1rpg.owquest's
-    # ATTEMPT) while the dungeons' deal finds no beatable game (the major items left where they are)
     oq = owquest.resolve(o.get("owquest", "1q"), seed)
-    # (0.194) and any seed whose dungeons' deal finds none: the deal's roll again (a rare shapes / extra seed)
+    # (0.194) any seed whose dungeons' deal finds no beatable game: the deal's roll again (z1rpg.owquest's ATTEMPT; a
+    # rare shapes / extra seed); dungeons only on a mixed overworld: its levels' door screens rolled again too
     tries = 8 if o["owshuffle"] == "dungeons" and oq in ("1qmix", "2qmix") else 4
     try:
         for attempt in range(tries):
