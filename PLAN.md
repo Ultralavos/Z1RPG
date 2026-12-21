@@ -126,24 +126,6 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 ## Later
 - The Gambitomizer's enemies and relics (not yet).
 - A randomizer: dungeon shapes, entrances, shrines, items.
-- (owner 2026-12-21, next - waiting on the minor drop rules before building) Random shapes' door roll (shapes._doors)
-  by dungeon logic. 1Q: open 26, shutter 20, bomb 17, locked 17, solid 20 (of 100). 2Q: open 28, shutter 24, locked
-  10, bomb 10, walk-through 9, solid 19. Open and shutter: the other side open or shutter 50/50 (where a shutter is
-  allowed). Caps per level from that quest's own levels - solid (1Q: 0 0 0 1 6 4 13 6 34; 2Q: 2 1 5 6 13 2 8 6 7) and,
-  2Q, walk-through (0 0 1 1 5 2 3 0 6): past a cap, rolled again without it. 2Q also: a walk-through 50/50 one-way
-  (solid the other side) up to the level's count (0 0 1 0 2 0 0 0 4), an open door 50/50 into a solid wall up to its
-  count (0 0 0 0 1 0 0 0 5), and shutters in push-block stair rooms (one-way: the block opens only the stairs) up to its
-  count (0 0 0 0 0 0 4 3 0).
-- (owner 2026-12-21, with the door roll - not built yet) Random shapes' minor items: one pool, the quest's keys, bombs
-  and rupees scaled by the shapes' rooms against the quest's (+15% rooms: +15% each). Dealt after the majors and unique
-  items, level 1 to 9 and round again until dealt, each eligible empty room in turn: 1Q 50% gets one (key 45, bomb 20,
-  rupee 15, none 20), 2Q 40% (key 50, bomb 15, rupee 20, none 15); a kind no longer in the pool: rolled again among
-  what is left. Dropped 80% / standing 20%; standing in a push-block room (and with no monsters). Doors: a solid or
-  walk-through past its cap rolled again without it and without locked.
-- (owner 2026-12-21, not built yet) The map placed first of a level's unique items, by the fewest bomb / walk-through
-  walls Link must pass to reach it (the entrance room's own count as open; locked doors open): 1Q logic levels 1-6 none,
-  7-9 one bomb wall; 2Q logic 1-4 none, 5-8 one bomb wall (no walk-through), 9 two of either. Only the first
-  placing: with the map / compass shuffle the map may then go anywhere the shuffle puts it.
 - (owner 2026-12-20, future flag) Enchanter woman: on / off / random, in both modes. RPG on: her ten upgrades as now
   (z1rpg.upgrade). RPG off: only the five that work without MP and stats - bow (free arrows), raft (every map),
   recorder (to unbeaten levels), magical boomerang (fetches a key, bombs or 5 rupees), blue candle (burns any number
@@ -348,3 +330,15 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - 0.200 (owner 2026-12-20): the page's Preset box under the flags: Custom, Static Scenery Z41D88, Level Headed 19HDDQZ, Dungeon Diver 1729DPL, A Taste of Chaos 13LY4EJ, Chaos Rising 13LYEMJ, A Taste of 2Q 13LVQMJ, Expedition 13LYF27, Chaos Reigns 13S8SE7 - a preset fills in the flags; any option changed (the code no longer a preset's) shows Custom.
 - 0.201 (owner 2026-12-21): the Wizzrobes' types the right way round - $23 is the blue one, $24 the red (the game's health nibbles 10 and 4; ZORA's enum names them the other way): health, touch damage and XP follow (the blue ones had the red's 29-38). The spells ($58, $59) left as they were.
 - 0.202 (owner 2026-12-21): the Ice Rod lying (a floor, a cave's ware) in its own blue - the game drew it in the wand slot's palette, red with the Fire Rod in use (stats' PV gives $10 a picture code past NEW_ITEMS, after the blue stick's, now a code too; mapcomp's TK three bytes fewer for the room). Shuffle Ganon and Zelda: a room they left with the Zelda or Ganon layout is plain (it showed Zelda's room with monsters and an east door).
+- 0.203 (owner 2026-12-21): random shapes' doors, minor items and map. Doors by dungeon logic (shapes.DOORS_1Q: open 26,
+  shutter 20, bomb 17, locked 17, solid 20; DOORS_2Q via q2shuffle._roll_q2: open 28, shutter 24, locked 10, bomb 10,
+  walk-through 9, solid 19 - its walk-throughs one-way and open doors into a solid wall half the time up to the
+  second quest's counts, shutters in push-block stair rooms up to its counts, shapes.PUSH_SHUT_2Q, only where every
+  room is still reached and left); a solid or walk-through past its quest count rolled again without it and without
+  locked; an open door or shutter's other side open or shutter half and half. Minor items: the quest's keys, bombs and
+  rupees scaled by rooms (shapes against quest), dealt level 1-9 and round again (MINOR_DEAL: 1Q 50% a room, key 45 /
+  bomb 20 / rupee 15 / none 20; 2Q 40%, 50 / 15 / 20 / 15; a kind run out rolled again among what is left), dropping
+  80% (push-block rooms and rooms without monsters: standing) - the old keys-first deal put every key in levels 1-5.
+  The map first of a level's unique items, within MAP_REACH (bomb / walk-through walls past the way in, its own
+  counting open): 1Q logic 1-6 none, 7-9 one bomb; 2Q logic 1-4 none, 5-8 one bomb, 9 two of either (the first
+  placing only).

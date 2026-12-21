@@ -327,6 +327,38 @@ def _write(level, deal, walls, quiet, e, qty) -> dict:
     return where
 
 
+def _roll_q2(c, q, rng, used, solids, vsolids, caps, shut_ok, flip, WT):
+    """(owner 2026-12-21) Random shapes' 2Q logic: a wall between c and q - open 28, shutter 24, locked 10, bomb 10,
+    walk-through 9, solid 19 (of 100); a solid or walk-through past the level's second quest count rolled again
+    without it and without locked; an open door or shutter's other side open or a shutter half and half; a walk-through
+    one-way (solid the other side) half the time, and an open door into a solid wall half the time, while the level has
+    fewer than the second quest's. (a, b, solids)."""
+    from .shapes import DOORS_2Q, _pick
+    OPEN, SHUT, LOCK, BOMB, SOLID = WT.OPEN_DOOR, WT.SHUTTER_DOOR, WT.LOCKED_DOOR_1, WT.BOMB_HOLE, WT.SOLID_WALL
+    WALK = WT.WALK_THROUGH_WALL_1
+    walk_all, walk_one, _shut_one, open_solid = caps
+    kind = _pick(rng, DOORS_2Q)
+    full = {"solid": solids >= vsolids, "walk": used["walk"] >= walk_all}
+    if full.get(kind):
+        kind = _pick(rng, [(k, w) for k, w in DOORS_2Q if k != "lock" and not full.get(k)])
+    if kind in ("open", "shut"):
+        a = SHUT if kind == "shut" and shut_ok(c) else OPEN
+        b = SHUT if shut_ok(q) and rng.random() < 0.5 else OPEN
+        if kind == "open" and used["opensolid"] < open_solid and rng.random() < 0.5:
+            used["opensolid"] += 1
+            a, b = (OPEN, SOLID) if flip else (SOLID, OPEN)
+        return a, b, solids
+    if kind == "walk":
+        used["walk"] += 1
+        if used["walk1"] < walk_one and rng.random() < 0.5:
+            used["walk1"] += 1
+            return ((WALK, SOLID) if flip else (SOLID, WALK)) + (solids,)
+        return WALK, WALK, solids
+    if kind == "solid":
+        return SOLID, SOLID, solids + 1
+    return ({"lock": LOCK, "bomb": BOMB}[kind],) * 2 + (solids,)
+
+
 def _doors(n, cells, deal, e, links, rng, D, vsolids, shapes: bool = False, swap=None):
     """The level's walls ({cell: {side: wall}}, the one-way shutters' rooms) or None. shapes (z1rpg.shapes' 2Q
     logic): the rooms' monsters come after the walls - a shutter wherever a person, push block stairs, the hungry
@@ -401,10 +433,14 @@ def _doors(n, cells, deal, e, links, rng, D, vsolids, shapes: bool = False, swap
             q = nb(c, sd)
             if q is None or walls[c][sd] is not None:
                 continue
+            flip = rng.random() < 0.5
+            if shapes:                          # (owner 2026-12-21: random shapes' 2Q logic - the quest's own mix)
+                a, b, solids = _roll_q2(c, q, rng, used, solids, vsolids, CAPS[n], shut_ok, flip, WT)
+                put(c, sd, a, b)
+                continue
             roll = rng.randint(1, 4)
             if roll == 4 and solids >= vsolids:
                 roll = 3
-            flip = rng.random() < 0.5
             if roll == 1:
                 a = SHUT if shut_ok(c) and rng.random() < 0.5 else OPEN
                 b = SHUT if shut_ok(q) and rng.random() < 0.5 else OPEN

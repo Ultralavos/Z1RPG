@@ -17,10 +17,12 @@ segment (open stairs or a push block's, 1Q or 2Q); Zelda (9) with Ganon below he
 transports. Then every other room of the first quest (not stairs, a way in, a person, the hungry Goriya, Ganon or
 Zelda) in one pool, dealt to levels 7, 5, 9, 6, 4, 8, 1, 2, 3 at random; past the pool, random layouts (never a
 turnstile, Ganon's or Zelda's; no stairs).
-The doors, level by level, room by room from the top left: each wall to another of the level's rooms rolls 1-4 -
-open (a shutter half the time where the room allows one), locked, bomb wall, solid (a bomb wall once the level has
-as many solid walls as its first quest self); locked, bomb and solid walls the same on the other side, an open
-door or shutter the other side open or a shutter (half and half, where allowed). The corridor stair room's east,
+The doors, level by level, room by room from the top left (owner 2026-12-21): each wall to another of the level's
+rooms rolls the quest's own mix - 1Q logic DOORS_1Q, 2Q logic DOORS_2Q (z1rpg.q2shuffle's _roll_q2: its walk-throughs
+and open doors one-way into a solid wall half the time up to the second quest's count; shutters in push-block stair
+rooms up to its count) - a solid or walk-through past the level's quest count rolled again without it and without
+locked; locked, bomb and solid walls the same on the other side, an open door or shutter the other side open or a
+shutter (half and half, where allowed). The corridor stair room's east,
 an old man's north and Zelda's north, east and west are solid; the hungry Goriya's north is open or locked;
 Ganon's open and locked doors are shutters, his north (to Zelda) a shutter. A room left out of the level gets an
 open door through a solid wall.
@@ -32,16 +34,73 @@ sharing its sprite set, counts of 8 drawn as 6 (lag) - no empty rooms but the wa
 A shutter in a room left without monsters becomes an open door.
 The colors: each level one of ZORA's 23 dungeon color sets (levels 1-8's own, the first's raised clone, its 14
 template variants), no two levels alike.
-The items: each level's floor majors, heart container, map, compass and triforce in random rooms (an item a push
-block's stairs room holds stands; else it drops when the room is cleared 80% of the time); then every level's minor
-items (keys, bombs, rupees) in one pool, dealt room by room from the top left - an empty room that can hold one
-takes one 75% of the time - level after level, round again until the pool is empty (0.111: keys first; a level keeps
-two fifths of its empty item rooms empty, leftover bombs and rupees left out). The cellars keep their items.
+The items: each level's map first (owner 2026-12-21: within MAP_REACH's bomb / walk-through walls of the way in),
+then its floor majors, heart container, compass and triforce in random rooms (an item a push block's stairs room holds
+stands; else it drops when the room is cleared 80% of the time); then (owner 2026-12-21) the quest's keys, bombs and
+rupees in one pool, scaled by the shapes' rooms against the quest's, dealt level 1 to 9 and round again, each empty
+room that can hold one in turn by MINOR_DEAL (a kind run out: rolled again among what is left), dropping MINOR_DROP of
+the time. The cellars keep their items.
 """
 import copy
 
 GRIDS = (1, 2, 3, 4)
-MINOR_RESERVE = 0.40                    # (0.111) a level's empty item rooms kept empty by the minor items' deal
+# (owner 2026-12-21) the doors' mix by dungeon logic (of 100), as the quests have them
+DOORS_1Q = [("open", 26), ("shut", 20), ("bomb", 17), ("lock", 17), ("solid", 20)]
+PUSH_SHUT_2Q = {7: 4, 8: 3}             # (owner 2026-12-21: the second quest's shutters in push-block stair rooms)
+DOORS_2Q = [("open", 28), ("shut", 24), ("lock", 10), ("bomb", 10), ("walk", 9), ("solid", 19)]
+# (owner 2026-12-21) the minor items' deal: a room's chance of one, then its kind (None: nothing) - 1Q, 2Q logic
+MINOR_DEAL = {False: (0.50, [("key", 45), ("bomb", 20), ("rupee", 15), (None, 20)]),
+              True: (0.40, [("key", 50), ("bomb", 15), ("rupee", 20), (None, 15)])}
+MINOR_DROP = 0.80                       # (a dealt minor item drops when the room is cleared; else it stands)
+# (owner 2026-12-21) the map, the first of a level's unique items, at most this many bomb / walk-through walls past
+# the way in (its own count as open): (walk-throughs allowed, how many) - 1Q logic, 2Q logic
+MAP_REACH = {False: {n: (False, 0 if n <= 6 else 1) for n in range(1, 10)},
+             True: {**{n: (False, 0) for n in range(1, 5)}, **{n: (False, 1) for n in range(5, 9)}, 9: (True, 2)}}
+
+
+def _pick(rng, kinds):
+    """One of kinds ((kind, weight)) by weight."""
+    x = rng.random() * sum(w for _, w in kinds)
+    for k, w in kinds:
+        x -= w
+        if x < 0:
+            return k
+    return kinds[-1][0]
+
+
+def _map_cost(cells, walls, links, starts, walk_ok, WT, Side, q2=False):
+    """(owner 2026-12-21) Each cell's fewest bomb (and, walk_ok, walk-through) walls on the way from starts - a wall
+    of a way in's own room counts as open; locked doors and shutters open. {cell: count} (a cell past a walk-through
+    with walk_ok off: left out)."""
+    import heapq
+    OPENS = (WT.OPEN_DOOR, WT.SHUTTER_DOOR, WT.LOCKED_DOOR_1, WT.LOCKED_DOOR_2)
+    WALKS = (WT.WALK_THROUGH_WALL_1, WT.WALK_THROUGH_WALL_2)
+    lk = {}
+    for ln in links:
+        lk.setdefault(ln[0], set()).add(ln[1])
+        if len(ln) == 2 or not q2:             # (2Q logic: a longer link is a one-way transport)
+            lk.setdefault(ln[1], set()).add(ln[0])
+    best = {c: 0 for c in starts}
+    todo = [(0, c) for c in starts]
+    while todo:
+        d, c = heapq.heappop(todo)
+        if d > best.get(c, 99):
+            continue
+        steps = [(q, 0) for q in lk.get(c, ())]
+        for sd in Side:
+            q = _nb(c).get({Side.NORTH: "N", Side.EAST: "E", Side.SOUTH: "S", Side.WEST: "W"}[sd])
+            if q not in cells:
+                continue
+            w = walls[c][sd]
+            if w in OPENS:
+                steps.append((q, 0))
+            elif w == WT.BOMB_HOLE or (walk_ok and w in WALKS):
+                steps.append((q, 0 if c in starts or q in starts else 1))
+        for q, k in steps:
+            if q in cells and d + k < best.get(q, 99):
+                best[q] = d + k
+                heapq.heappush(todo, (d + k, q))
+    return best
 FILL_MAX = 2                            # (0.110) a drawn group's count index at most (the counts 3, 5, 6, 8: 6)
 CLASSES = {1: (15, 30, 3), 2: (20, 35, 3), 3: (30, 60, 3)}    # (fewest, most, times; owner 2026-12-15)
 WIDTH = 8                                   # (the level map's window)
@@ -526,7 +585,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
     for n, lv in lvls.items():
         rooms = {r.room_num: r for r in lv.rooms if r.room_num in lv.room_nums}
         info = dict(people=[], goriya=None, zelda=None, ganon=None, entrance=copy.deepcopy(rooms[lv.entrance_room]),
-                    groups=[], majors=[], solids=0, cellars=[copy.deepcopy(s) for s in _stairs(lv)],
+                    groups=[], majors=[], solids=0, cellars=[copy.deepcopy(s) for s in _stairs(lv)], rooms=len(rooms),
                     qty=lv.qty_table, table=list(lv.item_position_table))
         for c, r in rooms.items():
             e = r.enemy_info.enemy
@@ -838,31 +897,59 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
             r.secret_info = replace(r.secret_info, trigger=A.ALL_DEAD_ITEM)
     for n in sorted(lvls):
         rs = rooms_of[n]
-        order_k = {"major": 0, "heart": 1, "map": 2, "compass": 3, "triforce": 4}
+        # (owner 2026-12-21) the map first, within MAP_REACH's bomb / walk-through walls of the way in (none in
+        # reach: the fewest); then the majors, heart container, compass, triforce
+        order_k = {"map": -1, "major": 0, "heart": 1, "compass": 3, "triforce": 4}
         for kind, tag, code in sorted(base[n]["majors"], key=lambda t: order_k[t[0]]):
             ok = [c for c, r in rs.items() if elig(c, r, n)]
             if not ok:
                 raise Retry
+            if kind == "map":
+                walk_ok, most = MAP_REACH[bool(q2)][n]
+                cost = _map_cost(set(rs), {c: rs[c].walls for c in rs}, links.get(n, []), ways[n], walk_ok, WT,
+                                 Side, bool(q2))
+                near = [c for c in ok if cost.get(c, 99) <= most]
+                if not near:
+                    low = min(cost.get(c, 99) for c in ok)
+                    near = [c for c in ok if cost.get(c, 99) == low]
+                ok = near
             c = rng.choice(ok)
             put(rs[c], code)
             items[tag] = c
-    # (0.111) keys dealt first; a level keeps MINOR_RESERVE of its empty item rooms empty (a room item Link cannot
-    # stand by moves to one: z1rpg.dshuffle's _access - small levels had none left); what is left over (bombs,
-    # rupees) is left out
-    rng.shuffle(minors)
-    minors.sort(key=lambda code: code == int(Item.KEY))          # (popped from the end: keys first)
-    free_n = lambda n: sum(1 for c, r in rooms_of[n].items() if elig(c, r, n))
-    keep = {n: round(MINOR_RESERVE * free_n(n)) for n in lvls}
-    for _round in range(200):
-        if not minors:
+    # (owner 2026-12-21) the minor items: the quest's keys, bombs and rupees in one pool, each kind scaled by the
+    # shapes' rooms against the quest's; dealt level 1 to 9 and round again till dealt, each empty room that can hold
+    # one in turn - MINOR_DEAL's chance of one, then its kind (a kind the pool is out of: rolled again among what is
+    # left); it drops when the room is cleared MINOR_DROP of the time (push-block rooms, rooms without monsters: it
+    # stands)
+    from collections import Counter
+    KIND = {"key": int(Item.KEY), "bomb": int(Item.BOMBS), "rupee": int(Item.FIVE_RUPEES)}
+    ratio = sum(len(rooms_of[n]) for n in lvls) / max(1, sum(base[n]["rooms"] for n in lvls))
+    have = Counter(minors)
+    left = {k: round(have[code] * ratio) for k, code in KIND.items()}
+    chance, kinds = MINOR_DEAL[bool(q2)]
+    for _round in range(300):
+        if not any(left.values()):
             break
         for n in sorted(lvls):
             for c in sorted(rooms_of[n]):
-                if not minors or free_n(n) <= keep[n]:
-                    break
                 r = rooms_of[n][c]
-                if elig(c, r, n) and rng.random() < 0.75:
-                    put(r, minors.pop())
+                if not any(left.values()):
+                    break
+                if not elig(c, r, n) or rng.random() >= chance:
+                    continue
+                k = _pick(rng, kinds)
+                if k is not None and not left[k]:
+                    k = _pick(rng, [(x, w) for x, w in kinds if x is None or left[x]])
+                if k is None:
+                    continue
+                left[k] -= 1
+                r.item_info = replace(r.item_info, item=Item(KIND[k]))
+                if r.room_action in (A.BLOCK_STAIRS, A.BLOCK_DOOR) or r.enemy_info.enemy == Enemy.NOTHING:
+                    continue
+                if rng.random() < MINOR_DROP:
+                    r.secret_info = replace(r.secret_info, trigger=A.ALL_DEAD_ITEM)
+        if not any(elig(c, r, n) for n in lvls for c, r in rooms_of[n].items()):
+            break
     minors.clear()
     # ---- into the blocks and the levels
     for n, lv in lvls.items():
@@ -1121,15 +1208,18 @@ def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy, bu
             if nbr(c, k) is None or walls[c][S2[k]] is not None:
                 continue
             q = nbr(c, k)
-            roll = rng.randint(1, 4)
-            if roll == 4 and solids >= vanilla_solids:
-                roll = 3
-            if roll == 1:
-                a = SHUT if shut_ok(c) and rng.random() < 0.5 else OPEN
+            # (owner 2026-12-21) the first quest's own mix: open 26, shutter 20, bomb 17, locked 17, solid 20; a solid
+            # past the level's first quest count rolled again without solid or locked; the other side of an open
+            # door or shutter open or a shutter, half and half (where allowed)
+            kind = _pick(rng, DOORS_1Q)
+            if kind == "solid" and solids >= vanilla_solids:
+                kind = _pick(rng, [(k, w) for k, w in DOORS_1Q if k not in ("solid", "lock")])
+            if kind in ("open", "shut"):
+                a = SHUT if kind == "shut" and shut_ok(c) else OPEN
                 b = SHUT if shut_ok(q) and rng.random() < 0.5 else OPEN
             else:
-                a = b = {2: LOCK, 3: BOMB, 4: SOLID}[roll]
-                solids += roll == 4
+                a = b = {"lock": LOCK, "bomb": BOMB, "solid": SOLID}[kind]
+                solids += kind == "solid"
             put(c, k, a, b)
     # Ganon: open and locked doors are shutters
     for c in cells:
@@ -1326,6 +1416,37 @@ def _doors_q2(n, segs, rs, links, vsolids, rng, D, special=(), swaps=None):
     else:
         raise Retry
     walls, _quiet = got
+    # (owner 2026-12-21) shutters in push-block stair rooms, as many as the level has in the second quest: the block
+    # opens only the stairs, so they never open (Link comes in, never goes out that way) - only where every room is
+    # still reached and left again with them shut
+    from zora.model.enums import RoomAction as A, WallType as WT
+    cap = PUSH_SHUT_2Q.get(n, 0)
+    if cap:
+        class Tr:
+            def __init__(self, rt, w):
+                self.room_type, self.walls = rt, w
+
+        def trial():
+            out = {}
+            for c in cells:
+                w = dict(walls[c])
+                if rs[c].room_action == A.BLOCK_STAIRS:
+                    w = {sd: (WT.SOLID_WALL if t == WT.SHUTTER_DOOR else t) for sd, t in w.items()}
+                out[c] = Tr(rs[c].room_type, w)
+            return out
+        cand = [(c, sd) for c in cells if rs[c].room_action == A.BLOCK_STAIRS for sd in Side
+                if walls[c][sd] == WT.OPEN_DOOR and _nb(c).get({Side.NORTH: "N", Side.EAST: "E", Side.SOUTH: "S",
+                                                                Side.WEST: "W"}[sd]) in walls]
+        rng.shuffle(cand)
+        for c, sd in cand:
+            if cap <= 0:
+                break
+            walls[c][sd] = WT.SHUTTER_DOOR
+            t = trial()
+            if D._reach(t, lk, ent) == set(cells) and D._back(t, lk, ent):
+                cap -= 1
+            else:
+                walls[c][sd] = WT.OPEN_DOOR
     for c in cells:
         for sd in Side:
             rs[c].walls[sd] = walls[c][sd]
