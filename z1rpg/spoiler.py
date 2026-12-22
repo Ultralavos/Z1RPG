@@ -81,8 +81,12 @@ def text(src, out, seed, version, options=None, start=None):
         lines += wrapped("Options: " + ", ".join(f"{k} {v}" for k, v in options.items()))
     if start:
         lines += wrapped("Start: " + ", ".join(f"{k} {v}" for k, v in start.items()))
-    lines += wrapped("Progressive Items is on: a sword, ring or boomerang is listed as the ROM holds it, with its "
-                     "line; the game gives the next level of that line that you lack.")
+    from . import mode
+    if mode.RPG:                                # (0.231: RPG off has none - the game's own items, each itself)
+        lines += wrapped("Progressive Items is on: a sword, ring or boomerang is listed as the ROM holds it, with its "
+                         "line; the game gives the next level of that line that you lack.")
+    else:
+        lines += wrapped("Progressive Items is off (RPG off): every item is itself.")
     door = {}
     for s in g.entrances:
         if 1 <= g.dests[s] <= 9:
