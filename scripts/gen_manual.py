@@ -63,7 +63,7 @@ dun=table(['Level','Floor item','Stair items','Also'],[
 flags=table(['Option','What it does'],[
  ('Overworld quest','1Q, 2Q, 1Q mixed, 2Q mixed or random: which quest\'s overworld. Mixed deals that quest\'s secret caves over both quests\' secret places.'),
  ('Start screen','Vanilla, easy, full or wood sword screen: where Link starts. Easy picks one of 51 screens, full one of 90 anywhere on the map, wood sword screen the wood sword cave\'s screen. The start screen never has monsters.'),
- ('Shuffle overworld','None, all caves, dungeons only, 1-8 open or random. All caves swaps caves, shops and dungeon entrances (caves are dealt by kind in turn - a level, a shop, a secret, a door repair, a money game, a special cave - each onto a random entrance; with a mixed overworld quest, onto the screens with a way in on both quests\' maps plus as many one-quest-only secret places as it takes; with RPG off the wood sword cave is always on a screen that needs no item). Dungeons only swaps the nine dungeon entrances (with a mixed overworld quest: that quest\'s Level 1-6 doors always, three more of both quests\' door spots at random). 1-8 open is all caves with levels 1-8 on entrances that need no item to reach or go in.'),
+ ('Shuffle overworld','None, all caves, dungeons only, 1-8 open or random. All caves shuffles every cave, shop and dungeon entrance. Dungeons only shuffles the nine dungeon entrances. 1-8 open puts levels 1-8 on entrances that need no item. With RPG off, the wood sword cave never needs an item to reach.'),
  ('Shuffle Armos','The Armos that hides an item moves to another Armos screen.'),
  ('Shuffle any roads','The four Any Road caves shuffle too (with the overworld shuffle).'),
  ('Shuffle major items','Major items swap places across dungeons, caves, trades and shops.'),
@@ -140,7 +140,7 @@ body=f'''
 <div><h3>Secrets</h3><p>Hidden rupees. Small 1-20, medium 21-49, large 50-150.</p></div>
 <div><h3>Door repair</h3><p>Costs you 15-25 rupees.</p></div>
 <div><h3>Money making game</h3><p>Bet rupees and try your luck.</p></div>
-<div><h3>Hint caves</h3><p>Pay for hints. Each hint is true: where items are or aren't, what trades give, which area a level is in, which item leads to another ("THE RECORDER WILL LEAD TO THE BOW": both on the way to beating the seed, and you can't get the second without the first), and which items you can skip ("THE RAFT IS OPTIONAL TODAY!": Zelda can be rescued without it). With RPG off, the old men in levels 1-8 give hints like these for free. With extra entrances off, the old man at the dead-end tree (B13) gives one more hint for free. A rare 75-rupee hint asks about the luck horseshoe.</p></div>
+<div><h3>Hint caves</h3><p>Pay for hints. Every hint is true: where items are or aren't, what trades give, where a level is, which item leads to another, and which items you can skip. The old man at the dead-end tree gives a free one. With RPG off, the old men in levels 1-8 give free hints too.</p></div>
 <div><h3>Any Roads</h3><p>Four stairways that connect to each other.</p></div>
 </div></section>
 
