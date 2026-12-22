@@ -17,6 +17,9 @@ ALIAS = {}                              # (owner 2026-12-21) {a game quote: a ne
 
 def reset(rom) -> None:
     _extra[id(rom)] = []
+    ALIAS.clear()                       # (0.230: each build sets its own)
+    from . import oldhints
+    oldhints.clear()
 
 
 def add(rom: bytearray, rows) -> int:

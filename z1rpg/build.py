@@ -218,10 +218,19 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
             info["filecode_idx"] = icons
         cave_said = {}
         if layout is not None and dp is None:  # (a grid layout given by hand - the tests': not one ZORA reads)
-            said = economy.pick({}, seed)
+            from . import oldhints
+            said = economy.pick({}, seed, oldhints.K if oldhints.active() else 0)
         else:
-            said = economy.hints(src, out, plan, seed, roll(seed)["sword_pieces"])
+            from . import oldhints
+            said = economy.hints(src, out, plan, seed, roll(seed)["sword_pieces"],
+                                 oldhints.K if oldhints.active() else 0)
         out = bytearray(out)
+        from . import oldhints
+        old_said = []
+        if oldhints.active():                   # (0.230: RPG off - the old men's hints after the paid ones)
+            said, old_said = said[:len(said) - oldhints.K], said[len(said) - oldhints.K:]
+            if len(old_said) == oldhints.K:
+                oldhints.write(out, old_said)
         economy.write(out, said)
         if mode.RPG:                            # (RPG off: the wood sword and letter caves' own words)
             from . import cavequote
@@ -231,6 +240,8 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
         out = bytes(out)
         if info is not None:
             info["hints"] = said
+            if old_said:
+                info["oldmen_hints"] = old_said
         if info is not None and info.get("want_spoiler"):
             from . import spoiler as SP
             yn = lambda v: "yes" if v is True else ("no" if v is False else v)
@@ -258,6 +269,8 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
                        "DEF": ch["def"], "luck (hidden)": ch["luck"]["start"],
                        "luck gains (levels 2-30)": "".join(str(x) for x in ch["luck"]["gains"])} if mode.RPG else {})
             info["spoiler_text"] += economy.spoiler(out, seed, said)
+            if old_said:                        # (0.230: RPG off - levels 1-8's old men)
+                info["spoiler_text"] += "\n  Old men's hints (levels 1-8): " + "; ".join(old_said)
             if mode.RPG:
                 from . import horseshoe
                 info["spoiler_text"] += horseshoe.spoiler()
@@ -515,6 +528,8 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
     quotes.reset(out)                           # (owner 2026-12-19: the pay hint caves' and Level 9's old men's
     economy.reserve(out)                        #  hints still Z1RPG's - only what the game has)
     l9hints.reserve(out)
+    from . import oldhints
+    oldhints.reserve(out, seed)                 # (0.230, owner 2026-12-22: levels 1-8's old men say hints of the pool)
     quotes.finish(out)
     if dungeons is not None:
         dshuffle.install(out, dungeons)

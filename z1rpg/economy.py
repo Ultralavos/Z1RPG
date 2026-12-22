@@ -278,8 +278,9 @@ def levels_said(rom) -> list:
     return out
 
 
-def pick(said: dict, seed) -> list:
-    """Six hints: a kind at random (one with something left to say), then one of its statements."""
+def pick(said: dict, seed, extra: int = 0) -> list:
+    """Six hints: a kind at random (one with something left to say), then one of its statements. (0.230) extra:
+    that many more after them (and the Lost Hills old man's), none said twice - z1rpg.oldhints'."""
     rng = random.Random(f"z1rpg-hints-{seed}")
     left = {k: list(v) for k, v in said.items() if v}
     if "horseshoe" in left and random.Random(f"z1rpg-hs-hint-{seed}").random() >= HORSESHOE_CHANCE:
@@ -295,10 +296,19 @@ def pick(said: dict, seed) -> list:
         out.append("IT'S A SECRET TO EVERYBODY.")
     if n > N_HINTS and out[N_HINTS].startswith(HORSESHOE_HINT.split("{")[0]):   # (the horseshoe's: a paid one)
         out[0], out[N_HINTS] = out[N_HINTS], out[0]
-    return out
+    more = []
+    left.pop("horseshoe", None)                 # (the horseshoe's hint is a paid one only)
+    while len(more) < extra and left:
+        k = rng.choice(sorted(left))
+        more.append(left[k].pop(rng.randrange(len(left[k]))))
+        if not left[k]:
+            del left[k]
+    while len(more) < extra:
+        more.append("IT'S A SECRET TO EVERYBODY.")
+    return out + more
 
 
-def hints(src: bytes, out: bytes, plan: dict, seed, pieces) -> list:
+def hints(src: bytes, out: bytes, plan: dict, seed, pieces, extra: int = 0) -> list:
     """The seed's six hints for this build (plan: z1rpg.rando's, or None: the build's own items)."""
     from . import rando
     from .trade import TRADES
@@ -313,7 +323,7 @@ def hints(src: bytes, out: bytes, plan: dict, seed, pieces) -> list:
         for k, t in enumerate(TRADES):
             ldests[t[0]] = ("trade", k)
     logic.starts = {where.get(s, s): r for s, r in rando.STARTS.items()}
-    return pick(statements(game, items, logic, ldests, pieces), seed)
+    return pick(statements(game, items, logic, ldests, pieces), seed, extra)
 
 
 def write(rom: bytearray, said: list) -> None:
