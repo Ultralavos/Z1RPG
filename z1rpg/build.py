@@ -81,7 +81,7 @@ FLAG_VALUES = {"armos": (False, True), "anyroads": (False, True), "extra": (Fals
                "dlogic": ("default", "1q", "2q", "random", "1qchaos", "2qchaos", "tchaos"),     # (owner 2026-12-19: the dungeon logic)
                "bombmen": ("no", "yes", "random"), "goriya": ("no", "yes", "random"),   # (owner 2026-12-19: z1rpg.people)
                "rpg": ("on", "off", "random"),  # (owner 2026-12-19: z1rpg.mode - off the game as it was made)
-               "start": ("vanilla", "easy", "full", "wood"),
+               "start": ("vanilla", "easy", "full", "wood", "anyroad"),
                "owquest": ("1q", "2q", "1qmix", "2qmix", "random"),
                "owshuffle": ("none", "all", "dungeons", "open18", "random"),
                "counter": ("off", "on", "compass", "random"),      # (owner 2026-12-20: z1rpg.counter's COUNTER,
@@ -663,7 +663,7 @@ def main(argv=None) -> int:
     p.add_argument("--owquest", choices=("1q", "2q", "1qmix", "2qmix", "random"), default="1q", help="the overworld "
                    "quest (ZORA's): the first's, the second's, either's secret caves dealt over both quests' places, "
                    "or random")
-    p.add_argument("--start", choices=("vanilla", "easy", "full", "wood"), default="vanilla", help="the start screen: "
+    p.add_argument("--start", choices=("vanilla", "easy", "full", "wood", "anyroad"), default="vanilla", help="the start screen: "
                    "H8, one of ZORA's 51 (easy) or 90 (full), or the wood sword cave's screen")
     p.add_argument("--spoiler", action="store_true", help="print where everything went")
     p.add_argument("--flags", help="the page's flagset (its options as one code): instead of the option flags")

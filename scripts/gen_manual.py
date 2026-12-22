@@ -62,7 +62,7 @@ dun=table(['Level','Floor item','Stair items','Also'],[
 
 flags=table(['Option','What it does'],[
  ('Overworld quest','1Q, 2Q, 1Q mixed, 2Q mixed or random: which quest\'s overworld. Mixed deals that quest\'s secret caves over both quests\' secret places.'),
- ('Start screen','Vanilla, easy, full or wood sword screen: where Link starts. Easy picks one of 51 screens, full one of 90 anywhere on the map, wood sword screen the wood sword cave\'s screen. The start screen never has monsters.'),
+ ('Start screen','Vanilla, easy, full, wood sword screen or random any road: where Link starts. Easy picks one of 51 screens, full one of 90 anywhere on the map, wood sword screen the wood sword cave\'s screen, random any road one of the any road screens. The start screen never has monsters.'),
  ('Shuffle overworld','None, all caves, dungeons only, 1-8 open or random. All caves shuffles every cave, shop and dungeon entrance. Dungeons only shuffles the nine dungeon entrances. 1-8 open puts levels 1-8 on entrances that need no item. With RPG off, the wood sword cave never needs an item to reach.'),
  ('Shuffle Armos','The Armos that hides an item moves to another Armos screen.'),
  ('Shuffle any roads','The four Any Road caves shuffle too (with the overworld shuffle).'),
