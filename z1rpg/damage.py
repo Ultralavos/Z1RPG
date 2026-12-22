@@ -31,8 +31,8 @@ RANGES = (
     ("blue Moblin's arrow", ("MOBLIN_ARROW", 1), 8, 15),
     ("blue Goriya's boomerang", ("BLUE_BOOM",), 10, 16),
     ("red Lynel's sword", ("LYNEL_SWORD", 0), 15, 25),
-    ("blue Wizzrobe's spell", (0x59,), 25, 35), ("blue Lynel's sword", ("LYNEL_SWORD", 1), 25, 35),
-    ("red Wizzrobe's spell", (0x58,), 30, 50),
+    ("blue Wizzrobe's spell", (0x58,), 25, 35), ("blue Lynel's sword", ("LYNEL_SWORD", 1), 25, 35),
+    ("red Wizzrobe's spell", (0x59,), 30, 50),  # (0.226: the spells' types swapped - $58 the blue's, $59 the red's)
     # bosses
     ("Moldorm", (0x41,), 7, 12),
     ("Aquamentus", (0x3D,), 13, 18), ("Dodongo", (0x31, 0x32), 13, 18), ("Manhandla", (0x3C,), 13, 18),
