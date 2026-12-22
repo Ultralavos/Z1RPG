@@ -55,6 +55,8 @@ ITEMS = {"weapon": ({0x01, 0x02, 0x03}, "A WEAPON"), "candle": ({0x06, 0x07}, "A
          "bracelet": ({0x14}, "A POWER BRACELET"), "ladder": ({0x0D}, "A LADDER"),
          "key": ({0x0B}, "A MAGIC KEY")}
 LOOK = tuple(ITEMS)
+OPTIONAL = (("POWER BRACELET", {0x14}), ("RECORDER", {0x05}), ("LADDER", {0x0D}), ("RAFT", {0x0C}),
+            ("CANDLE", {0x06, 0x07}), ("BAIT", {0x04}))       # (0.233: the items a hint may call optional)
 NOT_HERE = ("arrow", "weapon", "recorder", "ladder", "bow")
 LEVELS = range(1, 10)
 
@@ -204,6 +206,17 @@ def statements(game, items: dict, logic, ldests: dict, pieces) -> dict:
             logic.check(less, ldests, pieces)
             if logic.zelda:
                 out["no need"].append(f"YOU DON'T NEED TO TRADE AWAY THE {ITEM_NAMES[t[2]]}.")
+        # (0.233, owner 2026-12-22) "THE RAFT IS OPTIONAL TODAY!": an item the seed has whose every copy can go and
+        # Zelda is still rescued
+        out["optional"] = []
+        for name, codes in OPTIONAL:
+            if not any(it in codes for it in items.values()):
+                continue
+            less = {sp: (0x3F if it in codes else it) for sp, it in items.items()}
+            logic.check(less, ldests, pieces)
+            if logic.zelda:
+                out["optional"].append(f"THE {name} IS OPTIONAL TODAY!")
+        logic.check(items, ldests, pieces)
     return out
 
 
