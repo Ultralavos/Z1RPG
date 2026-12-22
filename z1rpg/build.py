@@ -322,10 +322,18 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
     try:
         from . import upgrade, mode
         if not (o["overworld"] or o["majors"] or o["mapcomp"] != "no" or o["hearts"] != "no" or ow["armos"]):
-            if mode.RPG:                        # (0.217: the enchanter's item once the items are where they'll be)
-                base = _build(src, layout, seed, dungeons=dp, ow=ow, final=False)
-                upgrade.NEEDED = rando.needed_quests(src, base, None, roll(seed)["sword_pieces"])
-            return done(_build(src, layout, seed, player=player, dungeons=dp, ow=ow))
+            if not mode.RPG:
+                return done(_build(src, layout, seed, player=player, dungeons=dp, ow=ow))
+            base = _build(src, layout, seed, dungeons=dp, ow=ow, final=False)   # (0.217: the enchanter's item
+            upgrade.NEEDED = rando.needed_quests(src, base, None, roll(seed)["sword_pieces"])   # once placed)
+            from . import roomext                       # (0.225: each level's map its own picture - rando.own_maps)
+            keep = dict(roomext.EXTRA)
+            try:
+                roomext.EXTRA.update(rando.own_maps(src, base))
+                return done(_build(src, layout, seed, player=player, dungeons=dp, ow=ow))
+            finally:
+                roomext.EXTRA.clear()
+                roomext.EXTRA.update(keep)
         import random
         base = _build(src, layout, seed, dungeons=dp, ow=ow, final=False)
         p = rando.plan(src, base, o, random.Random(f"z1rpg-rando-{seed}"), roll(seed)["sword_pieces"])

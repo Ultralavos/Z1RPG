@@ -679,12 +679,24 @@ def code_at(sp, item) -> int:
     """The item's code for this spot (a map or compass in its own level: the game's; elsewhere numbered)."""
     from .trade import QREWARD
     if isinstance(item, tuple):
-        if item[0] == "map":
-            return MAP if sp[0] in ("room", "cellar") and sp[1] == item[1] else MAPS + item[1] - 1
+        if item[0] == "map":                    # (0.225, owner 2026-12-22: RPG on - its own level's too, numbered: the
+            from . import mode                  #  game's map shares its picture with the letter's, the quest items')
+            return MAP if sp[0] in ("room", "cellar") and sp[1] == item[1] and not mode.RPG else MAPS + item[1] - 1
         if item[0] == "compass":
             return COMPASS if sp[0] in ("room", "cellar") and sp[1] == item[1] else COMPASSES + item[1] - 1
         return QREWARD
     return item
+
+
+def own_maps(src: bytes, out: bytes) -> dict:
+    """(0.225) With no item shuffle (RPG on): every level's map in its own level as its numbered code (z1rpg.roomext's
+    EXTRA: {(level, room): code}) - drawn from a picture of its own, not the letter's (the quest item in use)."""
+    try:
+        game = Game(src, out)
+    except RuntimeError:
+        return {}
+    return {(sp[1], sp[2]): code_at(sp, it) for sp, it in game.items.items()
+            if sp[0] in ("room", "cellar") and isinstance(it, tuple) and it[0] == "map"}
 
 
 def setup(p: dict) -> dict:
