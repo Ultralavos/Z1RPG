@@ -15,7 +15,7 @@ from .asm import Asm
 CODE_ICONS = (("Ring", 0x46), ("Wand", 0x4A), ("Sword", 0x20), ("Magic Sword", 0x48), ("Candle", 0x26),
               ("Heart", 0xF3), ("Heart Container", 0x68), ("Bomb", 0x34), ("Fairy", 0x50), ("Potion", 0x40),
               ("Beam", 0x7C), ("Raft", 0x6C), ("Ladder", 0x76), ("Triforce", 0x6E), ("Compass", 0x6A),
-              ("Map", 0x42), ("Key", 0x2E), ("Magic Key", 0x2C), ("Book", 0x4C), ("Recorder", 0x24),
+              ("Book", 0x42), ("Key", 0x2E), ("Magic Key", 0x2C), ("Map", 0x4C), ("Recorder", 0x24),
               ("Boomerang", 0x36), ("Bait", 0x22), ("Magic Shield", 0x56), ("Clock", 0x66), ("Bow", 0x2A),
               ("Arrow", 0x28), ("Rupee", 0x32), ("Bracelet", 0x4E),
               # (owner 2026-12-21) Z1RPG's own pictures, one each: the stick, the quest items, the MP jar (the
