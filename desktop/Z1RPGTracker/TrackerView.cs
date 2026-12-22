@@ -728,7 +728,7 @@ namespace Z1RPGTracker
                 S.LevelWord = w; Done();
             }, () => { S.LevelWord = "LEVEL"; Done(); }, "The level word: click to type yours (right click: LEVEL)");
             Text(g, "wheel up: monsters", f9, Dim, new RectangleF(BX + 7 * (RW + DG) - 70, BY + 24, RW + 70, 12), StringAlignment.Far);
-            Text(g, "down: item  middle: circle", f9, Dim, new RectangleF(BX + 7 * (RW + DG) - 110, BY + 36, RW + 110, 12), StringAlignment.Far);
+            Text(g, "down: item", f9, Dim, new RectangleF(BX + 7 * (RW + DG) - 70, BY + 36, RW + 70, 12), StringAlignment.Far);
             float gy = BY + 52;
             var area = new RectangleF(BX - 3, gy - 3, 8 * (RW + DG) - DG + 6, 8 * (RH + DG) - DG + 6);
             Box(g, area, Color.FromArgb(10, 10, 14), Edge);
@@ -868,7 +868,7 @@ namespace Z1RPGTracker
                 string t = RoomArt.Types[i, 0];
                 if ((t == "ganon" || t == "zelda") && lv != 9) continue;    // (owner 2026-12-22: Level 9's only)
                 int left = -1;
-                if (t.Length == 2 && t[0] == 's')       // (owner 2026-12-18) a stairway number on two rooms at most
+                if (t.Length == 2 && t[0] == 's' && t != "sq")    // (owner 2026-12-18) a stairway number on two rooms at most
                 {
                     int n = 0;
                     foreach (var kv in S.RoomType) if (kv.Value == t && kv.Key != room && kv.Key.StartsWith(lv + "_")) n++;
