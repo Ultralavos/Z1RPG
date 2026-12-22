@@ -17,8 +17,9 @@ namespace Z1RPGTracker
             { "vmoat", "Vertical moat" }, { "hmoat", "Horizontal moat" }, { "dmoat", "Double moat" }, { "tmoat", "T moat" },
             { "circle", "Circle moat" }, { "lava", "Lava moat" }, { "chevy", "Chevy moat" }, { "hchute", "Horizontal chute" }, { "vchute", "Vertical chute" },
             { "oldman", "Old man room" }, { "mugger", "Mugger" }, { "baitblock", "Bait block (hungry Goriya)" },
-            { "s1", "Stairs 1" }, { "s2", "Stairs 2" }, { "s3", "Stairs 3" }, { "s4", "Stairs 4" },
+            { "sq", "Possible stairs" }, { "s1", "Stairs 1" }, { "s2", "Stairs 2" }, { "s3", "Stairs 3" }, { "s4", "Stairs 4" },
             { "s5", "Stairs 5" }, { "s6", "Stairs 6" }, { "s7", "Stairs 7" }, { "s8", "Stairs 8" }, { "sitem", "Item stairs" },
+            { "ganon", "Ganon's room (Level 9)" }, { "zelda", "Zelda's room (Level 9)" },   // (owner 2026-12-22)
         };
 
         public static string Name(string t)
@@ -93,6 +94,18 @@ namespace Z1RPGTracker
                             for (int x = 0; x < 12; x++)
                                 if (rows[y][x] == 'B') Blk(g, x, y);
                                 else if (rows[y][x] == '~') Wet(g, t == "lava" ? Lava : Water, x, y, 1, 1);
+                        break;
+                    case "sq":                  // (owner 2026-12-22) a room that may be a stair room: a grey ?
+                        using (var br = new SolidBrush(Color.FromArgb(96, 98, 110))) g.FillRectangle(br, 3, 2, 42, 24);
+                        using (var p = new Pen(Color.FromArgb(20, 20, 26))) g.DrawRectangle(p, 3, 2, 41, 23);
+                        Num(g, "?", 17, 1, Color.White);
+                        break;
+                    case "ganon":               // (owner 2026-12-22, Level 9) Ganon's room and Zelda's
+                        Images.Draw(g, Images.Get("en_ganon"), new RectangleF(13, 2, 22, 24));
+                        break;
+                    case "zelda":
+                        using (var br = new SolidBrush(Color.FromArgb(235, 120, 180))) g.FillEllipse(br, 12, 2, 24, 24);
+                        Num(g, "Z", 16, 1, Color.White);
                         break;
                     case "sitem":
                         Steps(g, 4, 5, Color.FromArgb(230, 230, 240));

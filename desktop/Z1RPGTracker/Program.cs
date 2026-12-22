@@ -100,6 +100,7 @@ namespace Z1RPGTracker
             s.Rooms["1_27"] = 1; s.Rooms["1_28"] = 1; s.Rooms["1_50"] = 2; s.Rooms["1_42"] = 2;
             s.RoomType["1_59"] = "entry"; s.RoomType["1_49"] = "s1"; s.RoomType["1_44"] = "s1"; s.RoomType["1_51"] = "hmoat"; s.RoomType["1_43"] = "push";
             s.RoomType["1_57"] = "vchute"; s.RoomType["1_35"] = "chevy"; s.RoomType["1_36"] = "sitem"; s.Rooms["1_59"] = 1;
+            s.RoomType["1_27"] = "sq"; s.RoomMark["1_44"] = "circle";      // (owner 2026-12-22)
             s.RoomEnemy["1_58"] = "stalfos"; s.RoomEnemy["1_50"] = "keese"; s.RoomEnemy["1_42"] = "goriya_r"; s.RoomEnemy["1_28"] = "aquamentus";
             s.RoomEnemy["1_35"] = "gel"; s.RoomItem["1_58"] = "key"; s.RoomItem["1_42"] = "boom"; s.RoomItem["1_36"] = "compass"; s.RoomItem["1_28"] = "heart";
             s.Doors["v1_51"] = 1; s.Doors["h1_58"] = 2; s.Doors["h1_57"] = 1; s.Doors["v1_43"] = 3; s.Doors["h1_42"] = 4; s.Doors["v1_35"] = 5; s.Doors["h1_50"] = 6;
