@@ -212,6 +212,7 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
         from . import mode
         icons = title.code(seed, mode.RPG)
         title.apply(out, icons)
+        title.title_rows(out, shown)            # (0.229, owner 2026-12-22: the version and seed number on the title)
         if info is not None:
             info["filecode"] = title.names(icons)
             info["filecode_idx"] = icons

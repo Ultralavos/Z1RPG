@@ -77,3 +77,32 @@ def apply(rom: bytearray, icons) -> None:
     assert space.alloc(rom, "bank2", a.bytes()) == a.org
     R.expect(rom, R.off(2, FSEL_AT), FSEL_BYTES, "the file select's frame")
     rom[R.off(2, FSEL_AT):R.off(2, FSEL_AT) + 3] = bytes([0x4C, a.org & 0xFF, a.org >> 8])
+
+
+# (0.229, owner 2026-12-22) The title screen: the version on the blank row under the logo's bottom, the seed number
+# (the one the player typed - not the rolls' mixed one) where "(C)1986 NINTENDO" was (ZORA's rows, FP-TITLE-01: PRG0's
+# title transfer buffer, 24 tiles each, file offsets)
+VERSION_ROW, SEED_ROW, ROW_LEN = 0x1AB19, 0x1AAD3, 24
+_CH = {**{str(i): i for i in range(10)}, **{chr(65 + i): 0x0A + i for i in range(26)}, " ": 0x24, ",": 0x28,
+       ".": 0x2C, "-": 0x62}
+
+
+def _row(text: str) -> bytes:
+    text = text.upper()[:ROW_LEN]
+    pad = ROW_LEN - len(text)
+    return bytes(_CH.get(c, 0x24) for c in " " * (pad // 2) + text + " " * (pad - pad // 2))
+
+
+COPYRIGHT = bytes.fromhex("f001090806241712171d0e170d18")    # "(C)1986 NINTENDO" (9 blanks before it in the row)
+
+
+def title_rows(rom: bytearray, shown: int) -> None:
+    """Found by the copyright line itself (PRG1's bank 6 has the rows 139 bytes on); left alone if not there."""
+    at = rom.find(COPYRIGHT, SEED_ROW - 0x200, SEED_ROW + 0x200)
+    if at < 0:
+        return
+    seed = at - 9
+    ver = seed + (VERSION_ROW - SEED_ROW)
+    if rom[ver:ver + ROW_LEN] == bytes([0x24]) * ROW_LEN:
+        rom[ver:ver + ROW_LEN] = _row(f"Z1RPG V{VERSION}")
+    rom[seed:seed + ROW_LEN] = _row(f"SEED {shown}")
