@@ -83,7 +83,7 @@ flags=table(['Option','What it does'],[
  ('Boss shuffle','Levels 1-8 get random bosses.'),
  ('Shuffle Ganon and Zelda','They move to other rooms of Level 9; Ganon can be required or optional.'),
  ('Player options','Reduce flashing, Up + A menu, Select swaps the B item, No low-health beep (it beeps at 5% of max HP or less with RPG on, at a heart or less with RPG off), Link\'s colors, and the level word (4-6 letters in place of LEVEL, or random). These don\'t change the seed.'),
- ('Spoiler log','Also download a list of where everything went.'),
+ ('Spoiler log','Also download a list of where everything went. Turning it on changes the seed and the flags code.'),
 ],'')
 
 xp=table(['Level','XP needed'],[(str(l),str(v)) for l,v in [(2,20),(3,40),(4,60),(5,100),(6,150),(7,200),(8,300),(9,400),(10,600)]]+[('11-30','800, then 200 more each level')],'')

@@ -34,7 +34,7 @@ def roll(seed: int) -> dict:
 
 FLAGS = ("armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
          "bosses", "ganonzelda", "chaos", "secondq", "dlogic", "bombmen", "goriya", "rpg",
-         "start", "owquest", "owshuffle", "counter", "levelnum")
+         "start", "owquest", "owshuffle", "counter", "levelnum", "spoiler")
 # (owner 2026-12-20) the old flags "overworld" (yes / no), "compass" and "mapname" (off / on / random) are gone from the
 # flags code - the overworld shuffle's five ways and the item counter / level numbers took their place; as options
 # (the build's callers, the CLI) they still mean "all", "compass" and "map" (legacy)
@@ -85,9 +85,10 @@ FLAG_VALUES = {"armos": (False, True), "anyroads": (False, True), "extra": (Fals
                "owquest": ("1q", "2q", "1qmix", "2qmix", "random"),
                "owshuffle": ("none", "all", "dungeons", "open18", "random"),
                "counter": ("off", "on", "compass", "random"),      # (owner 2026-12-20: z1rpg.counter's COUNTER,
-               "levelnum": ("shown", "hidden", "map", "random")}   #  LEVELNUM)
+               "levelnum": ("shown", "hidden", "map", "random"),   #  LEVELNUM)
+               "spoiler": (False, True)}        # (0.240, owner 2026-12-22: a seed made with its spoiler log is another game)
 NEW_OFF = {"bombmen": "no", "goriya": "no", "rpg": "on", "start": "vanilla", "owquest": "1q", "owshuffle": "none",
-           "counter": "off", "levelnum": "shown"}     # (flags whose default leaves a seed's rolls as before them)
+           "counter": "off", "levelnum": "shown", "spoiler": False}     # (flags whose default leaves a seed's rolls as before them)
 DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
@@ -141,10 +142,13 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
     z1rpg.player's options (how it looks and plays, not what the seed is)."""
     src = R.prepare(src)
     options = legacy(options)                   # (owner 2026-12-20: the old overworld / compass / mapname options)
+    if info is not None and info.get("want_spoiler"):   # (0.240, owner 2026-12-22: the spoiler log in the flags and
+        options["spoiler"] = True               #  the seed - the same number and options without it another game)
     shown, seed = seed, mixed(seed, options)    # (the number the player sees; the one the rolls use)
     if info is not None:
         info["mixed_seed"] = seed
     o = dict(rando.OPTIONS, **(options or {}))
+    o.pop("spoiler", None)
     o0 = dict(o)                                # (as asked: "random" kept for the spoiler)
     o["owshuffle"] = owquest.resolve_shuffle(o.get("owshuffle", "none"), False, seed)
     o["overworld"] = o["owshuffle"] != "none"   # (owner 2026-12-20: z1rpg.rando.plan reads the kind)

@@ -114,7 +114,7 @@ def main():
             x1 = build.build(src, seed=xs, options=xo, info=xinfo)
             if xinfo["dungeons"]["extras"]:
                 break
-        assert x1 == build.build(src, seed=xs, options=xo)
+        assert x1 == build.build(src, seed=xs, options=xo, info={"want_spoiler": True})
         ex = xinfo["dungeons"]["extras"]
         assert ex and all(x1[R.off(6, rando.LEVEL_BLOCK_DEST + rando.start_where(xinfo["plan"]).get(s_, s_))] >> 2 == lv
                           for s_, lv, _r in ex)

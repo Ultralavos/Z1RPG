@@ -170,7 +170,7 @@ optionBoxes.forEach((s) => s.addEventListener("change", () => {
 // (owner 2026-12-15) the flagset: the options as one alphanumeric code (z1rpg.build's flagset: each option's place in
 // its values, the first option the lowest digit of a mixed-radix number, base 36, at least 3 digits)
 const FLAGS = ["armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
-  "bosses", "ganonzelda", "chaos", "secondq", "dlogic", "bombmen", "goriya", "rpg", "start", "owquest", "owshuffle", "counter", "levelnum"];   // (0.140: the HUD flags last - old codes keep
+  "bosses", "ganonzelda", "chaos", "secondq", "dlogic", "bombmen", "goriya", "rpg", "start", "owquest", "owshuffle", "counter", "levelnum", "spoiler"];   // (0.140: the HUD flags last - old codes keep
                                                                        //  their meaning; 0.165: 2Q dungeons after them)
 // (owner 2026-12-16) "chaos": mixed chaos - the dungeon rooms' last choice, coded as random shapes with this last flag
 // set (codes from before it keep their meaning). [radix, index] of each flag:
