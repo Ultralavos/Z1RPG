@@ -456,6 +456,8 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     statmen.apply(out, choices["statmen"])
     economy.reserve(out)
     upgrade.apply(out, g)                       # (owner 2026-12-15: her cave, the room item's touch, recorder, bow)                        # (owner 2026-12-15: the pay hint caves' six hints, filled at the end)
+    from . import shopquote
+    shopquote.apply(out)                        # (0.234, owner 2026-12-22: E12's and C16's shops' words)
     quotes.finish(out)
     tweaks.apply(out, choices["sword_pieces"])
     if dungeons is not None:
@@ -509,6 +511,8 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     economy.apply(out, seed)                    # (owner 2026-12-15: secrets, door repair, shops, bomb upgrade, hints' prices)
     P.apply(out, player)
     horseshoe.write(out)                        # (after the enemy shuffle: the room stays empty)
+    from . import shopquote
+    shopquote.write(out)                        # (0.234: shop D's prices on E12 / C16, from the build's own)
     lag.cap(out)                                # (0.228, owner 2026-12-22: no room of 8 monsters that lag - last)
     return bytes(R.finish(out))
 
@@ -528,8 +532,9 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
     quotes.reset(out)                           # (owner 2026-12-19: the pay hint caves' and Level 9's old men's
     economy.reserve(out)                        #  hints still Z1RPG's - only what the game has)
     l9hints.reserve(out)
-    from . import oldhints
+    from . import oldhints, shopquote
     oldhints.reserve(out, seed)                 # (0.230, owner 2026-12-22: levels 1-8's old men say hints of the pool)
+    shopquote.apply(out)                        # (0.234, owner 2026-12-22: E12's and C16's shops' words)
     quotes.finish(out)
     if dungeons is not None:
         dshuffle.install(out, dungeons)
@@ -594,6 +599,8 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
         if counter.SUBMENU:
             counter.submenu(out)
     P.apply(out, player)
+    from . import shopquote
+    shopquote.write(out)                        # (0.234: shop D's prices on E12 / C16, from the build's own)
     lag.cap(out)                                # (0.228, owner 2026-12-22: no room of 8 monsters that lag - last)
     return bytes(R.finish(out))
 
