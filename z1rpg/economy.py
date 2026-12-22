@@ -335,7 +335,8 @@ def hints(src: bytes, out: bytes, plan: dict, seed, pieces, extra: int = 0) -> l
         ldests = dict(game.dests)
         for k, t in enumerate(TRADES):
             ldests[t[0]] = ("trade", k)
-    logic.starts = {where.get(s, s): r for s, r in rando.STARTS.items()}
+    sw = rando.start_where(plan)
+    logic.starts = {sw.get(s, s): r for s, r in rando.STARTS.items()}
     return pick(statements(game, items, logic, ldests, pieces), seed, extra)
 
 

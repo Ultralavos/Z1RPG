@@ -46,7 +46,7 @@ def entrance(out, n, plan=None) -> int:
     """The level's own way in (not an extra entrance: rando.STARTS', moved as the overworld shuffle moved them)."""
     from . import rando
     dests = {s: out[R.off(6, rando.LEVEL_BLOCK_DEST + s)] >> 2 for s in range(128)}
-    where = plan["where"] if plan else {}
+    where = rando.start_where(plan)
     extra = {where.get(s, s) for s in rando.STARTS}
     try:                                                # (a screen with the level's number but no way in: none)
         real = set(rando.Game(_SRC[0], bytes(out)).entrances) if _SRC else None

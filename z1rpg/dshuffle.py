@@ -1662,7 +1662,8 @@ def entrances(rom: bytearray, p: dict, plan: dict = None) -> None:
         return
     from . import space, rando
     from .asm import Asm
-    final = [((plan or {}).get("where", {}).get(s, s), n, r) for s, n, r in extras]
+    sw = rando.start_where(plan)
+    final = [(sw.get(s, s), n, r) for s, n, r in extras]
     a = Asm(space.next_free(rom, "bank5"))
     a.b(0xA5, 0xEB).abs(0x8D, 0x0526).b(0x8A, 0x48).b(0xA2, len(final) - 1)
     a.label("ei_l").b(0xA5, 0xEB).abs(0xDD, "ei_s").br(0xF0, "ei_f").b(0xCA).br(0x10, "ei_l")

@@ -116,7 +116,7 @@ def main():
                 break
         assert x1 == build.build(src, seed=xs, options=xo)
         ex = xinfo["dungeons"]["extras"]
-        assert ex and all(x1[R.off(6, rando.LEVEL_BLOCK_DEST + xinfo["plan"]["where"].get(s_, s_))] >> 2 == lv
+        assert ex and all(x1[R.off(6, rando.LEVEL_BLOCK_DEST + rando.start_where(xinfo["plan"]).get(s_, s_))] >> 2 == lv
                           for s_, lv, _r in ex)
         assert "entrances " in xinfo["spoiler_text"]
         # (owner 2026-12-15) Shuffle Armos, shuffle any roads (ZORA's)

@@ -42,7 +42,11 @@ def apply(rom: bytearray, mode: str, seed: int, shuffle: str = "none", armos: bo
     from gambit import overworld as O
     from . import rom as R
     FULL_WHERE.clear()                      # (0.237: only the full mixed deal's - never a build's before)
+    deal = lambda m: full_deal(random.Random(f"z1rpg-owfull-{seed}" + (f"-{ATTEMPT}" if ATTEMPT else "")), rom, m,
+                               armos, anyroads)
     if mode in (None, "1q"):
+        if shuffle == "all":                # (0.238, owner 2026-12-22: the same deal - the quest's own entrances)
+            deal("1q")
         return
     lst, test = R.off(7, RECORDER_LIST), R.off(7, RECORDER_TEST)
     R.expect(rom, test - 10, bytes.fromhex("c000d00568d01bf00368f016"), "owquest: the recorder's quest test")
@@ -57,6 +61,8 @@ def apply(rom: bytearray, mode: str, seed: int, shuffle: str = "none", armos: bo
         for s in LEFTOVERS:
             rom[O.B + s] &= 0x03
         rom[lst] = 0xFF
+        if shuffle == "all":                # (0.238)
+            deal("2q")
         return
     rng = random.Random(f"z1rpg-owquest-deal-{seed}")
     FULL_WHERE.clear()
@@ -67,7 +73,7 @@ def apply(rom: bytearray, mode: str, seed: int, shuffle: str = "none", armos: bo
         rom[O.D + D13] = 0x7B
         rom[O.A + D13] = 0x72
         rom[O.F + D13] = 0x01
-        full_deal(random.Random(f"z1rpg-owfull-{seed}" + (f"-{ATTEMPT}" if ATTEMPT else "")), rom, mode, armos, anyroads)
+        deal(mode)
         return
     if mode == "1qmix":
         dealt = _deal_1q(rng, rom)
@@ -326,7 +332,7 @@ FULL_WHERE = {}
 def _quest_caves(rom, mode) -> list:
     """[(screen, cave)]: the quest's shown entrances (1Q mixed the first quest's map, 2Q mixed the second's)."""
     from gambit import overworld as O
-    if mode == "1qmix":
+    if mode in ("1qmix", "1q", "2q"):           # (1Q / 2Q: the overworld as written - 2Q already the second quest's)
         r, ok = rom, (0, 1)
     else:                                       # (the second quest: A12's and E3's first-quest doors none - LEFTOVERS)
         r, ok = O.second_quest(bytes(rom)), (0, 2)
@@ -340,8 +346,11 @@ def full_deal(rng, rom: bytearray, mode: str, armos: bool, anyroads: bool) -> No
     rpg = M.RPG
     keep = set(() if armos else ARMOS_CAVES) | set(() if anyroads else ANY_ROAD_SCREENS)
     caves = [(s, d) for s, d in _quest_caves(rom, mode) if s not in keep and s not in (O.screen("C5"),)]
-    pool = [s for s in POOL if s not in keep]
-    others = [s for s in SECRETS if s not in POOL]
+    if mode in ("1q", "2q"):                    # (0.238, owner 2026-12-22: one quest - its own entrances, no extras)
+        pool, others = [s for s, _ in caves], []
+    else:
+        pool = [s for s in POOL if s not in keep]
+        others = [s for s in SECRETS if s not in POOL]
     shown = {s for s in range(128) if rom[O.F + s] >> 6 in (0, 1)}
     placed = {}
     if not rpg:                                 # (RPG off: the wood sword cave on a screen that needs no item)

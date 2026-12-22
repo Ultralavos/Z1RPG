@@ -563,7 +563,7 @@ def needed_quests(src: bytes, out: bytes, p: dict, pieces) -> set:
     logic = Logic(game)
     if p:
         items, ldests = dict(p["items"]), dict(p["ldests"])
-        logic.starts = {p["where"].get(s, s): r for s, r in STARTS.items()}
+        logic.starts = {start_where(p).get(s, s): r for s, r in STARTS.items()}
     else:
         items, ldests = dict(game.items), dict(game.dests)
         for k, t in enumerate(TRADES):
@@ -583,6 +583,20 @@ def needed_quests(src: bytes, out: bytes, p: dict, pieces) -> set:
     return out_
 
 
+def start_where(p) -> dict:
+    """(0.238) The where an extra way in's screen (STARTS, z1rpg.dshuffle's extras) moves by: none after the full deal
+    (they were picked off the dealt overworld), else the plan's."""
+    if not p or p.get("full"):
+        return {}
+    return p.get("where", {})
+
+
+def _full_dealt() -> bool:
+    """(0.237/0.238) the overworld's full shuffle was dealt by z1rpg.owquest.full_deal (the build's every quest)."""
+    from . import owquest
+    return bool(owquest.FULL_WHERE)
+
+
 def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
     """The seed's shuffle: {"where": {screen: new screen}, "dests": {screen: dest}, "items": {spot: item}}."""
     o = dict(OPTIONS, **(options or {}))
@@ -596,7 +610,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         ows = o.get("owshuffle") or ("all" if o["overworld"] else "none")
         if ows == "dungeons" and o.get("owquest") in ("1qmix", "2qmix"):
             pass                                # (z1rpg.owquest put the levels on both quests' door screens)
-        elif ows == "all" and o.get("owquest") in ("1qmix", "2qmix"):
+        elif ows == "all" and _full_dealt():
             from . import owquest               # (0.237: the mixed overworld's full shuffle dealt them -
             game.where = dict(owquest.FULL_WHERE)   #  owquest.full_deal; each cave's quest screen -> its new one)
             if o["anyroads"]:
@@ -629,7 +643,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             if o["anyroads"]:
                 _road_fix(out, dests, game.where)
         logic.starts = {game.where.get(s, s): r for s, r in STARTS.items()}     # (they move with their screens)
-        if ows == "all" and o.get("owquest") in ("1qmix", "2qmix"):
+        if ows == "all" and _full_dealt():
             logic.starts = dict(STARTS)         # (0.237: read off the dealt overworld - already where they are)
         # the logic's dests: a trade's screen (dest $18, as the letter cave's) is ("trade", k)
         ldests = dict(dests)
@@ -667,7 +681,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             left, win = logic.check(items, ldests, pieces)
             clash = _quest_clash(game, items, ldests)
             if win and not clash:
-                return {"where": dict(game.where), "dests": dests, "ldests": ldests, "items": items, "options": o,
+                return {"where": dict(game.where), "full": _full_dealt(), "dests": dests, "ldests": ldests, "items": items, "options": o,
                         "entrances": list(game.entrances), "armos": game.armos_screen, "base": dict(game.items),
                         "orig": dict(game.dests)}
             if not live:
@@ -938,7 +952,8 @@ def spoiler(p: dict) -> list:
     from gambit import overworld as O
     lines = []
     for s_old, s_new in sorted(p["where"].items()):
-        lines.append(f"  entrance {O.name(s_old)} (dest ${p['orig'][s_old]:02X}) -> {O.name(s_new)}")
+        d = p["dests"].get(s_new, 0) if p.get("full") else p['orig'][s_old]     # (0.238: the full deal's cave)
+        lines.append(f"  entrance {O.name(s_old)} (dest ${d:02X}) -> {O.name(s_new)}")
     for sp, it in sorted(p["items"].items(), key=lambda kv: spot_name(kv[0])):
         lines.append(f"  {spot_name(sp)}: {name(it)}")
     return lines

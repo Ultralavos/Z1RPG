@@ -174,7 +174,8 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
     try:
         for attempt in range(tries):
             owquest.ATTEMPT = attempt
-            if rpg and oq != "1q":              # (the overworld quest moves the take-any caves: their MP up)
+            if rpg and (oq != "1q" or o["owshuffle"] == "all"):     # (the overworld quest / the full deal moves the
+                                                                    #  take-any caves: their MP up)
                 tmp = R.expand(src)
                 owquest.apply(tmp, oq, seed, o["owshuffle"], bool(o["armos"]), bool(o["anyroads"] and o["overworld"]))
                 if o["armos"]:                  # (0.237: the Armos' shuffle after - it moves a cave to C5)
