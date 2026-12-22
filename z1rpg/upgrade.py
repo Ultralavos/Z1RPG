@@ -56,11 +56,17 @@ CUR = {}
 UPG_Q = 8                               # (z1rpg.quest's MP_UP + 1: checked in z1rpg.quest)
 
 
+NEEDED = set()                          # (0.217, z1rpg.build: the quest items whose trade the seed needs - set once the
+                                        #  items are placed and shuffled; she never enchants one of those)
+
+
 def roll(seed) -> dict:
+    # (0.217, owner 2026-12-21) one even roll over her nine items and each quest item the seed doesn't need traded
+    # (NEEDED: one whose trade leads, by any chain, to something Zelda can't be reached without)
     rng = random.Random(f"z1rpg-upgrade-{seed}")
-    kind = rng.choice(KINDS)
-    quest = rng.choice(QUESTS)
-    return {"kind": kind, "quest": quest, "price": rng.randint(*PRICE)}
+    options = [(k, None) for k in KINDS if k != "quest"] + [("quest", q) for q in QUESTS if q not in NEEDED]
+    kind, quest = rng.choice(options)
+    return {"kind": kind, "quest": quest or QUESTS[0], "price": rng.randint(*PRICE)}
 
 
 def setup(seed) -> dict:

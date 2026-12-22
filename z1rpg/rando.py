@@ -549,6 +549,39 @@ def _wood_open(game, mv, order, rng):
     return order
 
 
+def needed_quests(src: bytes, out: bytes, p: dict, pieces) -> set:
+    """(0.217, owner 2026-12-21) The quest items whose trade is needed to beat the seed (Zelda not reached with that
+    trade's prize taken away): the plan's items (p: rando.plan's) or, with none, the built game's own."""
+    from .trade import TRADES
+    if not TRADES:
+        return set()
+    try:
+        game = Game(src, out)
+    except RuntimeError:                        # (a layout given by hand the logic can't read - the tests': no rule)
+        return set()
+    logic = Logic(game)
+    if p:
+        items, ldests = dict(p["items"]), dict(p["ldests"])
+        logic.starts = {p["where"].get(s, s): r for s, r in STARTS.items()}
+    else:
+        items, ldests = dict(game.items), dict(game.dests)
+        for k, t in enumerate(TRADES):
+            ldests[t[0]] = ("trade", k)
+    logic.check(items, ldests, pieces)
+    if not logic.zelda:
+        return set()
+    out_ = set()
+    for k, t in enumerate(TRADES):
+        if ("trade", k) not in items:
+            continue
+        less = dict(items)
+        less[("trade", k)] = 0x3F
+        logic.check(less, ldests, pieces)
+        if not logic.zelda:
+            out_.add(t[2])
+    return out_
+
+
 def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
     """The seed's shuffle: {"where": {screen: new screen}, "dests": {screen: dest}, "items": {spot: item}}."""
     o = dict(OPTIONS, **(options or {}))

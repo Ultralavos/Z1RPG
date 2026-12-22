@@ -125,7 +125,7 @@ body=f'''
 {itemhtml}
 <h3>The enchanter woman</h3>
 <p>An old woman in a cave upgrades one item each seed, for 75-125 rupees. She tells you what her upgrade does, for example:</p>
-<ul><li><b>Bow:</b> arrows are free.</li><li><b>Raft:</b> every level's map.</li><li><b>Recorder:</b> warp to levels you haven't beaten.</li><li><b>Quest item:</b> half its MP (the lens: free).</li><li><b>Red ring:</b> DEF × 3.</li><li><b>Wand or candle:</b> no MP.</li><li><b>Book or bracelet:</b> bigger stat bonuses.</li><li><b>Magical boomerang:</b> it fetches a room's key, bomb or rupee drop.</li></ul>
+<ul><li><b>Bow:</b> arrows are free.</li><li><b>Raft:</b> every level's map.</li><li><b>Recorder:</b> warp to levels you haven't beaten.</li><li><b>Quest item:</b> half its MP (the lens: free). Never one you'll have to trade away to beat the seed.</li><li><b>Red ring:</b> DEF × 3.</li><li><b>Wand or candle:</b> no MP.</li><li><b>Book or bracelet:</b> bigger stat bonuses.</li><li><b>Magical boomerang:</b> it fetches a room's key, bomb or rupee drop.</li></ul>
 </section>
 
 <section id="caves" class="page" data-n="6"><h2>Caves</h2>
