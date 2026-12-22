@@ -13,7 +13,7 @@ from random import Random as _Random
 import sys
 
 from . import economy, upgrade, luck, owquest
-from . import VERSION, rom as R, space, save, levels, stats, gate, stick, enemies, rods, quest, trade, quotes, abilities, statmen, tweaks, drops, redbomb, counter, roomext, mapcomp, rando, banksafe, player as P, dshuffle
+from . import VERSION, rom as R, space, save, levels, stats, gate, stick, enemies, rods, quest, trade, quotes, abilities, statmen, tweaks, drops, redbomb, counter, roomext, mapcomp, rando, banksafe, player as P, dshuffle, lag
 
 
 def roll(seed: int) -> dict:
@@ -495,6 +495,7 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     economy.apply(out, seed)                    # (owner 2026-12-15: secrets, door repair, shops, bomb upgrade, hints' prices)
     P.apply(out, player)
     horseshoe.write(out)                        # (after the enemy shuffle: the room stays empty)
+    lag.cap(out)                                # (0.228, owner 2026-12-22: no room of 8 monsters that lag - last)
     return bytes(R.finish(out))
 
 
@@ -577,6 +578,7 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
         if counter.SUBMENU:
             counter.submenu(out)
     P.apply(out, player)
+    lag.cap(out)                                # (0.228, owner 2026-12-22: no room of 8 monsters that lag - last)
     return bytes(R.finish(out))
 
 
