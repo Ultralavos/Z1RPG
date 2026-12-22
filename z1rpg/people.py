@@ -150,3 +150,27 @@ def tiles_for(sprites: dict, gors: list, rng) -> dict:
 def spoiler(moves) -> str:
     return "".join(f"\n  {what[0].upper() + what[1:]}: Level {a[0]} room ${a[1]:02X} -> Level {b[0]} room ${b[1]:02X}"
                    for what, a, b in moves)
+
+
+BOMB_LEVELS_VANILLA = (1, 2, 5, 7)
+UPDATE_AT = 0x8AD9                      # bank 1: the person's frame routine - levels 1, 2, 5 and 7 to the bomb man's
+UPDATE_OLD = bytes.fromhex("a510c9039008c905f004c907d0034c118b")   # (LDA $10 / the four levels / JMP $8B11)
+
+
+def bomb_update(rom, levels) -> None:
+    """(0.222, owner 2026-12-22 - Static Scenery seed 555: Level 3's bomb man said his line, no rupee) The game sends
+    a person's every frame to the bomb man's handling ($8B11: the rupee and price) only in levels 1, 2, 5 and 7 - a
+    bomb man moved elsewhere showed nothing to buy. Now a table of the levels (levels: those whose people the bomb
+    man's routine starts - the game's four and where the shuffle put one)."""
+    from . import rom as R, space
+    from .asm import Asm
+    if rom[R.off(1, UPDATE_AT)] == 0x20:        # (done already: z1rpg.statmen's call, then the build's)
+        return
+    tbl = bytes(1 if lv in levels else 0 for lv in range(10))
+    at = space.alloc(rom, "bank1", tbl)
+    a = Asm(space.next_free(rom, "bank1"))      # (TYA/PHA - Y kept; the level's byte's bit 0 to carry)
+    a.b(0x98, 0x48, 0xA4, 0x10).abs(0xB9, at).b(0x4A, 0x68, 0xA8, 0x60)
+    code = a.final()
+    chk = space.alloc(rom, "bank1", code)
+    new = bytes([0x20, chk & 0xFF, chk >> 8, 0x90, 0x0C, 0x4C, 0x11, 0x8B]) + b"\xea" * 9
+    R.patch(rom, 1, UPDATE_AT, UPDATE_OLD, new, "people: the bomb man's frame routine")

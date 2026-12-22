@@ -521,6 +521,8 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
         from .statmen import TABLE
         for lv in sorted({n for n, _ in ppl["bomb"]}):
             R.put(out, 1, TABLE + 2 * lv, people.BOMB_ROUTINE.to_bytes(2, "little"))
+        if ppl["bomb"]:
+            people.bomb_update(out, set(people.BOMB_LEVELS_VANILLA) | {n for n, _ in ppl["bomb"]})
         tiles = dungeons.get("goriya_tiles") or {}
         if tiles and not (ow and ow.get("enemies")):   # (the enemy shuffle sets it itself, ZORA's way)
             out[R.off(1, people.HEAP_TILE + 0x3870)] = tiles[min(tiles)]

@@ -72,6 +72,9 @@ def apply(rom: bytearray, choice: dict) -> None:
         if lv not in {m[0] for m in men}:
             r = BOMB_ROUTINE
             rom[b1(TABLE) + 2 * lv:b1(TABLE) + 2 * lv + 2] = bytes([r & 0xFF, r >> 8])
+    if bomb:                                    # (0.222: the bomb man's frame routine in those levels too)
+        from .people import bomb_update, BOMB_LEVELS_VANILLA
+        bomb_update(rom, set(BOMB_LEVELS_VANILLA) | set(bomb))
     if not men:
         return
     from . import quotes
