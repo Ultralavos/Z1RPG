@@ -14,7 +14,7 @@
                               Link leaves the room - DRAW writes one side a call (LENS: the sides left), on the calls
                               that write one row (the tile buffer stays below $0340)
 
-Each use: Link holds the item over his head for 30 frames (owner 2026-12-15). Without MP enough nothing happens. The bait (0) and the letter (1) keep their own uses.
+Each use: Link holds the item over his head for 30 frames (owner 2026-12-15) - not with an item in the room (0.224). Without MP enough nothing happens. The bait (0) and the letter (1) keep their own uses.
 """
 from .stats import MP, QSEL, TMP, TMP2
 
@@ -22,6 +22,7 @@ COSTS = {2: 35, 3: 45, 4: 35, 5: 50, 6: 10}      # (0.163, owner 2026-12-18: the
 LIFT_ITEM, LIFT_TIMER, LETTER_CODE, HOLD = 0x0505, 0x0506, 0x15, 30   # (owner 2026-12-15: held up 30 frames)
 QPREV = 0x0164                          # (0.161; RAM, the stack page's unused bottom) $0656 at DRAW's last call
 LIFTF, LIFTX, LIFTY = 0x6013, 0x6014, 0x6015   # (save RAM: file 2's name, free) the room item's place before the lift
+ROOM_ITEM = 0xBF                        # (the room's item type, $FF none)
 ITEM_X, ITEM_Y = 0x0083, 0x0097                 # (object slot $13: the room's item - the lift moves it to Link's hands)
 PINEAPPLE_HP = 50
 NECK, LENS, DKF = 0x600C, 0x600D, 0x600E   # (save RAM: file 2's name, free)
@@ -39,7 +40,10 @@ BOMB_HOLE, WALK1, WALK2 = 4, 2, 3
 def lift_upkeep(a) -> None:
     """In DRAW: a quest item's lift over (LIFT_TIMER 0), the room's item back where it was (the game sets its place
     at Link's hands every frame of the lift: a room item still on the floor shows beside the quest item meanwhile)."""
-    a.abs(0xAD, LIFTF).br(0xF0, "lu_x").abs(0xAD, LIFT_TIMER).br(0xD0, "lu_x")
+    # (0.224, owner 2026-12-22) the lift ended here, at its last frames (timer under 3: DRAW runs every other frame),
+    # not by the game - the game's end ($E848) starts the level's music over (it follows the item fanfare there)
+    a.abs(0xAD, LIFTF).br(0xF0, "lu_x").abs(0xAD, LIFT_TIMER).b(0xC9, 0x03).br(0xB0, "lu_x")
+    a.b(0xA9, 0x00).abs(0x8D, LIFT_ITEM).abs(0x8D, LIFT_TIMER).b(0x85, 0xAC)
     a.abs(0xAD, LIFTX).b(0x85, ITEM_X).abs(0xAD, LIFTY).b(0x85, ITEM_Y).b(0xA9, 0x00).abs(0x8D, LIFTF)
     a.label("lu_x")
 
@@ -81,9 +85,13 @@ def routines(a, done: str, sound: str) -> None:
     # ItemLiftTimer $0506; the letter's code - its picture and palette are the quest item's while one is in use)
     # the lift draws the room's item (slot $13) at Link's hands and leaves it there: its place kept, put back by
     # DRAW (lift_upkeep) when the lift ends
+    # (0.224, owner 2026-12-22) no lift with an item in the room (its type $BF, $FF none): the lift draws in the
+    # room item's place - the item gone from the floor meanwhile
+    a.b(0xA5, ROOM_ITEM, 0xC9, 0xFF).br(0xD0, "qa_go")
     a.abs(0xAD, LIFTF).br(0xD0, "qa_lk").b(0xA5, ITEM_X).abs(0x8D, LIFTX).b(0xA5, ITEM_Y).abs(0x8D, LIFTY)
     a.b(0xA9, 0x01).abs(0x8D, LIFTF)
     a.label("qa_lk").b(0xA9, LETTER_CODE).abs(0x8D, LIFT_ITEM).b(0xA9, HOLD).abs(0x8D, LIFT_TIMER)
+    a.label("qa_go")
     for k, g in ((2, "qa_br"), (3, "qa_ne"), (4, "qa_pi"), (5, "qa_hi"), (6, "qa_le")):
         a.b(0xC0, k).br(0xD0, f"qa_d{k}").abs(0x4C, g)
         a.label(f"qa_d{k}")
