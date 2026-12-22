@@ -134,7 +134,8 @@ def reward_tables(a) -> None:
     from .quest import MP_UP
     q = [(0, where(screen), item[1]) for screen, _, _, _, item, _, _ in TRADES if isinstance(item, tuple)]
     q += [(lv, rm, n) for lv, rm, n in FLOOR_QUEST] + [(0, s, n) for s, n in SCREEN_QUEST]
-    q += [(0, where(screen), MP_UP) for screen in TAKE_ANY]
+    from .owquest import FULL_WHERE             # (0.237: the full mixed deal - TAKE_ANY already its screens)
+    q += [(0, screen if FULL_WHERE else where(screen), MP_UP) for screen in TAKE_ANY]
     from . import upgrade                               # (owner 2026-12-15: the upgrade woman's ware)
     q += [(0, where(upgrade.SCREEN), upgrade.UPG_Q)]
     assert len(q) < 255, "trade: too many quest item places"
@@ -239,8 +240,9 @@ def wram(rom, addr) -> int:
 
 
 def apply(rom: bytearray, g) -> None:
+    from .owquest import FULL_WHERE             # (0.237: the mixed overworld's full deal moved the trades' caves)
     for screen, was, *_ in TRADES:
-        o = R.off(6, LEVEL_BLOCK_DEST + screen)
+        o = R.off(6, LEVEL_BLOCK_DEST + FULL_WHERE.get(screen, screen))
         assert rom[o] >> 2 == was, f"trade: screen {screen:#x} is not dest {was:#x}"
         rom[o] = (rom[o] & 0x03) | (DEST << 2)
     # (owner 2026-12-14) a pool shop slot's purchase (bank 1 $8912: LDA $0422,X / AND #$3F, the bought ware; X its

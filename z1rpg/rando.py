@@ -596,6 +596,11 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         ows = o.get("owshuffle") or ("all" if o["overworld"] else "none")
         if ows == "dungeons" and o.get("owquest") in ("1qmix", "2qmix"):
             pass                                # (z1rpg.owquest put the levels on both quests' door screens)
+        elif ows == "all" and o.get("owquest") in ("1qmix", "2qmix"):
+            from . import owquest               # (0.237: the mixed overworld's full shuffle dealt them -
+            game.where = dict(owquest.FULL_WHERE)   #  owquest.full_deal; each cave's quest screen -> its new one)
+            if o["anyroads"]:
+                _road_fix(out, dests, game.where)
         elif ows == "dungeons":                 # (owner 2026-12-20: the levels' doors among themselves)
             mv = [s for s in game.entrances if 1 <= game.dests[s] <= 9]
             order = list(mv)
@@ -624,6 +629,8 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             if o["anyroads"]:
                 _road_fix(out, dests, game.where)
         logic.starts = {game.where.get(s, s): r for s, r in STARTS.items()}     # (they move with their screens)
+        if ows == "all" and o.get("owquest") in ("1qmix", "2qmix"):
+            logic.starts = dict(STARTS)         # (0.237: read off the dealt overworld - already where they are)
         # the logic's dests: a trade's screen (dest $18, as the letter cave's) is ("trade", k)
         ldests = dict(dests)
         for k, t in enumerate(TRADES):

@@ -36,11 +36,12 @@ def resolve(mode: str, seed: int) -> str:
     return mode if mode in MODES else "1q"
 
 
-def apply(rom: bytearray, mode: str, seed: int, shuffle: str = "none") -> None:
+def apply(rom: bytearray, mode: str, seed: int, shuffle: str = "none", armos: bool = False, anyroads: bool = False) -> None:
     """The overworld quest into the ROM (its overworld tables and the recorder's list and test); with the overworld
     shuffle's "dungeons" on a mixed one, the levels onto both quests' door screens (place_dungeons)."""
     from gambit import overworld as O
     from . import rom as R
+    FULL_WHERE.clear()                      # (0.237: only the full mixed deal's - never a build's before)
     if mode in (None, "1q"):
         return
     lst, test = R.off(7, RECORDER_LIST), R.off(7, RECORDER_TEST)
@@ -58,6 +59,16 @@ def apply(rom: bytearray, mode: str, seed: int, shuffle: str = "none") -> None:
         rom[lst] = 0xFF
         return
     rng = random.Random(f"z1rpg-owquest-deal-{seed}")
+    FULL_WHERE.clear()
+    if shuffle == "all":                    # (0.237, owner 2026-12-21: the full shuffle's own deal - full_deal)
+        if mode == "2qmix":
+            for s, v in SECOND_REGULAR.items():
+                rom[O.B + s] = v
+        rom[O.D + D13] = 0x7B
+        rom[O.A + D13] = 0x72
+        rom[O.F + D13] = 0x01
+        full_deal(random.Random(f"z1rpg-owfull-{seed}" + (f"-{ATTEMPT}" if ATTEMPT else "")), rom, mode, armos, anyroads)
+        return
     if mode == "1qmix":
         dealt = _deal_1q(rng, rom)
     else:
@@ -286,3 +297,129 @@ def place_dungeons(rom: bytearray, seed: int, mode: str) -> None:
     lst = R.off(7, RECORDER_LIST)
     for k, s in enumerate(O.RECORDER_SCREENS):                     # (the recorder: where there is an entrance)
         rom[lst + k] = s if shown(s) and dest(s) else 0xFF
+
+
+# (0.237, owner 2026-12-21/22) The full shuffle on a mixed overworld ("all" with 1Q / 2Q mixed): the quest's own caves
+# (1Q mixed the first quest's 72, 2Q mixed the second's 81) dealt by kind onto POOL - the 61 screens with a way in on
+# both quests' maps - topped up from the 31 one-quest-only secret places (each place an equal chance, one at a time,
+# till there is a place for every cave; the places not taken keep no secret). RPG off: first the wood sword cave on a
+# POOL screen that needs no item. Then round and round: a level (an equal roll of the levels left), a shop (an equal
+# roll of the kinds left: the potion shop, A, B, C, D), a secret (small, medium, large), a door repair, a money game,
+# then a special group (an equal roll of those with caves left: take-any / trade / sword caves; hints and the letter
+# cave; the enchanter woman (RPG on); the any roads (with that flag)) and one of its caves (equal); each onto an equal
+# roll of the screens left. The Armos' (B13, D5, D14, E15) and the any roads' (B14, C4, E10, H10) screens and caves
+# only with their flags (else they stay as the quest has them); the Armos then shuffle with the item as ever
+# (z1rpg.rando.shuffle_armos, after). FULL_WHERE: each cave's quest screen -> its new screen (z1rpg.rando's where).
+POOL = tuple("ABCDEFGH".index(n[0]) * 16 + int(n[1:]) - 1 for n in (
+    "A2 A4 A5 A8 A11 A12 A13 A14 A15 A16 B1 B3 B4 B5 B7 B11 B13 B14 B15 B16 C3 C4 C6 C7 C9 C14 C16 D4 D5 D8 D13 D14 "
+    "E3 E5 E6 E7 E9 E10 E11 E12 E14 E15 F2 F7 F12 F15 G4 G5 G7 G9 G11 G16 H1 H5 H6 H7 H8 H9 H10 H13 H14").split())
+ARMOS_CAVES = tuple("ABCDEFGH".index(n[0]) * 16 + int(n[1:]) - 1 for n in ("B13", "D5", "D14", "E15"))
+ANY_ROAD_SCREENS = tuple("ABCDEFGH".index(n[0]) * 16 + int(n[1:]) - 1 for n in ("B14", "C4", "E10", "H10"))
+SHOP_KINDS = (0x1A, 0x1D, 0x1E, 0x1F, 0x20)
+SECRET_KINDS = (0x23, 0x21, 0x22)
+DOOR_REPAIR, MONEY_GAME, WOOD, ANY_ROAD = 0x17, 0x16, 0x10, 0x14
+SWORDS = (0x10, 0x12, 0x13)
+HINTS = (0x15, 0x19, 0x1B, 0x1C, 0x18)          # (the two hint old men, the pay hint caves, the letter cave)
+FULL_WHERE = {}
+
+
+def _quest_caves(rom, mode) -> list:
+    """[(screen, cave)]: the quest's shown entrances (1Q mixed the first quest's map, 2Q mixed the second's)."""
+    from gambit import overworld as O
+    if mode == "1qmix":
+        r, ok = rom, (0, 1)
+    else:                                       # (the second quest: A12's and E3's first-quest doors none - LEFTOVERS)
+        r, ok = O.second_quest(bytes(rom)), (0, 2)
+    return [(s, r[O.B + s] >> 2) for s in range(128) if r[O.F + s] >> 6 in ok and r[O.B + s] >> 2
+            and not (mode == "2qmix" and s in LEFTOVERS)]
+
+
+def full_deal(rng, rom: bytearray, mode: str, armos: bool, anyroads: bool) -> None:
+    from gambit import overworld as O
+    from . import mode as M, trade, upgrade
+    rpg = M.RPG
+    keep = set(() if armos else ARMOS_CAVES) | set(() if anyroads else ANY_ROAD_SCREENS)
+    caves = [(s, d) for s, d in _quest_caves(rom, mode) if s not in keep and s not in (O.screen("C5"),)]
+    pool = [s for s in POOL if s not in keep]
+    others = [s for s in SECRETS if s not in POOL]
+    shown = {s for s in range(128) if rom[O.F + s] >> 6 in (0, 1)}
+    placed = {}
+    if not rpg:                                 # (RPG off: the wood sword cave on a screen that needs no item)
+        wood = [c for c in caves if c[1] == WOOD]
+        opens = sorted(open_screens(rom, pool))
+        if wood and opens:
+            s = rng.choice(opens)
+            placed[s] = wood[0]
+            caves.remove(wood[0])
+            pool.remove(s)
+    extra = list(others)
+    while len(pool) < len(caves) and extra:     # (owner: one place at a time, each an equal chance)
+        pool.append(extra.pop(rng.randrange(len(extra))))
+    trades = {t[0] for t in trade.TRADES} if rpg else set()
+    def kind(c):
+        s, d = c
+        if 1 <= d <= 9:
+            return "level"
+        if s in trades:
+            return "special1"
+        if rpg and s == upgrade.SCREEN:
+            return "special3"
+        if d in SHOP_KINDS:
+            return "shop"
+        if d in SECRET_KINDS:
+            return "secret"
+        if d == DOOR_REPAIR:
+            return "repair"
+        if d == MONEY_GAME:
+            return "money"
+        if d == ANY_ROAD:
+            return "special4"
+        if d in HINTS:
+            return "special2"
+        return "special1"                       # (take-any caves, sword caves, anything else)
+    left = {}
+    for c in caves:
+        left.setdefault(kind(c), []).append(c)
+    free = list(pool)
+    def put(c):
+        s = free.pop(rng.randrange(len(free)))
+        placed[s] = c
+        left[kind(c)].remove(c)
+    def by(cs, key):                            # (an equal roll of the kinds left, then one of that kind)
+        ks = sorted({key(c) for c in cs})
+        k = rng.choice(ks)
+        return rng.choice([c for c in cs if key(c) == k])
+    while free and any(left.values()):
+        for step in ("level", "shop", "secret", "repair", "money", "special"):
+            if not free:
+                break
+            if step == "special":
+                groups = [g for g in ("special1", "special2", "special3", "special4") if left.get(g)]
+                if groups:
+                    put(rng.choice(left[rng.choice(groups)]))
+            elif left.get(step):
+                cs = left[step]
+                put(by(cs, lambda c: c[1]) if step in ("level", "shop", "secret") else rng.choice(cs))
+    for s in pool:                              # (no cave left for it: nothing there)
+        if s not in placed:
+            rom[O.B + s] &= 0x03
+    for s, (orig, d) in placed.items():
+        rom[O.B + s] = d << 2 | (rom[O.B + s] & 0x03)
+        rom[O.F + s] &= 0x3F
+    for s in extra:                             # (the places not taken: no secret)
+        rom[O.F + s] |= 0xC0
+    FULL_WHERE.clear()
+    FULL_WHERE.update({orig: s for s, (orig, d) in placed.items()})
+    lst = __import__("z1rpg.rom", fromlist=["off"]).off(7, RECORDER_LIST)
+    for k, s in enumerate(O.RECORDER_SCREENS):  # (the recorder: where there is an entrance)
+        rom[lst + k] = s if rom[O.F + s] >> 6 in (0, 1) and rom[O.B + s] >> 2 else 0xFF
+
+
+def armos_moved(a) -> None:
+    """(0.237) The Armos' shuffle after the full deal: screen a's cave went to C5 (z1rpg.rando.shuffle_armos)."""
+    home = 0x24                                 # (C5)
+    if a is None or a == home:
+        return
+    for k, v in FULL_WHERE.items():
+        if v == a:
+            FULL_WHERE[k] = home

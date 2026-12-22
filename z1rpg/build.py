@@ -159,22 +159,26 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
         info["rpg"] = rpg
     was_rpg, mode.RPG = mode.RPG, rpg
     from . import trade, roomext
-    kept = (dict(roomext.EXTRA), list(trade.FLOOR_QUEST), trade.TRADES, list(trade.SCREEN_QUEST), trade.TAKE_ANY)
+    kept = (dict(roomext.EXTRA), list(trade.FLOOR_QUEST), trade.TRADES, list(trade.SCREEN_QUEST), trade.TAKE_ANY,
+            dict(trade.WHERE))
     if not rpg:                                 # (RPG off: none of Z1RPG's floor items, trades or quest items)
         roomext.EXTRA.clear()
         trade.FLOOR_QUEST[:] = []
         trade.TRADES = ()
         trade.SCREEN_QUEST[:] = []
     oq = owquest.resolve(o.get("owquest", "1q"), seed)
+    owquest.FULL_WHERE.clear()                  # (0.237: none from a build before)
     # (0.194) any seed whose dungeons' deal finds no beatable game: the deal's roll again (z1rpg.owquest's ATTEMPT; a
     # rare shapes / extra seed); dungeons only on a mixed overworld: its levels' door screens rolled again too
-    tries = 8 if o["owshuffle"] == "dungeons" and oq in ("1qmix", "2qmix") else 4
+    tries = 8 if o["owshuffle"] in ("dungeons", "all") and oq in ("1qmix", "2qmix") else 4
     try:
         for attempt in range(tries):
             owquest.ATTEMPT = attempt
             if rpg and oq != "1q":              # (the overworld quest moves the take-any caves: their MP up)
                 tmp = R.expand(src)
-                owquest.apply(tmp, oq, seed, o["owshuffle"])
+                owquest.apply(tmp, oq, seed, o["owshuffle"], bool(o["armos"]), bool(o["anyroads"] and o["overworld"]))
+                if o["armos"]:                  # (0.237: the Armos' shuffle after - it moves a cave to C5)
+                    rando.shuffle_armos(tmp, seed)
                 trade.TAKE_ANY = owquest.screens_of(tmp, trade.TAKE_ANY_DEST)
             try:
                 return _build_seed(src, layout, seed, dict(o), o0, dict(d), hud, info, player, shown, options)
@@ -190,6 +194,8 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
         trade.TRADES = kept[2]
         trade.SCREEN_QUEST[:] = kept[3]
         trade.TAKE_ANY = kept[4]
+        trade.WHERE.clear()                     # (0.237: the full mixed deal's where, set while building)
+        trade.WHERE.update(kept[5])
 
 
 def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
@@ -411,9 +417,11 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     out = R.expand(src)
     space.reset(out)
     if ow:                                      # (owner 2026-12-20: the overworld quest - before the rest reads it)
-        owquest.apply(out, ow.get("owquest"), ow["seed"], ow.get("owshuffle"))
+        owquest.apply(out, ow.get("owquest"), ow["seed"], ow.get("owshuffle"), ow.get("armos"), ow.get("anyroads"))
     if ow and ow.get("armos"):                  # (owner 2026-12-15: ZORA's Shuffle Armos)
-        rando.shuffle_armos(out, ow["seed"])
+        owquest.armos_moved(rando.shuffle_armos(out, ow["seed"])[0])
+    if ow and owquest.FULL_WHERE and not trade.WHERE:   # (0.237: the full mixed deal - the trades' caves where it put them)
+        trade.WHERE.update(owquest.FULL_WHERE)
     quotes.reset(out)
     # (owner 2026-12-16) the overworld submenu's maps and compasses: only with maps and compasses shuffled
     counter.SUBMENU = bool(plan and plan.get("options", {}).get("mapcomp", "no") != "no")
@@ -524,12 +532,14 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
     out = R.expand(src)
     space.reset(out)
     if ow:                                      # (owner 2026-12-20: the overworld quest)
-        owquest.apply(out, ow.get("owquest"), ow["seed"], ow.get("owshuffle"))
+        owquest.apply(out, ow.get("owquest"), ow["seed"], ow.get("owshuffle"), ow.get("armos"), ow.get("anyroads"))
     from . import horseshoe, bonus, l9hints
     horseshoe.CUR.clear()                       # (none of the extras)
     bonus.CUR.clear()
     if ow and ow.get("armos"):
-        rando.shuffle_armos(out, ow["seed"])
+        owquest.armos_moved(rando.shuffle_armos(out, ow["seed"])[0])
+    if ow and owquest.FULL_WHERE and not trade.WHERE:   # (0.237: the full mixed deal - where it put the caves)
+        trade.WHERE.update(owquest.FULL_WHERE)
     quotes.reset(out)                           # (owner 2026-12-19: the pay hint caves' and Level 9's old men's
     economy.reserve(out)                        #  hints still Z1RPG's - only what the game has)
     l9hints.reserve(out)
