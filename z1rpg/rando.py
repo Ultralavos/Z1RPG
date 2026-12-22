@@ -248,11 +248,12 @@ class Logic:
         self.rpg = mode.RPG                     # (owner 2026-12-19: off - the game's own rules: no Ice Rod freeze, no
                                                 #  progressive items, the sword caves' hearts)
         # (0.213) the overworld's walk graphs kept for the next Logic of the same overworld (z1rpg.dshuffle's plan
-        # builds one a try, ~5 s each): the key its layouts (bank 5), screen tables, Armos and recorder bytes
+        # builds one a try, ~5 s each): the key its layouts (bank 5), screen tables (not the monsters'), Armos and recorder
         import hashlib
         h, O_ = game.h, M.O
         key = (self.rpg, hashlib.sha1(b"".join((bytes(h[R.off(5, 0x8000):R.off(5, 0x8000) + 0x4000]),
-                                                 bytes(h[O_.LEVEL_BLOCK:O_.LEVEL_BLOCK + 0x300]),
+                                                 bytes(h[O_.LEVEL_BLOCK:O_.LEVEL_BLOCK + 0x200]),
+                                                 bytes(h[O_.F:O_.F + 0x80]),     # (not E - the monsters)
                                                  bytes(h[O_.ARMOS_SCREENS:O_.ARMOS_SCREENS + 14]),
                                                  bytes(h[R.off(7, 0xEF66):R.off(7, 0xEFA3)])))).digest())
         if key in _OW_CACHE:

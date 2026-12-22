@@ -245,8 +245,8 @@ def geometry(rng):
 
 
 # ---- (owner 2026-12-16) mixed chaos: each level rolls 1-3 - 1 a first quest level's shape, 2 a second quest
-# level's, 3 a random shape; Level 9 first (1Q: Level 6, 7, 8 or 9; 2Q: 5, 7 or 9; random: 32-60 rooms), then 1-8, each 1
-# or 2 a level of that quest (1-9, each at most once; 15-40 rooms a random one). The vanilla shapes go down first,
+# level's, 3 a random shape; Level 9 first (any level of that quest; random: 32-60 rooms), then 1-8 (each vanilla shape
+# at most once; 15-35 rooms a random one; owner 2026-12-21: a vanilla shape too small for the level takes a partner). The vanilla shapes go down first,
 # where they were when that square is free (two from the same vanilla grid together), else moved along their rows
 # or into another grid, each with its way in a random room of it with none of its rooms south; then the random shapes - Level 9's first, then the others from the largest down.
 LAST_CHAOS = {}                         # level -> ("1Q" / "2Q", level) or None (a random shape): the last make's
@@ -261,18 +261,22 @@ def _stairs(lv) -> list:
 
 LAST_NEED = {}                          # (mixed chaos: each level's fewest rooms, the last build's)
 CHAOS_SPARE = 0                         # (a vanilla shape's rooms past what the level must hold)
-NINE_FROM = {"1Q": tuple(range(1, 10)), "2Q": tuple(range(1, 10))}    # (0.160, owner 2026-12-18: any level; was
-                                        #  1Q 6-9, 2Q 5, 7, 9)
-NINE_SIZE, OTHER_SIZE = (32, 60), (15, 40)      # (owner 2026-12-16) mixed chaos's random shapes' rooms
-# (0.160, owner 2026-12-18) a small shape Level 9 draws takes a partner: another small shape that fits beside it - the
-# two within the map's 8 columns, no room of one beside a room of the other (the shorter ones slid up or down) - or a
-# random shape (that roll one more choice) not touching it, Level 9 then 30-60 rooms; at most MAX_SEGMENTS pieces
-NINE_SMALL = {"1Q": (1, 2, 3, 4, 5), "2Q": (1, 2, 3, 4, 6)}
-NINE_TOTAL = (30, 60)
+NINE_SIZE, OTHER_SIZE = (32, 60), (15, 35)      # mixed chaos's random shapes' rooms (owner 2026-12-21: 1-8 15-35)
+# (owner 2026-12-21) any level whose vanilla shape has too few rooms (its people, stairs, floor items' rooms...: need)
+# takes a partner, rolled from a pool of the vanilla shapes left that fit beside it (the two within the map's 8
+# columns, no room of one beside a room of the other) and a random shape: Level 9's random partner max(the rooms still
+# needed with the two transport rooms joining them, 4) up to what fits, 1-8's max(that, 5) to 15 - 16-30 when 15 is
+# still too few; at most MAX_SEGMENTS pieces
+NINE_TOTAL = (30, 60)                   # (Level 9 with a vanilla partner: at most 60 rooms; 1-8: PAIR_CAP)
+PAIR_CAP = 45
+PART_MIN = {9: 4}                       # (a random partner's fewest rooms: 9 4, 1-8 5)
+PART_SMALL, PART_BIG = (5, 15), (16, 30)
 PARTNER_Q2 = {9: 20, 7: 25, 8: 22}       # (owner 2026-12-19) 2Q logic: a vanilla shape under this many rooms takes a
                                         #  partner (Level 9's treatment)
 NINE_ALONE = 15                         # (owner 2026-12-19) Level 9 alone: at least 15 rooms, else a partner
 NINE_RANDOM = "R"
+CHAOS_RAND = {}                         # level -> (fewest, most) rooms of its random partner (the last roll's)
+_PAIRS_CACHE = {}
 
 
 def _box(cells):
@@ -299,25 +303,27 @@ def _ring(pts):
     return {(x + dx, y + dy) for x, y in pts for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))}
 
 
-def nine_pairs(src):
+def nine_pairs(src, small_under=60):
     """{(quest, level): {(quest, level): [(its squares, the partner's squares) - (column, row), the left column 0]}}
-    for the small shapes, and {(quest, level): the random partner's rooms (fewest, most)} - those that fit."""
-    smalls = [(q, k) for q in NINE_SMALL for k in NINE_SMALL[q] if (q, k) in src]
-    smalls += sorted(pk for pk in src if pk not in smalls and len(src[pk].room_nums) < max(PARTNER_Q2.values()))
-    box = {pk: _box(sorted(src[pk].room_nums)) for pk in smalls}
-    pairs, rand = {}, {}
+    for the shapes under small_under rooms (those that may be too small for a level), and {(quest, level): the most
+    rooms a random partner beside it can have (the squares left in the map's 8 columns, not touching it)}."""
+    key = (small_under, tuple(sorted((pk, tuple(sorted(src[pk].room_nums))) for pk in src)))
+    if key in _PAIRS_CACHE:
+        return _PAIRS_CACHE[key]
+    smalls = sorted(pk for pk in src if len(src[pk].room_nums) < small_under)
+    box = {pk: _box(sorted(src[pk].room_nums)) for pk in src}
+    pairs, spare_ = {}, {}
     for a in smalls:
         A = box[a]
         wa, ha = max(x for x, y in A) + 1, max(y for x, y in A) + 1
         pairs[a] = {}
-        for b in smalls:
+        for b in sorted(src):
             if b == a:
                 continue
             B = box[b]
-            # (owner 2026-12-18: two small shapes at any size - 2Q 1 and 2Q 2's 25 rooms hold all Level 9 must)
             if len(A) + len(B) > NINE_TOTAL[1] or _pieces(A) + _pieces(B) > MAX_SEGMENTS:
                 continue
-            hb = max(y for x, y in B) + 1
+            wb, hb = max(x for x, y in B) + 1, max(y for x, y in B) + 1
             ways = []
             for ay in range(9 - ha):
                 As = {(x, y + ay) for x, y in A}
@@ -332,66 +338,76 @@ def nine_pairs(src):
                         ways.append(({(x - m, y) for x, y in As}, {(x - m, y) for x, y in Bs}))
             if ways:
                 pairs[a][b] = ways
-        # a random partner: the squares left beside it in the map's 8 columns, not touching it
         spare = max(len({(x, y) for x in range(lo, lo + WIDTH) for y in range(8)} - A - _ring(A))
                     for lo in range(-(WIDTH - wa), 1))
-        lo_, hi_ = NINE_TOTAL[0] - len(A), min(NINE_TOTAL[1] - len(A), int(spare * 0.6))
-        if _pieces(A) < MAX_SEGMENTS and max(lo_, 1) <= hi_:
-            rand[a] = (max(lo_, 1), hi_)
-    return pairs, rand
+        spare_[a] = int(spare * 0.6) if _pieces(A) < MAX_SEGMENTS else 0
+    _PAIRS_CACHE.clear()
+    _PAIRS_CACHE[key] = (pairs, spare_)
+    return pairs, spare_
 
 
 def chaos_roll(rng, sizes=None, need=None, pairs=None, q2=False) -> dict:
-    """(owner 2026-12-16) Level 9 first: 1 a first quest Level 6, 7, 8 or 9, 2 a second quest Level 5, 7 or 9, 3 a random
-    shape; then levels 1-8, each 1-3, a vanilla level 1-9 of that quest not yet drawn (sizes / need: one too small
-    for the level's people and stairs is not drawn for it - none left: a random shape). (owner 2026-12-19) 2Q logic:
-    Levels 9, 7 and 8 under PARTNER_Q2's rooms take a partner as 9's small shapes do."""
+    """(owner 2026-12-21) Each level rolls 1-3, Level 9 first: 1 a first quest level's shape, 2 a second quest level's
+    (each vanilla shape at most once), 3 a random shape (9: 32-60 rooms, 1-8: 15-35). A vanilla shape with too few
+    rooms for the level takes a partner (see NINE_TOTAL's note); none that fits - not drawn for it; none left of
+    that quest - a random shape."""
     out, left = {}, {"1Q": list(range(1, 10)), "2Q": list(range(1, 10))}
-    pr, rand = pairs or ({}, {})
+    pr, spare = pairs or ({}, {})
+    need = need or {}
+    CHAOS_RAND.clear()
+
+    def thr(n):                                 # (fewer rooms than this: a partner)
+        return max(need.get(n, 0), NINE_ALONE if n == 9 else 0, PARTNER_Q2.get(n, 0) if q2 else 0)
 
     def small(n, q, k):
-        if q2 and n in PARTNER_Q2:
-            return bool(sizes) and sizes[(q, k)] < PARTNER_Q2[n]
-        return n == 9 and k in NINE_SMALL.get(q, ())
+        return bool(sizes) and sizes[(q, k)] < thr(n)
 
-    def has_partner(q, k):
-        return bool([b for b in pr.get((q, k), {}) if b[1] in left[b[0]]]) or (q, k) in rand
+    def total(n):                               # (the pair's fewest rooms: the two transport rooms joining them)
+        return max(thr(n), need.get(n, 0) + 2)
 
-    def partner(n, q, k):
+    def vparts(n, q, k):
+        a = sizes[(q, k)]
+        return sorted(b for b in pr.get((q, k), {}) if b[1] in left[b[0]]
+                      and total(n) <= a + sizes[b] <= (NINE_TOTAL[1] if n == 9 else PAIR_CAP))
+
+    def rrange(n, q, k):
+        lo = max(total(n) - sizes[(q, k)], PART_MIN.get(n, PART_SMALL[0]))
+        most = spare.get((q, k), 0)
+        if n == 9:
+            hi = most
+        elif lo <= PART_SMALL[1]:
+            hi = min(PART_SMALL[1], most)
+        else:
+            lo, hi = max(lo, PART_BIG[0]), min(PART_BIG[1], most)
+        return (lo, hi) if lo <= hi else None
+
+    def fits(n, q, k):
+        return not small(n, q, k) or bool(vparts(n, q, k)) or rrange(n, q, k) is not None
+
+    def take(n, q, k):
+        left[q].remove(k)
         out[n] = (q, k)
         if small(n, q, k):
-            opts = sorted(b for b in pr.get((q, k), {}) if b[1] in left[b[0]]) + ([NINE_RANDOM] if (q, k) in rand else [])
+            opts = vparts(n, q, k) + ([NINE_RANDOM] if rrange(n, q, k) else [])
             b = rng.choice(opts)
             if b == NINE_RANDOM:
                 out[n] = (q, k, NINE_RANDOM)
+                CHAOS_RAND[n] = rrange(n, q, k)
             else:
                 left[b[0]].remove(b[1])
                 out[n] = (q, k) + b
 
-    alone = lambda n, q, k: not sizes or sizes[(q, k)] >= max(need.get(n, 0), NINE_ALONE if n == 9 else 0)
-    r = rng.randint(1, 3)
-    if r == 3:
-        out[9] = None
-    else:
-        q = "1Q" if r == 1 else "2Q"
-        # (0.160) any level - one too small for Level 9 only with a partner that fits (or a random one)
-        ok = [k for k in NINE_FROM[q] if (has_partner(q, k) if small(9, q, k) else alone(9, q, k))]
-        k = rng.choice(ok)
-        left[q].remove(k)
-        partner(9, q, k)
-    for n in range(1, 9):
+    for n in [9] + list(range(1, 9)):
         r = rng.randint(1, 3)
         if r == 3:
             out[n] = None
             continue
         q = "1Q" if r == 1 else "2Q"
-        ok = [k for k in left[q] if (has_partner(q, k) if small(n, q, k) else alone(n, q, k))]
+        ok = [k for k in left[q] if fits(n, q, k)]
         if not ok:
             out[n] = None
             continue
-        k = rng.choice(ok)
-        left[q].remove(k)
-        partner(n, q, k)
+        take(n, q, rng.choice(ok))
     return dict(sorted(out.items()))
 
 
@@ -418,7 +434,7 @@ def geometry_mixed(rng, world, picks, pairs=None):
     src.update({("2Q", lv.level_num): lv for lv in getattr(world, "levels_2q", [])})
     vanilla = {n: pk for n, pk in picks.items() if pk is not None}
     randoms = sorted(n for n, pk in picks.items() if pk is None)
-    pr, rand = pairs or ({}, {})
+    pr = (pairs or ({}, {}))[0]
     for attempt in range(400):
         try:
             taken = {g: set() for g in GRIDS}
@@ -475,7 +491,7 @@ def geometry_mixed(rng, world, picks, pairs=None):
                 if len(segs) > MAX_SEGMENTS:
                     raise Retry
                 if part == NINE_RANDOM:             # (0.160) a random shape beside it, not touching it
-                    lo, hi = rand[(q, k)]
+                    lo, hi = CHAOS_RAND[n]
                     near = set(moved) | {x for c in moved for x in _nb(c).values()}
                     for _try in range(30):
                         try:
@@ -490,7 +506,7 @@ def geometry_mixed(rng, world, picks, pairs=None):
                         taken[g] |= set(s_)
                     segs += more
                 out[n] = (g, segs)
-            # the random shapes (owner 2026-12-16): Level 9's 32-60 rooms, built first; the others 15-40 each, its
+            # the random shapes (owner 2026-12-16): Level 9's 32-60 rooms, built first; the others 15-35 each, its
             # own roll, built from the largest down
             plan_ = [(n, rng.randint(*OTHER_SIZE)) for n in randoms if n != 9]
             plan_.sort(key=lambda t: -t[1])
@@ -684,7 +700,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
         LAST_NEED.update(need)
         src = {("1Q", lv.level_num): lv for lv in getattr(world, "levels_1q", world.levels)}
         src.update({("2Q", lv.level_num): lv for lv in getattr(world, "levels_2q", [])})
-        pairs = nine_pairs(src)                 # (0.160: Level 9's small shapes and their partners)
+        pairs = nine_pairs(src, max(list(need.values()) + [NINE_ALONE] + (list(PARTNER_Q2.values()) if q2 else [])))
         LAST_CHAOS.update(chaos_roll(rng, sizes, need, pairs, q2))
         geo, taken = geometry_mixed(rng, world, LAST_CHAOS, pairs)
     else:
