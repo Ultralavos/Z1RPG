@@ -1275,7 +1275,12 @@ def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy, bu
             link.setdefault(b, []).append(a)
     relink()
 
-    def flood(seeds):
+    came = {}                                   # (the last dflood's sides Link came into each room from)
+
+    def leaves(c, k):                           # (the last dflood: Link leaves room c by side k)
+        return any(D.passes(rs[c].room_type, a, S2[k]) for a in came.get(c, ()))
+
+    def flood(seeds):                           # (room by room: the extra ways in's parts)
         seen, todo = set(), list(seeds)
         while todo:
             c = todo.pop()
@@ -1287,6 +1292,26 @@ def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy, bu
                 if q is not None and walls[c][sd] != SOLID and walls[q][sd.opposite] != SOLID:
                     todo.append(q)
             todo += link.get(c, [])
+        return seen
+
+    def dflood(seeds):
+        # (0.221) by the side Link came in from: a chute or a T room lets him through only some of its sides (D.passes
+        # - Static Scenery seed 555's Level 3: the east half of a vertical chute led to two rooms no one could reach)
+        states, seen, todo = set(), set(), [(c, None) for c in seeds]
+        came.clear()
+        while todo:
+            c, a = todo.pop()
+            if (c, a) in states:
+                continue
+            states.add((c, a))
+            seen.add(c)
+            came.setdefault(c, set()).add(a)
+            for k, sd in S2.items():
+                q = nbr(c, k)
+                if q is not None and walls[c][sd] != SOLID and walls[q][sd.opposite] != SOLID \
+                        and D.passes(rs[c].room_type, a, sd):
+                    todo.append((q, sd.opposite))
+            todo += [(t, None) for t in link.get(c, [])]
         return seen
     ways = [ent]
     # (owner 2026-12-15) the extra dungeon entrances: a section cut off from the way in gets its own (a room there
@@ -1326,8 +1351,10 @@ def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy, bu
             rs[p_].room_num, rs[t].room_num = p_, t
             if nbr(t, "N") is not None:
                 put(t, "N", SOLID, SOLID)
-            now = flood(ways)
+            now = dflood(ways)
+            pof = {c: w for w in ways for c in flood([w])} if len(ways) > 1 else {}
             cand = [(c, k) for c in sorted(now) for k in S2 if nbr(c, k) is not None and nbr(c, k) not in now
+                    and leaves(c, k) and pof.get(c) == pof.get(nbr(c, k))
                     and not (rs[c].is_person and k == "N" and rs[c].room_action != A.MONEY_OR_LIFE)
                     and rs[c].room_type != T.ZELDA_ROOM and rs[nbr(c, k)].room_type != T.ZELDA_ROOM
                     and not (rs[c].room_type == T.NARROW_STAIR_ROOM and k == "E")
@@ -1348,9 +1375,9 @@ def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy, bu
     # a bomb wall (was: an open door) into it
     def reach_now():
         relink()
-        return flood(ways)
+        return dflood(ways)
     for _ in range(len(cells) * 2):
-        seen = flood(ways)
+        seen = dflood(ways)
         if seen == cells:
             break
         sw = _swap_stair(rs, pairs, special, seen, cells, reach_now, rng, T) if swaps is not None else None
@@ -1363,7 +1390,9 @@ def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy, bu
                         if walls[c][sd] == SHUT:
                             walls[c][sd] = OPEN
             continue
+        partof = {c: w for w in ways for c in flood([w])} if len(ways) > 1 else {}
         cand = [(c, k) for c in sorted(seen) for k in S2 if nbr(c, k) is not None and nbr(c, k) not in seen
+                and leaves(c, k) and partof.get(c) == partof.get(nbr(c, k))    # (0.221: the ways in's parts apart)
                 and not (rs[c].room_type == T.ZELDA_ROOM) and not (rs[nbr(c, k)].room_type == T.ZELDA_ROOM)
                 and not (rs[c].is_person and k == "N" and rs[c].room_action != A.MONEY_OR_LIFE)
                 and not (rs[c].room_type == T.NARROW_STAIR_ROOM and k == "E")       # (its stairs block the east)
@@ -1374,6 +1403,11 @@ def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy, bu
             raise Retry
         c, k = rng.choice(cand)
         put(c, k, BOMB, BOMB)
+    if dflood(ways) != cells:                   # (0.221: never a room no one reaches)
+        raise Retry
+    _p = [flood([w]) for w in ways]             # (the ways in's parts still apart)
+    if any(a & b for i, a in enumerate(_p) for b in _p[i + 1:]):
+        raise Retry
     # (0.173) a room walled in on every side (one a transport comes up in: the way in is the stairs) gets a bomb wall:
     # Link walks out of every room
     own = {}                                    # (each way in's part its own: extra entrances)

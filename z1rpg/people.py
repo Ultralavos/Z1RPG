@@ -40,6 +40,7 @@ def apply(world, rng, q: str, bombmen: bool, goriya: bool, muggers: list) -> dic
     """The content's people trade rooms (world's levels, vanilla cells). Returns {"stat": each stat old man's room
     (stat_list's order, then the new ones), "bomb": the bomb men's rooms, "goriya": the hungry Goriyas', "muggers":
     those still muggers, "pass": the stat old men Link walks past, "moves": [(what, from, to)] for the spoiler}."""
+    from zora.model.enums import RoomType
     lv = {L.level_num: L for L in world.levels}
     room = lambda p: lv[p[0]].block.room(p[1])
     mug = {(n, c) for n, c, _, _ in muggers}
@@ -54,7 +55,15 @@ def apply(world, rng, q: str, bombmen: bool, goriya: bool, muggers: list) -> dic
         ra, rb = room(a), room(b)
         ra.enemy_info, rb.enemy_info = rb.enemy_info, ra.enemy_info
         if ra.enemy_info.is_person != rb.enemy_info.is_person:     # (the person flag: the layout byte's)
-            ra.layout_info, rb.layout_info = rb.layout_info, ra.layout_info
+            # (0.221) the room the person left takes the other's layout - unless that one lets Link through only
+            # some of its sides (a chute, a T room: its doors were never laid out for it - Static Scenery seed 555's
+            # Level 3 lost two rooms): then both keep the person's open one
+            to_old = ra if rb.enemy_info.is_person else rb          # (the room the person left)
+            new = rb if to_old is ra else ra
+            if new.room_type in (RoomType.HORIZONTAL_CHUTE_ROOM, RoomType.VERTICAL_CHUTE_ROOM, RoomType.T_ROOM):
+                new.layout_info = to_old.layout_info
+            else:
+                ra.layout_info, rb.layout_info = rb.layout_info, ra.layout_info
 
     def men_in(n):
         return [p for p in stat.values() if p[0] == n]
