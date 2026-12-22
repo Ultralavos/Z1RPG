@@ -16,14 +16,14 @@ SCREENS = {0x4B: ("THE BEST SHOPS ARE HERE AT MCCLEAN!", 0.9), 0x2F: ("WELCOME T
 PRICES_ROM = 0x863C                     # bank 6: the caves' prices (3 a cave)
 PRICES_RAM = 0x6ABA                     # (its RAM copy: bank 6 $8400-$86FF at $687E)
 SITE = bytes.fromhex("a8b9a28548293f8d15046829c0")       # (TAY / LDA $85A2,Y / PHA / AND #$3F / STA $0415 / PLA / AND #$C0)
-REGION = "bank1q"                       # (bank 1: its quotes run - "bank1" is all but full)
+REGION = "bank1d"                       # (0.236: bank 1's free run before $A500 - "bank1", "bank1q" are all but full)
 _kept = {}
 
 
 def apply(rom: bytearray) -> None:
     from .trade import wrap
     c = R.find(rom, 1, SITE, "shopquote: the cave's quote")
-    nums = {s: quotes.add(rom, wrap(t)) for s, (t, _) in SCREENS.items()}
+    nums = {s: quotes.add(rom, wrap(t), REGION) for s, (t, _) in SCREENS.items()}
     assert all(2 * n < 0x100 for n in nums.values())
     tbl = space.alloc(rom, REGION, bytes(3 * (1 + len(SCREENS))))
     a = Asm(space.next_free(rom, REGION))

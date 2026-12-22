@@ -24,10 +24,10 @@ def reset(rom) -> None:
     shopquote.clear()
 
 
-def add(rom: bytearray, rows) -> int:
-    """New words (rows of at most 24): the new quote number."""
+def add(rom: bytearray, rows, region: str = "bank1q") -> int:
+    """New words (rows of at most 24): the new quote number (their words in region: bank 1's)."""
     from .trade import words
-    at = space.alloc(rom, "bank1q", words(rows))
+    at = space.alloc(rom, region, words(rows))
     lst = _extra.setdefault(id(rom), [])
     lst.append(at)
     return COUNT + len(lst) - 1

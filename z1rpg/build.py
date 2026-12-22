@@ -225,6 +225,7 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
             said = economy.hints(src, out, plan, seed, roll(seed)["sword_pieces"],
                                  oldhints.K if oldhints.active() else 0)
         out = bytearray(out)
+        said = economy.tree_words(out, said)    # (0.236, owner 2026-12-22: the tree old man's words on some screens)
         from . import oldhints
         old_said = []
         if oldhints.active():                   # (0.230: RPG off - the old men's hints after the paid ones)

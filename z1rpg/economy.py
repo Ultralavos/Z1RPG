@@ -374,5 +374,64 @@ def spoiler(rom: bytes, seed, said: list) -> str:
         for s in range(3):
             lines.append(f"  {CAVES[d]}, {price(d, s)} rupees: {said[3 * i + s]}")
     if len(said) > N_HINTS:
-        lines.append(f"  Dead-end tree old man, B13 (free): {said[N_HINTS]}")
+        t = tree_screen(rom)
+        lines.append(f"  Dead-end tree old man, {screen_name(t) if t is not None else 'nowhere'} (free): {said[N_HINTS]}")
     return "\n".join(lines) + "\n"
+
+
+# (0.236, owner 2026-12-22) the dead-end tree old man (the Lost Hills hint cave, dest $15) giving a hint of the pool
+# (extra entrances off): on these screens - wherever the overworld shuffle puts his cave - his own words instead
+TREE_DEST = 0x15
+_TREE = {
+    ("C16",): "WELCOME TO KING ISLAND. ENJOY YOUR STAY!",
+    ("E12",): "MCLEAN HAS NOTHING HERE TODAY!",
+    ("C12",): "ALL SHAPES DUNGEONS ARE BASICALLY CACTUSES",
+    ("C7",): "YOU SHOULD HAVE FORGOTTEN THIS SPOT TODAY",
+    ("A1", "A6"): "GANON MOVED OUT!",
+    ("H2", "D4"): "YOU WASTED A BOMB FOR THIS",
+    ("E3",): "I ALREADY RESCUED ANNIE. YOU'RE NO GOONIE!",
+    ("C1", "C2", "D1"): "GRAVE ROBBER!",
+    ("E6",): "DID THAT RAFT SEND YOU ON A WILD GOOSE CHASE?",
+    ("B2",): "I HOPE YOU DIDN'T MAKE A 2ND DM TRIP JUST TO SEE ME!",
+    ("B11",): "WERE YOU EXPECTING OCTOMAMMOTH?",
+    ("B10",): "SOUTH OF ARROW MARK WAS NOT THE SECRET",
+    ("G14",): "I'M AT THE TREE AT THE DEAD END NOW!",
+    ("G16",): "YOU'RE SO CLOSE. DON'T FORGET TO CHECK THE COAST ITEM!",
+    ("B16",): "I CAN'T FEED YOUR GAMBLING ADDICTION ANY MORE!",
+    ("A16",): "YOUR ROCK CLIMBING SKILLS ARE TOP NOTCH!",
+    ("H6",): "I LOST MY VAN, NOW I LIVE IN A CAVE DOWN BY THE RIVER",
+    ("G3", "F4", "G12"): "I FOUND 100 RUPEES HERE ONCE",
+    ("A12",): "I HOPE YOU SCREEN SCROLLED HERE",
+    ("C5", "D5", "B12", "D14", "E15"): "SORRY LINK BUT YOUR ITEM IS UNDER ANOTHER ARMOS.",
+}
+
+
+def screen_name(s: int) -> str:
+    return f"{'ABCDEFGH'[s >> 4]}{(s & 15) + 1}"
+
+
+def screen_of(name: str) -> int:
+    return "ABCDEFGH".index(name[0]) * 16 + int(name[1:]) - 1
+
+
+TREE_SAYS = {screen_of(n): t for names, t in _TREE.items() for n in names}
+
+
+def tree_screen(rom):
+    """The screen his cave is on (None: no screen has it)."""
+    from .rando import LEVEL_BLOCK_DEST
+    for s in range(128):
+        if rom[R.off(6, LEVEL_BLOCK_DEST + s)] >> 2 == TREE_DEST:
+            return s
+    return None
+
+
+def tree_words(rom, said: list) -> list:
+    """said with his hint swapped for his screen's words (when he gives one and his screen has words)."""
+    if not _kept.get("tree") or len(said) <= N_HINTS:
+        return said
+    s = tree_screen(rom)
+    if s in TREE_SAYS:
+        said = list(said)
+        said[N_HINTS] = TREE_SAYS[s]
+    return said

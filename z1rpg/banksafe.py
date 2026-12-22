@@ -39,7 +39,7 @@ def apply(rom: bytearray, ab: dict, en: dict) -> None:
     for key, stub in (("bdmg", st["bd"]), ("cdmg", st["cd"]), ("dh", st["dh"])):
         t = ab.get(key, en.get(key))
         old = bytes([0x20, t & 0xFF, t >> 8])
-        lo, hi = R.off(1, 0xA470), R.off(1, 0xBFFF) + 1
+        lo, hi = R.off(1, 0xA500), R.off(1, 0xBFFF) + 1   # (0.236: past bank1d's run)
         i = bytes(rom).find(old, lo, hi)
         assert i >= 0 and bytes(rom).find(old, i + 1, hi) < 0, f"banksafe: {key}'s JSR"
         rom[i + 1:i + 3] = stub.to_bytes(2, "little")
