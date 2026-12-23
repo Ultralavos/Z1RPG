@@ -145,7 +145,13 @@ def deal(game, rng) -> dict:
                 break
             sp = pots.pop()
         deck[sp] = c
-    return {"deck": deck, "men": men, "gshops": gshops, "swaps": swaps, "keep": keep}
+    # (owner 2026-12-23) the gambitomized shops' prices: Z1RPG's ranges - each item's price spread as the shops'
+    # (z1rpg.economy: +-20%)
+    from .rando import price
+    from .economy import SHOP_SPREAD
+    gprices = {s: [max(1, min(255, round(price(c) * rng.uniform(1 - SHOP_SPREAD, 1 + SHOP_SPREAD)))) for c in three]
+               for s, three in sorted(gshops.items())}
+    return {"deck": deck, "men": men, "gshops": gshops, "swaps": swaps, "keep": keep, "gprices": gprices}
 
 
 def logic_items(g: dict) -> dict:
@@ -277,7 +283,7 @@ def apply(rom: bytearray, g: dict) -> dict:
     tb.label("g_s").b(*gs)
     for k in range(3):
         tb.label(f"g_w{k}").b(*[g["gshops"][s][k] for s in gs])
-        tb.label(f"g_p{k}").b(*[min(255, price(g["gshops"][s][k])) for s in gs])
+        tb.label(f"g_p{k}").b(*[g["gprices"][s][k] for s in gs])
     from .rando import WARES as ROM_WARES
     kw, kp = [], []
     for d in SHOPS:
@@ -463,7 +469,7 @@ def spoiler(g: dict) -> str:
         lines.append(f"    Level {lv}, room ${rm:02X}: {nm(x)} or {nm(y)}")
     lines.append("  Gambitomized shops (buy one):")
     for s, three in sorted(g["gshops"].items()):
-        lines.append(f"    {O_name(s)}: " + ", ".join(nm(c) for c in three))
+        lines.append(f"    {O_name(s)}: " + ", ".join(f"{nm(c)} ({p})" for c, p in zip(three, g["gprices"][s])))
     lines.append("  Kept shops: " + ", ".join(f"Shop {'ABCD'[k - 0x1D]} at {O_name(s)}"
                                               for s, k in sorted(g["keep"].items(), key=lambda x: x[1])))
     lines.append("  Shop swaps:")
