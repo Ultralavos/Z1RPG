@@ -155,7 +155,7 @@ const extraOk = () => {
   $("anyroads").disabled = !["all", "open18", "random"].includes($("owshuffle").value);   // (with the caves shuffled)
   // (the test site) gambitomize: RPG off, 1Q overworld, vanilla 1Q levels (rooms shuffled too, with 1Q logic) for now
   $("gambit").disabled = !($("rpg").value === "off" && $("owquest").value === "1q" && $("secondq").value !== "yes" &&
-    ($("dungeons").value === "off" || (["within", "full", "shapes"].includes($("dungeons").value) && ["default", "1q"].includes($("dlogic").value))));
+    ($("dungeons").value === "off" || (["within", "full", "shapes", "mixed"].includes($("dungeons").value) && ["default", "1q"].includes($("dlogic").value))));
   for (const id of ["extra", "anyroads", "gambit"])           // (0.170, owner 2026-12-19: an option that can't go with the
     if ($(id).disabled && $(id).selectedIndex) {    //  others is off - in the box and in the flags)
       $(id).selectedIndex = 0;

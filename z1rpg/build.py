@@ -339,7 +339,7 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
     if d["dungeons"] == "off":                  # (owner 2026-12-23: the hungry Goriya shuffle only with a dungeon shuffle)
         d["goriya"] = False
     if o.get("gambit") == "on" and not (o.get("owquest", "1q") == "1q" and not d.get("secondq") and (
-            d.get("dungeons") == "off" or d.get("dungeons") in ("within", "full", "shapes") and not d.get("q2")
+            d.get("dungeons") == "off" or d.get("dungeons") in ("within", "full", "shapes", "mixed") and not d.get("q2")
             and not d.get("ichaos") and not d.get("tchaos"))):
         o["gambit"] = "off"         # (the test branch, owner 2026-12-23: 1Q overworld and vanilla 1Q levels - their
                                     #  rooms shuffled too, with 1Q logic)
