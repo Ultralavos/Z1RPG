@@ -991,6 +991,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             except shapes.Retry:
                 continue
             where = {k: v for k, v in where_s.items()}
+            MOVED.update({k: (k[0], v) for k, v in where_s.items()})   # (people stay in their level)
             muggers = [(n, where.get((n, c), c), st, am) for n, c, st, am in muggers]
             if q2:                              # (the 2Q tables' rooms: cellars and floor items as dealt)
                 keys = set(ex) | {(lv, rm) for lv, rms_ in rms.items() for rm in rms_}
@@ -1028,6 +1029,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             except shapes.Retry:
                 continue
             where = {k: v for k, v in where_s.items()}
+            MOVED.update({k: (k[0], v) for k, v in where_s.items()})   # (people stay in their level)
         elif o["dungeons"] == "full":
             try:
                 sets, items = full_deal(world, rng, o["pushq"], D)
