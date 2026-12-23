@@ -2,6 +2,8 @@ name: Publish the Z1RPG page
 
 # (owner 2026-12-14) The build page (web/): the build runs in the browser (Pyodide), packed with the Gambitomizer
 # and ZORA it uses (scripts/package_build.py). Settings > Pages > Source: GitHub Actions.
+# (owner 2026-12-23) The test site: the gambit-test branch's page, packed the same way, at /test/ (always run from
+# main - a push to gambit-test starts this through test-site.yml).
 
 on:
   push:
@@ -43,6 +45,20 @@ jobs:
           python-version: "3.13"
       - name: Pack the build for the page
         run: python3 scripts/package_build.py gambitomizer zora
+      - name: The test branch
+        id: test
+        run: |
+          if git ls-remote --exit-code --heads origin gambit-test; then echo "have=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.test.outputs.have == '1'
+        with:
+          ref: gambit-test
+          path: testsrc
+      - name: Pack the test site (/test/)
+        if: steps.test.outputs.have == '1'
+        run: |
+          python3 testsrc/scripts/package_build.py gambitomizer zora
+          rm -rf web/test && cp -r testsrc/web web/test
       - uses: actions/configure-pages@v5
         with:
           enablement: true
