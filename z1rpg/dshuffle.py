@@ -1010,6 +1010,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
                                                               o["ganonzelda"] != "no", (ex, fq))
                 except q2shuffle.Retry:
                     continue
+                MOVED.update({k: (k[0], v) for k, v in where.items()})   # (the test branch: people keep their level)
                 for k in keys:                  # (a floor item: with its room - within - or dealt - full)
                     if k in moved:
                         items[k] = moved[k]
@@ -1573,7 +1574,7 @@ def setup(p: dict) -> dict:
         from . import secondq
         LABELS.update(secondq.LABELS)
         if secondq.GAMBIT:                      # (the test branch: gambitomize's old men and the hint men made muggers
-            at = lambda q: PEOPLE.get(q, q)     # (where the people shuffle put him)
+            at = lambda q: MOVED.get(PEOPLE.get(q, q), PEOPLE.get(q, q))     # (the people and room shuffles)
             rando.PASS_PEOPLE[:] = [at(q) for q in secondq.GAMBIT_MEN] + [at(q) for q in secondq.GAMBIT_MUGGERS]
     elif is_2q(p["options"]):                   # (z1rpg.secondq: the second quest's tables, not the first's)
         from . import secondq

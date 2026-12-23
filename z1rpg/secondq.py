@@ -153,6 +153,7 @@ def vanilla_geo(world, quest: str) -> dict:
 
 
 GAMBIT = []                             # (the test branch: z1rpg.build - non-empty when gambitomize, RPG off, is on)
+FIXED = []                              # (and the dungeon rooms not shuffled: the people stay in their kinds' spots)
 HINT_MEN = ((5, 0x0C), (6, 0x42))       # (the second quest's two hint men in levels 1-8: game Levels 5 and 6)
 GAMBIT_MEN = tuple(sl for sl in SLOTS if sl not in HINT_MEN)    # (our five and the game's three muggers' rooms)
 GAMBIT_MUGGERS = []                     # (the hint men made muggers this build)

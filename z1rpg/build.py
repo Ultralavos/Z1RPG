@@ -342,15 +342,16 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
         d[k] = v == "yes" or (v == "random" and _Random(f"z1rpg-{k}-{seed}").random() < 0.5)
     if d["dungeons"] == "off":                  # (owner 2026-12-23: the hungry Goriya shuffle only with a dungeon shuffle)
         d["goriya"] = False
-    if o.get("gambit") == "on" and not (not d.get("secondq") and (
-            d.get("dungeons") == "off" or d.get("dungeons") in ("within", "full", "shapes", "mixed") and not d.get("q2")
-            and not d.get("ichaos") and not d.get("tchaos")) or (     # (owner 2026-12-23: the 2Q dungeons as they
-            d.get("secondq") and d.get("dungeons") == "off" and d.get("q2") and not mode.RPG     #  are, 2Q logic, RPG off)
-            and not d.get("ichaos") and not d.get("tchaos"))):
+    if o.get("gambit") == "on" and not (not d.get("ichaos") and not d.get("tchaos") and (
+            not d.get("secondq") or (d.get("dungeons") in ("off", "within", "full") and d.get("q2") and not mode.RPG))
+            and not (d.get("q2") and mode.RPG and d.get("secondq"))):
+        # (owner 2026-12-23: 1Q or 2Q logic, any dungeon rooms; the 2Q dungeons - as they are or rooms shuffled - with
+        #  2Q logic and RPG off)
         o["gambit"] = "off"         # (the test branch, owner 2026-12-23: any overworld, the 1Q levels - their rooms
                                     #  shuffled any way, with 1Q logic)
     from . import secondq as _sq
-    _sq.GAMBIT[:] = [1] if o.get("gambit") == "on" and d.get("secondq") and not mode.RPG else []
+    _sq.GAMBIT[:] = [1] if o.get("gambit") == "on" and (d.get("secondq") or d.get("q2")) and not mode.RPG else []
+    _sq.FIXED[:] = [1] if d.get("dungeons") == "off" and d.get("secondq") else []   # (2Q logic: the 2Q levels' people)
     _sq.GAMBIT_MUGGERS.clear()
     # (owner 2026-12-19) every seed: the dungeon plan (the first quest's levels spread over the grids - z1rpg.dshuffle's
     # spread_1q); a grid layout given by hand (the tests') skips it unless asked

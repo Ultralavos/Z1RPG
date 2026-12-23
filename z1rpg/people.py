@@ -80,7 +80,7 @@ def apply(world, rng, q: str, bombmen: bool, goriya: bool, muggers: list) -> dic
     # a hint man's spot, a hungry Goriya only with a mugger's or a gambitomize old man's: the game's muggers' spots
     # never a hint man's - he would block the way north)
     only = [None]
-    g2 = bool(secondq.GAMBIT) and q == "2Q"
+    g2 = bool(secondq.GAMBIT) and bool(secondq.FIXED) and q == "2Q"     # (a room shuffle: all move freely)
 
     def men_in(n):
         return [p for p in stat.values() if p[0] == n and (only[0] is None or p in only[0])]
