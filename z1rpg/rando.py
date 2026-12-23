@@ -667,7 +667,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         if o.get("gambit") == "on" and not mode.RPG:    # (the test branch: z1rpg.gambitize's deal and its logic)
             from . import gambitize
             logic.gambit = True
-            gitems, gdeal = gambitize.plan(game, logic, ldests, pieces, rng, items)
+            gitems, gdeal = gambitize.plan(game, logic, ldests, pieces, rng, items, bool(o["majors"]))
             return {"where": dict(game.where), "full": _full_dealt(), "dests": dests, "ldests": ldests,
                     "items": gitems, "options": o, "entrances": list(game.entrances), "armos": game.armos_screen,
                     "base": dict(game.items), "orig": dict(game.dests), "gambit": gdeal}

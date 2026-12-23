@@ -83,20 +83,23 @@ def weakest(codes) -> int:
     return min(codes, key=lambda c: RANK.get(c, 99))
 
 
-def deal(game, rng) -> dict:
+def deal(game, rng, shuffle: bool = True, items0: dict = None) -> dict:
     """One deal: {"deck": {spot: code}, "men": [(level, room, a, b)], "gshops": {screen: [3 codes]},
     "swaps": {(dest, slot): code}}."""
     spots = [sp for sp in game.majors if sp[0] in ("room", "cellar")]
     spots += [("coast",), ("armos",), ("cave", LETTER_CAVE), ("cave", WHITE_CAVE)]
-    n = rng.randint(10, 16)
-    cards = [POOL[i] for i in rng.sample(range(len(POOL)), n)]
-    deck_cards = cards + [POTION] * (len(spots) - n)
-    rng.shuffle(deck_cards)
-    deck = dict(zip(spots, deck_cards))
-    if deck[("coast",)] == LADDER:              # (the coast never the ladder)
-        k = rng.choice([sp for sp in spots if deck[sp] != LADDER])
-        deck[("coast",)], deck[k] = deck[k], deck[("coast",)]
-    deck[("cave", MAGICAL_CAVE)] = SWORD_UP
+    if shuffle:
+        n = rng.randint(10, 16)
+        cards = [POOL[i] for i in rng.sample(range(len(POOL)), n)]
+        deck_cards = cards + [POTION] * (len(spots) - n)
+        rng.shuffle(deck_cards)
+        deck = dict(zip(spots, deck_cards))
+        if deck[("coast",)] == LADDER:          # (the coast never the ladder)
+            k = rng.choice([sp for sp in spots if deck[sp] != LADDER])
+            deck[("coast",)], deck[k] = deck[k], deck[("coast",)]
+        deck[("cave", MAGICAL_CAVE)] = SWORD_UP
+    else:                                       # (owner 2026-12-23: no item shuffle - the items stay where they are)
+        deck = {sp: items0[sp] for sp in spots + [("cave", MAGICAL_CAVE)] if sp in items0}
     # the old men
     draw = [POOL[i] for i in rng.sample(range(len(POOL)), 16)]
     rng.shuffle(draw)
@@ -112,7 +115,9 @@ def deal(game, rng) -> dict:
     shop_screens = [s for s in game.entrances if dests[s] in SHOPS]
     keep = keep_map(game, rng)
     gshops = {s: _three(rng) for s in shop_screens if s not in keep}
-    # the swaps
+    # the swaps (no item shuffle: none - the shops kept as they are)
+    if not shuffle:
+        return _finish(rng, deck, men, gshops, {}, keep)
     have = list(deck.values())
     want = [ARROW_UP] * max(0, 2 - have.count(ARROW_UP))
     if CANDLE_UP not in have:
@@ -145,6 +150,10 @@ def deal(game, rng) -> dict:
                 break
             sp = pots.pop()
         deck[sp] = c
+    return _finish(rng, deck, men, gshops, swaps, keep)
+
+
+def _finish(rng, deck, men, gshops, swaps, keep) -> dict:
     # (owner 2026-12-23) the gambitomized shops' prices: Z1RPG's ranges - each item's price spread as the shops'
     # (z1rpg.economy: +-20%)
     from .rando import price
@@ -166,17 +175,18 @@ def logic_items(g: dict) -> dict:
     return items
 
 
-def plan(game, logic, ldests, pieces, rng, items0: dict) -> tuple:
-    """(items for rando.write, the deal) - a beatable deal, or RuntimeError."""
+def plan(game, logic, ldests, pieces, rng, items0: dict, shuffle: bool = True) -> tuple:
+    """(items for rando.write, the deal) - a beatable deal, or RuntimeError. shuffle False (major items not
+    shuffled): the items where they are, the kept shops as they are - only the old men and gambitomized shops dealt."""
     for _ in range(DEALS):
-        g = deal(game, rng)
+        g = deal(game, rng, shuffle, items0)
         for lv, rm, _a, _b in g["men"]:         # (where the shuffles left him: a person's room)
             if not game.world.levels[lv - 1].block.room(rm).enemy_info.is_person:
                 raise RuntimeError(f"gambitize: no old man in level {lv} room ${rm:02X}")
         logic.shop_screens = {k: s for s, k in g["keep"].items()}     # (the kept shops: always open)
         for _ in range(FIXES):
             items = dict(items0)
-            for sp in [sp for sp in items if sp[0] == "shop"]:
+            for sp in [sp for sp in items if sp[0] == "shop" and shuffle]:
                 del items[sp]
             items.update(logic_items(g))
             left, win = logic.check(items, ldests, pieces)
@@ -184,7 +194,7 @@ def plan(game, logic, ldests, pieces, rng, items0: dict) -> tuple:
                 out = {sp: c for sp, c in items.items() if sp[0] in ("room", "cellar", "cave", "armos", "coast", "shop")}
                 return out, g
             bad = [sp for sp in left if sp in g["deck"] and sp[0] in ("room", "cellar")]
-            if not bad:
+            if not bad or not shuffle:
                 break
             a = rng.choice(bad)
             pool = [sp for sp in g["swaps"]] + [("armos",), ("cave", WHITE_CAVE)]
@@ -357,15 +367,18 @@ def apply(rom: bytearray, g: dict) -> dict:
 
     def p4(a):
         # GB (GS, X = 3 x the cave): each swap of this shop kind - bought: NONE, no price; else GX
-        a.label("GB").b(0xA0, len(swaps) - 1)
-        a.label("gb_l").abs(0xAD, 0x0350).abs(0xD9, "pb_p").br(0xD0, "gb_n")
-        a.b(0x8A, 0x18).abs(0x79, "pb_s").b(0xAA)                          # (X + the slot)
-        a.abs(0xAD, BOUGHT).abs(0x39, "pb_b").br(0xF0, "gb_g")
-        a.abs(0xBD, CAVE_WARES).b(0x29, 0xC0, 0x09, NONE).abs(0x9D, CAVE_WARES).b(0xA9, 0x00).abs(0x9D, CAVE_PRICES)
-        a.br(0xF0, "gb_r")                                                 # (A 0: always)
-        a.label("gb_g").abs(0x20, "GX")
-        a.label("gb_r").b(0x8A, 0x38).abs(0xF9, "pb_s").b(0xAA)                          # (X back)
-        a.label("gb_n").b(0x88).br(0x10, "gb_l").b(0x60)
+        a.label("GB")
+        if swaps:                               # (no item shuffle: no swaps)
+            a.b(0xA0, len(swaps) - 1)
+            a.label("gb_l").abs(0xAD, 0x0350).abs(0xD9, "pb_p").br(0xD0, "gb_n")
+            a.b(0x8A, 0x18).abs(0x79, "pb_s").b(0xAA)                      # (X + the slot)
+            a.abs(0xAD, BOUGHT).abs(0x39, "pb_b").br(0xF0, "gb_g")
+            a.abs(0xBD, CAVE_WARES).b(0x29, 0xC0, 0x09, NONE).abs(0x9D, CAVE_WARES).b(0xA9, 0x00)
+            a.abs(0x9D, CAVE_PRICES).br(0xF0, "gb_r")                      # (A 0: always)
+            a.label("gb_g").abs(0x20, "GX")
+            a.label("gb_r").b(0x8A, 0x38).abs(0xF9, "pb_s").b(0xAA)        # (X back)
+            a.label("gb_n").b(0x88).br(0x10, "gb_l")
+        a.b(0x60)
         # GX (X: a cave table slot): its item one Link has at the top (bank 8's GTAKE says bombs) - a bomb pack at
         # the seed's bomb price (owner 2026-12-23)
         a.label("GX").abs(0xBD, CAVE_WARES).b(0x48, 0x29, 0x3F, 0xC9, NONE).br(0xF0, "gx_o")
@@ -380,10 +393,13 @@ def apply(rom: bytearray, g: dict) -> dict:
     def p3(a):
         # PB (a shop's purchase, bank 1: LDA $0422,X / AND #$3F - X the slot): a kept shop's swapped slot bought -
         # its BOUGHT bit (saved with the file)
-        a.label("PB").b(0xA0, len(swaps) - 1)
-        a.label("pb_l").abs(0xAD, 0x0350).abs(0xD9, "pb_p").br(0xD0, "pb_n").b(0x8A).abs(0xD9, "pb_s").br(0xD0, "pb_n")
-        a.abs(0xAD, BOUGHT).abs(0x19, "pb_b").abs(0x8D, BOUGHT)
-        a.label("pb_n").b(0x88).br(0x10, "pb_l").abs(0xBD, 0x0422).b(0x29, 0x3F, 0x60)
+        a.label("PB")
+        if swaps:
+            a.b(0xA0, len(swaps) - 1)
+            a.label("pb_l").abs(0xAD, 0x0350).abs(0xD9, "pb_p").br(0xD0, "pb_n").b(0x8A).abs(0xD9, "pb_s")
+            a.br(0xD0, "pb_n").abs(0xAD, BOUGHT).abs(0x19, "pb_b").abs(0x8D, BOUGHT)
+            a.label("pb_n").b(0x88).br(0x10, "pb_l")
+        a.abs(0xBD, 0x0422).b(0x29, 0x3F, 0x60)
         a.label("pb_p").b(*[PERSON0 + d - 0x10 for d, _ in swaps])
         a.label("pb_s").b(*[slot for _, slot in swaps])
         a.label("pb_b").b(*[1 << k for k in range(len(swaps))])
@@ -472,7 +488,7 @@ def spoiler(g: dict) -> str:
         lines.append(f"    {O_name(s)}: " + ", ".join(f"{nm(c)} ({p})" for c, p in zip(three, g["gprices"][s])))
     lines.append("  Kept shops: " + ", ".join(f"Shop {'ABCD'[k - 0x1D]} at {O_name(s)}"
                                               for s, k in sorted(g["keep"].items(), key=lambda x: x[1])))
-    lines.append("  Shop swaps:")
+    lines.append("  Shop swaps:" + ("" if g["swaps"] else " none (major items not shuffled)"))
     for (d, slot), c in sorted(g["swaps"].items()):
         lines.append(f"    Shop {'ABCD'[d - 0x1D]} slot {slot + 1}: {nm(c)}")
     return "\n".join(lines) + "\n"
