@@ -303,7 +303,7 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
                 info["spoiler_text"] += _PP.spoiler(dp["people"]["moves"])
             info["spoiler_text"] += "".join(f"\n  Level 9 old man ({n}): {l9_said[t]}" for t, n in
                                             ((0x4B, "guardian"), (0x4C, "Ganon"), (0x4D, "Zelda"), (0x4E, "arrows"))
-                                            if t in l9_said)
+                                            if t in l9_said and t not in ((dp or {}).get("people") or {}).get("left9", ()))
             if mode.RPG:
                 from . import damage
                 info["spoiler_text"] += damage.spoiler()

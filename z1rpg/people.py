@@ -36,6 +36,16 @@ def stat_list(q: str) -> list:
     return list(secondq.SLOTS) if q == "2Q" else list(statmen.CANDIDATES) + [HIDDEN]
 
 
+GROUPS = ((1, 2, 5, 7), (3, 4, 6, 8))     # (levels sharing a person-words table by type: bank 1 $8A1B / $8A61)
+
+
+def _same_group(lv, n) -> list:
+    """Every room with a person in the levels that read the same words table as level n."""
+    g = next((g for g in GROUPS if n in g), (n,))
+    return [(m, r.room_num) for m in g for r in lv[m].rooms
+            if r.room_num in lv[m].room_nums and r.enemy_info.is_person]
+
+
 def apply(world, rng, q: str, bombmen: bool, goriya: bool, muggers: list) -> dict:
     """The content's people trade rooms (world's levels, vanilla cells). Returns {"stat": each stat old man's room
     (stat_list's order, then the new ones), "bomb": the bomb men's rooms, "goriya": the hungry Goriyas', "muggers":
@@ -48,7 +58,7 @@ def apply(world, rng, q: str, bombmen: bool, goriya: bool, muggers: list) -> dic
     # aren't there)
     stat = {p: p for p in stat_list(q) if p not in mug and room(p).enemy_info.is_person}
     bombs, gors = list(BOMB[q]), list(GORIYA[q])
-    out = {"pass": [], "moves": [], "extra": []}
+    out = {"pass": [], "moves": [], "extra": [], "left9": []}
     guard = lv[9].entrance_room - 16
 
     def swap(a, b):
@@ -99,6 +109,14 @@ def apply(world, rng, q: str, bombmen: bool, goriya: bool, muggers: list) -> dic
             else:                               # (Level 9's man: a stat old man now)
                 out["extra"].append(p)
                 taken9.append(t)
+                # (owner 2026-12-23) out of Level 9: words of his own - type $52, whose quote ($1A in levels 1, 2, 5
+                # and 7, $1E in 3, 4, 6 and 8) no one else there says (RPG off: one of z1rpg.oldhints' own hints)
+                from zora.model.enums import Enemy
+                from dataclasses import replace as _rp
+                r_ = room(p)
+                out["left9"].append(int(r_.enemy_info.enemy))
+                if not any(room(x).enemy_info.enemy == Enemy.ELDER_6 for x in _same_group(lv, p[0])):
+                    r_.enemy_info = _rp(r_.enemy_info, enemy=Enemy.ELDER_6)
         return moved
 
     taken9 = []
