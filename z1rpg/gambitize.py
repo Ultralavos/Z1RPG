@@ -100,7 +100,9 @@ def deal(game, rng) -> dict:
     # the old men
     draw = [POOL[i] for i in rng.sample(range(len(POOL)), 16)]
     rng.shuffle(draw)
-    men = [(lv, rm, a, b) for (lv, rm), (a, b) in zip(OLD_MEN, _pairs(rng, draw, len(OLD_MEN)))]
+    from .dshuffle import MOVED, PEOPLE         # (the people and room shuffles: each old man where he went)
+    at = lambda p: MOVED.get(PEOPLE.get(p, p), PEOPLE.get(p, p))
+    men = [(*at((lv, rm)), a, b) for (lv, rm), (a, b) in zip(OLD_MEN, _pairs(rng, draw, len(OLD_MEN)))]
     # the shops
     dests = game.dests
     shop_screens = [s for s in game.entrances if dests[s] in SHOPS]
@@ -158,6 +160,9 @@ def plan(game, logic, ldests, pieces, rng, items0: dict) -> tuple:
     """(items for rando.write, the deal) - a beatable deal, or RuntimeError."""
     for _ in range(DEALS):
         g = deal(game, rng)
+        for lv, rm, _a, _b in g["men"]:         # (where the shuffles left him: a person's room)
+            if not game.world.levels[lv - 1].block.room(rm).enemy_info.is_person:
+                raise RuntimeError(f"gambitize: no old man in level {lv} room ${rm:02X}")
         logic.shop_screens = {k: s for s, k in g["keep"].items()}     # (the kept shops: always open)
         for _ in range(FIXES):
             items = dict(items0)
@@ -252,7 +257,7 @@ def apply(rom: bytearray, g: dict) -> dict:
     from .rando import price
     b1 = lambda x: R.off(1, x)
     men = g["men"]
-    vanilla = {lv: rom[b1(TABLE) + 2 * lv] | rom[b1(TABLE) + 2 * lv + 1] << 8 for lv in range(1, 9)}
+    vanilla = {lv: rom[b1(TABLE) + 2 * lv] | rom[b1(TABLE) + 2 * lv + 1] << 8 for lv in range(1, 10)}
     gs = sorted(g["gshops"])
     tb = Asm(space.next_free(rom, "bank1q"))
     # the tables (bank 1's quotes run), then the code (its other free runs)
@@ -260,8 +265,8 @@ def apply(rom: bytearray, g: dict) -> dict:
     tb.label("m_rm").b(*[rm for _, rm, _, _ in men])
     tb.label("m_a").b(*[x for _, _, x, _ in men])
     tb.label("m_b").b(*[x for _, _, _, x in men])
-    tb.label("v_hi").b(0, *[(vanilla[lv] - 1) >> 8 for lv in range(1, 9)])
-    tb.label("v_lo").b(0, *[(vanilla[lv] - 1) & 0xFF for lv in range(1, 9)])
+    tb.label("v_hi").b(0, *[(vanilla[lv] - 1) >> 8 for lv in range(1, 10)])
+    tb.label("v_lo").b(0, *[(vanilla[lv] - 1) & 0xFF for lv in range(1, 10)])
     tb.label("g_s").b(*gs)
     for k in range(3):
         tb.label(f"g_w{k}").b(*[g["gshops"][s][k] for s in gs])
@@ -338,7 +343,7 @@ def apply(rom: bytearray, g: dict) -> dict:
     t = dict(tb.labels)
     t.update(place(p1, t))
     t.update(place(p2, t))
-    for lv in range(1, 9):
+    for lv in range(1, 10):                     # (level 9 too: a shuffle can put an old man there)
         R.put(rom, 1, TABLE + 2 * lv, t["om"].to_bytes(2, "little"))
     from . import shopquote
     at = shopquote._kept["gs_at"]

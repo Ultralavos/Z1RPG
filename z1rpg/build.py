@@ -173,6 +173,9 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
         trade.SCREEN_QUEST[:] = []
     oq = owquest.resolve(o.get("owquest", "1q"), seed)
     owquest.FULL_WHERE.clear()                  # (0.237: none from a build before)
+    from . import dshuffle as _ds
+    _ds.MOVED.clear()
+    _ds.PEOPLE.clear()
     # (0.194) any seed whose dungeons' deal finds no beatable game: the deal's roll again (z1rpg.owquest's ATTEMPT; a
     # rare shapes / extra seed); dungeons only on a mixed overworld: its levels' door screens rolled again too
     tries = 8 if o["owshuffle"] in ("dungeons", "all") and oq in ("1qmix", "2qmix") else 4
@@ -206,9 +209,6 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
 
 def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
     from . import mode
-    if o.get("gambit") == "on" and not (o.get("owquest", "1q") == "1q" and d.get("dungeons") == "off"
-                                        and not d.get("secondq")):
-        o["gambit"] = "off"         # (the test branch, owner 2026-12-23: 1Q overworld and vanilla 1Q levels first)
     # (owner 2026-12-20) the item counter (off / on / with compass) and the level numbers (shown / hidden / until the
     # map); unset, the old flags' (on: with compass / until the map); random one of the three, its own stream
     h2 = _Random(f"z1rpg-hud2-{seed}")
@@ -336,6 +336,11 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
     for k in ("bombmen", "goriya"):             # (owner 2026-12-19: z1rpg.people - random one roll a seed, its own)
         v = d.get(k, "no")
         d[k] = v == "yes" or (v == "random" and _Random(f"z1rpg-{k}-{seed}").random() < 0.5)
+    if o.get("gambit") == "on" and not (o.get("owquest", "1q") == "1q" and not d.get("secondq") and (
+            d.get("dungeons") == "off" or d.get("dungeons") in ("within", "full") and not d.get("q2")
+            and not d.get("ichaos") and not d.get("tchaos"))):
+        o["gambit"] = "off"         # (the test branch, owner 2026-12-23: 1Q overworld and vanilla 1Q levels - their
+                                    #  rooms shuffled too, with 1Q logic)
     # (owner 2026-12-19) every seed: the dungeon plan (the first quest's levels spread over the grids - z1rpg.dshuffle's
     # spread_1q); a grid layout given by hand (the tests') skips it unless asked
     if layout is None or d["dungeons"] != "off" or d["bosses"] or d["ganonzelda"] != "no" or d["secondq"] or d["q2"] \

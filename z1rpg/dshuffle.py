@@ -923,6 +923,10 @@ def spread_1q(world, src: bytes) -> None:
     world.blocks = [b1, world.blocks[1], g3, g4]
 
 
+MOVED = {}      # (the test branch: z1rpg.gambitize) the room shuffle's rooms: (level, old room) -> (level, new room)
+PEOPLE = {}     # (and the people shuffle's old men, before it: their room -> the room they went to)
+
+
 def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
     """The seed's dungeons: {"bank6": [(cpu, bytes)], "where": {(level, old room): new room}}."""
     from . import rando
@@ -935,6 +939,8 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
     from zora.rom.serialize.levels import encode_level_block, _serialize_level_info
     for attempt in range(TRIES * (3 if o["dungeons"] == "mixed" else 1)):     # (mixed chaos: more tries)
         world = D.parse(rando.hybrid(src, out))
+        MOVED.clear()
+        PEOPLE.clear()
         where, ways, stairs, items, foreign = {}, {}, {}, None, {}
         layout = None
         starts = {}
@@ -956,6 +962,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             if not (o["bombmen"] or o["goriya"]):
                 return muggers
             ppl = people.apply(world, rng, "2Q" if q2 else "1Q", bool(o["bombmen"]), bool(o["goriya"]), muggers)
+            PEOPLE.update({p_: s_ for p_, s_ in zip(people.stat_list("2Q" if q2 else "1Q"), ppl["stat"]) if s_})
             return ppl["muggers"]
         from . import mode
         if not q2 and mode.RPG:
@@ -1031,6 +1038,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             qty = {lv.level_num: lv.qty_table for lv in world.levels}
             w = shuffle_level(level, rng, o["pushq"], D, sets[n] if items is not None else None, qty)
             where.update({(n, card.old): c for card, c in w.items() if card.lv == n})
+            MOVED.update({(card.lv, card.old): (n, c) for card, c in w.items()})
             foreign[n] = sum(card.lv != n for card in w)
             if items is not None:
                 for card, c in w.items():
