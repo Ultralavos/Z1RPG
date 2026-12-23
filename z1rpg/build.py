@@ -329,6 +329,8 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
     for k in ("bombmen", "goriya"):             # (owner 2026-12-19: z1rpg.people - random one roll a seed, its own)
         v = d.get(k, "no")
         d[k] = v == "yes" or (v == "random" and _Random(f"z1rpg-{k}-{seed}").random() < 0.5)
+    if d["dungeons"] == "off":                  # (owner 2026-12-23: the hungry Goriya shuffle only with a dungeon shuffle)
+        d["goriya"] = False
     # (owner 2026-12-19) every seed: the dungeon plan (the first quest's levels spread over the grids - z1rpg.dshuffle's
     # spread_1q); a grid layout given by hand (the tests') skips it unless asked
     if layout is None or d["dungeons"] != "off" or d["bosses"] or d["ganonzelda"] != "no" or d["secondq"] or d["q2"] \
