@@ -262,6 +262,7 @@ def spoiler(g: dict) -> str:
 # ---- the game (RPG on) ----------------------------------------------------------------------------------------------
 CUR = None                              # (z1rpg.build's _build: the plan's deal while the game is built)
 TEXT = ["THANK YOU FOR RESCUING", "ME! CHOOSE WISELY!"]   # (owner 2026-12-23: the old men's words)
+ITEM_MUG_TEXT = ["THIS IS GONNA COST YOU,", "BUDDY!"]       # (owner 2026-12-23: the 2Q item muggers')
 GM, GR_C = 0x0172, 0x0173               # RAM (the stack page's bottom, past z1rpg.statmen's PST): the stat old man's
                                         # number (CHOICE's Y); the item taken
 GT_G, GT_S = 0x0174, 0x0175             # (this cave a gambitomized shop; the purchase a swapped slot's)

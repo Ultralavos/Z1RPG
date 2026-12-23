@@ -82,6 +82,10 @@ def apply(rom: bytearray, choice: dict) -> None:
     gw = gambit_rpg.men_wares()                 # (the test branch: items in place of 1-3 boosts, their own words)
     QUOTE = quotes.add(rom, gambit_rpg.TEXT if gw else TEXT)
     QUOTE2 = quotes.add(rom, MUG_TEXT) if muggers else QUOTE
+    from . import secondq                       # (the test branch, owner 2026-12-23: the item muggers' own words)
+    imk = set(secondq.ITEM_MUGGERS) if gw else set()
+    imq = [bool((tuple(st), tuple(am)) in imk) for _n, _c, st, am in muggers]
+    QUOTE3 = quotes.add(rom, gambit_rpg.ITEM_MUG_TEXT) if any(imq) else QUOTE2
     if muggers:
         cave_patches(rom)
     nstat = len(choice["men"])
@@ -112,7 +116,11 @@ def apply(rom: bytearray, choice: dict) -> None:
             a.abs(0xB9, f"a{k}").abs(0x8D, PRICES + k)
         a.label("ch_c").abs(0xAE, SAVX).abs(0x20, INIT_CAVE)
         a.abs(0xAD, MUGR).b(0xC5, 0xEB).br(0xF0, "ch_q2").b(0xA9, 2 * QUOTE).br(0xD0, "ch_q")
-        a.label("ch_q2").b(0xA9, 2 * QUOTE2)
+        a.label("ch_q2")
+        if any(imq):                            # (each mugger's words by his number: MUGA)
+            a.abs(0xAC, MUGA).abs(0xB9, "m_q2")
+        else:
+            a.b(0xA9, 2 * QUOTE2)
         a.label("ch_q").abs(0x8D, 0x0415)
         a.b(0xA2, 0x00).label("rs").b(0x68).abs(0x9D, PRICES).b(0x68).abs(0x9D, WARES).b(0xE8, 0xE0, 0x03)
         a.br(0xD0, "rs").abs(0xAE, SAVX).b(0x60)
@@ -131,6 +139,8 @@ def apply(rom: bytearray, choice: dict) -> None:
                       | (0x80 if am and k != 1 else 0) for lv, rm, offer, am in men])
     for k in range(3):
         put(f"a{k}", [am[k] for _, _, _, am in men[nstat:]], nstat)
+    if any(imq):
+        put("m_q2", [2 * (QUOTE3 if q else QUOTE2) for q in imq])
     put("m_lv", [lv for lv, _, _, _ in men])
     put("m_rm", [room for _, room, _, _ in men])
     lvs = range(min(vanilla), max(vanilla) + 1)
