@@ -115,20 +115,21 @@ def deal(game, rng, shuffle: bool = True, items0: dict = None) -> dict:
     shop_screens = [s for s in game.entrances if dests[s] in SHOPS]
     keep = keep_map(game, rng)
     gshops = {s: _three(rng) for s in shop_screens if s not in keep}
-    # the swaps (no item shuffle: none - the shops kept as they are)
-    if not shuffle:
-        return _finish(rng, deck, men, gshops, {}, keep)
-    have = list(deck.values())
-    want = [ARROW_UP] * max(0, 2 - have.count(ARROW_UP))
-    if CANDLE_UP not in have:
-        want.append(CANDLE_UP)
-    want += [c for c in PRIORITY if c not in have]
+    # the swaps
     slots = []
     for d in (0x1F, 0x20, 0x1D, 0x1E):
         ware = SWAP[d]
         slot = next((k for k in range(3) if game.wares[d][k] & 0x3F == ware),     # (moved by another flag: a
                     next((k for k in range(3) if game.wares[d][k] & 0x3F in POOL), 1))  # pool item's slot)
         slots.append((d, slot))
+    if not shuffle:                             # (owner 2026-12-23, no item shuffle: the four slots keep their own
+        return _finish(rng, deck, men, gshops,  #  items - bait, blue ring, wood arrows, blue candle - sold once)
+                       {(d, k): game.wares[d][k] & 0x3F for d, k in slots}, keep)
+    have = list(deck.values())
+    want = [ARROW_UP] * max(0, 2 - have.count(ARROW_UP))
+    if CANDLE_UP not in have:
+        want.append(CANDLE_UP)
+    want += [c for c in PRIORITY if c not in have]
     rng.shuffle(slots)
     swaps = {}
     for sl in slots:
@@ -488,7 +489,7 @@ def spoiler(g: dict) -> str:
         lines.append(f"    {O_name(s)}: " + ", ".join(f"{nm(c)} ({p})" for c, p in zip(three, g["gprices"][s])))
     lines.append("  Kept shops: " + ", ".join(f"Shop {'ABCD'[k - 0x1D]} at {O_name(s)}"
                                               for s, k in sorted(g["keep"].items(), key=lambda x: x[1])))
-    lines.append("  Shop swaps:" + ("" if g["swaps"] else " none (major items not shuffled)"))
+    lines.append("  Shop swaps (sold once):")
     for (d, slot), c in sorted(g["swaps"].items()):
         lines.append(f"    Shop {'ABCD'[d - 0x1D]} slot {slot + 1}: {nm(c)}")
     return "\n".join(lines) + "\n"
