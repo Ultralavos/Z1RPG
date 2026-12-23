@@ -72,7 +72,7 @@ flags=table(['Option','What it does'],[
  ('Dungeon logic','Same as dungeons, 1Q, 2Q, random, 1Q chaos, 2Q chaos or total chaos. Picks which quest\'s rooms, items, old men and monsters the dungeons use. 2Q logic swaps level numbers 2-3, 4-5 and 7-8. Chaos puts each item on the floor or in a cellar at random. Total chaos also deals the items to different levels.'),
  ('RPG','On (the default), off or random. Off: the original game - its items, caves, hearts, enemies and shops (prices still spread) - with the other options still at work.'),
  ('Shuffle bomb upgrade men','No, yes or random: the bomb upgrade men move to other levels, trading rooms with old men.'),
- ('Shuffle hungry Goriya','No, yes or random: the hungry Goriya moves to another level (Level 9 too), trading rooms with an old man, who becomes a stat old man. In a level without Goriyas it is a hungry something else.'),
+ ('Shuffle hungry Goriya','No, yes or random: the hungry Goriya moves to another level (Level 9 too), trading rooms with an old man, who becomes a stat old man. In a level without Goriyas it is a hungry something else. Only with a dungeon shuffle on.'),
  ('Dungeon','1Q dungeons, 2Q dungeons, random shapes (a new shape for every level) or mixed chaos (a mix of all three).'),
  ('Dungeon room shuffle','Shuffle rooms within each dungeon or across all of them.'),
  ('Extra dungeon entrances','A cut-off part of a dungeon gets its own entrance.'),

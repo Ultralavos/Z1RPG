@@ -336,6 +336,8 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
     for k in ("bombmen", "goriya"):             # (owner 2026-12-19: z1rpg.people - random one roll a seed, its own)
         v = d.get(k, "no")
         d[k] = v == "yes" or (v == "random" and _Random(f"z1rpg-{k}-{seed}").random() < 0.5)
+    if d["dungeons"] == "off":                  # (owner 2026-12-23: the hungry Goriya shuffle only with a dungeon shuffle)
+        d["goriya"] = False
     if o.get("gambit") == "on" and not (o.get("owquest", "1q") == "1q" and not d.get("secondq") and (
             d.get("dungeons") == "off" or d.get("dungeons") in ("within", "full") and not d.get("q2")
             and not d.get("ichaos") and not d.get("tchaos"))):
