@@ -98,7 +98,8 @@ def apply(rom: bytearray, g) -> None:
             "stick: the hiding sprites")
     c = R.find(rom, 1, bytes.fromhex("a2088e0206c90e"), "stick: TakeItem")
     h = helpers(0)
-    R.patch(rom, 1, c, bytes.fromhex("a2088e0206"), bytes([0x20]) + h.labels["take"].to_bytes(2, "little"),
+    take = h.labels["take"]
+    R.patch(rom, 1, c, bytes.fromhex("a2088e0206"), bytes([0x20]) + take.to_bytes(2, "little"),
             "stick: TakeItem")
     # the weapon draw's palette: a sword's by tier (SWPAL, DRAW's; owner 2026-12-15: tier 5 the monsters' 3) - was its
     # level - 1 - else (the wand) WPAL - was ORA #$01
@@ -153,6 +154,16 @@ def helpers(back: int):
     # TAKE: any sword (items 1-3) is the next weapon (progressive: the tier + 1, at most 5); A kept; the game's two
     # (owner 2026-12-14) the rods: the game's wand (item $10) the Ice Rod; FIRE_ROD_ITEM the Fire Rod (TakeItem takes
     # it as the wand: z1rpg.quest's TK), the rod's bit its own
+    from .stats import ROUTINES as _RT
+    from .gate import GATE as _GT
+    from . import gambit_rpg as _GR
+    if _GR.CUR:                                 # (the test branch: z1rpg.gambit_rpg - bank 8's GTR first: an item at
+        from .stats import ROUTINES             #  its top, the rods' bits and the sword's tier; then a boost, PG)
+        from .gate import GATE
+        a.label("take").b(0xA2, _RT.index("GTR")).abs(0x20, _GT).b(0x48, 0xC9, 0x25).br(0x90, "t_x")
+        a.b(0xC9, 0x41).br(0xB0, "t_x").b(0xA2, ROUTINES.index("BOOST")).abs(0x20, GATE)
+        a.label("t_x").b(0x68, 0xA2, ROUTINES.index("PG")).abs(0x20, GATE).b(0xA2, 0x08).abs(0x8E, 0x0602).b(0x60)
+        return _helpers_tail(a)
     a.label("take").b(0x48, 0xC9, FIRE_ROD_ITEM).br(0xD0, "t_w").b(0xA2, 0x02).br(0xD0, "t_i")
     a.label("t_w").b(0xC9, ICE_ROD_ITEM).br(0xD0, "t_b").b(0xA2, 0x01)
     a.label("t_i").b(0x8A).abs(0x0D, WAND).abs(0x8D, WAND).abs(0xAD, WSEL).br(0xD0, "t_x")      # the rod owned
@@ -166,6 +177,10 @@ def helpers(back: int):
     a.abs(0xAD, TIER).b(0xC9, len(BASES) - 1).br(0xB0, "t_x").abs(0xEE, TIER)
     # (owner 2026-12-14) a ring or a boomerang: the next one (bank 8's PG)
     a.label("t_x").b(0x68, 0xA2, ROUTINES.index("PG")).abs(0x20, GATE).b(0xA2, 0x08).abs(0x8E, 0x0602).b(0x60)
+    return _helpers_tail(a)
+
+
+def _helpers_tail(a):
     from .stats import MP, WAND_MP
     # (z1rpg.mapcomp's notes) MPCK: a rod's shot (fixed bank $F823: LDA #$04 / STA $0604, its sound) costs WAND_MP; without it no shot
     # (owner 2026-12-15: z1rpg.upgrade's wand - its UDRAW zeroes the two WAND_MP operands, MPCK + 4 and + 8)

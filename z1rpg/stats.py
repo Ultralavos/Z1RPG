@@ -917,6 +917,8 @@ def _routines(a: Asm, g: Gate):
     a.label("mu_8o").b(0xA9, 0x01)
     a.label("mu_8r").b(0x60)
     a.label("mugt").b(*([v for row in MUG_AMOUNTS for v in row] or [0]))   # (each mugger's five amounts: z1rpg.statmen)
+    from . import gambit_rpg
+    gambit_rpg.routine(a)
     for name in ROUTINES:
         g.fn(name)
 
@@ -926,7 +928,7 @@ GAINS = [(16, 4, 6, 4, 4)] * (MAX_LV - 1)    # (the build sets the seed's: level
 MUG_AMOUNTS = []                         # (the build sets the seed's: each mugger's HP, MP, STR, INT, DEF taken - 0 not offered)
 BOOSTS = (25, 10, 6, 6, 6)                    # (the build sets the seed's: z1rpg.statmen - HP, MP, STR, INT, DEF)
 ROUTINES = ("DMG", "HSTEP", "HEART", "CONT", "START", "TAKE", "SYNC", "KILL", "DRAW", "BOOM", "ICE", "TCAVE", "BOOST", "MCG",
-            "PV", "PG", "LEECH", "RCATCH")
+            "PV", "PG", "LEECH", "RCATCH", "GTR")     # (GTR: the test branch's z1rpg.gambit_rpg - an RTS without it)
 
 
 GLYPHS = [bytes(8)] * 9                       # (the build sets the HUD's digits 1-9: z1rpg.mapcomp.glyphs)

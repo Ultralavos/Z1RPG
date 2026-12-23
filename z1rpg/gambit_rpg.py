@@ -43,7 +43,9 @@ def line(c):
 
 
 def _clash(c, got) -> bool:
-    return any(c == g or (line(c) and line(c) == line(g)) for g in got)
+    """Never two of one upgrade line - nor two quest items (one quest item a room or screen: z1rpg.trade's TQ)."""
+    return any(c == g or (line(c) and line(c) == line(g)) or (isinstance(c, tuple) and isinstance(g, tuple))
+               for g in got)
 
 
 def pool_of(game) -> list:
@@ -232,3 +234,98 @@ def spoiler(g: dict) -> str:
     for (d, slot), c in sorted(g["swaps"].items()):
         lines.append(f"    Shop {'ABCD'[d - 0x1D]} slot {slot + 1}: {nm(c)}")
     return "\n".join(lines) + "\n"
+
+
+# ---- the game (RPG on) ----------------------------------------------------------------------------------------------
+CUR = None                              # (z1rpg.build's _build: the plan's deal while the game is built)
+TEXT = ["THANK YOU FOR RESCUING", "ME! CHOOSE WISELY!"]   # (owner 2026-12-23: the old men's words)
+GM, GR_C = 0x0172, 0x0173               # RAM (the stack page's bottom, past z1rpg.statmen's PST): the stat old man's
+                                        # number (CHOICE's Y); the item taken
+GT_G, GT_S = 0x0174, 0x0175             # (this cave a gambitomized shop; the purchase a swapped slot's)
+ONE_OFFS = {0x0A: 0x065A, 0x0C: 0x0660, 0x0D: 0x0663, 0x05: 0x065C, 0x11: 0x0661, 0x0B: 0x0664, 0x14: 0x0665,
+            0x15: 0x0666, 0x1C: 0x0676}
+TOPS = {0x08: (0x0659, 2), 0x09: (0x0659, 2), 0x12: (0x0662, 2), 0x13: (0x0662, 2), 0x06: (0x065B, 2),
+        0x07: (0x065B, 2)}
+
+
+def ware(w) -> int:
+    """A stat old man's ware: an item's code (a quest item: the quest reward ware), a boost's $25 + its stat."""
+    from .statmen import FIRST_ITEM
+    from .trade import QREWARD
+    if isinstance(w, tuple) and w[0] == "stat":
+        return FIRST_ITEM + w[1]
+    return QREWARD if isinstance(w, tuple) else w
+
+
+def men_wares() -> dict:
+    """{(level, room): [three wares]} of the deal (z1rpg.statmen's tables)."""
+    return {(lv, rm): [ware(w) for w in wares] for lv, rm, _o, wares in (CUR or {}).get("men", ())}
+
+
+def quest_places() -> list:
+    """(level, room or screen, quest item) of the old men's and gambitomized shops' quest items (z1rpg.trade's TQ)."""
+    out = []
+    for lv, rm, _o, wares in (CUR or {}).get("men", ()):
+        out += [(lv, rm, w[1]) for w in wares if isinstance(w, tuple) and w[0] != "stat"]
+    for s, t in (CUR or {}).get("gshops", {}).items():
+        out += [(0, s, c[1]) for c in t if isinstance(c, tuple)]
+    return out
+
+
+def routine(a) -> None:
+    """GTR (bank 8; stick's TAKE calls it first, A the item -> the item given): an item Link has at its top (a sword
+    at tier 5, a line at its top, the magical boomerang, a one-of he has, the rod he has, the red bombs) - in a stat
+    old man's room the boost it replaced, in a shop (the gambitomized ones', a swapped slot) a bomb pack, a kept
+    shop's own item as it is, elsewhere a blue potion. Else as it is."""
+    a.label("GTR")
+    if not CUR:
+        a.b(0x60)
+        return
+    from .gate import ARG
+    from .stick import TIER, WAND, BASES, WSEL
+    from .redbomb import RED
+    from .gambitize import BOMBS
+    men = CUR["men"]
+    a.b(0xBA).abs(0xBD, ARG).abs(0x8D, GR_C)
+    # the top?
+    a.b(0xC9, 0x01).br(0x90, "gr_l").b(0xC9, 0x04).br(0xB0, "gr_l")
+    a.abs(0xAD, TIER).b(0xC9, len(BASES) - 1).abs(0x4C, "gr_t")                 # (a sword: C set at the top)
+    a.label("gr_l")
+    for code, (addr, top) in sorted(TOPS.items()):
+        a.abs(0xAD, GR_C).b(0xC9, code).br(0xD0, f"gr_n{code}").abs(0xAD, addr).b(0xC9, top).abs(0x4C, "gr_t")
+        a.label(f"gr_n{code}")
+    a.abs(0xAD, GR_C).b(0xC9, 0x1D).br(0xF0, "gr_bm").b(0xC9, 0x1E).br(0xD0, "gr_rd")
+    a.label("gr_bm").abs(0xAD, 0x0675).abs(0x4C, "gr_z")
+    a.label("gr_rd").b(0xC9, ICE_ROD).br(0xD0, "gr_fr").abs(0xAD, WAND).b(0x29, 0x01).abs(0x4C, "gr_z")
+    a.label("gr_fr").b(0xC9, FIRE_ROD).br(0xD0, "gr_rb").abs(0xAD, WAND).b(0x29, 0x02).abs(0x4C, "gr_z")
+    a.label("gr_rb").b(0xC9, RED_BOMBS).br(0xD0, "gr_o").abs(0xAD, RED).abs(0x4C, "gr_z")
+    a.label("gr_o").b(0xA0, len(ONE_OFFS) - 1)
+    a.label("gr_ol").abs(0xD9, "gr_oc").br(0xF0, "gr_of").b(0x88).br(0x10, "gr_ol").abs(0x4C, "gr_r")   # (none: as it is)
+    a.label("gr_of").abs(0xB9, "gr_lo").b(0x85, 0x00).abs(0xB9, "gr_hi").b(0x85, 0x01, 0xA0, 0x00, 0xB1, 0x00)
+    a.label("gr_z").br(0xF0, "gr_r").abs(0x4C, "gr_top")                        # (not 0: he has it)
+    a.label("gr_t").br(0xB0, "gr_top")
+    # as it is: the rods' bits and the sword's tier (z1rpg.stick's TAKE's, moved here with gambitomize)
+    a.label("gr_r").abs(0xAD, GR_C).b(0xA2, 0x02, 0xC9, FIRE_ROD).br(0xF0, "gr_rod").b(0xCA, 0xC9, ICE_ROD).br(0xD0, "gr_sw")
+    a.label("gr_rod").b(0x8A).abs(0x0D, WAND).abs(0x8D, WAND).abs(0xAD, WSEL).br(0xD0, "gr_x").abs(0x8E, WSEL).b(0x60)
+    a.label("gr_sw").b(0xC9, 0x04).br(0xB0, "gr_x").b(0xC9, 0x01).br(0x90, "gr_x")
+    a.abs(0xAD, TIER).b(0xC9, len(BASES) - 1).br(0xB0, "gr_x").abs(0xEE, TIER)
+    a.label("gr_x").b(0x60)
+    # at the top: where is he?
+    a.label("gr_top").b(0xA5, 0x10).br(0xF0, "gr_ow").abs(0xAD, 0x0350).b(0xC9, 0x6B).br(0xD0, "gr_pot")
+    a.abs(0xAC, GM).b(0xC0, len(men)).br(0xB0, "gr_pot")                        # (a stat old man: his boost)
+    for k in range(3):
+        a.abs(0xB9, f"gr_w{k}").abs(0xCD, GR_C).br(0xD0, f"gr_m{k}").abs(0xB9, f"gr_f{k}").br(0xD0, "gr_set")
+        a.label(f"gr_m{k}")
+    a.abs(0x4C, "gr_pot")
+    a.label("gr_ow").abs(0xAD, 0x0350).b(0xC9, 0x77).br(0x90, "gr_pot").b(0xC9, 0x7B).br(0xB0, "gr_pot")
+    a.abs(0xAD, GT_G).abs(0x0D, GT_S).br(0xF0, "gr_r").b(0xA9, BOMBS).br(0xF0, "gr_set")     # (a kept shop's own: as is)
+    a.label("gr_pot").b(0xA9, POTION)
+    a.label("gr_set").b(0xBA).abs(0x9D, ARG).b(0x60)
+    a.label("gr_oc").b(*sorted(ONE_OFFS))
+    a.label("gr_lo").b(*[ONE_OFFS[c] & 0xFF for c in sorted(ONE_OFFS)])
+    a.label("gr_hi").b(*[ONE_OFFS[c] >> 8 for c in sorted(ONE_OFFS)])
+    from .statmen import FIRST_ITEM
+    for k in range(3):
+        a.label(f"gr_w{k}").b(*[ware(m[3][k]) for m in men])
+        a.label(f"gr_f{k}").b(*[0 if (isinstance(m[3][k], tuple) and m[3][k][0] == "stat") else FIRST_ITEM + m[2][k]
+                                for m in men])

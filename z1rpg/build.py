@@ -443,6 +443,16 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     counter.WORD = P.level_word(player)         # (owner 2026-12-20: the player's word over the minimap)
     if not mode.RPG:
         return _build_vanilla(src, layout, seed, plan, player, dungeons, ow, final)
+    from . import gambit_rpg                    # (the test branch: RPG on gambitomize's deal while the game is built)
+    gambit_rpg.CUR = (plan or {}).get("gambit") if (plan or {}).get("gambit", {}).get("rpg") else None
+    try:
+        return _build_rpg(src, layout, seed, plan, player, dungeons, ow, final)
+    finally:
+        gambit_rpg.CUR = None
+
+
+def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
+    from . import mode
     choices = roll(seed)
     from . import people
     people.CUR.clear()                          # (owner 2026-12-19: the hungry Goriyas' pictures, DRAW's)

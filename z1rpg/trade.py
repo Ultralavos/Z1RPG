@@ -134,6 +134,8 @@ def reward_tables(a) -> None:
     from .quest import MP_UP
     q = [(0, where(screen), item[1]) for screen, _, _, _, item, _, _ in TRADES if isinstance(item, tuple)]
     q += [(lv, rm, n) for lv, rm, n in FLOOR_QUEST] + [(0, s, n) for s, n in SCREEN_QUEST]
+    from . import gambit_rpg                    # (the test branch: the old men's and gambitomized shops' quest items)
+    q += gambit_rpg.quest_places()
     from .owquest import FULL_WHERE             # (0.237: the full mixed deal - TAKE_ANY already its screens)
     q += [(0, screen if FULL_WHERE else where(screen), MP_UP) for screen in TAKE_ANY]
     from . import upgrade                               # (owner 2026-12-15: the upgrade woman's ware)

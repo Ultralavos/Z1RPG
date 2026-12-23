@@ -78,7 +78,9 @@ def apply(rom: bytearray, choice: dict) -> None:
     if not men:
         return
     from . import quotes
-    QUOTE = quotes.add(rom, TEXT)
+    from . import gambit_rpg
+    gw = gambit_rpg.men_wares()                 # (the test branch: items in place of 1-3 boosts, their own words)
+    QUOTE = quotes.add(rom, gambit_rpg.TEXT if gw else TEXT)
     QUOTE2 = quotes.add(rom, MUG_TEXT) if muggers else QUOTE
     if muggers:
         cave_patches(rom)
@@ -96,6 +98,8 @@ def apply(rom: bytearray, choice: dict) -> None:
         a.label("sc_n").b(0x88).br(0x10, "sc_l")
         a.b(0xA4, 0x10).abs(0xB9, "v_hi").b(0x48).abs(0xB9, "v_lo").b(0x48, 0x60)
         a.label("choice").abs(0x8E, SAVX).b(0xA9, TAKE_ANY).abs(0x8D, 0x0350)
+        if gw:
+            a.abs(0x8C, gambit_rpg.GM)          # (his number: z1rpg.gambit_rpg's GTR)
         a.b(0xA2, 0x02).label("sv").abs(0xBD, WARES).b(0x48).abs(0xBD, PRICES).b(0x48)
         a.b(0xA9, 0x00).abs(0x9D, PRICES).b(0xCA).br(0x10, "sv")
         a.abs(0xB9, "w0").abs(0x8D, WARES).abs(0xB9, "w1").abs(0x8D, WARES + 1)
@@ -123,7 +127,8 @@ def apply(rom: bytearray, choice: dict) -> None:
     def put(name, bs, less=0):
         tabs.append((name, bytes(bs), less))
     for k in range(3):
-        put(f"w{k}", [FIRST_ITEM + offer[k] | (0x80 if am and k != 1 else 0) for _, _, offer, am in men])
+        put(f"w{k}", [(gw[(lv, rm)][k] if (lv, rm) in gw and am is None else FIRST_ITEM + offer[k])
+                      | (0x80 if am and k != 1 else 0) for lv, rm, offer, am in men])
     for k in range(3):
         put(f"a{k}", [am[k] for _, _, _, am in men[nstat:]], nstat)
     put("m_lv", [lv for lv, _, _, _ in men])
