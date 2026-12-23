@@ -452,7 +452,7 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
 
 
 def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
-    from . import mode
+    from . import mode, gambit_rpg
     choices = roll(seed)
     from . import people
     people.CUR.clear()                          # (owner 2026-12-19: the hungry Goriyas' pictures, DRAW's)
@@ -496,7 +496,10 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
     g = gate.Gate()
     stats.MUG_AMOUNTS[:] = [[dict(zip(st, am)).get(k, 0) for k in range(5)]
                             for _, _, st, am in choices["statmen"].get("muggers", ())]    # (z1rpg.secondq's muggers)
+    gambit_rpg.reserve(out)                     # (the test branch: the gambitomized shops' words)
     code = stats.build(out, g, choices["gains"], choices["statmen"]["amounts"], choices["luck"]["gains"])   # bank 8's routines (registered in g)
+    gambit_rpg.LABELS.clear()
+    gambit_rpg.LABELS.update(code.labels)
     sw = R.find(out, 7, bytes.fromhex("a000e00df002a008201579"), "stick: the swing's draw")
     save.apply(out, g, choices, [stick.helpers(sw + 11), quest.helpers2(), mapcomp.helpers3()])
     code.labels["HCOPY"] = save.HCOPY_AT
@@ -510,7 +513,8 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
     economy.reserve(out)
     upgrade.apply(out, g)                       # (owner 2026-12-15: her cave, the room item's touch, recorder, bow)                        # (owner 2026-12-15: the pay hint caves' six hints, filled at the end)
     from . import shopquote
-    shopquote.apply(out)                        # (0.234, owner 2026-12-22: E12's and C16's shops' words)
+    shopquote.apply(out, bool(gambit_rpg.CUR))  # (0.234, owner 2026-12-22: E12's and C16's shops' words)
+    gambit_rpg.hook(out)                        # (the test branch: GSR from InitCave)
     quotes.finish(out)
     tweaks.apply(out, choices["sword_pieces"])
     if dungeons is not None:
@@ -562,6 +566,7 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
         from . import start as ST
         ST.apply(out, src, ow.get("start"), ow["seed"])
     economy.apply(out, seed)                    # (owner 2026-12-15: secrets, door repair, shops, bomb upgrade, hints' prices)
+    gambit_rpg.finish(out)                      # (the test branch: the shops' final wares and prices, the bomb price)
     P.apply(out, player)
     horseshoe.write(out)                        # (after the enemy shuffle: the room stays empty)
     from . import shopquote

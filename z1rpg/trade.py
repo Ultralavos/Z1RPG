@@ -150,7 +150,10 @@ def reward_tables(a) -> None:
     a.label("tq_scr").b(*[sc for _, sc, _ in q], 0xFF)
     a.label("tq_num").b(*[n for _, _, n in q], 0)
     # (owner 2026-12-14) TP (TCAVE, the overworld's caves): a pool shop slot whose item was bought shows nothing
-    a.label("TP").b(0xA5, 0x10).br(0xD0, "tp_x").b(0xA0, len(POOL_SLOTS) - 1)
+    a.label("TP").b(0xA5, 0x10).br(0xD0, "tp_x")
+    if gambit_rpg.CUR:                          # (the test branch: a gambitomized shop - none of the pool slots')
+        a.abs(0xAD, gambit_rpg.GT_G).br(0xD0, "tp_x")
+    a.b(0xA0, len(POOL_SLOTS) - 1)
     a.label("tp_l").abs(0xAD, 0x0350).abs(0xD9, "tp_p").br(0xD0, "tp_n").abs(0xAD, POOL).abs(0x39, "tp_b")
     a.br(0xF0, "tp_n").abs(0xBE, "tp_s").b(0xA9, NONE).abs(0x9D, 0x0422).b(0xA9, 0x00).abs(0x9D, 0x0430)   # (no price)
     a.label("tp_n").b(0x88).br(0x10, "tp_l")
@@ -252,10 +255,15 @@ def apply(rom: bytearray, g) -> None:
     from . import space
     from .asm import Asm
     b = Asm(space.next_free(rom, "bank1"))
-    b.label("pb").b(0xA0, len(POOL_SLOTS) - 1)
+    from . import gambit_rpg
+    b.label("pb")
+    if gambit_rpg.CUR:                          # (the test branch: a gambitomized shop's purchase - no pool slot's)
+        b.abs(0xAD, gambit_rpg.GT_G).br(0xD0, "pb_e")
+    b.b(0xA0, len(POOL_SLOTS) - 1)
     b.label("pb_l").abs(0xAD, 0x0350).abs(0xD9, "pb_p").br(0xD0, "pb_n").b(0x8A).abs(0xD9, "pb_s").br(0xD0, "pb_n")
     b.abs(0xAD, POOL).abs(0x19, "pb_b").abs(0x8D, POOL)
-    b.label("pb_n").b(0x88).br(0x10, "pb_l").abs(0xBD, 0x0422).b(0x29, 0x3F, 0x60)
+    b.label("pb_n").b(0x88).br(0x10, "pb_l")
+    b.label("pb_e").abs(0xBD, 0x0422).b(0x29, 0x3F, 0x60)
     b.label("pb_p").b(*[PERSON0 + dest - 0x10 for dest, _ in POOL_SLOTS])
     b.label("pb_s").b(*[slot for _, slot in POOL_SLOTS])
     b.label("pb_b").b(*[1 << k for k in range(len(POOL_SLOTS))])

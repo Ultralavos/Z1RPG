@@ -119,12 +119,7 @@ def deal(game, rng, items0: dict, shuffle: bool = True) -> dict:
         return got
     gshops = {s: three() for s in shop_screens if s not in keep}
     # the kept shops' four swaps (as with RPG off)
-    slots = []
-    for d in (0x1F, 0x20, 0x1D, 0x1E):
-        ware = G.SWAP[d]
-        slot = next((k for k in range(3) if game.wares[d][k] & 0x3F == ware),
-                    next((k for k in range(3) if game.wares[d][k] & 0x3F in pool), 1))
-        slots.append((d, slot))
+    slots = [(0x1F, 0), (0x20, 1), (0x1D, 2), (0x1E, 2)]   # (z1rpg.trade's pool slots: sold once already)
     if not shuffle:
         swaps = {(d, k): game.wares[d][k] & 0x3F for d, k in slots}
     else:
@@ -273,37 +268,21 @@ def quest_places() -> list:
 
 
 def routine(a) -> None:
-    """GTR (bank 8; stick's TAKE calls it first, A the item -> the item given): an item Link has at its top (a sword
-    at tier 5, a line at its top, the magical boomerang, a one-of he has, the rod he has, the red bombs) - in a stat
-    old man's room the boost it replaced, in a shop (the gambitomized ones', a swapped slot) a bomb pack, a kept
-    shop's own item as it is, elsewhere a blue potion. Else as it is."""
+    """GTR (bank 8; stick's TAKE calls it first, A the item -> the item given): an item Link has at its top (gr_chk)
+    - in a stat old man's room the boost it replaced, in a gambitomized shop a bomb pack, a kept shop's own as it
+    is, elsewhere a blue potion; else as it is, with the rods' bits and the sword's tier (TAKE's, moved here).
+    GSR (bank 8, a shop's InitCave before its wares are copied): the shops (shops)."""
     a.label("GTR")
     if not CUR:
         a.b(0x60)
+        a.label("GSR").b(0x60)
         return
     from .gate import ARG
     from .stick import TIER, WAND, BASES, WSEL
     from .redbomb import RED
     from .gambitize import BOMBS
     men = CUR["men"]
-    a.b(0xBA).abs(0xBD, ARG).abs(0x8D, GR_C)
-    # the top?
-    a.b(0xC9, 0x01).br(0x90, "gr_l").b(0xC9, 0x04).br(0xB0, "gr_l")
-    a.abs(0xAD, TIER).b(0xC9, len(BASES) - 1).abs(0x4C, "gr_t")                 # (a sword: C set at the top)
-    a.label("gr_l")
-    for code, (addr, top) in sorted(TOPS.items()):
-        a.abs(0xAD, GR_C).b(0xC9, code).br(0xD0, f"gr_n{code}").abs(0xAD, addr).b(0xC9, top).abs(0x4C, "gr_t")
-        a.label(f"gr_n{code}")
-    a.abs(0xAD, GR_C).b(0xC9, 0x1D).br(0xF0, "gr_bm").b(0xC9, 0x1E).br(0xD0, "gr_rd")
-    a.label("gr_bm").abs(0xAD, 0x0675).abs(0x4C, "gr_z")
-    a.label("gr_rd").b(0xC9, ICE_ROD).br(0xD0, "gr_fr").abs(0xAD, WAND).b(0x29, 0x01).abs(0x4C, "gr_z")
-    a.label("gr_fr").b(0xC9, FIRE_ROD).br(0xD0, "gr_rb").abs(0xAD, WAND).b(0x29, 0x02).abs(0x4C, "gr_z")
-    a.label("gr_rb").b(0xC9, RED_BOMBS).br(0xD0, "gr_o").abs(0xAD, RED).abs(0x4C, "gr_z")
-    a.label("gr_o").b(0xA0, len(ONE_OFFS) - 1)
-    a.label("gr_ol").abs(0xD9, "gr_oc").br(0xF0, "gr_of").b(0x88).br(0x10, "gr_ol").abs(0x4C, "gr_r")   # (none: as it is)
-    a.label("gr_of").abs(0xB9, "gr_lo").b(0x85, 0x00).abs(0xB9, "gr_hi").b(0x85, 0x01, 0xA0, 0x00, 0xB1, 0x00)
-    a.label("gr_z").br(0xF0, "gr_r").abs(0x4C, "gr_top")                        # (not 0: he has it)
-    a.label("gr_t").br(0xB0, "gr_top")
+    a.b(0xBA).abs(0xBD, ARG).abs(0x8D, GR_C).abs(0x20, "gr_chk").br(0xB0, "gr_top")
     # as it is: the rods' bits and the sword's tier (z1rpg.stick's TAKE's, moved here with gambitomize)
     a.label("gr_r").abs(0xAD, GR_C).b(0xA2, 0x02, 0xC9, FIRE_ROD).br(0xF0, "gr_rod").b(0xCA, 0xC9, ICE_ROD).br(0xD0, "gr_sw")
     a.label("gr_rod").b(0x8A).abs(0x0D, WAND).abs(0x8D, WAND).abs(0xAD, WSEL).br(0xD0, "gr_x").abs(0x8E, WSEL).b(0x60)
@@ -318,9 +297,26 @@ def routine(a) -> None:
         a.label(f"gr_m{k}")
     a.abs(0x4C, "gr_pot")
     a.label("gr_ow").abs(0xAD, 0x0350).b(0xC9, 0x77).br(0x90, "gr_pot").b(0xC9, 0x7B).br(0xB0, "gr_pot")
-    a.abs(0xAD, GT_G).abs(0x0D, GT_S).br(0xF0, "gr_r").b(0xA9, BOMBS).br(0xF0, "gr_set")     # (a kept shop's own: as is)
+    a.abs(0xAD, GT_G).br(0xF0, "gr_r").b(0xA9, BOMBS).br(0xF0, "gr_set")       # (a kept shop's own: as it is)
     a.label("gr_pot").b(0xA9, POTION)
     a.label("gr_set").b(0xBA).abs(0x9D, ARG).b(0x60)
+    # gr_chk (A the item; X kept): C set - Link has it at its top (Y and $00-$01 lost)
+    a.label("gr_chk").b(0xC9, 0x01).br(0x90, "gc_l").b(0xC9, 0x04).br(0xB0, "gc_l")
+    a.abs(0xAD, TIER).b(0xC9, len(BASES) - 1).b(0x60)                          # (a sword: C set at the top)
+    a.label("gc_l")
+    for code, (addr, top) in sorted(TOPS.items()):
+        a.b(0xC9, code).br(0xD0, f"gc_n{code}").abs(0xAD, addr).b(0xC9, top, 0x60)
+        a.label(f"gc_n{code}")
+    a.b(0xC9, 0x1D).br(0xF0, "gc_bm").b(0xC9, 0x1E).br(0xD0, "gc_rd")
+    a.label("gc_bm").abs(0xAD, 0x0675).abs(0x4C, "gc_z")
+    a.label("gc_rd").b(0xC9, ICE_ROD).br(0xD0, "gc_fr").abs(0xAD, WAND).b(0x29, 0x01).abs(0x4C, "gc_z")
+    a.label("gc_fr").b(0xC9, FIRE_ROD).br(0xD0, "gc_rb").abs(0xAD, WAND).b(0x29, 0x02).abs(0x4C, "gc_z")
+    a.label("gc_rb").b(0xC9, RED_BOMBS).br(0xD0, "gc_o").abs(0xAD, RED).abs(0x4C, "gc_z")
+    a.label("gc_o").b(0xA0, len(ONE_OFFS) - 1)
+    a.label("gc_ol").abs(0xD9, "gr_oc").br(0xF0, "gc_of").b(0x88).br(0x10, "gc_ol").b(0x18, 0x60)   # (none: no)
+    a.label("gc_of").abs(0xB9, "gr_lo").b(0x85, 0x00).abs(0xB9, "gr_hi").b(0x85, 0x01, 0xA0, 0x00, 0xB1, 0x00)
+    a.label("gc_z").b(0x18).br(0xF0, "gc_zr").b(0x38)                          # (not 0: he has it)
+    a.label("gc_zr").b(0x60)
     a.label("gr_oc").b(*sorted(ONE_OFFS))
     a.label("gr_lo").b(*[ONE_OFFS[c] & 0xFF for c in sorted(ONE_OFFS)])
     a.label("gr_hi").b(*[ONE_OFFS[c] >> 8 for c in sorted(ONE_OFFS)])
@@ -329,3 +325,100 @@ def routine(a) -> None:
         a.label(f"gr_w{k}").b(*[ware(m[3][k]) for m in men])
         a.label(f"gr_f{k}").b(*[0 if (isinstance(m[3][k], tuple) and m[3][k][0] == "stat") else FIRST_ITEM + m[2][k]
                                 for m in men])
+    shops(a)
+
+
+def shops(a) -> None:
+    """GSR (a shop's InitCave, before its wares are copied - z1rpg.shopquote's SQ through a bank 1 stub): the shop
+    kind's own wares and prices into the cave table's RAM copy (a gambitomized one of the kind may have changed it),
+    then a gambitomized shop's three (its quote, the take-one flag; GT_G 1) - each item Link has at its top a bomb
+    pack at the seed's bomb price, a kept shop's swapped slots the same (bought: z1rpg.trade's pool slots)."""
+    from .gambitize import CAVE_WARES, CAVE_PRICES, BOMBS
+    from .trade import PERSON0
+    g = CUR
+    gs = sorted(g["gshops"])
+    a.label("GSR").abs(0xAD, 0x0350).b(0xC9, 0x77).br(0x90, "gs_x").b(0xC9, 0x7B).br(0x90, "gs_s")
+    a.label("gs_x").b(0x60)
+    a.label("gs_s").b(0xA9, 0x00).abs(0x8D, GT_G)
+    a.abs(0xAD, 0x0350).b(0x38, 0xE9, PERSON0, 0x85, 0x00, 0x0A, 0x18, 0x65, 0x00, 0xAA)     # X = 3 x the cave
+    a.abs(0xAD, 0x0350).b(0x38, 0xE9, 0x77, 0x85, 0x00, 0x0A, 0x18, 0x65, 0x00, 0xA8)        # Y = 3 x the kind
+    a.b(0xA9, 0x03, 0x85, 0x01)
+    a.label("gs_k").abs(0xB9, "gs_kw").abs(0x9D, CAVE_WARES).abs(0xB9, "gs_kp").abs(0x9D, CAVE_PRICES)
+    a.b(0xE8, 0xC8, 0xC6, 0x01).br(0xD0, "gs_k").b(0xCA, 0xCA, 0xCA)
+    for k, (d, slot) in enumerate(sorted(g["swaps"])):      # (a kept shop's swapped slot: at the top, bombs)
+        a.abs(0xAD, 0x0350).b(0xC9, PERSON0 + d - 0x10).br(0xD0, f"gs_sw{k}").abs(0x20, f"gx{slot}")
+        a.label(f"gs_sw{k}")
+    a.b(0xA0, len(gs) - 1)
+    a.label("gs_l").abs(0xB9, "gs_scr").b(0xC5, 0xEB).br(0xF0, "gs_g").b(0x88).br(0x10, "gs_l").b(0x60)
+    a.label("gs_g").abs(0xEE, GT_G)
+    for k in range(3):
+        a.abs(0xBD, CAVE_WARES + k).b(0x29, 0xC0).abs(0x19, f"gs_w{k}")
+        if k == 2:
+            a.b(0x09, 0x40)
+        a.abs(0x9D, CAVE_WARES + k).abs(0xB9, f"gs_p{k}").abs(0x9D, CAVE_PRICES + k)
+    for k in range(3):
+        a.abs(0x20, f"gx{k}")
+    a.label("gs_q").b(0xA9, 2 * _Q.get("shop", 0)).abs(0x8D, 0x0415).b(0x60)
+    for k in range(3):                          # gx<k>: slot k (X: 3 x the cave; X kept, Y lost)
+        a.label(f"gx{k}").abs(0xBD, CAVE_WARES + k).b(0x29, 0x3F).abs(0x20, "gr_chk").br(0x90, f"gx_n{k}")
+        a.abs(0xBD, CAVE_WARES + k).b(0x29, 0xC0).b(0x09, BOMBS).abs(0x9D, CAVE_WARES + k)
+        a.label(f"gx_bp{k}").b(0xA9, 0x00).abs(0x9D, CAVE_PRICES + k)           # (the bomb price: finish sets it)
+        a.label(f"gx_n{k}").b(0x60)
+    a.label("gs_scr").b(*gs)
+    for k in range(3):
+        a.label(f"gs_w{k}").b(*[ware(g["gshops"][s][k]) for s in gs])
+        a.label(f"gs_p{k}").b(*[g["gprices"][s][k] for s in gs])
+    a.label("gs_kw").b(*([0] * 12))             # (finish: the kinds' wares and prices as the build set them)
+    a.label("gs_kp").b(*([0] * 12))
+
+
+_Q = {}
+LABELS = {}                             # (z1rpg.build: bank 8's labels once stats.build is done)
+
+
+def reserve(rom) -> None:
+    """The gambitomized shops' words (before z1rpg.quotes.finish and bank 8's code)."""
+    from . import quotes
+    _Q.clear()
+    if CUR:
+        _Q["shop"] = quotes.add(rom, [G.SHOP_QUOTE])
+
+
+def hook(rom) -> None:
+    """z1rpg.shopquote's placeholder (after InitCave's STA $0415) -> a bank 1 stub: GSR through the gate."""
+    if not CUR:
+        return
+    from . import shopquote, space
+    from .asm import Asm
+    from .gate import GATE
+    from .stats import ROUTINES
+    for region in ("bank1d", "bank1b", "bank1q", "bank1"):
+        if space.left(rom, region) >= 13:
+            break
+    a = Asm(space.next_free(rom, region))
+    a.label("st").b(0x8A, 0x48, 0x98, 0x48, 0xA2, ROUTINES.index("GSR")).abs(0x20, GATE).b(0x68, 0xA8, 0x68, 0xAA, 0x60)
+    code = a.final()
+    assert space.alloc(rom, region, code) == a.org
+    from . import rom as R
+    R.patch(rom, 1, shopquote._kept["gs_at"], b"\xea\xea\xea", bytes([0x20, a.org & 0xFF, a.org >> 8]),
+            "gambit_rpg: the shops")
+
+
+def finish(rom) -> None:
+    """The kinds' wares and prices as the build finally set them (z1rpg.economy came after bank 8), the bomb price."""
+    if not CUR:
+        return
+    from . import rom as R
+    from .rando import WARES as ROM_WARES, price
+    kw, kp = [], []
+    for d in G.SHOPS:
+        for k in range(3):
+            kw.append(rom[R.off(6, ROM_WARES + 3 * (d - 0x10) + k)])
+            kp.append(rom[R.off(6, ROM_WARES + 3 * (d - 0x10) + k + 0x3C)])
+    R.put(rom, 8, LABELS["gs_kw"], bytes(kw))
+    R.put(rom, 8, LABELS["gs_kp"], bytes(kp))
+    bp = next((p for w, p in zip(kw, kp) if w & 0x3F == G.BOMBS), min(255, price(G.BOMBS)))
+    for k in range(3):
+        o = R.off(8, LABELS[f"gx_bp{k}"]) + 1
+        assert rom[o - 1] == 0xA9
+        rom[o] = bp
