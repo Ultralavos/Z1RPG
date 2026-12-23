@@ -182,6 +182,7 @@ function flagPick(id) {
   if (id === "dungeons") return [4, Math.min($("dungeons").selectedIndex, 3)];
   return [$(id).options.length, $(id).selectedIndex];
 }
+let builtFlags = "";
 function flagCode() {
   let n = 0;
   for (const id of [...FLAGS].reverse()) { const [k, i] = flagPick(id); n = n * k + i; }
@@ -327,6 +328,7 @@ $("build").addEventListener("click", () => {
   $("build").disabled = true;
   $("result").hidden = true;
   status("Building...");
+  builtFlags = flagCode();                          // (owner 2026-12-23: the file name - version, flagset, seed)
   worker.postMessage({ type: "build", rom: rom.slice().buffer, seed: Number(seed),
                        overworld: "no", majors: $("majors").value, mapcomp: $("mapcomp").value,
                        hearts: $("hearts").value, dungeons: $("dungeons").value, pushq: $("pushq").value, secondq: $("secondq").value, dlogic: $("dlogic").value, bombmen: $("bombmen").value, goriya: $("goriya").value, rpg: $("rpg").value, start: $("start").value, owquest: $("owquest").value, owshuffle: $("owshuffle").value, counter: $("counter").value, levelnum: $("levelnum").value, extra: $("extra").value, armos: $("armos").value, anyroads: $("anyroads").value, enemies: $("enemies").value, bosses: $("bosses").value, ganonzelda: $("ganonzelda").value, spoiler: $("spoiler").value, player: player() });
@@ -343,7 +345,7 @@ worker.onmessage = (ev) => {
   } else if (m.type === "error") { status(m.text, true); refresh(); }
   else if (m.type === "result") {
     const seed = $("seed").value.trim();
-    const base = `Z1RPG-${version}-seed${seed}`;
+    const base = `Z1RPG-${version}-${builtFlags}-${seed}`;
     last = { rom: m.rom, ips: m.ips, base, spoiler: m.spoiler || "" };
     $("get-spoiler").hidden = !last.spoiler;
     $("log").textContent = m.log;
