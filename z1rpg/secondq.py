@@ -157,6 +157,8 @@ FIXED = []                              # (and the dungeon rooms not shuffled: t
 HINT_MEN = ((5, 0x0C), (6, 0x42))       # (the second quest's two hint men in levels 1-8: game Levels 5 and 6)
 GAMBIT_MEN = tuple(sl for sl in SLOTS if sl not in HINT_MEN)    # (our five and the game's three muggers' rooms)
 GAMBIT_MUGGERS = []                     # (the hint men made muggers this build)
+GAMBIT_RPG = []                         # (non-empty: gambitomize with RPG on - z1rpg.build)
+ITEM_MUGGERS = []                       # (their (stats, amounts): the muggers whose stats carry items)
 
 
 def _gambit_people(lv, rng) -> None:
@@ -245,6 +247,17 @@ def make(world, rng) -> tuple:
         r.secret_info = replace(r.secret_info, trigger=A.ALL_DEAD_ITEM)
     # the old men: muggers first (their rooms), the rest stat old men
     muggers = roll_muggers(rng)
+    ITEM_MUGGERS.clear()
+    if GAMBIT_RPG:                              # (the test branch, owner 2026-12-23: gambitomize, RPG on - each old man
+        from .statmen import BOOST_RANGES       #  left a 1 in 3 to be a mugger whose stats each may carry an item)
+        taken = {(n, c) for n, c, _, _ in muggers}
+        for n, c in SLOTS:
+            if (n, c) not in taken and rng.randrange(3) == 0:
+                st = tuple(rng.sample(range(5), 3))
+                am = tuple(rng.randint(*BOOST_RANGES[k]) for k in st)
+                muggers.append((n, c, st, am))
+                ITEM_MUGGERS.append((st, am))
+        muggers.sort()
     mug = {(n, c) for n, c, _, _ in muggers}
     tpl = room(*PERSON_TEMPLATE)
     for n, c in SLOTS:

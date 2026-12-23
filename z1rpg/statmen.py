@@ -127,7 +127,7 @@ def apply(rom: bytearray, choice: dict) -> None:
     def put(name, bs, less=0):
         tabs.append((name, bytes(bs), less))
     for k in range(3):
-        put(f"w{k}", [(gw[(lv, rm)][k] if (lv, rm) in gw and am is None else FIRST_ITEM + offer[k])
+        put(f"w{k}", [(gw[(lv, rm)][k] if (lv, rm) in gw else FIRST_ITEM + offer[k])
                       | (0x80 if am and k != 1 else 0) for lv, rm, offer, am in men])
     for k in range(3):
         put(f"a{k}", [am[k] for _, _, _, am in men[nstat:]], nstat)

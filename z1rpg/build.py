@@ -343,8 +343,7 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
     if d["dungeons"] == "off":                  # (owner 2026-12-23: the hungry Goriya shuffle only with a dungeon shuffle)
         d["goriya"] = False
     if o.get("gambit") == "on" and not (not d.get("ichaos") and not d.get("tchaos") and (
-            not d.get("secondq") or (d.get("dungeons") in ("off", "within", "full") and d.get("q2") and not mode.RPG))
-            and not (d.get("q2") and mode.RPG and d.get("secondq"))):
+            not d.get("secondq") or (d.get("dungeons") in ("off", "within", "full") and d.get("q2")))):
         # (owner 2026-12-23: 1Q or 2Q logic, any dungeon rooms; the 2Q dungeons - as they are or rooms shuffled - with
         #  2Q logic and RPG off)
         o["gambit"] = "off"         # (the test branch, owner 2026-12-23: any overworld, the 1Q levels - their rooms
@@ -353,6 +352,7 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
     _sq.GAMBIT[:] = [1] if o.get("gambit") == "on" and (d.get("secondq") or d.get("q2")) and not mode.RPG else []
     _sq.FIXED[:] = [1] if d.get("dungeons") == "off" and d.get("secondq") else []   # (2Q logic: the 2Q levels' people)
     _sq.GAMBIT_MUGGERS.clear()
+    _sq.GAMBIT_RPG[:] = [1] if o.get("gambit") == "on" and mode.RPG and (d.get("secondq") or d.get("q2")) else []
     # (owner 2026-12-19) every seed: the dungeon plan (the first quest's levels spread over the grids - z1rpg.dshuffle's
     # spread_1q); a grid layout given by hand (the tests') skips it unless asked
     if layout is None or d["dungeons"] != "off" or d["bosses"] or d["ganonzelda"] != "no" or d["secondq"] or d["q2"] \
@@ -392,6 +392,8 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
             ch = roll(seed)
             _stat_men(seed, dp, ch)
             gambit_rpg.STAT_MEN[:] = list(ch["statmen"]["men"])
+            gambit_rpg.MUGGERS[:] = gambit_rpg.item_muggers(dp, ch)
+            gambit_rpg.MUG_N[:] = [len(ch["statmen"].get("muggers", ()))]
         p = rando.plan(src, base, o, random.Random(f"z1rpg-rando-{seed}"), roll(seed)["sword_pieces"])
         if mode.RPG:                            # (0.217, owner 2026-12-21: the enchanter never takes a quest item
             upgrade.NEEDED = rando.needed_quests(src, base, p, roll(seed)["sword_pieces"])  # whose trade is needed)
@@ -521,6 +523,7 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
     from . import shopquote
     shopquote.apply(out, bool(gambit_rpg.CUR))  # (0.234, owner 2026-12-22: E12's and C16's shops' words)
     gambit_rpg.hook(out)                        # (the test branch: GSR from InitCave)
+    gambit_rpg.price_hook(out)                  # (the test branch: an item mugger's price row)
     quotes.finish(out)
     tweaks.apply(out, choices["sword_pieces"])
     if dungeons is not None:

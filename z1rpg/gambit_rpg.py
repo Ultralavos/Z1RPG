@@ -28,6 +28,18 @@ RANK = {c: k for k, codes in enumerate(WEAKEST) for c in codes}
 LINES = dict(G.LINES)
 DECK_MIN, DECK_MAX = 18, 26
 STAT_MEN = []                           # (z1rpg.build) the stat old men this build: [(level, room, (three boosts))]
+MUGGERS = []                            # (z1rpg.build) the muggers whose stats carry items: [(level, room, (three
+                                        # stats), their number among the muggers - z1rpg.statmen's MUGA)]
+
+
+MUG_N = [0]                             # (how many muggers in all: z1rpg.statmen's MUGA runs over them)
+
+
+def item_muggers(dp, ch) -> list:
+    """The item muggers (z1rpg.secondq's ITEM_MUGGERS: their stats and amounts) where the plan put them."""
+    from . import secondq
+    keys = set(secondq.ITEM_MUGGERS)
+    return [(n, c, st, k) for k, (n, c, st, am) in enumerate(ch["statmen"].get("muggers", ())) if (st, am) in keys]
 
 
 def rank(c) -> int:
@@ -49,7 +61,9 @@ def _clash(c, got) -> bool:
 
 
 def pool_of(game) -> list:
-    return [game.items[sp] for sp in game.majors]
+    from . import secondq                       # (owner 2026-12-23, the 2Q levels: Shop D's bait stays - not dealt)
+    q2 = bool(secondq.GAMBIT_RPG)
+    return [game.items[sp] for sp in game.majors if not (q2 and sp == ("shop", 0x20, 2))]
 
 
 def deck_spots(game) -> list:
@@ -75,7 +89,8 @@ def deal(game, rng, items0: dict, shuffle: bool = True) -> dict:
     else:                                       # (major items not shuffled: where they are)
         deck = {sp: items0[sp] for sp in spots if sp in items0}
     # the old men: 1-3 items each, one draw for them all
-    counts = [rng.randint(1, 3) for _ in STAT_MEN]
+    every = list(STAT_MEN) + [(lv, rm, st) for lv, rm, st, _k in MUGGERS]     # (the item muggers deal too)
+    counts = [rng.randint(1, 3) for _ in every]
     while sum(counts) > len(pool):              # (more than the pool: fewer, at random)
         k = rng.choice([i for i, c in enumerate(counts) if c > 1])
         counts[k] -= 1
@@ -96,12 +111,14 @@ def deal(game, rng, items0: dict, shuffle: bool = True) -> dict:
     else:
         raise RuntimeError("gambit_rpg: the old men's items")
     men = []
-    for (lv, rm, offer), got in zip(STAT_MEN, given):
+    for (lv, rm, offer), got in zip(every, given):
         slots = sorted(rng.sample(range(3), len(got)))
         wares = [("stat", s) for s in offer]
         for slot, c in zip(slots, got):
             wares[slot] = c
         men.append((lv, rm, tuple(offer), wares))
+    imug = [m + (k,) for m, (_l, _r, _s, k) in zip(men[len(STAT_MEN):], MUGGERS)]   # (lv, rm, stats, wares, number)
+    men = men[:len(STAT_MEN)]
     # the shops (Shop D and one each of A-C kept; the rest three cards, no two of one line)
     dests = game.dests
     shop_screens = [s for s in game.entrances if dests[s] in G.SHOPS]
@@ -152,7 +169,7 @@ def deal(game, rng, items0: dict, shuffle: bool = True) -> dict:
     gprices = {s: [max(1, min(255, round(price(c) * rng.uniform(1 - SHOP_SPREAD, 1 + SHOP_SPREAD)))) for c in t]
                for s, t in sorted(gshops.items())}
     return {"rpg": True, "deck": deck, "men": men, "gshops": gshops, "swaps": swaps, "keep": keep,
-            "gprices": gprices}
+            "gprices": gprices, "imug": imug, "mug_n": MUG_N[0]}
 
 
 def logic_items(g: dict) -> dict:
@@ -160,6 +177,9 @@ def logic_items(g: dict) -> dict:
     for lv, rm, _offer, wares in g["men"]:
         if all(not (isinstance(w, tuple) and w[0] == "stat") for w in wares):
             items[("oldman", lv, rm)] = weakest(wares)      # (a boost left: the logic takes the boost - nothing)
+    for lv, rm, _st, wares, _k in g.get("imug", ()):
+        if all(not (isinstance(w, tuple) and w[0] == "stat") for w in wares):
+            items[("oldman", lv, rm)] = weakest(wares)
     for s, t in g["gshops"].items():
         items[("gshop", s)] = weakest(t)
     for (d, slot), c in g["swaps"].items():
@@ -176,7 +196,9 @@ def plan(game, logic, ldests, pieces, rng, items0: dict, shuffle: bool = True) -
         logic.shop_screens = {k: s for s, k in g["keep"].items()}
         for _ in range(G.FIXES):
             items = dict(items0)
-            for sp in [sp for sp in items if sp[0] == "shop" and shuffle]:
+            from . import secondq
+            for sp in [sp for sp in items if sp[0] == "shop" and shuffle
+                       and not (secondq.GAMBIT_RPG and sp == ("shop", 0x20, 2))]:   # (2Q: Shop D's bait stays)
                 del items[sp]
             items.update(logic_items(g))
             left, win = logic.check(items, ldests, pieces)
@@ -220,6 +242,12 @@ def spoiler(g: dict) -> str:
     lines.append("  Old men (take one):")
     for lv, rm, _o, wares in g["men"]:
         lines.append(f"    Level {lv}, room ${rm:02X}: " + ", ".join(nm(w) for w in wares))
+    if g.get("imug"):
+        lines.append("  Item muggers (each column costs its stat):")
+        from .dshuffle import label as _lb
+        for lv, rm, st, wares, _k in g["imug"]:
+            lines.append(f"    Level {_lb(lv)}, room ${rm:02X}: " + ", ".join(
+                f"-{SN[s_]}" + ("" if isinstance(w, tuple) and w[0] == "stat" else f" {nm(w)}") for s_, w in zip(st, wares)))
     lines.append("  Gambitomized shops (buy one):")
     for s, t in sorted(g["gshops"].items()):
         lines.append(f"    {O_name(s)}: " + ", ".join(f"{nm(c)} ({p})" for c, p in zip(t, g["gprices"][s])))
@@ -253,14 +281,18 @@ def ware(w) -> int:
 
 
 def men_wares() -> dict:
-    """{(level, room): [three wares]} of the deal (z1rpg.statmen's tables)."""
-    return {(lv, rm): [ware(w) for w in wares] for lv, rm, _o, wares in (CUR or {}).get("men", ())}
+    """{(level, room): [three wares]} of the deal (z1rpg.statmen's tables): the stat old men's and item muggers'."""
+    out = {(lv, rm): [ware(w) for w in wares] for lv, rm, _o, wares in (CUR or {}).get("men", ())}
+    out.update({(lv, rm): [ware(w) for w in wares] for lv, rm, _s, wares, _k in (CUR or {}).get("imug", ())})
+    return out
 
 
 def quest_places() -> list:
     """(level, room or screen, quest item) of the old men's and gambitomized shops' quest items (z1rpg.trade's TQ)."""
     out = []
     for lv, rm, _o, wares in (CUR or {}).get("men", ()):
+        out += [(lv, rm, w[1]) for w in wares if isinstance(w, tuple) and w[0] != "stat"]
+    for lv, rm, _s, wares, _k in (CUR or {}).get("imug", ()):
         out += [(lv, rm, w[1]) for w in wares if isinstance(w, tuple) and w[0] != "stat"]
     for s, t in (CUR or {}).get("gshops", {}).items():
         out += [(0, s, c[1]) for c in t if isinstance(c, tuple)]
@@ -277,13 +309,27 @@ def routine(a) -> None:
         a.b(0x60)
         a.label("GSR").b(0x60)
         a.label("GTD").b(0x60)
+        a.label("PRW").b(0x60)
         return
     from .gate import ARG
     from .stick import TIER, WAND, BASES, WSEL
     from .redbomb import RED
     from .gambitize import BOMBS
     men = CUR["men"]
-    a.b(0xBA).abs(0xBD, ARG).abs(0x8D, GR_C).abs(0x20, "gr_chk").br(0xB0, "gr_top")
+    a.b(0xBA).abs(0xBD, ARG).abs(0x8D, GR_C)
+    imug = CUR.get("imug") or []
+    if imug:                                    # (an item mugger's item - its column's stat lost first: stats' mug)
+        from .stats import MUGR, MUGA
+        a.b(0xA5, 0x10).br(0xF0, "gm_x").abs(0xAD, 0x0350).b(0xC9, 0x6B).br(0xD0, "gm_x")
+        a.abs(0xAD, MUGR).b(0xC5, 0xEB).br(0xD0, "gm_x")
+        a.abs(0xAD, GR_C).b(0xC9, 0x3E).br(0xF0, "gm_i").b(0xC9, 0x25).br(0xB0, "gm_x")
+        a.label("gm_i").abs(0xAC, MUGA).b(0xC0, max(1, CUR.get("mug_n", 0))).br(0xB0, "gm_x")
+        for k in range(3):
+            a.abs(0xB9, f"gm_w{k}").abs(0xCD, GR_C).br(0xD0, f"gm_n{k}")
+            a.abs(0xB9, f"gm_s{k}").b(0xA8).abs(0x20, "mug").abs(0x4C, "gm_x")
+            a.label(f"gm_n{k}")
+        a.label("gm_x").abs(0xAD, GR_C)
+    a.abs(0x20, "gr_chk").br(0xB0, "gr_top")
     # as it is: the rods' bits and the sword's tier (z1rpg.stick's TAKE's, moved here with gambitomize)
     a.label("gr_r").abs(0xAD, GR_C).b(0xA2, 0x02, 0xC9, FIRE_ROD).br(0xF0, "gr_rod").b(0xCA, 0xC9, ICE_ROD).br(0xD0, "gr_sw")
     a.label("gr_rod").b(0x8A).abs(0x0D, WAND).abs(0x8D, WAND).abs(0xAD, WSEL).br(0xD0, "gr_x").abs(0x8E, WSEL).b(0x60)
@@ -326,7 +372,13 @@ def routine(a) -> None:
         a.label(f"gr_w{k}").b(*[ware(m[3][k]) for m in men])
         a.label(f"gr_f{k}").b(*[0 if (isinstance(m[3][k], tuple) and m[3][k][0] == "stat") else FIRST_ITEM + m[2][k]
                                 for m in men])
+    n = max(1, CUR.get("mug_n", 0))
+    byk = {k_: (st, wares) for _l, _r, st, wares, k_ in CUR.get("imug") or []}
+    for k in range(3):                          # (by the mugger's number: his column's ware (0: none) and stat)
+        a.label(f"gm_w{k}").b(*[ware(byk[i][1][k]) if i in byk else 0 for i in range(n)])
+        a.label(f"gm_s{k}").b(*[byk[i][0][k] if i in byk else 0 for i in range(n)])
     shops(a)
+    prices(a)
 
 
 def shops(a) -> None:
@@ -342,8 +394,21 @@ def shops(a) -> None:
     # deck's caves' (the sword caves, the letter cave and the trades) a blue potion
     men = g["men"]
     a.label("gs_r0").b(0x60)
-    a.label("GSR").abs(0xAD, 0x0350).b(0xA4, 0x10).br(0xF0, "gs_ow").b(0xC9, 0x6B).br(0xD0, "gs_r0")
-    a.abs(0xAC, GM).b(0xC0, len(men)).br(0xB0, "gs_r0").b(0xA2, 0x03)          # (cave 1: X 3)
+    a.label("GSR").abs(0xAD, 0x0350).b(0xA4, 0x10).br(0xD0, "gs_lv").abs(0x4C, "gs_ow")
+    a.label("gs_lv").b(0xC9, 0x6B).br(0xD0, "gs_r0")
+    if g.get("imug"):                           # (an item mugger: an item Link has - his column the stat alone)
+        from .stats import MUGR, MUGA
+        a.abs(0xAD, MUGR).b(0xC5, 0xEB).br(0xD0, "gs_nm").b(0xA2, 0x03)
+        for k in range(3):
+            a.abs(0xAC, MUGA).abs(0xB9, f"gm_w{k}").br(0xF0, f"gs_q{k}")
+            a.abs(0xBD, 0x6A7E + k).b(0x29, 0x3F).abs(0x20, "gr_chk").br(0x90, f"gs_q{k}")
+            a.abs(0xBD, 0x6A7E + k).b(0x29, 0xC0, 0x85, 0x00).abs(0xAC, MUGA).abs(0xB9, f"gm_s{k}")
+            a.b(0x18, 0x69, 0x25, 0x05, 0x00).abs(0x9D, 0x6A7E + k)
+            a.label(f"gs_q{k}")
+        a.b(0x60)
+        a.label("gs_nm").abs(0xAD, 0x0350)
+    a.abs(0xAC, GM).b(0xC0, len(men)).br(0x90, "gs_sm").b(0x60)                # (not a stat old man: none)
+    a.label("gs_sm").b(0xA2, 0x03)                                             # (cave 1: X 3)
     for k in range(3):
         a.abs(0xAC, GM).abs(0xB9, f"gr_f{k}").br(0xF0, f"gs_m{k}")              # (a boost there: as it is)
         a.abs(0xBD, 0x6A7E + k).b(0x29, 0x3F).abs(0x20, "gr_chk").br(0x90, f"gs_m{k}")
@@ -476,3 +541,47 @@ def display_hooks(rom, src) -> None:
         o = R.off(5, roomext._kept["dsp_at"]) + 1
         assert rom[o - 1] == 0xA2 and rom[o] == 0x00
         rom[o] = fn
+
+
+def prices(a) -> None:
+    """PRW (bank 8; the cave's price row, a column's price just written - bank 1 $87D4 through a stub): an item
+    mugger's column with an item shows the stat it costs, "-HP" and so on, in place of the amount."""
+    a.label("PRW")
+    if not (CUR and CUR.get("imug")):
+        a.b(0x60)
+        return
+    from .stats import MUGR, MUGA
+    from .trade import CHARS
+    from .statmen import NAMES
+    a.b(0xA5, 0x10).br(0xF0, "pw_x").abs(0xAD, 0x0350).b(0xC9, 0x6B).br(0xD0, "pw_x")
+    a.abs(0xAD, MUGR).b(0xC5, 0xEB).br(0xD0, "pw_x")
+    a.abs(0xAE, 0x042E).abs(0xBD, 0x0422).b(0x29, 0x3F, 0xC9, 0x3E).br(0xF0, "pw_i").b(0xC9, 0x25).br(0xB0, "pw_x")
+    a.label("pw_i").abs(0xAC, MUGA)
+    for k in range(3):                          # (the column's stat: gm_s<k>[his number])
+        a.b(0xE0, k).br(0xD0, f"pw_n{k}").abs(0xB9, f"gm_s{k}").abs(0x4C, "pw_s")
+        a.label(f"pw_n{k}")
+    a.label("pw_x").b(0x60)
+    a.label("pw_s").b(0xAA).abs(0xAC, 0x042F).b(0xA9, 0x62).abs(0x99, 0x0307)
+    a.abs(0xBD, "pw_a").abs(0x99, 0x0308).abs(0xBD, "pw_b").abs(0x99, 0x0309).b(0x60)
+    a.label("pw_a").b(*[CHARS[n[0]] for n in NAMES])
+    a.label("pw_b").b(*[CHARS[n[1]] for n in NAMES])
+
+
+def price_hook(rom) -> None:
+    """Bank 1 $87D4 (the price row: LDA $03 / STA $0309,Y - a column's ones) -> a stub: that, then PRW."""
+    if not (CUR and CUR.get("imug")):
+        return
+    from . import rom as R, space
+    from .asm import Asm
+    from .gate import GATE
+    from .stats import ROUTINES
+    old = bytes.fromhex("a50399090 3".replace(" ", ""))
+    c = R.find(rom, 1, bytes.fromhex("a5039909 03ad2f04".replace(" ", "")), "gambit_rpg: the price row")
+    for region in ("bank1d", "bank1b", "bank1q", "bank1"):
+        if space.left(rom, region) >= 11:
+            break
+    x = Asm(space.next_free(rom, region))
+    x.label("pr").b(0xA5, 0x03).abs(0x99, 0x0309).b(0xA2, ROUTINES.index("PRW")).abs(0x20, GATE).b(0x60)
+    xc = x.final()
+    assert space.alloc(rom, region, xc) == x.org
+    R.patch(rom, 1, c, old, bytes([0x20, x.org & 0xFF, x.org >> 8, 0xEA, 0xEA]), "gambit_rpg: the price row")
