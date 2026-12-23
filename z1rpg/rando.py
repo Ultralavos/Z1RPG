@@ -65,7 +65,8 @@ NAMES = {0x01: "SWORD", 0x02: "SWORD", 0x03: "SWORD", 0x04: "BAIT", 0x05: "RECOR
          0x07: "RED CANDLE", 0x08: "ARROWS", 0x09: "SILVER ARROWS", 0x0A: "BOW", 0x0B: "MAGIC KEY", 0x0C: "RAFT",
          0x0D: "LADDER", 0x10: "ICE ROD", 0x11: "BOOK OF MAGIC", 0x12: "BLUE RING", 0x13: "RED RING",
          0x14: "POWER BRACELET", 0x15: "LETTER", 0x1A: "HEART CONTAINER", 0x1C: "MAGIC SHIELD",
-         0x1D: "BOOMERANG", 0x1E: "MAGICAL BOOMERANG", 0x24: "FIRE ROD", 0x2B: "RED BOMBS"}
+         0x1D: "BOOMERANG", 0x1E: "MAGICAL BOOMERANG", 0x24: "FIRE ROD", 0x2B: "RED BOMBS",
+         0x1F: "BLUE POTION"}          # (the test branch: z1rpg.gambitize's blue potions)
 
 
 def _paths():
@@ -668,6 +669,13 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             from . import gambitize
             logic.gambit = True
             gitems, gdeal = gambitize.plan(game, logic, ldests, pieces, rng, items, bool(o["majors"]))
+            return {"where": dict(game.where), "full": _full_dealt(), "dests": dests, "ldests": ldests,
+                    "items": gitems, "options": o, "entrances": list(game.entrances), "armos": game.armos_screen,
+                    "base": dict(game.items), "orig": dict(game.dests), "gambit": gdeal}
+        if o.get("gambit") == "on" and mode.RPG:        # (the test branch: z1rpg.gambit_rpg - RPG on)
+            from . import gambit_rpg
+            logic.gambit = True
+            gitems, gdeal = gambit_rpg.plan(game, logic, ldests, pieces, rng, items, bool(o["majors"]))
             return {"where": dict(game.where), "full": _full_dealt(), "dests": dests, "ldests": ldests,
                     "items": gitems, "options": o, "entrances": list(game.entrances), "armos": game.armos_screen,
                     "base": dict(game.items), "orig": dict(game.dests), "gambit": gdeal}

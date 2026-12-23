@@ -287,7 +287,11 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
             info["spoiler_text"] += economy.spoiler(out, seed, said)
             if plan and plan.get("gambit"):     # (the test branch: z1rpg.gambitize)
                 from . import gambitize
-                info["spoiler_text"] += gambitize.spoiler(plan["gambit"])
+                if plan["gambit"].get("rpg"):
+                    from . import gambit_rpg
+                    info["spoiler_text"] += gambit_rpg.spoiler(plan["gambit"])
+                else:
+                    info["spoiler_text"] += gambitize.spoiler(plan["gambit"])
             if old_said:                        # (0.230: RPG off - levels 1-8's old men)
                 info["spoiler_text"] += "\n  Old men's hints (levels 1-8): " + "; ".join(old_said)
             if mode.RPG:
@@ -361,7 +365,7 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
             layout = dp["layout"]
     try:
         from . import upgrade, mode
-        gamb = o.get("gambit") == "on" and not mode.RPG
+        gamb = o.get("gambit") == "on"
         if not (o["overworld"] or o["majors"] or o["mapcomp"] != "no" or o["hearts"] != "no" or ow["armos"] or gamb):
             if not mode.RPG:
                 return done(_build(src, layout, seed, player=player, dungeons=dp, ow=ow))
@@ -377,6 +381,11 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
                 roomext.EXTRA.update(keep)
         import random
         base = _build(src, layout, seed, dungeons=dp, ow=ow, final=False)
+        if mode.RPG and o.get("gambit") == "on":   # (the test branch: z1rpg.gambit_rpg - the stat old men it deals to)
+            from . import gambit_rpg
+            ch = roll(seed)
+            _stat_men(seed, dp, ch)
+            gambit_rpg.STAT_MEN[:] = list(ch["statmen"]["men"])
         p = rando.plan(src, base, o, random.Random(f"z1rpg-rando-{seed}"), roll(seed)["sword_pieces"])
         if mode.RPG:                            # (0.217, owner 2026-12-21: the enchanter never takes a quest item
             upgrade.NEEDED = rando.needed_quests(src, base, p, roll(seed)["sword_pieces"])  # whose trade is needed)
@@ -394,17 +403,8 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
             dshuffle.restore(dsaved)
 
 
-def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, player=(), dungeons: dict = None,
-           ow: dict = None, final: bool = True) -> bytes:
-    R.version(src)
-    from . import mode
-    counter.WORD = P.level_word(player)         # (owner 2026-12-20: the player's word over the minimap)
-    if not mode.RPG:
-        return _build_vanilla(src, layout, seed, plan, player, dungeons, ow, final)
-    choices = roll(seed)
-    from . import people
-    people.CUR.clear()                          # (owner 2026-12-19: the hungry Goriyas' pictures, DRAW's)
-    people.CUR.update((dungeons or {}).get("goriya_tiles") or {})
+def _stat_men(seed, dungeons, choices) -> None:
+    """The stat old men where the dungeon plan put them (choices["statmen"] updated in place)."""
     ppl = (dungeons or {}).get("people")
     if ppl is not None:                         # (owner 2026-12-19: z1rpg.people - the stat old men where they went,
         st = choices["statmen"]["men"]          #  each with his boosts; a new one's from his own roll)
@@ -434,6 +434,20 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
             n, c = dshuffle.HIDDEN
             choices["statmen"]["men"].append((n, dshuffle.move(dungeons, n, c),
                                               tuple(_Random(f"z1rpg-statmen-extra-{seed}").sample(range(5), 3))))
+
+
+def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, player=(), dungeons: dict = None,
+           ow: dict = None, final: bool = True) -> bytes:
+    R.version(src)
+    from . import mode
+    counter.WORD = P.level_word(player)         # (owner 2026-12-20: the player's word over the minimap)
+    if not mode.RPG:
+        return _build_vanilla(src, layout, seed, plan, player, dungeons, ow, final)
+    choices = roll(seed)
+    from . import people
+    people.CUR.clear()                          # (owner 2026-12-19: the hungry Goriyas' pictures, DRAW's)
+    people.CUR.update((dungeons or {}).get("goriya_tiles") or {})
+    _stat_men(seed, dungeons, choices)
     out = R.expand(src)
     space.reset(out)
     if ow:                                      # (owner 2026-12-20: the overworld quest - before the rest reads it)
