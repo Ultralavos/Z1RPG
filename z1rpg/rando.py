@@ -223,6 +223,8 @@ class Game:
             if it in SWORDS and mode.RPG:               #  the game's own items, each itself)
                 self.items[sp] = SWORD
         self.dests = {s: out[R.off(6, LEVEL_BLOCK_DEST + s)] >> 2 for s in range(128)}
+        self.wares = {d: bytes(out[R.off(6, WARES + 3 * (d - 0x10)):R.off(6, WARES + 3 * (d - 0x10)) + 3])
+                      for d in range(0x10, 0x24)}           # (z1rpg.gambitize: the shops' wares)
         self.ways = {s: O.ways_in(self.h, s, 1, False) for s in range(128)}
         from . import owquest                           # (owner 2026-12-20: the overworld quest - the lakes the
         rec = owquest.recorder_screens(out)             #  recorder opens are its list's, as turned round)
@@ -245,6 +247,8 @@ class Logic:
         from gambit import majors as M
         self.g = game
         from . import mode
+        self.gambit = False                     # (z1rpg.gambitize: progressive with RPG off; its spots)
+        self.shop_screens = None                # (z1rpg.gambitize: a shop's wares only on its kept screen)
         self.rpg = mode.RPG                     # (owner 2026-12-19: off - the game's own rules: no Ice Rod freeze, no
                                                 #  progressive items, the sword caves' hearts)
         # (0.213) the overworld's walk graphs kept for the next Logic of the same overworld (z1rpg.dshuffle's plan
@@ -447,7 +451,13 @@ class Logic:
                         ok = d in open_dests and (d != WHITE_CAVE or hearts[0] >= 5) and \
                             (d != MAGICAL_CAVE or hearts[0] >= 12)
                 elif kind == "shop":
-                    ok = sp[1] in open_dests
+                    ok = sp[1] in open_dests if self.shop_screens is None else self.shop_screens.get(sp[1]) in entered
+                elif kind == "gshop":                   # (z1rpg.gambitize: a gambitomized shop's screen)
+                    ok = sp[1] in entered
+                elif kind == "oldman":                  # (z1rpg.gambitize: an old man's choice in his room)
+                    wk = walks.get(sp[1])
+                    ok = wk is not None and sp[2] in wk.reached and \
+                        not self.blocked(self.g.world.levels[sp[1] - 1].block.room(sp[2]), wh)
                 elif kind == "trade":
                     from .trade import TRADES
                     ok = ("trade", sp[1]) in open_dests and TRADES[sp[1]][2] in quest
@@ -470,9 +480,11 @@ class Logic:
                     elif it < 0x20:
                         if it == HEART:
                             hearts[0] += 1
-                        for lo, hi in (PROGRESSIVE if self.rpg else ()):    # (0.113, 0.114: progressive - the
+                        for lo, hi in (PROGRESSIVE if self.rpg or self.gambit else ()):    # (0.113, 0.114: progressive - the
                             if it in (lo, hi):                      #  first reached the lower, the second the higher)
                                 it = hi if I(lo) in held else lo
+                        if self.gambit and it in SWORDS:    # (z1rpg.gambitize: a sword upgrade the next sword)
+                            it = next((x for x in SWORDS if I(x) not in held), SWORDS[-1])
                         held.add(I(it))
                     new = True
             if len(triforces) == 8 and 9 not in walks and 9 in open_dests:
@@ -652,6 +664,13 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         # the items
         items = dict(game.items)
         from . import mode
+        if o.get("gambit") == "on" and not mode.RPG:    # (the test branch: z1rpg.gambitize's deal and its logic)
+            from . import gambitize
+            logic.gambit = True
+            gitems, gdeal = gambitize.plan(game, logic, ldests, pieces, rng, items)
+            return {"where": dict(game.where), "full": _full_dealt(), "dests": dests, "ldests": ldests,
+                    "items": gitems, "options": o, "entrances": list(game.entrances), "armos": game.armos_screen,
+                    "base": dict(game.items), "orig": dict(game.dests), "gambit": gdeal}
         live = [sp for sp in game.majors if mode.RPG or (sp not in STAY_HOME and sp[0] != "shop")] \
             if o["majors"] else []              # (RPG off: the shops' wares stay theirs too)
         if o["mapcomp"] == "yes":

@@ -1,0 +1,402 @@
+"""Gambitomize with RPG off (owner 2026-12-23; the test branch): the item deck, the old men's choices and the
+gambitomized shops - all dealt when the seed is made (not as Link reaches them, the Gambitomizer's way). First: the
+first quest's overworld and dungeons.
+
+The pool (22 cards): sword, candle, ring, arrow and boomerang upgrades (two each), then the bow, raft, ladder, recorder,
+wand, book, magic key, heart container (the coast's), power bracelet, letter, bait and magic shield. An upgrade is the
+next of its line Link lacks (taken: TakeItem's table read for that code made the next level - GTAKE).
+
+  deck      one draw of 10-16 cards, blue potions to 16, shuffled: the 12 level items' spots, the coast, the Armos,
+            the letter cave, the white sword cave (the coast never the ladder). The magical sword cave: a sword
+            upgrade, always (its own rule as ever).
+  old men   one draw of 16 more (the full pool), shuffled, dealt in pairs to one old man in each of levels 1-8 (as
+            the Gambitomizer's "Choose wisely" old men): a pair never two of one upgrade (the card skipped, the next
+            taken). Link takes one; the other vanishes, the old man with it (the take-any way).
+  shops     Shop D, Shop A on E11, Shop B on G7 and Shop C on E7 stay shops; every other shop A-D is gambitomized:
+            three cards of its own (no two of one upgrade), RPG prices, "YOU CAN ONLY BUY 1"; one bought, the others
+            gone and the shop empty for good (the screen's taken bit, as a take-any cave's).
+  swaps     the four shops' bait (C), blue ring (D), wood arrows (A) and blue candle (B) become: first what the deck
+            lacks of arrow upgrades (two less the deck's), a candle upgrade (none in the deck), the bow, ladder,
+            recorder, power bracelet, raft; then random pool cards not in those shops yet. Too many: the rest take
+            blue potions' places in the deck.
+  taken     an item Link has at its line's top (or a second of a one-of): a blue potion - in a shop a bomb pack.
+  logic     each choice (an old man, a gambitomized shop) the weakest by WEAKEST; the four shops all theirs. Not
+            beatable: a dungeon item Link can't reach changes places with a swapped shop slot's, the Armos' or the white
+            sword cave's, then the check again; still not: a new deal.
+"""
+import random
+
+from . import rom as R, space
+from .asm import Asm
+
+SWORD_UP, CANDLE_UP, RING_UP, ARROW_UP, BOOM_UP = 0x02, 0x06, 0x12, 0x08, 0x1D
+BOW, RAFT, LADDER, RECORDER, WAND, BOOK, MAGIC_KEY, HEART, BRACELET, LETTER, BAIT, SHIELD = (
+    0x0A, 0x0C, 0x0D, 0x05, 0x10, 0x11, 0x0B, 0x1A, 0x14, 0x15, 0x04, 0x1C)
+POTION, BOMBS, NONE = 0x1F, 0x00, 0x3F
+POOL = (SWORD_UP, SWORD_UP, CANDLE_UP, CANDLE_UP, RING_UP, RING_UP, ARROW_UP, ARROW_UP, BOOM_UP, BOOM_UP,
+        BOW, RAFT, LADDER, RECORDER, WAND, BOOK, MAGIC_KEY, HEART, BRACELET, LETTER, BAIT, SHIELD)
+LINES = {0x01: "sword", 0x02: "sword", 0x03: "sword", 0x06: "candle", 0x07: "candle", 0x12: "ring", 0x13: "ring",
+         0x08: "arrow", 0x09: "arrow", 0x1D: "boom", 0x1E: "boom"}
+# (owner 2026-12-23) the logic's choice at an old man or a gambitomized shop: the weakest first
+WEAKEST = [(POTION,), (0x12, 0x13), (SHIELD,), (BOOK,), (MAGIC_KEY,), (0x1D, 0x1E), (0x01, 0x02, 0x03), (WAND,),
+           (HEART,), (LETTER,), (BAIT,), (RAFT,), (BRACELET,), (RECORDER,), (0x06, 0x07), (0x08, 0x09), (LADDER,),
+           (BOW,)]
+RANK = {c: k for k, codes in enumerate(WEAKEST) for c in codes}
+# one old man a level (the Gambitomizer's gambit.oldman: 5 and 6 by the start, 7 the tip-of-the-nose one, 8 D14)
+OLD_MEN = ((1, 0x41), (2, 0x1F), (3, 0x2B), (4, 0x00), (5, 0x67), (6, 0x6A), (7, 0x5B), (8, 0x3D))
+SHOPS = (0x1D, 0x1E, 0x1F, 0x20)        # A, B, C, D
+KEEP_SHOPS = {0x4A: 0x1D, 0x66: 0x1E, 0x46: 0x1F}       # E11 A, G7 B, E7 C (Shop D: wherever it is)
+SWAP = {0x1F: BAIT, 0x20: RING_UP, 0x1D: ARROW_UP, 0x1E: CANDLE_UP}   # the four shops' wares that go
+PRIORITY = (BOW, LADDER, RECORDER, BRACELET, RAFT)
+DEALS, FIXES = 40, 200
+WHITE_CAVE, MAGICAL_CAVE, LETTER_CAVE = 0x12, 0x13, 0x18
+
+
+def _pairs(rng, cards, n):
+    """n pairs from cards (in order), never two of one line in a pair: a clash's card waits for the next."""
+    cards = list(cards)
+    out = []
+    while len(out) < n and cards:
+        a = cards.pop(0)
+        k = next((i for i, c in enumerate(cards) if not (LINES.get(c) and LINES.get(c) == LINES.get(a))), None)
+        if k is None:
+            break
+        out.append((a, cards.pop(k)))
+    return out
+
+
+def _three(rng):
+    """A gambitomized shop's three: drawn one at a time from the pool, no two of one line."""
+    idx = list(range(len(POOL)))
+    rng.shuffle(idx)
+    got = []
+    for i in idx:
+        c = POOL[i]
+        if any(c == g or (LINES.get(c) and LINES.get(c) == LINES.get(g)) for g in got):
+            continue
+        got.append(c)
+        if len(got) == 3:
+            break
+    return got
+
+
+def weakest(codes) -> int:
+    return min(codes, key=lambda c: RANK.get(c, 99))
+
+
+def deal(game, rng) -> dict:
+    """One deal: {"deck": {spot: code}, "men": [(level, room, a, b)], "gshops": {screen: [3 codes]},
+    "swaps": {(dest, slot): code}}."""
+    spots = [sp for sp in game.majors if sp[0] in ("room", "cellar")]
+    spots += [("coast",), ("armos",), ("cave", LETTER_CAVE), ("cave", WHITE_CAVE)]
+    n = rng.randint(10, 16)
+    cards = [POOL[i] for i in rng.sample(range(len(POOL)), n)]
+    deck_cards = cards + [POTION] * (len(spots) - n)
+    rng.shuffle(deck_cards)
+    deck = dict(zip(spots, deck_cards))
+    if deck[("coast",)] == LADDER:              # (the coast never the ladder)
+        k = rng.choice([sp for sp in spots if deck[sp] != LADDER])
+        deck[("coast",)], deck[k] = deck[k], deck[("coast",)]
+    deck[("cave", MAGICAL_CAVE)] = SWORD_UP
+    # the old men
+    draw = [POOL[i] for i in rng.sample(range(len(POOL)), 16)]
+    rng.shuffle(draw)
+    men = [(lv, rm, a, b) for (lv, rm), (a, b) in zip(OLD_MEN, _pairs(rng, draw, len(OLD_MEN)))]
+    # the shops
+    dests = game.dests
+    shop_screens = [s for s in game.entrances if dests[s] in SHOPS]
+    keep = keep_map(game)
+    gshops = {s: _three(rng) for s in shop_screens if s not in keep}
+    # the swaps
+    have = list(deck.values())
+    want = [ARROW_UP] * max(0, 2 - have.count(ARROW_UP))
+    if CANDLE_UP not in have:
+        want.append(CANDLE_UP)
+    want += [c for c in PRIORITY if c not in have]
+    slots = []
+    for d in (0x1F, 0x20, 0x1D, 0x1E):
+        ware = SWAP[d]
+        slot = next((k for k in range(3) if game.wares[d][k] & 0x3F == ware),     # (moved by another flag: a
+                    next((k for k in range(3) if game.wares[d][k] & 0x3F in POOL), 1))  # pool item's slot)
+        slots.append((d, slot))
+    rng.shuffle(slots)
+    swaps = {}
+    for sl in slots:
+        if want:
+            swaps[sl] = want.pop(0)
+    shop_has = {c & 0x3F for d in SHOPS for c in game.wares[d]}
+    for sl in slots:
+        if sl not in swaps:
+            left = [c for c in POOL if c not in shop_has and c not in swaps.values()]
+            swaps[sl] = rng.choice(left or list(POOL))
+    pots = [sp for sp, c in deck.items() if c == POTION and sp != ("cave", MAGICAL_CAVE)]
+    rng.shuffle(pots)
+    for c in want:                              # (too many: the rest in blue potions' places)
+        if not pots:
+            break
+        sp = pots.pop()
+        if sp == ("coast",) and c == LADDER:
+            if not pots:
+                break
+            sp = pots.pop()
+        deck[sp] = c
+    return {"deck": deck, "men": men, "gshops": gshops, "swaps": swaps, "keep": keep}
+
+
+def logic_items(g: dict) -> dict:
+    """The logic's items: the deck's, each old man's and gambitomized shop's weakest, the swapped shops' slots."""
+    items = dict(g["deck"])
+    for lv, rm, a, b in g["men"]:
+        items[("oldman", lv, rm)] = weakest((a, b))
+    for s, three in g["gshops"].items():
+        items[("gshop", s)] = weakest(three)
+    for (d, slot), c in g["swaps"].items():
+        items[("shop", d, slot)] = c
+    return items
+
+
+def plan(game, logic, ldests, pieces, rng, items0: dict) -> tuple:
+    """(items for rando.write, the deal) - a beatable deal, or RuntimeError."""
+    logic.shop_screens = {}
+    for d in SHOPS:
+        ks = [s for s, k in keep_map(game).items() if k == d]
+        if ks:
+            logic.shop_screens[d] = ks[0]
+    for _ in range(DEALS):
+        g = deal(game, rng)
+        for _ in range(FIXES):
+            items = dict(items0)
+            for sp in [sp for sp in items if sp[0] == "shop"]:
+                del items[sp]
+            items.update(logic_items(g))
+            left, win = logic.check(items, ldests, pieces)
+            if win:
+                out = {sp: c for sp, c in items.items() if sp[0] in ("room", "cellar", "cave", "armos", "coast", "shop")}
+                return out, g
+            bad = [sp for sp in left if sp in g["deck"] and sp[0] in ("room", "cellar")]
+            if not bad:
+                break
+            a = rng.choice(bad)
+            pool = [sp for sp in g["swaps"]] + [("armos",), ("cave", WHITE_CAVE)]
+            b = rng.choice(pool)
+            if b in g["swaps"]:
+                g["deck"][a], g["swaps"][b] = g["swaps"][b], g["deck"][a]
+            else:
+                g["deck"][a], g["deck"][b] = g["deck"][b], g["deck"][a]
+            if g["deck"].get(("coast",)) == LADDER:
+                break
+    raise RuntimeError("gambitize: no deal passed the logic check")
+
+
+def keep_map(game) -> dict:
+    """The kept shops, screen -> kind: Shop D wherever it is; A, B and C at E11, G7 and E7 - moved there by an
+    overworld shuffle, the first screen (in screen order) holding that kind instead."""
+    dests, keep = game.dests, {}
+    screens = sorted(s for s in game.entrances if dests[s] in SHOPS)
+    for s in screens:
+        if dests[s] == 0x20:
+            keep[s] = 0x20
+    for want in (0x1D, 0x1E, 0x1F):
+        at = [s for s, k in KEEP_SHOPS.items() if k == want and dests.get(s) == want and s in screens]
+        at = at or [s for s in screens if dests[s] == want]
+        if at:
+            keep[at[0]] = want
+    return keep
+
+
+# ---- the game -------------------------------------------------------------------------------------------------------
+OLD_QUOTE = "CHOOSE WISELY"
+SHOP_QUOTE = "YOU CAN ONLY BUY 1"
+TABLE = 0x8A07                          # bank 1: InitUnderworldPerson's jump table (entry = level)
+INIT_CAVE = 0x85D0
+WARES, PRICES = 0x6A81, 0x6ABD          # cave 1's three items and prices (RAM), as InitCave reads them
+CAVE_WARES, CAVE_PRICES = 0x6A7E, 0x6ABA    # (RAM: the cave table's copy - 3 a cave, cave = person - $6A)
+TAKE_ANY = 0x6B
+SAVX, GT_C, GT_FB, GT_Y = 0x0152, 0x0153, 0x0154, 0x0155     # RAM (the stack page's unused bottom, past z1rpg.mapv's)
+TAKE_TEST = bytes.fromhex("c97bb004c96eb00f")   # bank 1 $85E2: CMP #$7B / BCS / CMP #$6E / BCS $85F9
+TAKE_START = bytes.fromhex("a2088e0206c90e")    # TakeItem's start (WRAM; bank 1's copy)
+HAVE = {0x01: 0x0657, 0x02: 0x0657, 0x03: 0x0657, 0x06: 0x065B, 0x07: 0x065B, 0x08: 0x0659, 0x09: 0x0659,
+        0x12: 0x0662, 0x13: 0x0662}
+TOP = {0x0657: 3, 0x065B: 2, 0x0659: 2, 0x0662: 2}
+ONE_OFFS = {BOW: 0x065A, RAFT: 0x0660, LADDER: 0x0663, RECORDER: 0x065C, WAND: 0x065F, BOOK: 0x0661,
+            MAGIC_KEY: 0x0664, BRACELET: 0x0665, LETTER: 0x0666, SHIELD: 0x0676}
+VALUES = 0x72C8                         # (WRAM) TakeItem's value by code ($2n: level n, if more)
+
+
+def gtake(a8: Asm, gt) -> None:
+    """GTAKE (bank 8; A the item taken -> the item given): a line's code the next level Link lacks (its TakeItem
+    value made $2n), at the top the fallback; the boomerangs the next of the two; a one-of he has (the heart
+    container: sixteen) the fallback - a blue potion, in a shop (a cave, its person $77-$7A) a bomb pack."""
+    gt.fn("GTAKE")
+    a8.label("GTAKE").b(0xBA).abs(0xBD, 0x0104).abs(0x8D, GT_C)
+    a8.b(0xA9, POTION).abs(0xAC, 0x0010).br(0xD0, "gt_f").abs(0xAC, 0x0350).b(0xC0, 0x77).br(0x90, "gt_f")
+    a8.b(0xC0, 0x7B).br(0xB0, "gt_f").b(0xA9, BOMBS)
+    a8.label("gt_f").abs(0x8D, GT_FB).abs(0xAD, GT_C)
+    for code, have in sorted(HAVE.items()):     # lines: the next level, at the top the fallback
+        a8.b(0xC9, code).br(0xD0, f"gt_n{code}").abs(0xAD, have).b(0xC9, TOP[have]).br(0x90, f"gt_u{code}")
+        a8.abs(0x4C, "gt_fall")
+        a8.label(f"gt_u{code}").b(0x18, 0x69, 0x21).abs(0x8D, VALUES + code).b(0x60)
+        a8.label(f"gt_n{code}")
+    a8.b(0xC9, 0x1D).br(0xF0, "gt_bm").b(0xC9, 0x1E).br(0xD0, "gt_o")
+    a8.label("gt_bm").abs(0xAD, 0x0675).br(0xF0, "gt_b0").abs(0x4C, "gt_fall")
+    a8.label("gt_b0").abs(0xAD, 0x0674).br(0xF0, "gt_b1").b(0xA9, 0x1E).abs(0x4C, "gt_set")
+    a8.label("gt_b1").b(0xA9, 0x1D).abs(0x4C, "gt_set")
+    a8.label("gt_o")
+    for code, have in sorted(ONE_OFFS.items()):
+        a8.b(0xC9, code).br(0xD0, f"gt_m{code}").abs(0xAD, have).br(0xD0, f"gt_j{code}").b(0x60)
+        a8.label(f"gt_j{code}").abs(0x4C, "gt_fall")
+        a8.label(f"gt_m{code}")
+    a8.b(0xC9, HEART).br(0xD0, "gt_r").abs(0xAD, 0x066F).b(0xC9, 0xF0).br(0x90, "gt_r")
+    a8.label("gt_fall").abs(0xAD, GT_FB)
+    a8.label("gt_set").b(0xBA).abs(0x9D, 0x0104)
+    a8.label("gt_r").b(0x60)
+
+
+def apply(rom: bytearray, g: dict) -> dict:
+    """The old men's choice and the shops (bank 1), the TakeItem hook (WRAM). Returns the quotes' numbers. After
+    z1rpg.rando.write; quotes added before quotes.finish (z1rpg.build: reserve)."""
+    from .rando import price
+    b1 = lambda x: R.off(1, x)
+    men = g["men"]
+    vanilla = {lv: rom[b1(TABLE) + 2 * lv] | rom[b1(TABLE) + 2 * lv + 1] << 8 for lv in range(1, 9)}
+    gs = sorted(g["gshops"])
+    tb = Asm(space.next_free(rom, "bank1q"))
+    # the tables (bank 1's quotes run), then the code (its other free runs)
+    tb.label("m_lv").b(*[lv for lv, _, _, _ in men])
+    tb.label("m_rm").b(*[rm for _, rm, _, _ in men])
+    tb.label("m_a").b(*[x for _, _, x, _ in men])
+    tb.label("m_b").b(*[x for _, _, _, x in men])
+    tb.label("v_hi").b(0, *[(vanilla[lv] - 1) >> 8 for lv in range(1, 9)])
+    tb.label("v_lo").b(0, *[(vanilla[lv] - 1) & 0xFF for lv in range(1, 9)])
+    tb.label("g_s").b(*gs)
+    for k in range(3):
+        tb.label(f"g_w{k}").b(*[g["gshops"][s][k] for s in gs])
+        tb.label(f"g_p{k}").b(*[min(255, price(g["gshops"][s][k])) for s in gs])
+    from .rando import WARES as ROM_WARES
+    kw, kp = [], []
+    for d in SHOPS:
+        for k in range(3):
+            kw.append(rom[R.off(6, ROM_WARES + 3 * (d - 0x10) + k)])
+            kp.append(rom[R.off(6, ROM_WARES + 3 * (d - 0x10) + k + 0x3C)])
+    tb.label("k_w").b(*kw)
+    tb.label("k_p").b(*kp)
+    td = tb.final()
+    assert space.alloc(rom, "bank1q", td) == tb.org
+    def place(build_fn, labels):
+        """Into the first bank 1 run with room for it."""
+        for region in ("bank1", "bank1b", "bank1d", "bank1q"):
+            x = Asm(space.next_free(rom, region))
+            x.labels.update(labels)
+            build_fn(x)
+            n = len(x.bytes())
+            if space.left(rom, region) >= n + 8:
+                x = Asm(space.next_free(rom, region))
+                x.labels.update(labels)
+                build_fn(x)
+                code = x.final()
+                assert space.alloc(rom, region, code) == x.org
+                return x.labels
+        raise ValueError("gambitize: no room in bank 1")
+    def p1(a):
+        # the old men: in his room the choice, else the level's own routine
+        a.label("om").b(0xA0, len(men) - 1)
+        a.label("om_l").abs(0xB9, "m_lv").b(0xC5, 0x10).br(0xD0, "om_n").abs(0xB9, "m_rm").b(0xC5, 0xEB).br(0xF0, "om_c")
+        a.label("om_n").b(0x88).br(0x10, "om_l")
+        a.b(0xA4, 0x10).abs(0xB9, "v_hi").b(0x48).abs(0xB9, "v_lo").b(0x48, 0x60)
+        a.label("om_c").abs(0x8E, SAVX).b(0xA9, TAKE_ANY).abs(0x8D, 0x0350)
+        a.b(0xA2, 0x02).label("om_s").abs(0xBD, WARES).b(0x48).abs(0xBD, PRICES).b(0x48)
+        a.b(0xA9, 0x00).abs(0x9D, PRICES).b(0xCA).br(0x10, "om_s")
+        a.abs(0xB9, "m_a").abs(0x8D, WARES).b(0xA9, NONE).abs(0x8D, WARES + 1)
+        a.abs(0xB9, "m_b").b(0x09, 0x40).abs(0x8D, WARES + 2)
+        a.abs(0xAE, SAVX).abs(0x20, INIT_CAVE)
+        a.b(0xA9, 2 * _Q["old"]).abs(0x8D, 0x0415)
+        a.b(0xA2, 0x00).label("om_r").b(0x68).abs(0x9D, PRICES).b(0x68).abs(0x9D, WARES).b(0xE8, 0xE0, 0x03)
+        a.br(0xD0, "om_r").abs(0xAE, SAVX).b(0x60)
+        # the take test (bank 1 $85E2): a gambitomized shop's screen remembers its taking, as a take-any cave
+        a.label("tt").b(0xC9, 0x7B).br(0xB0, "tt_y").b(0xC9, 0x6E).br(0x90, "tt_y").b(0xC9, 0x77).br(0x90, "tt_n")
+        a.b(0xA0, len(gs) - 1)
+        a.label("tt_l").abs(0xB9, "g_s").b(0xC5, 0xEB).br(0xF0, "tt_y").b(0x88).br(0x10, "tt_l")
+        a.label("tt_n").b(0x18, 0x60)
+        a.label("tt_y").b(0x38, 0x60)
+
+    def p2(a):
+        # GS (z1rpg.shopquote's SQ calls it first): a shop's wares and prices into the cave table's RAM copy - a
+        # gambitomized one's own (its quote, take-one flag), else the kind's (each visit: the RAM copy shared)
+        a.label("GS").b(0x8A, 0x48, 0x98, 0x48)                        # (X, Y kept: InitCave's Y is the cave)
+        a.abs(0xAD, 0x0350).b(0xC9, 0x77).br(0x90, "gs_x").b(0xC9, 0x7B).br(0x90, "gs_s")
+        a.label("gs_x").b(0x68, 0xA8, 0x68, 0xAA, 0x60)
+        a.label("gs_s").b(0x38, 0xE9, 0x6A, 0x85, 0x00, 0x0A, 0x18, 0x65, 0x00, 0xAA)     # X = 3 x the cave
+        a.abs(0xAD, 0x0350).b(0x38, 0xE9, 0x77, 0x85, 0x00, 0x0A, 0x18, 0x65, 0x00, 0xA8)  # Y = 3 x the kind
+        a.b(0xA9, 0x03, 0x85, 0x01)
+        a.label("gs_k").abs(0xB9, "k_w").abs(0x9D, CAVE_WARES).abs(0xB9, "k_p").abs(0x9D, CAVE_PRICES)
+        a.b(0xE8, 0xC8, 0xC6, 0x01).br(0xD0, "gs_k")
+        a.b(0xCA, 0xCA, 0xCA)
+        a.b(0xA0, len(gs) - 1)
+        a.label("gs_l").abs(0xB9, "g_s").b(0xC5, 0xEB).br(0xF0, "gs_g").b(0x88).br(0x10, "gs_l").br(0x30, "gs_x")
+        a.label("gs_g")
+        for k in range(3):
+            a.abs(0xBD, CAVE_WARES + k).b(0x29, 0xC0).abs(0x19, f"g_w{k}")
+            if k == 2:
+                a.b(0x09, 0x40)
+            a.abs(0x9D, CAVE_WARES + k).abs(0xB9, f"g_p{k}").abs(0x9D, CAVE_PRICES + k)
+        a.b(0xA9, 2 * _Q["shop"]).abs(0x8D, 0x0415).abs(0x4C, "gs_x")
+
+    t = dict(tb.labels)
+    t.update(place(p1, t))
+    t.update(place(p2, t))
+    for lv in range(1, 9):
+        R.put(rom, 1, TABLE + 2 * lv, t["om"].to_bytes(2, "little"))
+    from . import shopquote
+    at = shopquote._kept["gs_at"]
+    R.patch(rom, 1, at, b"\xea\xea\xea", bytes([0x20, t["GS"] & 0xFF, t["GS"] >> 8]), "gambitize: the shops")
+    c = R.find(rom, 1, TAKE_TEST, "gambitize: the take test")
+    R.patch(rom, 1, c, TAKE_TEST, bytes([0x20, t["tt"] & 0xFF, t["tt"] >> 8, 0x90, 0x12, 0xEA, 0xEA, 0xEA]),
+            "gambitize: the take test")
+    return t
+
+
+_Q = {}
+
+
+def reserve(rom: bytearray) -> None:
+    """The two quotes (before quotes.finish)."""
+    from . import quotes
+    from .trade import wrap
+    _Q["old"] = quotes.add(rom, wrap(OLD_QUOTE), "bank1q")
+    _Q["shop"] = quotes.add(rom, wrap(SHOP_QUOTE), "bank1q")
+
+
+def wram(rom: bytearray, gt) -> None:
+    """TakeItem's start (WRAM; bank 1's copy: LDX #8 / STX $0602) -> JSR GT ("wram2"): bank 8's GTAKE (A the item),
+    then the game's two. The WRAM copy run to $7FFF (z1rpg.mapv's, if it has not)."""
+    from .gate import GATE
+    from . import mapv
+    c = R.find(rom, 1, mapv.COPY[:6], "gambitize: the WRAM copy's end")
+    o = R.off(1, c) + 7
+    if rom[o] == 0x7F:                          # (z1rpg.mapv may have run it to $7FFF already)
+        rom[o] = 0x80
+    org = space.next_free(rom, "wram2")
+    a = Asm(org - 0x3870)
+    a.label("GT").abs(0x8C, GT_Y).b(0xA2, gt.fn("GTAKE")).abs(0x20, GATE).abs(0xAC, GT_Y)   # (Y kept: TakeItem's)
+    a.b(0xA2, 0x08).abs(0x8E, 0x0602).b(0x60)
+    code = a.final()
+    assert space.alloc(rom, "wram2", code) == org
+    c = R.find(rom, 1, TAKE_START, "gambitize: TakeItem's start")
+    R.patch(rom, 1, c, TAKE_START[:5], bytes([0x20, a.labels["GT"] & 0xFF, a.labels["GT"] >> 8, 0xEA, 0xEA]),
+            "gambitize: TakeItem's start")
+
+
+def spoiler(g: dict) -> str:
+    from .rando import name
+    from .economy import screen_name as O_name
+    nm = lambda c: "BLUE POTION" if c == POTION else name(c)
+    lines = ["", "Gambitomize (RPG off):", "  Old men (take one):"]
+    for lv, rm, x, y in g["men"]:
+        lines.append(f"    Level {lv}, room ${rm:02X}: {nm(x)} or {nm(y)}")
+    lines.append("  Gambitomized shops (buy one):")
+    for s, three in sorted(g["gshops"].items()):
+        lines.append(f"    {O_name(s)}: " + ", ".join(nm(c) for c in three))
+    lines.append("  Shop swaps:")
+    for (d, slot), c in sorted(g["swaps"].items()):
+        lines.append(f"    Shop {'ABCD'[d - 0x1D]} slot {slot + 1}: {nm(c)}")
+    return "\n".join(lines) + "\n"

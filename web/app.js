@@ -153,7 +153,9 @@ fromDungeons();
 const extraOk = () => {
   $("extra").disabled = !["shapes", "mixed"].includes($("dungeons").value);
   $("anyroads").disabled = !["all", "open18", "random"].includes($("owshuffle").value);   // (with the caves shuffled)
-  for (const id of ["extra", "anyroads"])           // (0.170, owner 2026-12-19: an option that can't go with the
+  // (the test site) gambitomize: RPG off, 1Q overworld, vanilla 1Q levels for now
+  $("gambit").disabled = !($("rpg").value === "off" && $("owquest").value === "1q" && $("dungeons").value === "off" && $("secondq").value !== "yes");
+  for (const id of ["extra", "anyroads", "gambit"])           // (0.170, owner 2026-12-19: an option that can't go with the
     if ($(id).disabled && $(id).selectedIndex) {    //  others is off - in the box and in the flags)
       $(id).selectedIndex = 0;
       $(id).dispatchEvent(new Event("change"));
@@ -161,6 +163,7 @@ const extraOk = () => {
 };
 $("dungeons").addEventListener("change", extraOk);
 $("owshuffle").addEventListener("change", extraOk);
+for (const id of ["rpg", "owquest", "secondq"]) $(id).addEventListener("change", extraOk);
 extraOk();
 optionBoxes.forEach((s) => s.addEventListener("change", () => {
   try { localStorage.setItem(OPTIONS_KEY, JSON.stringify(Object.fromEntries(optionBoxes.map((b) => [b.id, b.value])))); }
@@ -170,7 +173,7 @@ optionBoxes.forEach((s) => s.addEventListener("change", () => {
 // (owner 2026-12-15) the flagset: the options as one alphanumeric code (z1rpg.build's flagset: each option's place in
 // its values, the first option the lowest digit of a mixed-radix number, base 36, at least 3 digits)
 const FLAGS = ["armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
-  "bosses", "ganonzelda", "chaos", "secondq", "dlogic", "bombmen", "goriya", "rpg", "start", "owquest", "owshuffle", "counter", "levelnum", "spoiler"];   // (0.140: the HUD flags last - old codes keep
+  "bosses", "ganonzelda", "chaos", "secondq", "dlogic", "bombmen", "goriya", "rpg", "start", "owquest", "owshuffle", "counter", "levelnum", "spoiler", "gambit"];   // (0.140: the HUD flags last - old codes keep
                                                                        //  their meaning; 0.165: 2Q dungeons after them)
 // (owner 2026-12-16) "chaos": mixed chaos - the dungeon rooms' last choice, coded as random shapes with this last flag
 // set (codes from before it keep their meaning). [radix, index] of each flag:
@@ -329,7 +332,7 @@ $("build").addEventListener("click", () => {
   status("Building...");
   worker.postMessage({ type: "build", rom: rom.slice().buffer, seed: Number(seed),
                        overworld: "no", majors: $("majors").value, mapcomp: $("mapcomp").value,
-                       hearts: $("hearts").value, dungeons: $("dungeons").value, pushq: $("pushq").value, secondq: $("secondq").value, dlogic: $("dlogic").value, bombmen: $("bombmen").value, goriya: $("goriya").value, rpg: $("rpg").value, start: $("start").value, owquest: $("owquest").value, owshuffle: $("owshuffle").value, counter: $("counter").value, levelnum: $("levelnum").value, extra: $("extra").value, armos: $("armos").value, anyroads: $("anyroads").value, enemies: $("enemies").value, bosses: $("bosses").value, ganonzelda: $("ganonzelda").value, spoiler: $("spoiler").value, player: player() });
+                       hearts: $("hearts").value, dungeons: $("dungeons").value, pushq: $("pushq").value, secondq: $("secondq").value, dlogic: $("dlogic").value, bombmen: $("bombmen").value, goriya: $("goriya").value, rpg: $("rpg").value, start: $("start").value, owquest: $("owquest").value, owshuffle: $("owshuffle").value, counter: $("counter").value, levelnum: $("levelnum").value, extra: $("extra").value, armos: $("armos").value, anyroads: $("anyroads").value, enemies: $("enemies").value, bosses: $("bosses").value, ganonzelda: $("ganonzelda").value, spoiler: $("spoiler").value, gambit: $("gambit").value, player: player() });
 });
 
 worker.onmessage = (ev) => {

@@ -34,7 +34,7 @@ def roll(seed: int) -> dict:
 
 FLAGS = ("armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
          "bosses", "ganonzelda", "chaos", "secondq", "dlogic", "bombmen", "goriya", "rpg",
-         "start", "owquest", "owshuffle", "counter", "levelnum", "spoiler")
+         "start", "owquest", "owshuffle", "counter", "levelnum", "spoiler", "gambit")
 # (owner 2026-12-20) the old flags "overworld" (yes / no), "compass" and "mapname" (off / on / random) are gone from the
 # flags code - the overworld shuffle's five ways and the item counter / level numbers took their place; as options
 # (the build's callers, the CLI) they still mean "all", "compass" and "map" (legacy)
@@ -86,9 +86,10 @@ FLAG_VALUES = {"armos": (False, True), "anyroads": (False, True), "extra": (Fals
                "owshuffle": ("none", "all", "dungeons", "open18", "random"),
                "counter": ("off", "on", "compass", "random"),      # (owner 2026-12-20: z1rpg.counter's COUNTER,
                "levelnum": ("shown", "hidden", "map", "random"),   #  LEVELNUM)
-               "spoiler": (False, True)}        # (0.240, owner 2026-12-22: a seed made with its spoiler log is another game)
+               "spoiler": (False, True),
+               "gambit": ("off", "on")}         # (the test branch: z1rpg.gambitize, RPG off)
 NEW_OFF = {"bombmen": "no", "goriya": "no", "rpg": "on", "start": "vanilla", "owquest": "1q", "owshuffle": "none",
-           "counter": "off", "levelnum": "shown", "spoiler": False}     # (flags whose default leaves a seed's rolls as before them)
+           "counter": "off", "levelnum": "shown", "spoiler": False, "gambit": "off"}     # (flags whose default leaves a seed's rolls as before them)
 DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
@@ -205,6 +206,9 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
 
 def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
     from . import mode
+    if o.get("gambit") == "on" and not (o.get("owquest", "1q") == "1q" and d.get("dungeons") == "off"
+                                        and not d.get("secondq")):
+        o["gambit"] = "off"         # (the test branch, owner 2026-12-23: 1Q overworld and vanilla 1Q levels first)
     # (owner 2026-12-20) the item counter (off / on / with compass) and the level numbers (shown / hidden / until the
     # map); unset, the old flags' (on: with compass / until the map); random one of the three, its own stream
     h2 = _Random(f"z1rpg-hud2-{seed}")
@@ -281,6 +285,9 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
                        "DEF": ch["def"], "luck (hidden)": ch["luck"]["start"],
                        "luck gains (levels 2-30)": "".join(str(x) for x in ch["luck"]["gains"])} if mode.RPG else {})
             info["spoiler_text"] += economy.spoiler(out, seed, said)
+            if plan and plan.get("gambit"):     # (the test branch: z1rpg.gambitize)
+                from . import gambitize
+                info["spoiler_text"] += gambitize.spoiler(plan["gambit"])
             if old_said:                        # (0.230: RPG off - levels 1-8's old men)
                 info["spoiler_text"] += "\n  Old men's hints (levels 1-8): " + "; ".join(old_said)
             if mode.RPG:
@@ -347,7 +354,8 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
             layout = dp["layout"]
     try:
         from . import upgrade, mode
-        if not (o["overworld"] or o["majors"] or o["mapcomp"] != "no" or o["hearts"] != "no" or ow["armos"]):
+        gamb = o.get("gambit") == "on" and not mode.RPG
+        if not (o["overworld"] or o["majors"] or o["mapcomp"] != "no" or o["hearts"] != "no" or ow["armos"] or gamb):
             if not mode.RPG:
                 return done(_build(src, layout, seed, player=player, dungeons=dp, ow=ow))
             base = _build(src, layout, seed, dungeons=dp, ow=ow, final=False)   # (0.217: the enchanter's item
@@ -548,9 +556,12 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
     quotes.reset(out)                           # (owner 2026-12-19: the pay hint caves' and Level 9's old men's
     economy.reserve(out)                        #  hints still Z1RPG's - only what the game has)
     l9hints.reserve(out)
-    from . import oldhints, shopquote
+    from . import oldhints, shopquote, gambitize
+    gamb = bool(plan and plan.get("gambit"))    # (the test branch: z1rpg.gambitize)
     oldhints.reserve(out, seed)                 # (0.230, owner 2026-12-22: levels 1-8's old men say hints of the pool)
-    shopquote.apply(out)                        # (0.234, owner 2026-12-22: E12's and C16's shops' words)
+    shopquote.apply(out, gamb)                  # (0.234, owner 2026-12-22: E12's and C16's shops' words)
+    if gamb:
+        gambitize.reserve(out)
     quotes.finish(out)
     if dungeons is not None:
         dshuffle.install(out, dungeons)
@@ -574,6 +585,8 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
             out[R.off(1, people.HEAP_TILE + 0x3870)] = tiles[min(tiles)]
     if plan is not None:
         rando.write(out, plan)
+    if gamb:
+        gambitize.apply(out, plan["gambit"])
     if dungeons is not None:
         dshuffle.entrances(out, dungeons, plan)
     if final and plan is not None:
@@ -590,7 +603,7 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
     if roomext.EXTRA:                           # (z1rpg.mapv: numbered maps and compasses on a floor)
         from . import mapv
         roomext.apply(out, savx=mapv.SAVX)
-    if counter.COMPASS_COUNT or counter.MAP_NAME or counter.SUBMENU or maps or len(counter.WORD) == 6:   # (the HUD flags
+    if counter.COMPASS_COUNT or counter.MAP_NAME or counter.SUBMENU or maps or len(counter.WORD) == 6 or gamb:   # (the HUD flags
         from . import hudv                      #  on the game's HUD - z1rpg.hudv; the counter's rooms the built game's)
         from .asm import Asm
         if counter.COMPASS_COUNT:
@@ -603,15 +616,21 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
             counter.ROOMS.update({lv: tuple(rooms.get(lv, ())) for lv in range(1, 10)})
         g = gate.Gate()
         a = Asm(space.next_free(out, "bank8"))
-        hudv.apply(out, g, a, maps)
-        tweaks.blank_name(out)                  # (owner 2026-12-20: z1rpg.counter writes the name - none as it loads)
+        hud_on = hudv.apply(out, g, a, maps)
+        if gamb:
+            gambitize.gtake(a, g)
+        if hud_on:
+            tweaks.blank_name(out)              # (owner 2026-12-20: z1rpg.counter writes the name - none as it loads)
         code = a.final()
         assert space.alloc(out, "bank8", code) == a.org
         if maps:
             from . import mapv
             mapv.wram(out, g)
+        if gamb:
+            gambitize.wram(out, g)
         gate.install(out, g, a)
-        hudv.hook(out, g)
+        if hud_on:
+            hudv.hook(out, g)
         if counter.SUBMENU:
             counter.submenu(out)
     P.apply(out, player)

@@ -20,7 +20,7 @@ REGION = "bank1d"                       # (0.236: bank 1's free run before $A500
 _kept = {}
 
 
-def apply(rom: bytearray) -> None:
+def apply(rom: bytearray, gambit: bool = False) -> None:
     from .trade import wrap
     c = R.find(rom, 1, SITE, "shopquote: the cave's quote")
     nums = {s: quotes.add(rom, wrap(t), REGION) for s, (t, _) in SCREENS.items()}
@@ -28,6 +28,8 @@ def apply(rom: bytearray) -> None:
     tbl = space.alloc(rom, REGION, bytes(3 * (1 + len(SCREENS))))
     a = Asm(space.next_free(rom, REGION))
     a.abs(0x8D, 0x0415)
+    if gambit:                                  # (the test branch: z1rpg.gambitize's GS - its JSR written later)
+        a.label("sq_gs").b(0xEA, 0xEA, 0xEA)
     a.abs(0xAD, 0x0350).b(0xC9, SHOP_D).br(0xD0, "sq_x")
     a.b(0x8A, 0x48, 0x98, 0x48)                 # (X, Y kept)
     a.b(0xA2, 0x00).b(0xA5, 0xEB)
@@ -43,6 +45,8 @@ def apply(rom: bytearray) -> None:
     assert at == a.org
     R.patch(rom, 1, c + 7, bytes.fromhex("8d1504"), bytes([0x20, at & 0xFF, at >> 8]), "shopquote: the cave's quote")
     _kept["tbl"] = tbl
+    if gambit:
+        _kept["gs_at"] = a.labels["sq_gs"]
 
 
 def write(rom: bytearray) -> None:
