@@ -344,9 +344,14 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
         d["goriya"] = False
     if o.get("gambit") == "on" and not (not d.get("secondq") and (
             d.get("dungeons") == "off" or d.get("dungeons") in ("within", "full", "shapes", "mixed") and not d.get("q2")
+            and not d.get("ichaos") and not d.get("tchaos")) or (     # (owner 2026-12-23: the 2Q dungeons as they
+            d.get("secondq") and d.get("dungeons") == "off" and d.get("q2") and not mode.RPG     #  are, 2Q logic, RPG off)
             and not d.get("ichaos") and not d.get("tchaos"))):
         o["gambit"] = "off"         # (the test branch, owner 2026-12-23: any overworld, the 1Q levels - their rooms
                                     #  shuffled any way, with 1Q logic)
+    from . import secondq as _sq
+    _sq.GAMBIT[:] = [1] if o.get("gambit") == "on" and d.get("secondq") and not mode.RPG else []
+    _sq.GAMBIT_MUGGERS.clear()
     # (owner 2026-12-19) every seed: the dungeon plan (the first quest's levels spread over the grids - z1rpg.dshuffle's
     # spread_1q); a grid layout given by hand (the tests') skips it unless asked
     if layout is None or d["dungeons"] != "off" or d["bosses"] or d["ganonzelda"] != "no" or d["secondq"] or d["q2"] \
@@ -529,7 +534,7 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
     counter.apply(out)
     if counter.SUBMENU:
         counter.submenu(out)                    # (owner 2026-12-16: the overworld submenu's map and compass)
-    roomext.apply(out, {**roomext.EXTRA, **horseshoe.extra()})
+    roomext.apply(out, {**roomext.EXTRA, **horseshoe.extra()}, gate_call=bool(gambit_rpg.CUR))
     abilities.apply(out)
     enemies.apply(out, choices["health"])
     if q2:                                      # (owner 2026-12-19) 2Q's Ropes flash, its Stalfos throw swords: the
@@ -567,6 +572,7 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
         ST.apply(out, src, ow.get("start"), ow["seed"])
     economy.apply(out, seed)                    # (owner 2026-12-15: secrets, door repair, shops, bomb upgrade, hints' prices)
     gambit_rpg.finish(out)                      # (the test branch: the shops' final wares and prices, the bomb price)
+    gambit_rpg.display_hooks(out, src)          # (the test branch: the Armos', the coast's and rooms' items shown right)
     P.apply(out, player)
     horseshoe.write(out)                        # (after the enemy shuffle: the room stays empty)
     from . import shopquote
@@ -622,7 +628,7 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
     if plan is not None:
         rando.write(out, plan)
     if gamb:
-        gambitize.apply(out, plan["gambit"])
+        gambitize.apply(out, plan["gambit"], src)
     if dungeons is not None:
         dshuffle.entrances(out, dungeons, plan)
     if final and plan is not None:
@@ -636,9 +642,9 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
     economy.apply_vanilla(out, seed)            # (the shops' prices spread; the rest the game's own)
     maps = bool(plan and plan.get("options", {}).get("mapcomp") == "yes")
     counter.SUBMENU = bool(plan and plan.get("options", {}).get("mapcomp", "no") != "no")
-    if roomext.EXTRA:                           # (z1rpg.mapv: numbered maps and compasses on a floor)
-        from . import mapv
-        roomext.apply(out, savx=mapv.SAVX)
+    if roomext.EXTRA or gamb:                   # (z1rpg.mapv: numbered maps and compasses on a floor; the test branch:
+        from . import mapv                      #  gambitomize - a room's item as Link would get it)
+        roomext.apply(out, savx=mapv.SAVX, gate_call=gamb)
     if counter.COMPASS_COUNT or counter.MAP_NAME or counter.SUBMENU or maps or len(counter.WORD) == 6 or gamb:   # (the HUD flags
         from . import hudv                      #  on the game's HUD - z1rpg.hudv; the counter's rooms the built game's)
         from .asm import Asm

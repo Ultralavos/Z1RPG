@@ -249,6 +249,7 @@ class Logic:
         self.g = game
         from . import mode
         self.gambit = False                     # (z1rpg.gambitize: progressive with RPG off; its spots)
+        self.heart_debt = 0                     # (z1rpg.gambitize: heart containers the old men may cost)
         self.shop_screens = None                # (z1rpg.gambitize: a shop's wares only on its kept screen)
         self.rpg = mode.RPG                     # (owner 2026-12-19: off - the game's own rules: no Ice Rod freeze, no
                                                 #  progressive items, the sword caves' hearts)
@@ -449,8 +450,9 @@ class Logic:
                         ok = d in open_dests and (d != WHITE_CAVE or len(triforces) >= pieces[0]) and \
                             (d != MAGICAL_CAVE or len(triforces) >= pieces[1])
                     else:
-                        ok = d in open_dests and (d != WHITE_CAVE or hearts[0] >= 5) and \
-                            (d != MAGICAL_CAVE or hearts[0] >= 12)
+                        hd = hearts[0] - self.heart_debt    # (the test branch: z1rpg.gambitize's heart container men)
+                        ok = d in open_dests and (d != WHITE_CAVE or hd >= 5) and \
+                            (d != MAGICAL_CAVE or hd >= 12)
                 elif kind == "shop":
                     ok = sp[1] in open_dests if self.shop_screens is None else self.shop_screens.get(sp[1]) in entered
                 elif kind == "gshop":                   # (z1rpg.gambitize: a gambitomized shop's screen)

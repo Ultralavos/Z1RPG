@@ -1572,6 +1572,9 @@ def setup(p: dict) -> dict:
     if is_2q(p["options"]) and not mode.RPG:    # (RPG off: the second quest's own - only its level names)
         from . import secondq
         LABELS.update(secondq.LABELS)
+        if secondq.GAMBIT:                      # (the test branch: gambitomize's old men and the hint men made muggers
+            at = lambda q: PEOPLE.get(q, q)     # (where the people shuffle put him)
+            rando.PASS_PEOPLE[:] = [at(q) for q in secondq.GAMBIT_MEN] + [at(q) for q in secondq.GAMBIT_MUGGERS]
     elif is_2q(p["options"]):                   # (z1rpg.secondq: the second quest's tables, not the first's)
         from . import secondq
         ex, fq, rms = secondq.tables(p["cellars"])

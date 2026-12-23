@@ -75,8 +75,15 @@ def apply(world, rng, q: str, bombmen: bool, goriya: bool, muggers: list) -> dic
             else:
                 ra.layout_info, rb.layout_info = rb.layout_info, ra.layout_info
 
+    from . import secondq
+    # (the test branch, owner 2026-12-23: 2Q dungeons as they are, gambitomize, RPG off - a bomb man trades only with
+    # a hint man's spot, a hungry Goriya only with a mugger's or a gambitomize old man's: the game's muggers' spots
+    # never a hint man's - he would block the way north)
+    only = [None]
+    g2 = bool(secondq.GAMBIT) and q == "2Q"
+
     def men_in(n):
-        return [p for p in stat.values() if p[0] == n]
+        return [p for p in stat.values() if p[0] == n and (only[0] is None or p in only[0])]
 
     def shuffle(pieces, levels, nine=False):
         """Rolls for pieces (rooms): a rolled level with one keeps it, the others take an old man's room there."""
@@ -124,12 +131,16 @@ def apply(world, rng, q: str, bombmen: bool, goriya: bool, muggers: list) -> dic
     def nine_men():
         return [p for p in HINTS9[q] if p != (9, guard) and p not in taken9]
 
+    if g2:
+        only[0] = set(secondq.HINT_MEN)
     if bombmen:
         for p, t in shuffle(bombs, range(1, 9)).items():
             bombs[bombs.index(p)] = t
             out["moves"].append(("bomb upgrade man", p, t))
+    if g2:
+        only[0] = set(secondq.GAMBIT_MEN) | set(secondq.GAMBIT_MUGGERS)
     if goriya:
-        for p, t in shuffle(gors, range(1, 10), nine=True).items():
+        for p, t in shuffle(gors, range(1, 9) if g2 else range(1, 10), nine=not g2).items():
             gors[gors.index(p)] = t
             out["moves"].append(("hungry Goriya", p, t))
             out["pass"].append(p)

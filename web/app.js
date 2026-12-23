@@ -154,8 +154,10 @@ const extraOk = () => {
   $("extra").disabled = !["shapes", "mixed"].includes($("dungeons").value);
   $("anyroads").disabled = !["all", "open18", "random"].includes($("owshuffle").value);   // (with the caves shuffled)
   // (the test site) gambitomize: RPG on or off, any overworld, 1Q levels (shuffled any way, with 1Q logic) for now
-  $("gambit").disabled = !($("secondq").value !== "yes" &&
-    ($("dungeons").value === "off" || (["within", "full", "shapes", "mixed"].includes($("dungeons").value) && ["default", "1q"].includes($("dlogic").value))));
+  const q2d = $("secondq").value === "yes" && $("dungeons").value === "off";    // (2Q dungeons as they are: 2Q logic, RPG off)
+  $("gambit").disabled = !((q2d && ["default", "2q"].includes($("dlogic").value) && $("rpg").value === "off") ||
+    ($("secondq").value !== "yes" &&
+    ($("dungeons").value === "off" || (["within", "full", "shapes", "mixed"].includes($("dungeons").value) && ["default", "1q"].includes($("dlogic").value)))));
   for (const id of ["extra", "anyroads", "gambit"])           // (0.170, owner 2026-12-19: an option that can't go with the
     if ($(id).disabled && $(id).selectedIndex) {    //  others is off - in the box and in the flags)
       $(id).selectedIndex = 0;
@@ -164,7 +166,7 @@ const extraOk = () => {
 };
 $("dungeons").addEventListener("change", extraOk);
 $("owshuffle").addEventListener("change", extraOk);
-for (const id of ["secondq", "dlogic"]) $(id).addEventListener("change", extraOk);
+for (const id of ["secondq", "dlogic", "rpg"]) $(id).addEventListener("change", extraOk);
 extraOk();
 optionBoxes.forEach((s) => s.addEventListener("change", () => {
   try { localStorage.setItem(OPTIONS_KEY, JSON.stringify(Object.fromEntries(optionBoxes.map((b) => [b.id, b.value])))); }

@@ -152,6 +152,38 @@ def vanilla_geo(world, quest: str) -> dict:
     return out
 
 
+GAMBIT = []                             # (the test branch: z1rpg.build - non-empty when gambitomize, RPG off, is on)
+HINT_MEN = ((5, 0x0C), (6, 0x42))       # (the second quest's two hint men in levels 1-8: game Levels 5 and 6)
+GAMBIT_MEN = tuple(sl for sl in SLOTS if sl not in HINT_MEN)    # (our five and the game's three muggers' rooms)
+GAMBIT_MUGGERS = []                     # (the hint men made muggers this build)
+
+
+def _gambit_people(lv, rng) -> None:
+    """(owner 2026-12-23) RPG off, gambitomize: our five old men's rooms as RPG on has them, the game's three muggers'
+    rooms old men (their doors open) - eight gambitomize old men; 0-2 of the two hint men muggers (the game's "LEAVE
+    YOUR LIFE OR MONEY": his room's money or life)."""
+    from zora.model.enums import Enemy, Item, RoomAction as A, Side, WallType as WT
+    room = lambda n, c: lv[n].block.room(c)
+    tpl = room(*PERSON_TEMPLATE)
+    for n, c in GAMBIT_MEN:
+        r = room(n, c)
+        if (n, c) in NEW_PEOPLE:
+            r.enemy_info, r.layout_info = copy.deepcopy(tpl.enemy_info), copy.deepcopy(tpl.layout_info)
+            r.palette_0, r.palette_1 = tpl.palette_0, tpl.palette_1
+            r.item_info = replace(r.item_info, item=Item.NOTHING)
+        else:
+            r.enemy_info = copy.deepcopy(tpl.enemy_info)
+        r.secret_info = replace(r.secret_info, trigger=A.NONE)
+        for sd in Side:
+            if r.walls[sd] == WT.SHUTTER_DOOR:
+                r.walls[sd] = WT.OPEN_DOOR
+    GAMBIT_MUGGERS[:] = sorted(rng.sample(list(HINT_MEN), rng.randint(0, 2)))
+    for n, c in GAMBIT_MUGGERS:
+        r = room(n, c)
+        r.enemy_info = replace(r.enemy_info, enemy=Enemy.MUGGER)
+        r.secret_info = replace(r.secret_info, trigger=A.MONEY_OR_LIFE)
+
+
 def make(world, rng) -> tuple:
     """The second quest's levels into world (its levels and four blocks). Returns (layout, cellars: level -> the
     new item cellar's room, muggers: roll_muggers')."""
@@ -175,6 +207,9 @@ def make(world, rng) -> tuple:
         L.is_second_quest = False               # (read and written as the first quest's slots)
         L.screen_status_ram_offset = old[L.level_num].screen_status_ram_offset   # (z1rpg.levels sets it)
     from . import mode
+    if not mode.RPG and GAMBIT:                 # (the test branch, owner 2026-12-23: gambitomize with RPG off)
+        _gambit_people(lv, rng)
+        return _finish(world, levels, g1, g2, g3, g4), {}, []
     if not mode.RPG:                            # (owner 2026-12-19: RPG off - the second quest as it is: its own
         return _finish(world, levels, g1, g2, g3, g4), {}, []   #  cellars, items and old men)
     # the new item cellars

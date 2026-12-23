@@ -14,8 +14,13 @@ EXTRA = {(2, 0x15): 0x3E,               # (owner 2026-12-14) Level 2's cellar: t
          (7, 0x39): 0x3E}               # (owner 2026-12-14) Level 7's triple Digdogger: the magnifying lens
 
 
-def apply(rom: bytearray, extra: dict = None, savx: int = None) -> None:
-    """savx: X kept there (RPG off: z1rpg.mapv's; else stats' SAVX2)."""
+_kept = {}
+
+
+def apply(rom: bytearray, extra: dict = None, savx: int = None, gate_call: bool = False) -> None:
+    """savx: X kept there (RPG off: z1rpg.mapv's; else stats' SAVX2). gate_call (the test branch: z1rpg.gambitize /
+    gambit_rpg): the item through a bank 8 routine (LDX #it / JSR GATE - its number set later, _kept["dsp_at"])."""
+    _kept.clear()
     SAVX2_ = SAVX2 if savx is None else savx
     extra = dict(EXTRA if extra is None else extra)
     items = sorted(extra.items())
@@ -27,13 +32,21 @@ def apply(rom: bytearray, extra: dict = None, savx: int = None) -> None:
         a.abs(0xBD, "ex_it").abs(0x4C, "ex_d")
         a.label("ex_n").b(0xCA).br(0x10, "ex_l")
     a.abs(0xB9, 0x6A7E).b(0x29, 0x1F)
-    a.label("ex_d").abs(0xAE, SAVX2_).b(0x60)
+    a.label("ex_d")
+    if gate_call:                               # ($03: "no item" - never through it)
+        from .gate import GATE
+        a.b(0xC9, 0x03).br(0xF0, "ex_s")
+        a.label("ex_g").b(0xA2, 0x00).abs(0x20, GATE)
+        a.label("ex_s")
+    a.abs(0xAE, SAVX2_).b(0x60)
     if items:
         a.label("ex_lv").b(*[lv for (lv, _), _ in items])
         a.label("ex_rm").b(*[rm for (_, rm), _ in items])
         a.label("ex_it").b(*[it for _, it in items])
     code = a.final()
     assert space.alloc(rom, "bank5", code) == a.org
+    if gate_call:
+        _kept["dsp_at"] = a.labels["ex_g"]
     old = bytes.fromhex("a4ebb97e6a291fc903d0")
     c = R.find(rom, 5, old, "roomext: a room's item")
     t = a.labels["ext"]

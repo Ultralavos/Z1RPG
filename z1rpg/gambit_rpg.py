@@ -276,6 +276,7 @@ def routine(a) -> None:
     if not CUR:
         a.b(0x60)
         a.label("GSR").b(0x60)
+        a.label("GTD").b(0x60)
         return
     from .gate import ARG
     from .stick import TIER, WAND, BASES, WSEL
@@ -337,8 +338,36 @@ def shops(a) -> None:
     from .trade import PERSON0
     g = CUR
     gs = sorted(g["gshops"])
-    a.label("GSR").abs(0xAD, 0x0350).b(0xC9, 0x77).br(0x90, "gs_x").b(0xC9, 0x7B).br(0x90, "gs_s")
+    # (owner 2026-12-23) Link never sees an item he has: a stat old man's at the top shows the boost it replaced; the
+    # deck's caves' (the sword caves, the letter cave and the trades) a blue potion
+    men = g["men"]
+    a.label("gs_r0").b(0x60)
+    a.label("GSR").abs(0xAD, 0x0350).b(0xA4, 0x10).br(0xF0, "gs_ow").b(0xC9, 0x6B).br(0xD0, "gs_r0")
+    a.abs(0xAC, GM).b(0xC0, len(men)).br(0xB0, "gs_r0").b(0xA2, 0x03)          # (cave 1: X 3)
+    for k in range(3):
+        a.abs(0xAC, GM).abs(0xB9, f"gr_f{k}").br(0xF0, f"gs_m{k}")              # (a boost there: as it is)
+        a.abs(0xBD, 0x6A7E + k).b(0x29, 0x3F).abs(0x20, "gr_chk").br(0x90, f"gs_m{k}")
+        a.abs(0xBD, 0x6A7E + k).b(0x29, 0xC0, 0x85, 0x00).abs(0xAC, GM).abs(0xB9, f"gr_f{k}").b(0x05, 0x00)
+        a.abs(0x9D, 0x6A7E + k)                 # (its flags kept: the take-one $40)
+        a.label(f"gs_m{k}")
+    a.b(0x60)
+    a.label("gs_ow")
+    from .gambitize import MAGICAL_CAVE, WHITE_CAVE, LETTER_CAVE
+    for per in sorted(PERSON0 + d - 0x10 for d in (0x10, WHITE_CAVE, MAGICAL_CAVE, LETTER_CAVE)):
+        a.b(0xC9, per).br(0xF0, "gs_v")
+    a.b(0xC9, 0x77).br(0x90, "gs_x").b(0xC9, 0x7B).br(0x90, "gs_s")
     a.label("gs_x").b(0x60)
+    a.label("gs_v").b(0x38, 0xE9, PERSON0, 0x85, 0x00, 0x0A, 0x18, 0x65, 0x00, 0xAA)   # X = 3 x the cave
+    for k in range(3):
+        a.abs(0xBD, CAVE_WARES + k).b(0x29, 0x3F).abs(0x20, "gr_chk").br(0x90, f"gs_vn{k}")
+        a.abs(0xBD, CAVE_WARES + k).b(0x29, 0xC0, 0x09, POTION).abs(0x9D, CAVE_WARES + k)
+        a.label(f"gs_vn{k}")
+    a.b(0x60)
+    # GTD (the gate's; a room's item as the game sets it - z1rpg.roomext - and the Armos' and the coast's): at the
+    # top a blue potion (Y kept)
+    a.label("GTD").b(0x98, 0x48, 0xBA).abs(0xBD, 0x0105).abs(0x20, "gr_chk").br(0x90, "gd_x")
+    a.b(0xBA, 0xA9, POTION).abs(0x9D, 0x0105)
+    a.label("gd_x").b(0x68, 0xA8, 0x60)
     a.label("gs_s").b(0xA9, 0x00).abs(0x8D, GT_G)
     a.abs(0xAD, 0x0350).b(0x38, 0xE9, PERSON0, 0x85, 0x00, 0x0A, 0x18, 0x65, 0x00, 0xAA)     # X = 3 x the cave
     a.abs(0xAD, 0x0350).b(0x38, 0xE9, 0x77, 0x85, 0x00, 0x0A, 0x18, 0x65, 0x00, 0xA8)        # Y = 3 x the kind
@@ -422,3 +451,28 @@ def finish(rom) -> None:
         o = R.off(8, LABELS[f"gx_bp{k}"]) + 1
         assert rom[o - 1] == 0xA9
         rom[o] = bp
+
+
+def display_hooks(rom, src) -> None:
+    """(owner 2026-12-23) The Armos' and the coast's items through GTD (bank 4 / 5 stubs), and z1rpg.roomext's gate
+    call (a room's item) set to GTD."""
+    if not CUR:
+        return
+    from . import rom as R, space, roomext
+    from .asm import Asm
+    from .gate import GATE
+    from .stats import ROUTINES
+    from .rando import armos_hook, coast_hook
+    fn = ROUTINES.index("GTD")
+    for bank, at in ((4, armos_hook(src)), (5, coast_hook(src))):
+        code = rom[R.off(bank, at)]
+        x = Asm(space.next_free(rom, f"bank{bank}"))
+        x.label("ac").b(0x8A, 0x48, 0xA9, code, 0xA2, fn).abs(0x20, GATE).b(0x85, 0xAB, 0x68, 0xAA, 0x60)
+        xc = x.final()
+        assert space.alloc(rom, f"bank{bank}", xc) == x.org
+        R.patch(rom, bank, at - 1, bytes([0xA9, code, 0x85, 0xAB]), bytes([0x20, x.org & 0xFF, x.org >> 8, 0xEA]),
+                "gambit_rpg: the Armos' / coast's item")
+    if roomext._kept.get("dsp_at"):
+        o = R.off(5, roomext._kept["dsp_at"]) + 1
+        assert rom[o - 1] == 0xA2 and rom[o] == 0x00
+        rom[o] = fn
