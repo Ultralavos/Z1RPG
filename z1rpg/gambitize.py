@@ -102,7 +102,11 @@ def deal(game, rng) -> dict:
     rng.shuffle(draw)
     from .dshuffle import MOVED, PEOPLE         # (the people and room shuffles: each old man where he went)
     at = lambda p: MOVED.get(PEOPLE.get(p, p), PEOPLE.get(p, p))
-    men = [(*at((lv, rm)), a, b) for (lv, rm), (a, b) in zip(OLD_MEN, _pairs(rng, draw, len(OLD_MEN)))]
+    pairs = _pairs(rng, draw, len(OLD_MEN))
+    while len(pairs) < len(OLD_MEN):           # (the last two one line: shuffled again - every old man two cards)
+        rng.shuffle(draw)
+        pairs = _pairs(rng, draw, len(OLD_MEN))
+    men = [(*at((lv, rm)), a, b) for (lv, rm), (a, b) in zip(OLD_MEN, pairs)]
     # the shops
     dests = game.dests
     shop_screens = [s for s in game.entrances if dests[s] in SHOPS]
