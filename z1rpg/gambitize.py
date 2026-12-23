@@ -215,6 +215,9 @@ INIT_CAVE = 0x85D0
 WARES, PRICES = 0x6A81, 0x6ABD          # cave 1's three items and prices (RAM), as InitCave reads them
 CAVE_WARES, CAVE_PRICES = 0x6A7E, 0x6ABA    # (RAM: the cave table's copy - 3 a cave, cave = person - $6A)
 TAKE_ANY = 0x6B
+PERSON0, BOUGHT = 0x6A, 0x0679          # (a cave's person: $6A + its dest - $10); the kept shops' swapped items bought
+                                        # (bit k: the k-th swap; an inventory byte the game never uses, saved with the
+                                        # file - z1rpg.trade's POOL in RPG builds, which gambitize never is)
 SAVX, GT_C, GT_FB, GT_Y = 0x0152, 0x0153, 0x0154, 0x0155     # RAM (the stack page's unused bottom, past z1rpg.mapv's)
 TAKE_TEST = bytes.fromhex("c97bb004c96eb00f")   # bank 1 $85E2: CMP #$7B / BCS / CMP #$6E / BCS $85F9
 TAKE_START = bytes.fromhex("a2088e0206c90e")    # TakeItem's start (WRAM; bank 1's copy)
@@ -292,7 +295,7 @@ def apply(rom: bytearray, g: dict) -> dict:
             x.labels.update(labels)
             build_fn(x)
             n = len(x.bytes())
-            if space.left(rom, region) >= n + 8:
+            if space.left(rom, region) >= n:
                 x = Asm(space.next_free(rom, region))
                 x.labels.update(labels)
                 build_fn(x)
@@ -334,8 +337,9 @@ def apply(rom: bytearray, g: dict) -> dict:
         a.label("gs_k").abs(0xB9, "k_w").abs(0x9D, CAVE_WARES).abs(0xB9, "k_p").abs(0x9D, CAVE_PRICES)
         a.b(0xE8, 0xC8, 0xC6, 0x01).br(0xD0, "gs_k")
         a.b(0xCA, 0xCA, 0xCA)
+        a.abs(0x20, "GB")                       # (owner 2026-12-23) a kept shop's swapped item, once bought: gone
         a.b(0xA0, len(gs) - 1)
-        a.label("gs_l").abs(0xB9, "g_s").b(0xC5, 0xEB).br(0xF0, "gs_g").b(0x88).br(0x10, "gs_l").br(0x30, "gs_x")
+        a.label("gs_l").abs(0xB9, "g_s").b(0xC5, 0xEB).br(0xF0, "gs_g").b(0x88).br(0x10, "gs_l").abs(0x4C, "gs_x")
         a.label("gs_g")
         for k in range(3):
             a.abs(0xBD, CAVE_WARES + k).b(0x29, 0xC0).abs(0x19, f"g_w{k}")
@@ -344,9 +348,35 @@ def apply(rom: bytearray, g: dict) -> dict:
             a.abs(0x9D, CAVE_WARES + k).abs(0xB9, f"g_p{k}").abs(0x9D, CAVE_PRICES + k)
         a.b(0xA9, 2 * _Q["shop"]).abs(0x8D, 0x0415).abs(0x4C, "gs_x")
 
+    def p4(a):
+        # GB (GS, X = 3 x the cave): each swap of this shop kind, its item bought - NONE, no price
+        a.label("GB").b(0xA0, len(swaps) - 1)
+        a.label("gb_l").abs(0xAD, 0x0350).abs(0xD9, "pb_p").br(0xD0, "gb_n").abs(0xAD, BOUGHT).abs(0x39, "pb_b")
+        a.br(0xF0, "gb_n").b(0x8A, 0x18).abs(0x79, "pb_s").b(0xAA)          # (X + the slot)
+        a.abs(0xBD, CAVE_WARES).b(0x29, 0xC0, 0x09, NONE).abs(0x9D, CAVE_WARES).b(0xA9, 0x00).abs(0x9D, CAVE_PRICES)
+        a.b(0x8A, 0x38).abs(0xF9, "pb_s").b(0xAA)                          # (X back)
+        a.label("gb_n").b(0x88).br(0x10, "gb_l").b(0x60)
+
+    def p3(a):
+        # PB (a shop's purchase, bank 1: LDA $0422,X / AND #$3F - X the slot): a kept shop's swapped slot bought -
+        # its BOUGHT bit (saved with the file)
+        a.label("PB").b(0xA0, len(swaps) - 1)
+        a.label("pb_l").abs(0xAD, 0x0350).abs(0xD9, "pb_p").br(0xD0, "pb_n").b(0x8A).abs(0xD9, "pb_s").br(0xD0, "pb_n")
+        a.abs(0xAD, BOUGHT).abs(0x19, "pb_b").abs(0x8D, BOUGHT)
+        a.label("pb_n").b(0x88).br(0x10, "pb_l").abs(0xBD, 0x0422).b(0x29, 0x3F, 0x60)
+        a.label("pb_p").b(*[PERSON0 + d - 0x10 for d, _ in swaps])
+        a.label("pb_s").b(*[slot for _, slot in swaps])
+        a.label("pb_b").b(*[1 << k for k in range(len(swaps))])
+
+    swaps = sorted(g["swaps"])
     t = dict(tb.labels)
+    t.update(place(p3, t))
+    t.update(place(p4, t))
     t.update(place(p1, t))
     t.update(place(p2, t))
+    old = bytes.fromhex("bd2204293f48a9ff9d2204")
+    c = R.find(rom, 1, old, "gambitize: a shop's purchase")
+    R.patch(rom, 1, c, old[:5], bytes([0x20, t["PB"] & 0xFF, t["PB"] >> 8, 0xEA, 0xEA]), "gambitize: a shop's purchase")
     for lv in range(1, 10):                     # (level 9 too: a shuffle can put an old man there)
         R.put(rom, 1, TABLE + 2 * lv, t["om"].to_bytes(2, "little"))
     from . import shopquote
