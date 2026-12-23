@@ -342,8 +342,8 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
         d[k] = v == "yes" or (v == "random" and _Random(f"z1rpg-{k}-{seed}").random() < 0.5)
     if d["dungeons"] == "off":                  # (owner 2026-12-23: the hungry Goriya shuffle only with a dungeon shuffle)
         d["goriya"] = False
-    if o.get("gambit") == "on" and not (not d.get("ichaos") and not d.get("tchaos") and (
-            not d.get("secondq") or (d.get("dungeons") in ("off", "within", "full") and d.get("q2")))):
+    if o.get("gambit") == "on" and not (
+            not d.get("secondq") or (d.get("dungeons") in ("off", "within", "full") and d.get("q2"))):
         # (owner 2026-12-23: 1Q or 2Q logic, any dungeon rooms; the 2Q dungeons - as they are or rooms shuffled - with
         #  2Q logic and RPG off)
         o["gambit"] = "off"         # (the test branch, owner 2026-12-23: any overworld, the 1Q levels - their rooms
