@@ -111,7 +111,7 @@ document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () 
 }));
 
 // the randomizer's options, remembered in this browser
-const OPTIONS_KEY = "z1rpg-options";
+const OPTIONS_KEY = "z1rpg-options-test";
 const optionBoxes = [...document.querySelectorAll("[data-option]")];
 try {
   const saved = JSON.parse(localStorage.getItem(OPTIONS_KEY) || "{}");
@@ -240,7 +240,7 @@ $("copy-flags").addEventListener("click", async () => {
 showFlags();
 
 // the player's options, remembered in this browser
-const PLAYER_KEY = "z1rpg-player";
+const PLAYER_KEY = "z1rpg-player-test";
 const playerBoxes = [...document.querySelectorAll("[data-player]")];
 try {
   const saved = JSON.parse(localStorage.getItem(PLAYER_KEY) || "[]");
@@ -263,7 +263,7 @@ function swatch(id) {
 // (owner 2026-12-20) the level word: the word over the dungeon map in place of LEVEL (z1rpg.player's levelword)
 const LEVEL_WORDS = ["BOARD", "ASYLUM", "PRISON", "CACTUS", "ARENA", "RINK", "SEWER", "WORLD", "SECTOR", "SHRINE",
   "CAVERN", "GROTTO", "RUIN", "CRYPT", "MAZE", "ZONE", "AREA", "GAOL", "CASTLE", "PALACE"];
-const LVWORD_KEY = "z1rpg-levelword";
+const LVWORD_KEY = "z1rpg-levelword-test";
 function levelWord() {
   const m = $("lvword-mode").value;
   if (m === "random") return LEVEL_WORDS[Math.floor(Math.random() * LEVEL_WORDS.length)];
