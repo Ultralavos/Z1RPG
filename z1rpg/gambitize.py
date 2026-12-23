@@ -235,7 +235,8 @@ TAKE_ANY = 0x6B
 PERSON0, BOUGHT = 0x6A, 0x0679          # (a cave's person: $6A + its dest - $10); the kept shops' swapped items bought
                                         # (bit k: the k-th swap; an inventory byte the game never uses, saved with the
                                         # file - z1rpg.trade's POOL in RPG builds, which gambitize never is)
-SAVX, GT_C, GT_FB, GT_Y, GX_X = 0x0152, 0x0153, 0x0154, 0x0155, 0x0156     # RAM (the stack page's unused bottom, past z1rpg.mapv's)
+SAVX, GT_C, GT_FB, GT_Y, GX_X = 0x0152, 0x0153, 0x0154, 0x0155, 0x0156
+GT_G, GT_S = 0x0157, 0x0158               # (this cave a gambitomized shop; the purchase a swapped slot's)     # RAM (the stack page's unused bottom, past z1rpg.mapv's)
 TAKE_TEST = bytes.fromhex("c97bb004c96eb00f")   # bank 1 $85E2: CMP #$7B / BCS / CMP #$6E / BCS $85F9
 TAKE_START = bytes.fromhex("a2088e0206c90e")    # TakeItem's start (WRAM; bank 1's copy)
 HAVE = {0x01: 0x0657, 0x02: 0x0657, 0x03: 0x0657, 0x06: 0x065B, 0x07: 0x065B, 0x08: 0x0659, 0x09: 0x0659,
@@ -254,6 +255,8 @@ def gtake(a8: Asm, gt) -> None:
     a8.label("GTAKE").b(0xBA).abs(0xBD, 0x0104).abs(0x8D, GT_C)
     a8.b(0xA9, POTION).abs(0xAC, 0x0010).br(0xD0, "gt_f").abs(0xAC, 0x0350).b(0xC0, 0x77).br(0x90, "gt_f")
     a8.b(0xC0, 0x7B).br(0xB0, "gt_f").b(0xA9, BOMBS)
+    # (owner 2026-12-23) a kept shop's own item (not a swapped slot's): the game's - as it is, no upgrade or bombs
+    a8.abs(0xAC, GT_G).br(0xD0, "gt_f").abs(0xAC, GT_S).br(0xD0, "gt_f").b(0x60)
     a8.label("gt_f").abs(0x8D, GT_FB).abs(0xAD, GT_C)
     for code, have in sorted(HAVE.items()):     # lines: the next level, at the top the fallback
         a8.b(0xC9, code).br(0xD0, f"gt_n{code}").abs(0xAD, have).b(0xC9, TOP[have]).br(0x90, f"gt_u{code}")
@@ -348,7 +351,7 @@ def apply(rom: bytearray, g: dict) -> dict:
         a.label("GS").b(0x8A, 0x48, 0x98, 0x48)                        # (X, Y kept: InitCave's Y is the cave)
         a.abs(0xAD, 0x0350).b(0xC9, 0x77).br(0x90, "gs_x").b(0xC9, 0x7B).br(0x90, "gs_s")
         a.label("gs_x").b(0x68, 0xA8, 0x68, 0xAA, 0x60)
-        a.label("gs_s").b(0x38, 0xE9, 0x6A, 0x85, 0x00, 0x0A, 0x18, 0x65, 0x00, 0xAA)     # X = 3 x the cave
+        a.label("gs_s").b(0xA0, 0x00).abs(0x8C, GT_G).b(0x38, 0xE9, 0x6A, 0x85, 0x00, 0x0A, 0x18, 0x65, 0x00, 0xAA)     # X = 3 x the cave
         a.abs(0xAD, 0x0350).b(0x38, 0xE9, 0x77, 0x85, 0x00, 0x0A, 0x18, 0x65, 0x00, 0xA8)  # Y = 3 x the kind
         a.b(0xA9, 0x03, 0x85, 0x01)
         a.label("gs_k").abs(0xB9, "k_w").abs(0x9D, CAVE_WARES).abs(0xB9, "k_p").abs(0x9D, CAVE_PRICES)
@@ -357,7 +360,7 @@ def apply(rom: bytearray, g: dict) -> dict:
         a.abs(0x20, "GB")                       # (owner 2026-12-23) a kept shop's swapped item, once bought: gone
         a.b(0xA0, len(gs) - 1)
         a.label("gs_l").abs(0xB9, "g_s").b(0xC5, 0xEB).br(0xF0, "gs_g").b(0x88).br(0x10, "gs_l").abs(0x4C, "gs_x")
-        a.label("gs_g")
+        a.label("gs_g").abs(0xEE, GT_G)
         for k in range(3):
             a.abs(0xBD, CAVE_WARES + k).b(0x29, 0xC0).abs(0x19, f"g_w{k}")
             if k == 2:
@@ -394,11 +397,11 @@ def apply(rom: bytearray, g: dict) -> dict:
     def p3(a):
         # PB (a shop's purchase, bank 1: LDA $0422,X / AND #$3F - X the slot): a kept shop's swapped slot bought -
         # its BOUGHT bit (saved with the file)
-        a.label("PB")
+        a.label("PB").b(0xA9, 0x00).abs(0x8D, GT_S)
         if swaps:
             a.b(0xA0, len(swaps) - 1)
             a.label("pb_l").abs(0xAD, 0x0350).abs(0xD9, "pb_p").br(0xD0, "pb_n").b(0x8A).abs(0xD9, "pb_s")
-            a.br(0xD0, "pb_n").abs(0xAD, BOUGHT).abs(0x19, "pb_b").abs(0x8D, BOUGHT)
+            a.br(0xD0, "pb_n").abs(0xAD, BOUGHT).abs(0x19, "pb_b").abs(0x8D, BOUGHT).abs(0xEE, GT_S)
             a.label("pb_n").b(0x88).br(0x10, "pb_l")
         a.abs(0xBD, 0x0422).b(0x29, 0x3F, 0x60)
         a.label("pb_p").b(*[PERSON0 + d - 0x10 for d, _ in swaps])
