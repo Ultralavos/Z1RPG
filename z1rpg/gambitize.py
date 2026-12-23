@@ -45,7 +45,6 @@ RANK = {c: k for k, codes in enumerate(WEAKEST) for c in codes}
 # one old man a level (the Gambitomizer's gambit.oldman: 5 and 6 by the start, 7 the tip-of-the-nose one, 8 D14)
 OLD_MEN = ((1, 0x41), (2, 0x1F), (3, 0x2B), (4, 0x00), (5, 0x67), (6, 0x6A), (7, 0x5B), (8, 0x3D))
 SHOPS = (0x1D, 0x1E, 0x1F, 0x20)        # A, B, C, D
-KEEP_SHOPS = {0x4A: 0x1D, 0x66: 0x1E, 0x46: 0x1F}       # E11 A, G7 B, E7 C (Shop D: wherever it is)
 SWAP = {0x1F: BAIT, 0x20: RING_UP, 0x1D: ARROW_UP, 0x1E: CANDLE_UP}   # the four shops' wares that go
 PRIORITY = (BOW, LADDER, RECORDER, BRACELET, RAFT)
 DEALS, FIXES = 40, 200
@@ -105,7 +104,7 @@ def deal(game, rng) -> dict:
     # the shops
     dests = game.dests
     shop_screens = [s for s in game.entrances if dests[s] in SHOPS]
-    keep = keep_map(game)
+    keep = keep_map(game, rng)
     gshops = {s: _three(rng) for s in shop_screens if s not in keep}
     # the swaps
     have = list(deck.values())
@@ -157,13 +156,9 @@ def logic_items(g: dict) -> dict:
 
 def plan(game, logic, ldests, pieces, rng, items0: dict) -> tuple:
     """(items for rando.write, the deal) - a beatable deal, or RuntimeError."""
-    logic.shop_screens = {}
-    for d in SHOPS:
-        ks = [s for s, k in keep_map(game).items() if k == d]
-        if ks:
-            logic.shop_screens[d] = ks[0]
     for _ in range(DEALS):
         g = deal(game, rng)
+        logic.shop_screens = {k: s for s, k in g["keep"].items()}     # (the kept shops: always open)
         for _ in range(FIXES):
             items = dict(items0)
             for sp in [sp for sp in items if sp[0] == "shop"]:
@@ -188,19 +183,18 @@ def plan(game, logic, ldests, pieces, rng, items0: dict) -> tuple:
     raise RuntimeError("gambitize: no deal passed the logic check")
 
 
-def keep_map(game) -> dict:
-    """The kept shops, screen -> kind: Shop D wherever it is; A, B and C at E11, G7 and E7 - moved there by an
-    overworld shuffle, the first screen (in screen order) holding that kind instead."""
+def keep_map(game, rng) -> dict:
+    """The kept shops, screen -> kind (owner 2026-12-23): Shop D wherever it is; one random screen of each of Shops
+    A, B and C (after any overworld shuffle). The other shops are gambitomized."""
     dests, keep = game.dests, {}
     screens = sorted(s for s in game.entrances if dests[s] in SHOPS)
     for s in screens:
         if dests[s] == 0x20:
             keep[s] = 0x20
     for want in (0x1D, 0x1E, 0x1F):
-        at = [s for s, k in KEEP_SHOPS.items() if k == want and dests.get(s) == want and s in screens]
-        at = at or [s for s in screens if dests[s] == want]
+        at = [s for s in screens if dests[s] == want]
         if at:
-            keep[at[0]] = want
+            keep[rng.choice(at)] = want
     return keep
 
 
@@ -396,6 +390,8 @@ def spoiler(g: dict) -> str:
     lines.append("  Gambitomized shops (buy one):")
     for s, three in sorted(g["gshops"].items()):
         lines.append(f"    {O_name(s)}: " + ", ".join(nm(c) for c in three))
+    lines.append("  Kept shops: " + ", ".join(f"Shop {'ABCD'[k - 0x1D]} at {O_name(s)}"
+                                              for s, k in sorted(g["keep"].items(), key=lambda x: x[1])))
     lines.append("  Shop swaps:")
     for (d, slot), c in sorted(g["swaps"].items()):
         lines.append(f"    Shop {'ABCD'[d - 0x1D]} slot {slot + 1}: {nm(c)}")
