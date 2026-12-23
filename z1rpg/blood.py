@@ -20,8 +20,8 @@ def load(rom) -> None:
 
     def at(t):
         return SPRITE_PATTERNS + 16 * t if t < 0x70 else LOWER + 16 * (t - 0x80)
-    ORIG[:] = [bytes(rom[at(t):at(t) + 16]) for t in TILES]
-    assert ORIG[2][5:8] == bytes.fromhex("1808af"), "blood: the level sword's tiles"
+    ORIG[:] = [bytes(rom[at(t):at(t) + 16]) for t in TILES]   # (0.241: no check of the pictures - a ROM with its
+                                                                 #  own sprites has its own sword, redrawn as well)
 
 
 def redraw(t: bytes) -> bytes:
