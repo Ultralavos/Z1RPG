@@ -351,6 +351,8 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
     d["ichaos"] = lg in ("1qchaos", "2qchaos", "tchaos")  # (owner 2026-12-19: z1rpg.ichaos - the items' places rolled again)
     d["hearts"], d["mapcomp"] = o.get("hearts", "no"), o.get("mapcomp", "no")   # (what it rolls)
     d["pushq"] = bool(d["pushq"] and not d["secondq"] and not d["q2"])
+    from . import shrines as _shr
+    _shr.Q2[:] = [1] if d["q2"] else []         # (the test branch: the shrines' walls - 2Q's walk-through walls)
     for k in ("bombmen", "goriya"):             # (owner 2026-12-19: z1rpg.people - random one roll a seed, its own)
         v = d.get(k, "no")
         d[k] = v == "yes" or (v == "random" and _Random(f"z1rpg-{k}-{seed}").random() < 0.5)
@@ -688,9 +690,9 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
     economy.apply_vanilla(out, seed)            # (the shops' prices spread; the rest the game's own)
     maps = bool(plan and plan.get("options", {}).get("mapcomp") == "yes")
     counter.SUBMENU = bool(plan and plan.get("options", {}).get("mapcomp", "no") != "no")
-    if roomext.EXTRA or gamb:                   # (z1rpg.mapv: numbered maps and compasses on a floor; the test branch:
-        from . import mapv                      #  gambitomize - a room's item as Link would get it)
-        roomext.apply(out, savx=mapv.SAVX, gate_call=gamb)
+    if roomext.EXTRA or gamb or shrines.extra():  # (z1rpg.mapv: numbered maps and compasses on a floor; the test
+        from . import mapv                      #  branch: gambitomize - a room's item as Link would get it; shrines)
+        roomext.apply(out, {**roomext.EXTRA, **shrines.extra()}, savx=mapv.SAVX, gate_call=gamb)
     if counter.COMPASS_COUNT or counter.MAP_NAME or counter.SUBMENU or maps or len(counter.WORD) == 6 or gamb \
             or newenemies.ON:                   # (the HUD flags; the test branch: New Enemies' bank 8 routines)
         from . import hudv                      #  on the game's HUD - z1rpg.hudv; the counter's rooms the built game's)

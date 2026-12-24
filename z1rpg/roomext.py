@@ -24,12 +24,20 @@ def apply(rom: bytearray, extra: dict = None, savx: int = None, gate_call: bool 
     SAVX2_ = SAVX2 if savx is None else savx
     extra = dict(EXTRA if extra is None else extra)
     items = sorted(extra.items())
+    old = bytes.fromhex("a4ebb97e6a291fc903d0")
+    c = R.find(rom, 5, old, "roomext: a room's item")
+    bne = rom[R.off(5, c + 10)]
+    has = c + 11 + (bne - 0x100 if bne & 0x80 else bne)     # (the game's "the room has an item", A the item)
     a = Asm(space.next_free(rom, "bank5"))
     a.label("ext").abs(0x8E, SAVX2_)
     if items:
         a.b(0xA2, len(items) - 1)
         a.label("ex_l").abs(0xBD, "ex_lv").b(0xC5, 0x10).br(0xD0, "ex_n").b(0x98).abs(0xDD, "ex_rm").br(0xD0, "ex_n")
-        a.abs(0xBD, "ex_it").abs(0x4C, "ex_d")
+        a.abs(0xBD, "ex_it")
+        if 0x03 in extra.values():          # (the test branch's shrines: the magical sword, $03 - a room's "no item"
+            a.b(0xC9, 0x03).br(0xD0, "ex_j").abs(0xAE, SAVX2_).b(0x68, 0x68, 0xA9, 0x03).abs(0x4C, has)
+            a.label("ex_j")                 #  to the game - past its CMP #$03, to the item)
+        a.abs(0x4C, "ex_d")
         a.label("ex_n").b(0xCA).br(0x10, "ex_l")
     a.abs(0xB9, 0x6A7E).b(0x29, 0x1F)
     a.label("ex_d")
@@ -47,7 +55,5 @@ def apply(rom: bytearray, extra: dict = None, savx: int = None, gate_call: bool 
     assert space.alloc(rom, "bank5", code) == a.org
     if gate_call:
         _kept["dsp_at"] = a.labels["ex_g"]
-    old = bytes.fromhex("a4ebb97e6a291fc903d0")
-    c = R.find(rom, 5, old, "roomext: a room's item")
     t = a.labels["ext"]
     R.patch(rom, 5, c + 2, old[2:7], bytes([0x20, t & 0xFF, t >> 8]), "roomext: a room's item")

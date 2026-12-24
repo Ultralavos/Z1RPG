@@ -14,7 +14,7 @@ apply  (the end of the final build, after the enemy shuffle) the rooms, from the
        in, prize room, guardian room, map, its grid's room memory, no stairs). Bank 5: the overworld's door into a
        level (destinations $0A-$0D: SHRINE 1-4, the level number the host's) and the label (SHRINE-A..D). The
        overworld: two door repair caves, a money making game and a small secret become shrines A-D.
-The prize: an item standing in the prize room (z1rpg.roomext's EXTRA for codes past $1F), taken the game's way
+The prize: an item standing in the prize room (z1rpg.roomext's EXTRA for codes past $1F and the magical sword), taken the game's way
 (progressive with RPG on; z1rpg.gambitize's GTAKE with Gambitomize). Not in the logic (for now)."""
 import copy
 import random
@@ -24,6 +24,10 @@ from . import rom as R, space
 from .asm import Asm
 
 ON = []                                 # (z1rpg.build: [1] with the Shrines flag on)
+Q2 = []                                 # (z1rpg.build: [1] with the dungeons' 2Q logic - walk-through walls)
+# (owner 2026-12-24) the walls: z1rpg.shapes' mix (DOORS_1Q / DOORS_2Q) over every two rooms side by side, at most
+# CAPS of a kind (a pair of locked doors one; an open door both sides open), a kind past its cap rolled again
+CAPS = {"bomb": 2, "lock": 2, "open": 2, "walk": 2}
 SHRINE = 0x0190                         # RAM (the stack page's unused bottom): 1-4 in shrine A-D, else 0
 DESTS = (0x0A, 0x0B, 0x0C, 0x0D)
 DOOR_REPAIR, GAMBLE, SMALL_SECRET = 0x17, 0x16, 0x23
@@ -68,6 +72,48 @@ def _cells(lv) -> set:
     return set(lv.room_nums) | {s.room_num for s in lv.staircase_rooms} | set(lv.staircase_room_pool)
 
 
+def _dist(cs, start, passes) -> dict:
+    """Rooms walked from start: {cell: steps}; passes(c, q): Link goes from c to q, side by side."""
+    d, todo = {start: 0}, [start]
+    for c in todo:
+        for q in (c - 16, c + 16, c - 1, c + 1):
+            if q in cs and q not in d and (abs(q - c) == 16 or q // 16 == c // 16) and passes(c, q):
+                d[q] = d[c] + 1
+                todo.append(q)
+    return d
+
+
+DEEP = 0.6                              # (owner 2026-12-24) the prize at least this of the farthest room's walk
+
+
+def _deep(top) -> int:
+    """The fewest rooms walked to the prize: DEEP of the farthest room's, at least 2 (the guardian between)."""
+    import math
+    return max(2, math.ceil(DEEP * top))
+
+
+def _lay(cells, rng):
+    """(owner 2026-12-24) The way in (a room with none of the shrine's south of it), the prize a room not too near it
+    (walked room by room: _deep of the farthest), the guardian's room next to it one step nearer. None: no such."""
+    cs = set(cells)
+    ways = [c for c in cells if c + 16 not in cs]
+    rng.shuffle(ways)
+    for ent in ways:
+        d = _dist(cs, ent, lambda c, q: True)
+        top = max(d.values())
+        far = [c for c in cells if d[c] >= _deep(top) and c != ent]
+        rng.shuffle(far)
+        for prize in far:
+            rest = cs - {prize}                 # (the prize a dead end: the others still joined without it)
+            if len(_dist(rest, ent, lambda c, q: True)) != len(rest):
+                continue
+            guards = [q for q in (prize - 16, prize + 16, prize - 1, prize + 1) if q in cs and d.get(q) == d[prize] - 1
+                      and (abs(q - prize) == 16 or q // 16 == prize // 16) and q != ent]
+            if guards:
+                return ent, rng.choice(guards), prize, None
+    return None
+
+
 def plan(seed, src, dungeons, layout, rpg: bool, gamb: bool) -> dict:
     """The shrines' places and prizes (CUR), or {} with the flag off."""
     CUR.clear()
@@ -76,7 +122,6 @@ def plan(seed, src, dungeons, layout, rpg: bool, gamb: bool) -> dict:
     from . import dshuffle, bonus, horseshoe, levels as LV
     D = dshuffle._z()
     from gambit.shapes import grow, STYLES
-    from gambit.shrines import _lay
     h = bytearray(R.expand(src))
     if dungeons is not None:
         dshuffle.install(h, dungeons)
@@ -112,7 +157,7 @@ def plan(seed, src, dungeons, layout, rpg: bool, gamb: bool) -> dict:
                 cells = grow(n, st, bar, rng.choice(STYLES), rng, lo)
                 if not cells:
                     continue
-                lay = _lay(cells, rng)
+                lay = _lay(sorted(cells), rng)
                 if lay:
                     got = (g, sorted(cells), lay)
                     break
@@ -129,8 +174,13 @@ def plan(seed, src, dungeons, layout, rpg: bool, gamb: bool) -> dict:
 
 
 def extra() -> dict:
-    """z1rpg.roomext's EXTRA entries: the prizes past $1F."""
-    return {(sh["host"], sh["prize"]): sh["item"] for sh in CUR.get("shrines", ()) if sh["item"] > 0x1F}
+    """z1rpg.roomext's EXTRA entries: the prizes past $1F and the magical sword."""
+    return {(sh["host"], sh["prize"]): sh["item"] for sh in CUR.get("shrines", ()) if _ext(sh["item"])}
+
+
+def _ext(code) -> bool:
+    """A prize the room's own item bits can't hold: past $1F, or $03 (the magical sword: a room's "no item")."""
+    return code > 0x1F or code == 0x03
 
 
 def _rooms(lv):
@@ -142,6 +192,99 @@ def _qty(src_lv, host_lv, ei):
     q = src_lv.qty_table[ei.count_index]
     k = min(range(len(host_lv.qty_table)), key=lambda i: (abs(host_lv.qty_table[i] - q), i))
     return EnemyInfo(ei.enemy, k)
+
+
+def _walls(rooms: dict, cells, ent, guard, prize, rng) -> bool:
+    """(owner 2026-12-24) z1rpg.shapes' door mix with CAPS; the prize behind the guardian's shutter (its other sides
+    solid), the way in's south open. Every room reached, and left again (gambit.dungeons' _reach / _back); a room
+    with a shutter opens it when its monsters die. False: no walls that work."""
+    from gambit import dungeons as GD
+    from zora.model.enums import Enemy, RoomAction, Side, WallType as WT
+    from zora.model.rooms import SecretInfo
+    from . import shapes as SH
+    OPEN, SHUT, LOCK, BOMB, SOLID, WALK = (WT.OPEN_DOOR, WT.SHUTTER_DOOR, WT.LOCKED_DOOR_1, WT.BOMB_HOLE,
+                                           WT.SOLID_WALL, WT.WALK_THROUGH_WALL_1)
+    cs = set(cells)
+    SIDES = ((Side.NORTH, -16), (Side.SOUTH, 16), (Side.WEST, -1), (Side.EAST, 1))
+
+    def nbr(c, d):
+        q = c + d
+        if d in (-1, 1) and q // 16 != c // 16:
+            return None
+        return q if q in cs else None
+
+    def shut_ok(c):
+        r = rooms[c]
+        return (c not in (ent, prize) and r.enemy_info.enemy != Enemy.NOTHING and not r.is_person
+                and r.enemy_info.enemy != Enemy.HUNGRY_GORIYA)
+    kinds0 = SH.DOORS_2Q if Q2 else SH.DOORS_1Q
+    for _ in range(1500):
+        walls = {c: {sd: (SOLID if nbr(c, d) is None else None) for sd, d in SIDES} for c in cs}
+        walls[ent][Side.SOUTH] = OPEN
+        for sd, d in SIDES:                     # the prize: open toward the guardian (its side a shutter), else solid
+            q = nbr(prize, d)
+            if q is not None:
+                walls[prize][sd], walls[q][sd.opposite] = (OPEN, SHUT) if q == guard else (SOLID, SOLID)
+        used = dict.fromkeys(CAPS, 0)
+        for c in sorted(cs):
+            for sd, d in SIDES:
+                q = nbr(c, d)
+                if q is None or walls[c][sd] is not None:
+                    continue
+                kinds = list(kinds0)
+                while True:
+                    k = SH._pick(rng, kinds)
+                    if k in ("open", "shut"):
+                        a = SHUT if k == "shut" and shut_ok(c) else OPEN
+                        b = SHUT if shut_ok(q) and rng.random() < 0.5 else OPEN
+                        k2 = "open" if a == b == OPEN else None
+                    else:
+                        a = b = {"lock": LOCK, "bomb": BOMB, "solid": SOLID, "walk": WALK}[k]
+                        k2 = k
+                    if k2 in CAPS and used[k2] >= CAPS[k2]:
+                        kinds = [(x, w) for x, w in kinds if x not in (k, k2)]     # (solid always left)
+                        continue
+                    break
+                if k2 in CAPS:
+                    used[k2] += 1
+                walls[c][sd], walls[q][sd.opposite] = a, b
+        trial = {c: GD._Trial(rooms[c].room_type, walls[c]) for c in cs}
+        if GD._reach(trial, {}, ent) != cs or not GD._back(trial, {}, ent):
+            continue
+        side = {-16: Side.NORTH, 16: Side.SOUTH, -1: Side.WEST, 1: Side.EAST}
+        d = _dist(cs, ent, lambda c, q: walls[c][side[q - c]] != SOLID and walls[q][side[c - q]] != SOLID)
+        if d[prize] < _deep(max(d.values())):
+            continue                            # (owner 2026-12-24: the prize not too near the way in)
+        for c in cs:
+            for sd in Side:
+                rooms[c].walls[sd] = walls[c][sd]
+            if SHUT in walls[c].values() and rooms[c].room_action == RoomAction.NONE:
+                rooms[c].secret_info = SecretInfo(RoomAction.ALL_DEAD, rooms[c].item_position)
+        return True
+    return False
+
+
+def _drops(rooms: dict, skip, rng) -> None:
+    """(owner 2026-12-24) z1rpg.shapes' minor items, its pool endless: each room once (not the way in, the guardian's,
+    the prize's) - MINOR_DEAL's chance of one, then its kind; it drops when the room is cleared MINOR_DROP of the time
+    (rooms without monsters: it stands)."""
+    from dataclasses import replace as rp
+    from zora.model.enums import Enemy, Item, RoomAction as A, RoomType as T
+    from gambit.items import BARRED_TYPES
+    from . import shapes as SH
+    KIND = {"key": Item.KEY, "bomb": Item.BOMBS, "rupee": Item.FIVE_RUPEES}
+    chance, kinds = SH.MINOR_DEAL[bool(Q2)]
+    for c in sorted(rooms):
+        r = rooms[c]
+        if (c in skip or r.is_person or r.room_type in BARRED_TYPES or r.enemy_info.enemy == Enemy.HUNGRY_GORIYA
+                or r.room_action == A.MONEY_OR_LIFE or rng.random() >= chance):
+            continue
+        k = SH._pick(rng, kinds)
+        if k is None:
+            continue
+        r.item_info = rp(r.item_info, item=KIND[k])
+        if r.enemy_info.enemy != Enemy.NOTHING and rng.random() < SH.MINOR_DROP:
+            r.secret_info = rp(r.secret_info, trigger=A.ALL_DEAD_ITEM)
 
 
 def _spots(rooms: dict, ent, table, prize) -> None:
@@ -167,7 +310,7 @@ def _build_rooms(world, sh, rng):
     """{cell: Room} for one shrine from the built game's levels (the host's enemy set; the guardian its boss set)."""
     from zora.model.enums import Enemy, Item, RoomAction, RoomType
     from zora.model.rooms import ItemInfo, SecretInfo, EnemyInfo
-    from gambit.shrines import _usable, _doors, GUARDS, KEEP_ITEMS
+    from gambit.shrines import _usable, GUARDS
     host = world.levels[sh["host"] - 1]
     same = [lv for lv in world.levels if lv.level_num != 9 and lv.enemy_sprite_set == host.enemy_sprite_set]
     bosses = [(lv, r) for lv in world.levels if lv.boss_sprite_set == host.boss_sprite_set
@@ -193,7 +336,7 @@ def _build_rooms(world, sh, rng):
             r.room_num = c
             r.enemy_info = _qty(lv, host, r.enemy_info)
             item = r.item_info.item
-            keep = item if item in KEEP_ITEMS and c not in (guard, prize, ent) else Item.NOTHING
+            keep = Item.NOTHING                 # (the drops: dealt after the walls, _drops)
             dark = r.item_info.is_dark
             r.item_info = replace(ItemInfo(keep), is_dark=dark)
             act = r.room_action if r.room_action in (RoomAction.ALL_DEAD, RoomAction.ALL_DEAD_ITEM) else RoomAction.NONE
@@ -204,12 +347,13 @@ def _build_rooms(world, sh, rng):
                 r.layout_info = replace(r.layout_info, movable_block=False)
             rooms[c] = r
         code = sh["item"]
-        rooms[prize].item_info = replace(ItemInfo(Item(code if code <= 0x1F else 0)), is_dark=False)
+        rooms[prize].item_info = replace(ItemInfo(Item(0 if _ext(code) else code)), is_dark=False)
         rooms[prize].enemy_info = EnemyInfo(Enemy.NOTHING)
         rooms[prize].secret_info = SecretInfo(RoomAction.NONE, rooms[prize].item_position)
         rooms[guard].secret_info = SecretInfo(RoomAction.ALL_DEAD, rooms[guard].item_position)
-        if not _doors(rooms, sh["tree"], ent, guard, prize, rng):
+        if not _walls(rooms, cells, ent, guard, prize, rng):
             continue
+        _drops(rooms, (ent, guard, prize), rng)
         _spots(rooms, ent, list(host.item_position_table), prize)
         sh["guardian_from"] = glv.level_num
         sh["boss"] = groom.enemy.name
