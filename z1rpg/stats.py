@@ -397,6 +397,11 @@ def _routines(a: Asm, g: Gate):
         a.label("dm_v9").b(0xC0, NE.BEAM).br(0xD0, "dm_va").abs(0xAD, NE.PATF).br(0xF0, "dm_va")
         a.b(0xA9, NE.CUR["t_beam"]).abs(0x8D, TMP).abs(0x4C, "dm_d0")
         a.label("dm_va")
+        a.b(0xC0, NE.MANH).br(0xD0, "dm_vb").abs(0xAD, NE.MANF).br(0xF0, "dm_vb")
+        a.b(0xA9, NE.CUR["m_touch"]).abs(0x8D, TMP).abs(0x4C, "dm_d0")
+        a.label("dm_vb").b(0xC0, NE.BOMB).br(0xD0, "dm_vc").abs(0xAD, NE.MANF).br(0xF0, "dm_vc")
+        a.b(0xA9, NE.CUR["m_bomb"]).abs(0x8D, TMP).abs(0x4C, "dm_d0")
+        a.label("dm_vc")
     a.b(0xC0, 0x5B).br(0xF0, "dm_5b").b(0xC0, 0x57).br(0xF0, "dm_57")
     a.abs(0xB9, "dmgv").br(0xF0, "dm_g").abs(0x8D, TMP).abs(0x4C, "dm_d0")       # a set damage
     # (owner 2026-12-14) a Moblin's arrow ($5B): MOBLIN_ARROW[0] with a red Moblin ($04) in the room, else [1];
@@ -546,6 +551,9 @@ def _routines(a: Asm, g: Gate):
         NE.pat_check(a, NE.PATRA, "kl_te", "kl_v8")
         a.label("kl_te").b(0xA9, NE.CUR["t_xp"]).abs(0x4C, "kl_a")
         a.label("kl_v8")
+        a.b(0xC0, NE.MANH).br(0xD0, "kl_v9").abs(0xAD, NE.MANF).br(0xF0, "kl_v9")
+        a.b(0xA9, NE.CUR["m_xp"]).abs(0x4C, "kl_a")
+        a.label("kl_v9")
     a.abs(0xB9, "xpv").br(0xF0, "kl_f").abs(0x4C, "kl_a")              # a set value
     a.label("kl_f").b(0x98, 0x4A, 0xAA).abs(0xBD, HP_TABLE).abs(0x8D, TMP)                  # health: the type's nibble
     a.b(0x98, 0x29, 0x01).br(0xD0, "kl_lo").abs(0xAD, TMP).b(0x4A, 0x4A, 0x4A, 0x4A).abs(0x8D, TMP)

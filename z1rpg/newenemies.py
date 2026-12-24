@@ -54,6 +54,11 @@ Wizzrobe's beam, one for each two of its 8 eyes gone - the first at Link, then t
 -> bank 8's PFIRE). RPG off: touch 2 hearts (the game's), beams 2 hearts (the game's $59 back as anything else is
 made); RPG on: center 80-100, eyes 35-45, touch 45-55 / 35-45, beams 30-40, 225 XP. (The Digdoggers are all
 ICE_WEAK already - z1rpg.abilities.)
+The bone grey Manhandla (owner 2026-12-24): Manhandla ($3C) from the dark Patra's value (its own roll), as the
+Gambitomizer's: Bombamentus' colors (palette 3: MPAL); its heads shoot nothing (MSHOT); each volley (STATUE_TIMES
+apart) a red bomb for each head still on, GM_GAP frames apart (24: 16 lagged in RPG on), the first on Link's square,
+the rest on random ones; bombs don't hurt it (its parts' masks). RPG off 6 hits a head, touch 2 hearts, bombs 3;
+RPG on 50-65 a head, touch 25-35, bombs 30-40, XP 25-35. Bank 8's GMFR (from MANU, its first part only).
 DARKF (each red Octorok's init sets it: 1 dark, 0 not) is what the other parts read; every red Octorok in a room is
 made with the same value. Hooks (bank 4): the walkers' shot ($8832, once a shot), a rock's draw ($832A), a shot's
 end ($833B); RPG off the spawn's health (fixed bank $FD64: JSR $B000); RPG on z1rpg.enemies' HP calls NDARK.
@@ -118,6 +123,16 @@ PAT_T, PAT_FRAME, PAT_BEAM = 120, 200, 0x02   # (every 2 seconds; its center's f
 PAT_DIRS = (1, 2, 4, 8, 2, 1, 4, 8, 4, 8, 1, 2, 8, 4, 1, 2)   # (first R, L, D, U: then the opposite, then across)
 OPAL_AT, OPAL_BYTES = 0xAC71, bytes.fromhex("208679")     # bank 4: an eye's draw (JSR $7986: palette 2)
 PTICK_AT, PAT_UPD = 0xAB66, 0xABAE                         # bank 4: its center's update's JSR $ABAE
+# (owner 2026-12-24) the bone grey Manhandla ($3C: its center and heads)
+MANH = 0x3C
+MANF, MPREV, MBITE, MIMM = 0x0186, 0x0187, 0x0188, 0x0189   # (RAM) 1: bone grey; the next volley's timer; the
+                                        #  volley's bombs left; their gap
+GREY_COLORS = (0x00, 0x10, 0x30)        # (Bombamentus': shade, body, highlight - palette 3)
+GM_GAP, GM_FIRST, M_HP, M_TOUCH = 24, 60, 0x60, 0x02   # (RPG off: 6 hits a head, touch 2 hearts; the bombs 3)
+STATUE_TIMES = (0x50, 0x80, 0xF0, 0x60)  # (the volleys' gaps: the statues' reloads, bank 4 $8639)
+MSHOT_AT, MSHOT_BYTES = 0xA217, bytes.fromhex("a95620af82")    # bank 4: a head's fireball
+MPAL_AT, MPAL_BYTES = 0xA2F6, bytes.fromhex("29800901208879")  # its draw: AND #$80 / ORA #1 / JSR $7988
+MAN_UPDATE = 0xA187
 INITOBJ = 0xFD41                        # (fixed bank, bank 4 in: InitObject for the slot $0340, its type in)
 BUF = 0x0301                            # the tile buffer's length (its data from $0302)
 CUR = {}                                # this seed's: at (the value), and RPG on hp, touch, bomb, xp
@@ -164,6 +179,10 @@ def roll(seed, rpg: bool) -> dict:
     CUR.update(t_hp=rng.randint(80, 100), t_eye=rng.randint(35, 45), t_touch=rng.randint(45, 55),
                t_etouch=rng.randint(35, 45), t_beam=rng.randint(30, 40), t_xp=225,
                t_at=rng.randint(*(ON_T_AT if rpg else OFF_T_AT)))
+    # (owner 2026-12-24) the bone grey Manhandla: RPG on 50-65 a head, touch 25-35, bombs 30-40, XP 25-35; the
+    # dark Patra's threat value
+    CUR.update(m_hp=rng.randint(50, 65), m_touch=rng.randint(25, 35), m_bomb=rng.randint(30, 40),
+               m_xp=rng.randint(25, 35), m_at=rng.randint(*(ON_T_AT if rpg else OFF_T_AT)))
     return CUR
 
 
@@ -204,7 +223,7 @@ def code8(a, g, rom) -> None:
     frame (back: 0 the game's update, 1 past its pacing - the rush, 2 past its volley too - the clock or stunned),
     FYDR a fairy twin's move and draw."""
     from .gate import ARG
-    for k in ("NE_INIT", "NE_PDFR", "NE_FYDR", "NE_D1M", "NE_D1W", "NE_PFIRE"):
+    for k in ("NE_INIT", "NE_PDFR", "NE_FYDR", "NE_D1M", "NE_D1W", "NE_PFIRE", "NE_GMFR"):
         FN[k] = g.fn(k)
     rpg = mode_rpg()
     _init8(a, rom, rpg)
@@ -371,6 +390,46 @@ def code8(a, g, rom) -> None:
     a.b(0xA9, 0x04).abs(0x8D, 0x0604)                                                  # (the Wizzrobe's sound)
     a.b(0xE6, 0x0B, 0xA5, 0x0B, 0xC5, 0x0F).br(0x90, "pt_k").b(0x60)
     a.label("pt_dirs").b(*PAT_DIRS)
+    # NMAN (a Manhandla part made): MANF by the threat value; RPG off its touch; bone grey: its colors, the first
+    # volley's timer
+    a.label("nman").abs(0x20, "nsum").b(0xA0, 0x00, 0xC9, CUR["m_at"]).br(0x90, "nm_v").b(0xC8)
+    a.label("nm_v").abs(0x8C, MANF)
+    if not rpg:
+        a.b(0xA9, _wram(rom, DMG + MANH)).b(0xC0, 0x00).br(0xF0, "nm_t").b(0xA9, M_TOUCH)
+        a.label("nm_t").abs(0x8D, DMG + MANH)
+    a.b(0xC0, 0x00).br(0xF0, "nm_r").b(0xA9, GM_FIRST).abs(0x8D, MPREV).b(0xA9, 0x00).abs(0x8D, MBITE).abs(0xAE, BUF)
+    for k, v in enumerate((0x3F, 0x1D, 0x03) + GREY_COLORS + (0xFF,)):
+        a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
+    a.b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF)
+    a.label("nm_r").b(0x60)
+    # NE_GMFR (a Manhandla part's update, MANF; the first part only): its parts' masks (bombs pass); not on the clock:
+    # a volley's next bomb each GM_GAP frames; MPREV out: a volley - one red bomb each head on (its parts less the
+    # center), the first on Link's square at once, the rest on random ones
+    a.label("NE_GMFR").b(0xBA).abs(0xBD, ARG).b(0x85, 0x0D, 0xA0, 0x01)
+    a.label("gf_f").abs(0xB9, 0x034F).b(0xC9, MANH).br(0xF0, "gf_1").b(0xC8, 0xC0, 0x0C).br(0x90, "gf_f")
+    a.label("gf_1").b(0xC4, 0x0D).br(0xF0, "gf_go").b(0x60)
+    a.label("gf_go").b(0xA9, 0x00, 0x85, 0x0E, 0xA0, 0x0B)
+    a.label("gm_l").abs(0xB9, 0x034F).b(0xC9, MANH).br(0xD0, "gm_n").b(0xE6, 0x0E)
+    a.abs(0xB9, 0x04B2).b(0x09, BOMB_BIT).abs(0x99, 0x04B2)
+    a.label("gm_n").b(0x88).br(0xD0, "gm_l")
+    a.abs(0xAD, 0x066C).br(0xD0, "gm_r").abs(0xAD, MBITE).br(0xF0, "gm_t")
+    a.abs(0xCE, MIMM).br(0xD0, "gm_r").b(0xA9, GM_GAP).abs(0x8D, MIMM).abs(0xCE, MBITE)
+    a.b(0xA5, 0x1A, 0x29, 0x70, 0x18, 0x69, 0x30, 0x85, 0x02)                       # a random square: x $30-$A0
+    a.b(0xA5, 0x1B, 0x29, 0x70, 0x18, 0x69, 0x5D, 0xC9, 0xBE).br(0x90, "gm_y").b(0xE9, 0x40)
+    a.label("gm_y").b(0x85, 0x03).abs(0x4C, "ne_rb")                                #  y $5D-$BD
+    a.label("gm_t").abs(0xCE, MPREV).br(0xD0, "gm_r")
+    a.b(0xA5, 0x18, 0x29, 0x03, 0xA8).abs(0xB9, "gm_times").abs(0x8D, MPREV)
+    a.b(0xA6, 0x0E, 0xCA, 0xCA).br(0x30, "gm_r").abs(0x8E, MBITE).b(0xA9, GM_GAP).abs(0x8D, MIMM)   # (heads - 1 more)
+    a.b(0xA5, 0x70, 0x18, 0x69, 0x08, 0x29, 0xF0, 0x85, 0x02)                     # Link's square: x
+    a.b(0xA5, 0x84, 0x38, 0xE9, 0x05, 0x29, 0xF0, 0x18, 0x69, 0x0D, 0x85, 0x03).abs(0x4C, "ne_rb")   # and y
+    a.label("gm_r").b(0x60)
+    # RB: a red bomb at $02 / $03, about to blast (BOMB, state 0)
+    a.label("ne_rb").abs(0x20, FIND_SLOT).br(0xF0, "rb_r").b(0x98, 0xAA, 0xA9, BOMB).abs(0x9D, 0x034F)
+    a.b(0xA9, 0x00).abs(0x9D, 0x0405).b(0x95, 0xAC, 0x95, 0x98, 0x95, 0x28).abs(0x9D, 0x04B2)
+    a.abs(0xBD, 0x04BF).b(0x09, 0x20).abs(0x9D, 0x04BF)
+    a.b(0xA5, 0x02, 0x18, 0x69, 0x04, 0x95, 0x70, 0xA5, 0x03, 0x95, 0x84)
+    a.label("rb_r").b(0x60)
+    a.label("gm_times").b(*STATUE_TIMES)
     # KP3 / KPB: the Keese's frames on palette 3 (purple, the dark's) / back to theirs (X kept)
     kf = _wram(rom, FRAMES + KEESE + 1)
     kn = _wram(rom, FRAMES + KEESE + 2) - kf
@@ -437,7 +496,7 @@ def _init8(a, rom, rpg) -> None:
     kn = _wram(rom, FRAMES + KNUT_BLUE + 1) - kfirst
     a.label("NE_INIT").b(0xBA).abs(0xBD, ARG).b(0xAA).abs(0xBC, 0x034F)
     for t, lab in ((OCT_SLOW, "noc"), (OCT_FAST, "noc"), (KNUT, "ndk"), (AQUA, "npd"), (DIG1, "nd1"),
-                   (PATRA[0], "npat"), (PATRA[1], "npat")):
+                   (PATRA[0], "npat"), (PATRA[1], "npat"), (MANH, "nman")):
         a.b(0xC0, t).br(0xD0, f"ni8_{t:02x}").abs(0x4C, lab)
         a.label(f"ni8_{t:02x}")
     a.b(0x60)
@@ -582,9 +641,18 @@ def apply(rom: bytearray, rpg: bool) -> dict:
     a.abs(0xCE, PTIME).br(0xD0, "pk_r").b(0xA9, PAT_T).abs(0x8D, PTIME)
     a.b(0x8A, 0x48, 0xA2, FN["NE_PFIRE"]).abs(0x20, GATE).b(0x68, 0xAA)
     a.label("pk_r").b(0x60)
+    # MANU (UpdateObject's entry for Manhandla, X a part): bone grey, bank 8's frame first; then the game's
+    a.label("manu").abs(0xAD, MANF).br(0xF0, "mu_g").b(0x8A, 0x48, 0xA2, FN["NE_GMFR"]).abs(0x20, GATE).b(0x68, 0xAA)
+    a.label("mu_g").abs(0x4C, MAN_UPDATE)
+    # MSHOT (a head's fireball): none from the bone grey one
+    a.label("mshot").abs(0xAD, MANF).br(0xF0, "ms_o").b(0x60)
+    a.label("ms_o").b(0xA9, 0x56).abs(0x4C, 0x82AF)
+    # MPAL (its draw): palette 1, 3 bone grey
+    a.label("mpal").b(0x29, 0x80, 0x09, 0x01).abs(0xAC, MANF).br(0xF0, "mp_o").b(0x09, 0x02)
+    a.label("mp_o").abs(0x4C, 0x7988)
     # NINIT (Y a type, X kept, Y kept): the new kinds' inits (bank 8's NE_INIT)
     a.label("ninit")
-    for t in (OCT_SLOW, OCT_FAST, KNUT, AQUA, DIG1, PATRA[0]):
+    for t in (OCT_SLOW, OCT_FAST, KNUT, AQUA, DIG1, PATRA[0], MANH):
         a.b(0xC0, t).br(0xF0, "ni_go")
     a.b(0xC0, PATRA[1]).br(0xD0, "ni_r")
     a.label("ni_go").b(0x98, 0x48, 0x8A, 0x48, 0xA2, FN["NE_INIT"]).abs(0x20, GATE).b(0x68, 0xAA, 0x68, 0xA8)
@@ -605,8 +673,9 @@ def apply(rom: bytearray, rpg: bool) -> dict:
         pat_check(a, PATRA, "tg_r", "tg_s")
         a.label("tg_r").b(0xA9, CUR["t_hp"], 0x60)
         a.label("tg_s")
-        pat_check(a, EYES, "tg_u", "tg_n")
+        pat_check(a, EYES, "tg_u", "tg_w")
         a.label("tg_u").b(0xA9, CUR["t_eye"], 0x60)
+        a.label("tg_w").b(0xC0, MANH).br(0xD0, "tg_n").abs(0xAD, MANF).br(0xF0, "tg_n").b(0xA9, CUR["m_hp"], 0x60)
         a.label("tg_n").abs(0xB9, 0x0000)   # (patched: z1rpg.enemies' table)
         LABELS["tget_tbl"] = a.org + len(a.out) - 2
         a.b(0x60)
@@ -631,8 +700,10 @@ def apply(rom: bytearray, rpg: bool) -> dict:
         a.label("no_p")
         pd_check(a, "no_q", "no_m")
         a.label("no_q").b(0x68, 0xA8, 0x68, 0xA9, PD_HP, 0x60)
-        a.label("no_m").b(0xC0, DMINI).br(0xD0, "no_o").abs(0xAD, D1F).br(0xF0, "no_o")
+        a.label("no_m").b(0xC0, DMINI).br(0xD0, "no_mh").abs(0xAD, D1F).br(0xF0, "no_mh")
         a.b(0x68, 0xA8, 0x68, 0xA9, D1_HP, 0x60)
+        a.label("no_mh").b(0xC0, MANH).br(0xD0, "no_o").abs(0xAD, MANF).br(0xF0, "no_o")
+        a.b(0x68, 0xA8, 0x68, 0xA9, M_HP, 0x60)
         a.label("no_o").b(0x68, 0xA8, 0x68, 0x60)
     # FACE (the walkers' turn to face Link, lined up: STY ObjDir,X / LDA $18,X; any walker, only then): a Darkernut
     # stops to throw - with 3 monsters or fewer in the room, no sword out, at most 2 pausing
@@ -763,6 +834,13 @@ def apply(rom: bytearray, rpg: bool) -> dict:
     R.expect(rom, R.off(4, PAUSE), bytes.fromhex("a50148a000bdf004"), "newenemies: the Stalfos' pause")
     R.patch(rom, 4, SW_AT, bytes.fromhex("2079b1"), bytes([0x20, L["sw4"] & 0xFF, L["sw4"] >> 8]),
             "newenemies: the Stalfos' pause's throw")
+    t = R.off(7, UPDATE_TABLE) + 2 * MANH
+    assert rom[t:t + 2] == bytes([MAN_UPDATE & 0xFF, MAN_UPDATE >> 8]), "Manhandla's update"
+    rom[t:t + 2] = bytes([L["manu"] & 0xFF, L["manu"] >> 8])
+    R.patch(rom, 4, MSHOT_AT, MSHOT_BYTES, bytes([0x20, L["mshot"] & 0xFF, L["mshot"] >> 8, 0xEA, 0xEA]),
+            "newenemies: a Manhandla head's fireball")
+    R.patch(rom, 4, MPAL_AT, MPAL_BYTES, bytes([0x20, L["mpal"] & 0xFF, L["mpal"] >> 8, 0xEA, 0xEA, 0xEA, 0xEA]),
+            "newenemies: Manhandla's draw")
     R.patch(rom, 4, OPAL_AT, OPAL_BYTES, bytes([0x20, L["opal"] & 0xFF, L["opal"] >> 8]), "newenemies: an eye's draw")
     R.patch(rom, 4, PTICK_AT, bytes([0x20, PAT_UPD & 0xFF, PAT_UPD >> 8]), bytes([0x20, L["ptick"] & 0xFF, L["ptick"] >> 8]),
             "newenemies: Patra's update")
@@ -791,10 +869,13 @@ def spoiler() -> str:
               f"Keese bite {CUR['d_bite']}, bats {CUR['d_bat']}\n")
         s += (f"  the dark Patras (threat value {CUR['t_at']}): {CUR['t_hp']} health, eyes {CUR['t_eye']}, touch "
               f"{CUR['t_touch']} / {CUR['t_etouch']}, beams {CUR['t_beam']}, {CUR['t_xp']} XP\n")
+        s += (f"  the bone grey Manhandla (threat value {CUR['m_at']}): {CUR['m_hp']} a head, touch {CUR['m_touch']}, "
+              f"bombs {CUR['m_bomb']}, {CUR['m_xp']} XP\n")
     else:
         s += f"  dark Octoroks (threat value {CUR['at']}): 4 hits, touch 1 heart, red bomb 3 hearts\n"
         s += f"  Darkernuts (threat value {CUR['k_at']}): 6 hits, touch 2 hearts, sword 2 hearts\n"
         s += f"  the Pink Devil Aquamentus (threat value {CUR['p_at']}): 12 hits, touch 2 hearts, fairies 2 hearts, fireball 1\n"
         s += f"  the firebat Digdogger (threat value {CUR['d_at']}): mini 12 hits, Keese bite 2 hearts, bats 1\n"
         s += f"  the dark Patras (threat value {CUR['t_at']}): touch 2 hearts, beams 2 hearts\n"
+        s += f"  the bone grey Manhandla (threat value {CUR['m_at']}): 6 hits a head, touch 2 hearts, bombs 3\n"
     return s
