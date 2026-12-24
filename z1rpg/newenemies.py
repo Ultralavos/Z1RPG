@@ -10,7 +10,8 @@ The threat value (owner 2026-12-23), worked out as each new enemy's kind is made
 Dark Octoroks (owner 2026-12-23): both red Octoroks ($07, $08) from the seed's value (OFF_AT: 11-13 RPG off; ON_AT:
 13-17 RPG on); they drop as the blue Octoroks (group C: NDROP, bank 4 $B0AB):
   - drawn in the overworld's blue Moblin's colors (their six frames on sprite palette 3, the blue Moblin's and the
-    Zora's there; a screen with a rock or gravestone to push keeps them red: palette 3 is the pushed block's);
+    Zora's there; owner 2026-12-23: on a screen with a rock or gravestone to push too - its palette record, sent
+    the frame before, made the overworld's own again: a pushed block moves in the dark colors);
   - their rocks are red bombs (type $54, unused in the game: the rock's own update, drawn as a bomb) blasting at a
     wall, the room's edge, Link or his shield (the blast: type $29, the game's DoNothing - its update BOMB);
   - RPG off: 4 wood-sword hits of health ($40), a touch of 1 heart, the bomb's 3 hearts;
@@ -42,7 +43,10 @@ SHOT_AT, SHOT_BYTES = 0x8832, bytes.fromhex("2079b1")
 RDRAW_AT, RDRAW_BYTES = 0x832A, bytes.fromhex("a003e6008810fba900")
 REND_AT, REND_BYTES = 0x833B, bytes.fromhex("bd4f03c955f007c956f003ce4c034cb1fe")
 PUSHED, PUSH_TYPES = 0x035A, (0x62, 0x65, 0x66)
-PUSH_RED = True                         # a screen with a rock or gravestone to push: red (its palette 3 the block's)
+PUSH_RED = False                        # (owner 2026-12-23: False - dark there too) a screen with a rock or gravestone
+                                        #  to push: True the Octoroks red (palette 3 the block's); False the overworld's
+                                        #  palettes sent again as a dark one is made (a pushed block moving: dark too)
+OW_PALETTES = 0x7A                      # (bank 7 $EAB8) the overworld's palette record ($14: sent at the next NMI)
 CLOUD_Y = (0xF3, 0x00, 0x0E, 0, 0, 0, 0xF3, 0x00, 0x0E)
 CLOUD_X = (0xF9, 0x0E, 0x07, 0, 0, 0, 0x07, 0xF3, 0xF9)
 LABELS = {}
@@ -81,7 +85,10 @@ def apply(rom: bytearray, rpg: bool) -> dict:
     opal = _wram(rom, PALT + ofirst) & 0x03
     a = Asm(space.next_free(rom, "bank4"))
     # NDARK (a red Octorok made; X, Y kept): DARKF by the threat value, its frames' palette
-    a.label("ndark").b(0x98, 0x48).b(0xA0, 0x00).abs(0xAD, 0x0671)
+    a.label("ndark").b(0x98, 0x48).abs(0x20, "nval").abs(0xAC, DARKF)
+    a.abs(0x4C, "nd_d")
+    # NVAL: DARKF by the threat value (X kept; Y lost)
+    a.label("nval").b(0xA0, 0x00).abs(0xAD, 0x0671)
     a.label("nd_l").b(0x0A).br(0x90, "nd_n").b(0xC8, 0xC8)
     a.label("nd_n").b(0xC9, 0x00).br(0xD0, "nd_l").b(0x98, 0x18).abs(0x6D, 0x0662).abs(0x8D, DARKF)
     if rpg:
@@ -93,21 +100,33 @@ def apply(rom: bytearray, rpg: bool) -> dict:
         a.abs(0xAD, 0x066F).b(0x4A, 0x4A, 0x4A, 0x4A, 0x38, 0xE9, 0x02).br(0x90, "nd_h")
         a.b(0x18).abs(0x6D, DARKF).abs(0x8D, DARKF)
         a.label("nd_h").abs(0xAD, DARKF)
-    a.b(0xA0, 0x00, 0xC9, CUR["at"]).br(0x90, "nd_d").b(0xC8)
-    a.label("nd_d").abs(0x8C, DARKF)
+    a.b(0xA0, 0x00, 0xC9, CUR["at"]).br(0x90, "nv_d").b(0xC8)
+    a.label("nv_d").abs(0x8C, DARKF).b(0x60)
+    a.label("nd_d")
     if not rpg:                          # (RPG off: the touch by the game's table)
         a.b(0xA9, _wram(rom, DMG + OCT_SLOW)).b(0xC0, 0x00).br(0xF0, "nd_t").b(0xA9, OFF_TOUCH)
         a.label("nd_t").abs(0x8D, DMG + OCT_SLOW).abs(0x8D, DMG + OCT_FAST)
-    a.b(0x8A, 0x48, 0xA2, on_ - 1).b(0xC0, 0x00).br(0xF0, "nd_q").abs(0x20, "spc").br(0xB0, "nd_q")
+    a.b(0x8A, 0x48).b(0xC0, 0x00).br(0xF0, "nd_q0").b(0xA5, 0x10).br(0xD0, "nd_q0")   # (in a level: red)
+    a.abs(0x20, "spc")
+    if PUSH_RED:
+        a.br(0xB0, "nd_q0")
+    else:                                # (owner 2026-12-23) a push screen: the overworld's palettes sent again (the
+        a.br(0x90, "nd_p0").b(0xA5, 0x14).br(0xF0, "nd_ps")              #  block's, pending or sent: $20 / $22 / $24)
+        for r in (0x20, 0x22, 0x24):
+            a.b(0xC9, r).br(0xF0, "nd_ps")
+        a.br(0xD0, "nd_p0")
+        a.label("nd_ps").b(0xA9, OW_PALETTES, 0x85, 0x14)
+    a.label("nd_p0").b(0xA2, on_ - 1)
     a.label("nd_p").abs(0xBD, PALT + ofirst).b(0x09, 0x03).abs(0x9D, PALT + ofirst).b(0xCA).br(0x10, "nd_p")
     a.br(0x30, "nd_o")
+    a.label("nd_q0").b(0xA2, on_ - 1)
     a.label("nd_q").abs(0xBD, PALT + ofirst).b(0x29, 0xFC, 0x09, opal).abs(0x9D, PALT + ofirst).b(0xCA)
     a.br(0x10, "nd_q")
     a.label("nd_o").b(0x68, 0xAA, 0x68, 0xA8, 0x60)
     # SPC: C set on an overworld screen with a rock or gravestone to push, or in a level (palette 3 not the
     # overworld's); X, Y kept
     a.label("spc").b(0xA5, 0x10).br(0xD0, "sp_y").abs(0xAD, PUSHED)
-    for t in (PUSH_TYPES if PUSH_RED else ()):
+    for t in PUSH_TYPES:
         a.b(0xC9, t).br(0xF0, "sp_y")
     a.b(0x18, 0x60)
     a.label("sp_y").b(0x38, 0x60)
