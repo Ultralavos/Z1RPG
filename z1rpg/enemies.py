@@ -162,8 +162,16 @@ def apply(rom: bytearray, health: dict) -> None:
     a.label("sr").b(0x60)
     # HP (a spawn): the type's health (the seed's, else the game's) times the multiplier (by triforce pieces), halved till it fits
     # ($F0+ kept; types $4B+ the game's)
-    a.label("hp").abs(0x20, 0xB000).abs(0x8D, TMP2).b(0x48, 0x98, 0x48, 0xA4, 0x00, 0xC0, TYPES).br(0xB0, "done")
-    a.abs(0xB9, "tbl").br(0xD0, "b1").abs(0xAD, TMP2)
+    from . import newenemies as NE
+    tbl = (lambda: a.abs(0x20, NE.LABELS["tget"])) if NE.on() else (lambda: a.abs(0xB9, "tbl"))
+    a.label("hp").abs(0x20, 0xB000).abs(0x8D, TMP2).b(0x48, 0x98, 0x48, 0xA4, 0x00)
+    if NE.on():                         # (the test branch: a red Octorok - z1rpg.newenemies' NDARK first)
+        a.b(0xC0, NE.OCT_SLOW).br(0xF0, "hp_ne").b(0xC0, NE.OCT_FAST).br(0xD0, "hp_t")
+        a.label("hp_ne").abs(0x20, NE.LABELS["ndark"])
+        a.label("hp_t")
+    a.b(0xC0, TYPES).br(0xB0, "done")
+    tbl()
+    a.br(0xD0, "b1").abs(0xAD, TMP2)
     a.label("b1").abs(0x8D, TMP2).b(0xC9, 0xF0).br(0xB0, "done").abs(0x20, "mul16").abs(0x20, "shr").abs(0x8D, TMP2)
     a.label("done").b(0x68, 0xA8, 0x68).abs(0xAD, TMP2).b(0x60)
     # DH (WRAM $7C59, a monster hurt; X its slot, $07 the hit): the hit halved as often as the type's health was
@@ -171,7 +179,9 @@ def apply(rom: bytearray, health: dict) -> None:
     # KFOR (X a slot): A the health its type spawns with here (as HP makes it), Y the halvings; Y 0 / A $FF for a
     # type HP leaves alone. A Gleeok's parts (type 0) count as slot 1's type.
     a.label("kfor").abs(0xBC, 0x034F).br(0xD0, "dt").abs(0xAC, 0x0350)
-    a.label("dt").b(0xC0, TYPES).br(0xB0, "kn").abs(0xB9, "tbl").br(0xD0, "d1")
+    a.label("dt").b(0xC0, TYPES).br(0xB0, "kn")
+    tbl()
+    a.br(0xD0, "d1")
     a.b(0x98, 0x4A, 0xA8).abs(0xB9, HP_TABLE).abs(0x8D, TMP2).abs(0xBD, 0x034F).br(0xD0, "dt2").abs(0xAD, 0x0350)
     a.label("dt2").b(0x29, 0x01).br(0xD0, "dlo").abs(0xAD, TMP2).b(0x4A, 0x4A, 0x4A, 0x4A).abs(0x8D, TMP2)
     a.label("dlo").abs(0xAD, TMP2).b(0x29, 0x0F, 0x0A, 0x0A, 0x0A, 0x0A)
@@ -206,10 +216,14 @@ def apply(rom: bytearray, health: dict) -> None:
     from .stick import WSEL
     from .abilities import FIRE_WEAK, FIRE_SHOT, ICE_WEAK, WIZZROBES
 
-    def member(label, types):
+    def member(label, types, dark=False):
         a.label(label).abs(0xBD, 0x034F)
         for t in types:
             a.b(0xC9, t).br(0xF0, label + "_y")
+        if dark and NE.on():            # (the test branch: a dark Octorok fire weak - z1rpg.newenemies)
+            a.b(0xC9, NE.OCT_SLOW).br(0xF0, label + "_d").b(0xC9, NE.OCT_FAST).br(0xD0, label + "_n")
+            a.label(label + "_d").abs(0xAD, NE.DARKF).br(0xD0, label + "_y")
+            a.label(label + "_n")
         a.b(0x18, 0x60)
         a.label(label + "_y").b(0x38, 0x60)
     a.label("elem").b(0xA5, 0x09, 0xC9, 0x10).br(0xF0, "el_sh").b(0xC0, 0x12).br(0xF0, "el_st").b(0x60)
@@ -224,8 +238,8 @@ def apply(rom: bytearray, health: dict) -> None:
     a.label("el_r").b(0x60)
     member("is_wz", WIZZROBES)
     member("is_iw", ICE_WEAK)
-    member("is_fw", FIRE_WEAK)
-    member("is_fs", FIRE_SHOT)
+    member("is_fw", FIRE_WEAK, True)
+    member("is_fs", FIRE_SHOT, True)
     # ---- luck (owner 2026-12-16; z1rpg.luck)
     # LUCKE: A = the luck in effect: LUCK, + LETTER_LUCK while the letter is held ($0666 bit 0), at most 255
     from .luck import LUCK, LTMP, LTMP2, LETTER_LUCK, DROP_PER_LUCK
@@ -302,6 +316,8 @@ def apply(rom: bytearray, health: dict) -> None:
     mult_code(a)
     code = a.final()
     assert space.alloc(rom, "bank4", code) == a.org
+    if NE.on():                         # (z1rpg.newenemies' TGET reads this table)
+        R.patch(rom, 4, NE.LABELS["tget_tbl"], b"\x00\x00", a.labels["tbl"].to_bytes(2, "little"), "enemies: TGET's table")
     for lab, at, old in (("g1", 0xA0B5, "a9a09d8604"), ("g2", 0xA724, "a9609d8504")):
         R.patch(rom, 4, at, bytes.fromhex(old), bytes([0x20]) + a.labels[lab].to_bytes(2, "little") + b"\xEA\xEA",
                 "enemies: the Gleeok's heads' health")

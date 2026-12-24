@@ -195,6 +195,11 @@ def apply(rom: bytearray) -> None:
     a.label("cd_t").abs(0xBC, 0x034F)
     for k, t in enumerate(FIRE_SHOT):                   # (flames: FIRE_WEAK and, owner 2026-12-15, Manhandla)
         a.b(0xC0, t).br(0xF0, "cd_2")
+    from . import newenemies as NE
+    if NE.on():                                         # (the test branch: a dark Octorok fire weak)
+        a.b(0xC0, NE.OCT_SLOW).br(0xF0, "cd_dk").b(0xC0, NE.OCT_FAST).br(0xD0, "cd_s")
+        a.label("cd_dk").b(0x48).abs(0xAD, NE.DARKF).br(0xD0, "cd_d1").b(0x68).abs(0x4C, "cd_s")
+        a.label("cd_d1").b(0x68).abs(0x4C, "cd_2")
     a.br(0xD0, "cd_s")
     a.label("cd_2").b(0x0A).br(0x90, "cd_s").b(0xA9, 0xFF)
     a.label("cd_s").b(0x85, 0x07, 0x68, 0xA8)

@@ -34,7 +34,7 @@ def roll(seed: int) -> dict:
 
 FLAGS = ("armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
          "bosses", "ganonzelda", "chaos", "secondq", "dlogic", "bombmen", "goriya", "rpg",
-         "start", "owquest", "owshuffle", "counter", "levelnum", "spoiler", "gambit")
+         "start", "owquest", "owshuffle", "counter", "levelnum", "spoiler", "gambit", "newenemies")
 # (owner 2026-12-20) the old flags "overworld" (yes / no), "compass" and "mapname" (off / on / random) are gone from the
 # flags code - the overworld shuffle's five ways and the item counter / level numbers took their place; as options
 # (the build's callers, the CLI) they still mean "all", "compass" and "map" (legacy)
@@ -87,9 +87,11 @@ FLAG_VALUES = {"armos": (False, True), "anyroads": (False, True), "extra": (Fals
                "counter": ("off", "on", "compass", "random"),      # (owner 2026-12-20: z1rpg.counter's COUNTER,
                "levelnum": ("shown", "hidden", "map", "random"),   #  LEVELNUM)
                "spoiler": (False, True),
-               "gambit": ("off", "on")}         # (the test branch: z1rpg.gambitize, RPG off)
+               "gambit": ("off", "on"),         # (the test branch: z1rpg.gambitize, RPG off)
+               "newenemies": (False, True)}     # (the test branch: z1rpg.newenemies)
 NEW_OFF = {"bombmen": "no", "goriya": "no", "rpg": "on", "start": "vanilla", "owquest": "1q", "owshuffle": "none",
-           "counter": "off", "levelnum": "shown", "spoiler": False, "gambit": "off"}     # (flags whose default leaves a seed's rolls as before them)
+           "counter": "off", "levelnum": "shown", "spoiler": False, "gambit": "off",
+           "newenemies": False}     # (flags whose default leaves a seed's rolls as before them)
 DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
@@ -163,6 +165,10 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
     if info is not None:
         info["rpg"] = rpg
     was_rpg, mode.RPG = mode.RPG, rpg
+    from . import newenemies                    # (the test branch: the New Enemies flag)
+    newenemies.ON[:] = [1] if o.get("newenemies") else []
+    if newenemies.ON:
+        newenemies.roll(seed, rpg)
     from . import trade, roomext
     kept = (dict(roomext.EXTRA), list(trade.FLOOR_QUEST), trade.TRADES, list(trade.SCREEN_QUEST), trade.TAKE_ANY,
             dict(trade.WHERE))
@@ -318,6 +324,8 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
             if mode.RPG:
                 from . import damage
                 info["spoiler_text"] += damage.spoiler()
+            from . import newenemies
+            info["spoiler_text"] += newenemies.spoiler()
         return bytes(out)
     # (owner 2026-12-15) the overworld's own shuffles, in every build of the seed (ZORA's): the Armos, the any roads
     ow = {"armos": bool(o["armos"]), "anyroads": bool(o["anyroads"] and o["overworld"]), "seed": seed,
@@ -499,6 +507,11 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
     from . import damage
     q2 = dungeons is not None and dshuffle.is_2q(dungeons["options"])
     damage.apply(seed, q2)                      # (owner 2026-12-17: enemy damage rolled per seed, in its ranges)
+    from . import newenemies
+    for t in (newenemies.ROCKB, newenemies.BOMB):   # (the test branch: a dark Octorok's red bomb and its blast)
+        stats.DMG_HP.pop(t, None)
+        if newenemies.ON:
+            stats.DMG_HP[t] = newenemies.CUR["bomb"]
     if q2:                                      # (owner 2026-12-19: 2Q's Ropes - the red Lynel's health)
         choices["health"][enemies.ROPE] = choices["health"][enemies.RED_LYNEL]
     g = gate.Gate()
@@ -540,6 +553,8 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
         counter.submenu(out)                    # (owner 2026-12-16: the overworld submenu's map and compass)
     roomext.apply(out, {**roomext.EXTRA, **horseshoe.extra()}, gate_call=bool(gambit_rpg.CUR))
     abilities.apply(out)
+    if newenemies.ON:                           # (the test branch: before z1rpg.enemies - its HP calls NDARK)
+        newenemies.apply(out, True)
     enemies.apply(out, choices["health"])
     if q2:                                      # (owner 2026-12-19) 2Q's Ropes flash, its Stalfos throw swords: the
         for at in (0x934D, 0x938D):             #  game's quest tests (bank 4: LDA $062D,Y / BEQ) take the second's way
@@ -640,6 +655,9 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
     if ow and ow.get("enemies"):
         from . import enemymix
         enemymix.apply(out, src, ow["seed"])
+    from . import newenemies
+    if newenemies.ON:                           # (the test branch: the New Enemies flag)
+        newenemies.apply(out, False)
     if final and ow:                            # (owner 2026-12-20: the start screen)
         from . import start as ST
         ST.apply(out, src, ow.get("start"), ow["seed"])

@@ -365,7 +365,13 @@ def _routines(a: Asm, g: Gate):
     a.label("dm_gf").b(0xA9, GLEE_FIRE).abs(0x8D, TMP).abs(0x4C, "dm_d0")
     a.label("dm_mf").b(0xA9, MANH_FIRE).abs(0x8D, TMP).abs(0x4C, "dm_d0")
     a.label("dm_af").b(0xA9, AQUA_FIRE).abs(0x8D, TMP).abs(0x4C, "dm_d0")
-    a.label("dm_v").b(0xC0, 0x5B).br(0xF0, "dm_5b").b(0xC0, 0x57).br(0xF0, "dm_57")
+    a.label("dm_v")
+    from . import newenemies as NE
+    if NE.on():                         # (the test branch: a dark Octorok's touch - z1rpg.newenemies)
+        NE.dark_check(a, "dm_ne", "dm_v2")
+        a.label("dm_ne").b(0xA9, NE.CUR["touch"]).abs(0x8D, TMP).abs(0x4C, "dm_d0")
+        a.label("dm_v2")
+    a.b(0xC0, 0x5B).br(0xF0, "dm_5b").b(0xC0, 0x57).br(0xF0, "dm_57")
     a.abs(0xB9, "dmgv").br(0xF0, "dm_g").abs(0x8D, TMP).abs(0x4C, "dm_d0")       # a set damage
     # (owner 2026-12-14) a Moblin's arrow ($5B): MOBLIN_ARROW[0] with a red Moblin ($04) in the room, else [1];
     # a Lynel's sword ($57): LYNEL_SWORD[1] with a blue Lynel ($01) in the room, else [0]
@@ -489,7 +495,12 @@ def _routines(a: Asm, g: Gate):
     a.label("kl_lp").abs(0x8E, TMP2).abs(0x8D, TMP).b(0xA2, 0x0B)     # (TMP2: the slot; TMP: the type)
     a.label("kl_dl").abs(0xEC, TMP2).br(0xF0, "kl_dn").abs(0xBD, 0x034F).abs(0xCD, TMP).br(0xD0, "kl_dn").b(0x60)
     a.label("kl_dn").b(0xCA).br(0xD0, "kl_dl").abs(0xAE, TMP2).abs(0xAD, TMP)
-    a.label("kl_v2").b(0xA8).abs(0xB9, "xpv").br(0xF0, "kl_f").abs(0x4C, "kl_a")              # a set value
+    a.label("kl_v2").b(0xA8)
+    if NE.on():                         # (the test branch: a dark Octorok's XP - z1rpg.newenemies)
+        NE.dark_check(a, "kl_ne", "kl_v3")
+        a.label("kl_ne").b(0xA9, NE.CUR["xp"]).abs(0x4C, "kl_a")
+        a.label("kl_v3")
+    a.abs(0xB9, "xpv").br(0xF0, "kl_f").abs(0x4C, "kl_a")              # a set value
     a.label("kl_f").b(0x98, 0x4A, 0xAA).abs(0xBD, HP_TABLE).abs(0x8D, TMP)                  # health: the type's nibble
     a.b(0x98, 0x29, 0x01).br(0xD0, "kl_lo").abs(0xAD, TMP).b(0x4A, 0x4A, 0x4A, 0x4A).abs(0x8D, TMP)
     a.label("kl_lo").abs(0xAD, TMP).b(0x29, 0x0F).abs(0x8D, TMP)
