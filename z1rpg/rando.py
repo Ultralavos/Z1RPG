@@ -54,6 +54,7 @@ WHITE_CAVE, MAGICAL_CAVE = 0x12, 0x13
 STAY_HOME = (("cave", 0x10), ("cave", 0x13), ("cave", 0x18))   # (owner 2026-12-19: RPG off - the wood and magical
                                                                  #  swords and the letter aren't shuffled)
 FIX_TRIES, DEALS = 300, 60
+FIRE_ROD, ENCHANTED = 0x24, 0x125       # (the logic's held: the Fire Rod; the blue candle enchanted - no item's code)
 _OW_CACHE = {}                          # (Logic: the overworld's walk graphs by its bytes)
 # (owner 2026-12-14) a pool shop slot's price by what lands there
 PRICES = {0x06: 60, 0x07: 60, 0x08: 80, 0x09: 80, 0x12: 225, 0x13: 225, 0x01: 225, 0x02: 225, 0x03: 225,
@@ -271,7 +272,19 @@ class Logic:
             _OW_CACHE[key] = (self.ow, self.graph_sets)
         from zora.generate.dungeon_walk import walk_level, is_family_blocked, LOGIC_WALK
         from zora.model.enums import Item, Enemy
-        self.walk_level, self.blocked, self.rules, self.I, self.E = walk_level, is_family_blocked, LOGIC_WALK, Item, Enemy
+        self.walk_level, self.rules, self.I, self.E = walk_level, LOGIC_WALK, Item, Enemy
+        # (owner 2026-12-24, the test branch's New Enemies: the frost Gleeok - a head on its neck hurt only by fire)
+        # every Gleeok wants a fire: RPG off the red candle or the wand; RPG on the red candle, the Fire Rod (FIRE_ROD,
+        # $24) or the blue candle the upgrade woman enchants (ENCHANTED: hers the candle, her cave reached)
+        from zora.generate.dungeon_walk import FAMILY_LISTS, FamilyList
+        from . import newenemies
+        fams = FAMILY_LISTS
+        if newenemies.ON:
+            fire = ((frozenset({int(Item.RED_CANDLE)}), frozenset({FIRE_ROD}), frozenset({ENCHANTED})) if self.rpg
+                    else (frozenset({int(Item.RED_CANDLE)}), frozenset({int(Item.WAND)})))
+            fams = FAMILY_LISTS + (FamilyList("fire", frozenset({0x82, 0x83, 0x84, 0x85}), fire),)
+        self.families = fams
+        self.blocked = lambda room, held: is_family_blocked(room, held, fams)
         self.starts = dict(STARTS)      # (the extra dungeon entrances: screen -> way in room; rando.plan moves them)
         self.full = self._full()
 
@@ -299,6 +312,7 @@ class Logic:
         """ZORA's walk from each of the level's ways in that Link came in by (rooms), as one. (owner 2026-12-18) A
         stat old man's room (PASS_PEOPLE: z1rpg.secondq's) doesn't hold Link back north: taken from, he is gone."""
         from zora.generate import dungeon_walk as DW
+        kw.setdefault("family_lists", self.families)
         mine = {c for lv, c in PASS_PEOPLE if lv == lvo.level_num}
         if not mine:
             return self._walk(lvo, rooms, held, **kw)
@@ -394,6 +408,7 @@ class Logic:
         quest = set()
         got = set()
         triforces = set()
+        extra = set()
         by_dest = {}
         for s in self.g.entrances:
             by_dest.setdefault(dests[s], []).append(s)
@@ -412,6 +427,13 @@ class Logic:
             open_dests = {dests[s] for s in entered}
             walks = {}
             wh = self._walk_held(held)
+            if self.rpg:                        # (the Fire Rod; the blue candle enchanted - the frost Gleeok's fire)
+                from . import upgrade
+                if FIRE_ROD in extra:
+                    wh = wh | {FIRE_ROD}
+                if (upgrade.CUR and upgrade.kind() == "candle" and I.BLUE_CANDLE in held
+                        and any(dests[s] == upgrade.DEST for s in entered)):
+                    wh = wh | {ENCHANTED}
             for lvo in self.g.world.levels:
                 n = lvo.level_num
                 if n not in open_dests or (n == 9 and len(triforces) < 8):
@@ -480,6 +502,8 @@ class Logic:
                             quest.add(it[1])
                         else:
                             mc.add(it)
+                    elif it == FIRE_ROD:
+                        extra.add(FIRE_ROD)
                     elif it < 0x20:
                         if it == HEART:
                             hearts[0] += 1

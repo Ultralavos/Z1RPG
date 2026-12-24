@@ -65,6 +65,14 @@ stands (WDROP), and one as it dies (RPG off WDEATH, bank 7 $FCBD; RPG on stats' 
 within 16 px of another; bombs don't hurt it, of the fires only the candles' flames do (WCHK: the blue's third hit
 kills it - RPG off 4 a hit of its 12 - the red's first; the Fire Rod none, as every Wizzrobe). RPG off 12 hits,
 touch 2 hearts, bombs 3; RPG on 45-55, touch 25-30, bombs 30-40, XP its own + 5.
+The frost Gleeok (owner 2026-12-24): every Gleeok ($42-$45) from the seed's value (OFF_G_AT 21-23, ON_G_AT 26-30),
+as the Gambitomizer's: ice colors (palettes 3 and 2: it, its flying heads, the bursts); a head on its neck shoots an
+ice flame FG_AHEAD px below it instead of a fireball (GSH -> bank 8's FGS; FG_MAX up), its fuse FROST_FUSE frames,
+then a red bomb's blast; a neck dying drops one next to Link; a head on its neck is hurt only by fire and the
+wand's (the Fire Rod's) shot - slot 5's mask; Link frozen FREEZE_T frames (no input: bank 5's LFZ, his colors ice)
+by a burst within $18, by its touch (hurt within $18 of it or a head on its neck) or his sword's swing at a head
+on its neck. RPG off touch 4 hearts, bursts 2; RPG on heads x 1.25 (z1rpg.enemies' G1 / G2), touch 25-35, bursts
+30-40, XP x 1.25. Bank 8's FGFR from its update (GLU).
 DARKF (each red Octorok's init sets it: 1 dark, 0 not) is what the other parts read; every red Octorok in a room is
 made with the same value. Hooks (bank 4): the walkers' shot ($8832, once a shot), a rock's draw ($832A), a shot's
 end ($833B); RPG off the spawn's health (fixed bank $FD64: JSR $B000); RPG on z1rpg.enemies' HP calls NDARK.
@@ -150,6 +158,20 @@ WDROP_AT, WDROP_BYTES = 0xA035, bytes.fromhex("b5acc9b0")                    # b
 WCHK_AT, WCHK_BYTES = 0xA052, bytes.fromhex("a01020dc7ca01120dc7c")        # its bomb / fire checks
 WDEATH_AT = 0xFCBD                      # bank 7: the death's kill count (RPG off: LDA $034F,X)
 CHECK_BF, COLLIDE, HIT, KNOCK, CANDLE = 0x7CDC, 0x7DFB, 0x7C16, 0x7E26, 0x065B
+# (owner 2026-12-24) the frost Gleeok: every Gleeok ($42-$45; its flying heads $46)
+GLEEOKS = (0x42, 0x43, 0x44, 0x45)
+GLF, STUN, GLN = 0x018B, 0x018C, 0x018D  # (RAM) 1: frost; Link frozen, frames left; the dead necks seen
+OFF_G_AT, ON_G_AT = (21, 23), (26, 30)  # (owner 2026-12-24) the dark Patra's + 4 (RPG off), + 8 (RPG on)
+FROST_COLORS = (0x11, 0x21, 0x30)       # (dark blue, ice blue, white - palettes 3 and 2: it, its flying heads)
+ICE_LINK, LINK_REST, LINK_PAL = (0x21, 0x30, 0x11), (0x27, 0x17), 0x6B92   # (frozen Link; his own; his tunic)
+PAL2 = 0x6B7E + 3 + 16 + 8 + 1          # (WRAM LevelInfo: sprite palette 2's three colors)
+FROST_FUSE, FREEZE_T, FG_MAX, FG_AHEAD = 200, 90, 3, 0x10
+FROST_HIT, FROST_BLAST = 0x04, 0x02     # (RPG off: its touch 4 hearts, an ice flame's burst 2)
+FIRE_BIT, WAND_BIT = 0x20, 0x10         # (the mask bits that let fire and the wand's shot through)
+GLEE_UPDATE, GSHOT_AT, GSHOT_BYTES = 0xA4DE, 0xA52A, bytes.fromhex("a95620af82")   # bank 4: its update; a head's shot
+NECK_X, NECK_Y, DEAD_NECKS, NECK_BIT = 0xA4C6, 0xA4CE, 0x0511, 0xE6BE
+TT, TV = 0x018E, 0x018F                 # (RAM) TGET's type and value
+LINK_IN_AT = 0xEDBF                     # bank 7: Link's update, bank 5 in: JSR $B29A (his input step)
 INITOBJ = 0xFD41                        # (fixed bank, bank 4 in: InitObject for the slot $0340, its type in)
 BUF = 0x0301                            # the tile buffer's length (its data from $0302)
 CUR = {}                                # this seed's: at (the value), and RPG on hp, touch, bomb, xp
@@ -203,6 +225,9 @@ def roll(seed, rpg: bool) -> dict:
     # (owner 2026-12-24) the Bomber Wizzrobe: RPG on 45-55, touch 25-30, bombs 30-40, XP its own + 5
     CUR.update(w_hp=rng.randint(45, 55), w_touch=rng.randint(25, 30), w_bomb=rng.randint(30, 40),
                w_at=rng.randint(*(ON_W_AT if rpg else OFF_W_AT)))
+    # (owner 2026-12-24) the frost Gleeok: RPG on heads x 1.25, touch 25-35, an ice flame's burst 30-40, XP x 1.25
+    CUR.update(g_touch=rng.randint(25, 35), g_blast=rng.randint(30, 40),
+               g_at=rng.randint(*(ON_G_AT if rpg else OFF_G_AT)))
     return CUR
 
 
@@ -243,7 +268,7 @@ def code8(a, g, rom) -> None:
     frame (back: 0 the game's update, 1 past its pacing - the rush, 2 past its volley too - the clock or stunned),
     FYDR a fairy twin's move and draw."""
     from .gate import ARG
-    for k in ("NE_INIT", "NE_PDFR", "NE_FYDR", "NE_D1M", "NE_D1W", "NE_PFIRE", "NE_GMFR"):
+    for k in ("NE_INIT", "NE_PDFR", "NE_FYDR", "NE_D1M", "NE_D1W", "NE_PFIRE", "NE_GMFR", "NE_FGFR", "NE_FGS", "NE_FACE"):
         FN[k] = g.fn(k)
     rpg = mode_rpg()
     _init8(a, rom, rpg)
@@ -301,7 +326,12 @@ def code8(a, g, rom) -> None:
     # FYDR: across ROSE_SPD a frame (the clock: still), past the far wall gone; drawn as the fairy's two frames side
     # by side (flying left both flipped), palette 3 (the item writer's two-tile entry)
     a.label("NE_FYDR").b(0xBA).abs(0xBD, ARG).b(0xAA)
-    a.b(0xB5, 0xAC).br(0xF0, "fy_0").b(0xC9, 0x01).br(0xF0, "fy_bat").abs(0x4C, "fy_fl")
+    a.b(0xB5, 0xAC).br(0xF0, "fy_0").b(0xC9, 0x01).br(0xD0, "fy_s2").abs(0x4C, "fy_bat")
+    a.label("fy_s2").b(0xC9, 0x04).br(0xF0, "fy_ice").abs(0x4C, "fy_fl")
+    # (state 4, the frost Gleeok's ice flame: its fuse ($28) out - a red bomb's blast there)
+    a.label("fy_ice").b(0xB5, 0x28, 0xC9, 0x02).br(0x90, "fi_b").abs(0x4C, "fy_fl")
+    a.label("fi_b").b(0xA9, BOMB).abs(0x9D, 0x034F).b(0xA9, 0x02, 0x95, 0xAC, 0xA9, 0x10, 0x95, 0x28).abs(0x8D, 0x0603)
+    a.b(0xA9, 0xFF).abs(0x9D, 0x04B2).b(0x95, 0x98).abs(0xBD, 0x04BF).b(0x09, 0x20).abs(0x9D, 0x04BF).b(0x60)
     a.label("fy_0").abs(0xAD, 0x066C).br(0xD0, "fy_dr").b(0xB5, 0x98, 0x4A, 0xA9, ROSE_SPD).br(0xB0, "fy_m").b(0xA9, (-ROSE_SPD) & 0xFF)
     a.label("fy_m").b(0x18, 0x75, 0x70, 0x95, 0x70, 0x38, 0xE9, ROSE_X[0] - 8, 0xC9, ROSE_X[1] - ROSE_X[0] + 16)
     a.br(0x90, "fy_dr").b(0xA9, 0x00).abs(0x9D, 0x034F).b(0x60)
@@ -451,6 +481,117 @@ def code8(a, g, rom) -> None:
     a.b(0xA5, 0x02, 0x18, 0x69, 0x04, 0x95, 0x70, 0xA5, 0x03, 0x95, 0x84)
     a.label("rb_r").b(0x60)
     a.label("gm_times").b(*STATUE_TIMES)
+    # NGL (a Gleeok made): GLF by the threat value; frost: RPG off its touch and the bursts', the ice colors
+    gdmg = [_wram(rom, DMG + t) for t in GLEEOKS]
+    a.label("ngl").abs(0x20, "nsum").b(0xA0, 0x00, 0xC9, CUR["g_at"]).br(0x90, "gl_v").b(0xC8)
+    a.label("gl_v").abs(0x8C, GLF).b(0xC0, 0x00).br(0xF0, "gl_r").abs(0xAD, DEAD_NECKS).abs(0x8D, GLN)
+    if not rpg:
+        a.b(0xA9, FROST_HIT)
+        for t in GLEEOKS:
+            a.abs(0x8D, DMG + t)
+        a.b(0xA9, FROST_BLAST).abs(0x8D, DMG + BOMB)
+    a.abs(0x4C, "ne_fpal")
+    a.label("gl_r").b(0x60)
+    # FPAL: palettes 3 (it, its flames) and 2 (its flying heads, the bursts) ice (X kept)
+    a.label("ne_fpal").b(0x8A, 0x48).abs(0xAE, BUF)
+    for k, v in enumerate((0x3F, 0x1D, 0x03) + FROST_COLORS + (0x3F, 0x19, 0x03) + FROST_COLORS):
+        a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
+    a.b(0xA9, 0xFF).abs(0x9D, BUF + 13).b(0x8A, 0x18, 0x69, 0x0C).abs(0x8D, BUF).b(0x68, 0xAA, 0x60)
+    # FRZ: Link frozen FREEZE_T frames (not already): his ice colors
+    a.label("ne_frz").abs(0xAD, STUN).br(0xD0, "fz_r").b(0xA9, FREEZE_T).abs(0x8D, STUN).b(0x8A, 0x48).abs(0xAE, BUF)
+    for k, v in enumerate((0x3F, 0x11, 0x03) + ICE_LINK + (0xFF,)):
+        a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
+    a.b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF).b(0x68, 0xAA)
+    a.label("fz_r").b(0x60)
+    # FSP: an ice flame at $00 / $01 (FG_MAX up at most; FSQ: any count; FAIRY state 4, its fuse)
+    a.label("ne_fsp").b(0xA9, 0x00, 0x85, 0x03, 0xA0, 0x0B)
+    a.label("fp_c").abs(0xB9, 0x034F).b(0xC9, FAIRY).br(0xD0, "fp_n").abs(0xB9, 0x00AC).b(0xC9, 0x04).br(0xD0, "fp_n")
+    a.b(0xE6, 0x03)
+    a.label("fp_n").b(0x88).br(0xD0, "fp_c").b(0xA5, 0x03, 0xC9, FG_MAX).br(0xB0, "fp_r")
+    a.label("ne_fsq").abs(0x20, FIND_SLOT).br(0xF0, "fp_r")
+    a.b(0xA9, FAIRY).abs(0x99, 0x034F).b(0xA9, 0x04).abs(0x99, 0x00AC).b(0xA9, FROST_FUSE).abs(0x99, 0x0028)
+    a.b(0xA5, 0x00).abs(0x99, 0x0070).b(0xA5, 0x01).abs(0x99, 0x0084)
+    a.b(0xA9, 0x00).abs(0x99, 0x0492).abs(0x99, 0x0405).abs(0x99, 0x04B2).abs(0x99, 0x003D)
+    a.b(0xA9, FAIRY_ATTR).abs(0x99, 0x04BF)
+    a.label("fp_r").b(0x60)
+    # NE_FGS (a head on its neck shoots - the head in slot 5): an ice flame FG_AHEAD px below it
+    a.label("NE_FGS").b(0xA5, 0x75, 0x85, 0x00, 0xA5, 0x89, 0x18, 0x69, FG_AHEAD, 0xC9, 0xC0).br(0x90, "gs_y")
+    a.b(0xA9, 0xC0)
+    a.label("gs_y").b(0x85, 0x01).abs(0x4C, "ne_fsp")
+    # NE_FGFR (the Gleeok's update, slot 1, GLF): gone - off (RPG off the damage table the game's), palette 2 the
+    # level's; else the necks' head's mask (fire and the wand's shot only), a neck just dead - an ice flame next to
+    # Link, the bursts on Link (within $18: frozen), Link just hurt by it (within $18 of it or a head) or his sword's
+    # swing at a head on its neck: frozen
+    px = list(rom[R.off(4, NECK_X):R.off(4, NECK_X) + 8])
+    py = list(rom[R.off(4, NECK_Y):R.off(4, NECK_Y) + 8])
+    assert px[4:] == [4, 4, 4, 3] and py[4:] == [4, 4, 4, 3], (px, py)
+    a.label("NE_FGFR").abs(0xAD, 0x0350).b(0xC9, 0x46).br(0xB0, "gf_off").b(0xC9, 0x42).br(0xB0, "gf_on")
+    a.label("gf_off").b(0xA9, 0x00).abs(0x8D, GLF)
+    if not rpg:
+        for t, v in zip(GLEEOKS, gdmg):
+            a.b(0xA9, v).abs(0x8D, DMG + t)
+        a.b(0xA9, OFF_BOMB).abs(0x8D, DMG + BOMB)
+    a.abs(0xAE, BUF)
+    for k, v in enumerate((0x3F, 0x19, 0x03)):
+        a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
+    for k in range(3):
+        a.abs(0xAD, PAL2 + k).abs(0x9D, BUF + 4 + k)
+    a.b(0xA9, 0xFF).abs(0x9D, BUF + 7).b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF).b(0x60)
+    a.label("gf_on").b(0xA9, 0xFF ^ FIRE_BIT ^ WAND_BIT).abs(0x8D, 0x04B2 + 5)
+    # (a neck just dead: an ice flame on a square next to Link's - one of 8 at random; the room's edge: the other side)
+    a.abs(0xAD, DEAD_NECKS).abs(0xCD, GLN).br(0xF0, "gf_t").abs(0x8D, GLN)
+    a.b(0xA5, 0x70, 0x18, 0x69, 0x08, 0x29, 0xF0, 0x85, 0x00, 0xA5, 0x84, 0x38, 0xE9, 0x05, 0x29, 0xF0, 0x18, 0x69, 0x0D)
+    a.b(0x85, 0x01, 0xA5, 0x18, 0x29, 0x07, 0xA8)
+    a.b(0xA5, 0x00, 0x18).abs(0x79, "gf_cdx").b(0xC9, 0x20).br(0x90, "gf_x").b(0xC9, 0xD1).br(0x90, "gf_xo")
+    a.label("gf_x").b(0xA5, 0x00, 0x38).abs(0xF9, "gf_cdx")
+    a.label("gf_xo").b(0x85, 0x00)
+    a.b(0xA5, 0x01, 0x18).abs(0x79, "gf_cdy").b(0xC9, 0x5D).br(0x90, "gf_y").b(0xC9, 0xBE).br(0x90, "gf_yo")
+    a.label("gf_y").b(0xA5, 0x01, 0x38).abs(0xF9, "gf_cdy")
+    a.label("gf_yo").b(0x85, 0x01).abs(0x20, "ne_fsq")
+    # (the bursts on Link: within $18, frozen)
+    a.label("gf_t").b(0xA0, 0x0B)
+    a.label("gt_l").abs(0xB9, 0x034F).b(0xC9, BOMB).br(0xD0, "gt_n").abs(0xB9, 0x00AC).b(0xC9, 0x02).br(0xD0, "gt_n")
+    a.b(0xA5, 0x70, 0x38).abs(0xF9, 0x0070).abs(0x20, "babs").b(0xC9, 0x18).br(0xB0, "gt_n")
+    a.b(0xA5, 0x84, 0x38).abs(0xF9, 0x0084).abs(0x20, "babs").b(0xC9, 0x18).br(0xB0, "gt_n").abs(0x20, "ne_frz")
+    a.label("gt_n").b(0x88).br(0xD0, "gt_l")
+    # (Link just hurt - his timer at its start - within $18 of its body (slot 1) or a head on its neck: frozen)
+    a.abs(0xAD, 0x04F0).b(0xC9, 0x17).br(0x90, "gf_sw")
+    a.b(0xA5, 0x70, 0x38, 0xE5, 0x71).abs(0x20, "babs").b(0xC9, 0x18).br(0xB0, "gf_h")
+    a.b(0xA5, 0x84, 0x38, 0xE5, 0x85).abs(0x20, "babs").b(0xC9, 0x18).br(0xB0, "gf_h").abs(0x4C, "ne_frz")
+    a.label("gf_h").b(0xA5, 0x70, 0x85, 0x02, 0xA5, 0x84, 0x85, 0x03, 0xA9, 0x18, 0x85, 0x06, 0x85, 0x07)
+    a.abs(0x20, "gf_heads")
+    # (the sword's swing - slot $0D, state 2 - at a head on its neck: its center +6/+8 by Link's facing; each head's
+    # +4 / +8, within $0C x $10: frozen)
+    a.label("gf_sw").b(0xA5, 0xB9, 0xC9, 0x02).br(0xF0, "gf_w").b(0x60)
+    a.label("gf_w").b(0xA2, 0x0D, 0xA9, 0x06, 0x85, 0x02, 0xA9, 0x08, 0x85, 0x03, 0xA9, 0x0C, 0x85, 0x06, 0xA9, 0x10, 0x85, 0x07)
+    a.b(0xA5, 0x98, 0x29, 0x0C).br(0xD0, "gf_v")
+    a.b(0xA9, 0x08, 0x85, 0x02, 0xA9, 0x06, 0x85, 0x03, 0xA9, 0x10, 0x85, 0x06, 0xA9, 0x0C, 0x85, 0x07)
+    a.label("gf_v").b(0xB5, 0x70, 0x18, 0x65, 0x02, 0x85, 0x02, 0xB5, 0x84, 0x18, 0x65, 0x03, 0x85, 0x03)
+    # GF_HEADS ($02 / $03 a point, $06 / $07 the reach): a head on its neck within it - frozen
+    a.label("gf_heads").abs(0xAD, 0x0350).b(0x38, 0xE9, 0x42, 0x85, 0x0C)
+    a.label("gk_l").b(0xA4, 0x0C).abs(0xB9, NECK_BIT).abs(0x2D, DEAD_NECKS).br(0xD0, "gk_n")
+    a.abs(0xB9, "gf_hxl").b(0x85, 0x08, 0xA9, px[4], 0x85, 0x09).abs(0xB9, "gf_hyl").b(0x85, 0x0A, 0xA9, py[4], 0x85, 0x0B)
+    a.b(0xA0, 0x04)
+    a.b(0xB1, 0x08, 0x18, 0x69, 0x04, 0x38, 0xE5, 0x02).br(0xB0, "gk_x").b(0x49, 0xFF, 0x69, 0x01)
+    a.label("gk_x").b(0xC5, 0x06).br(0xB0, "gk_n")
+    a.b(0xB1, 0x0A, 0x18, 0x69, 0x08, 0x38, 0xE5, 0x03).br(0xB0, "gk_y").b(0x49, 0xFF, 0x69, 0x01)
+    a.label("gk_y").b(0xC5, 0x07).br(0xB0, "gk_n").abs(0x4C, "ne_frz")
+    a.label("gk_n").b(0xC6, 0x0C).br(0x10, "gk_l").b(0x60)
+    a.label("gf_hxl").b(*px[:4])
+    a.label("gf_hyl").b(*py[:4])
+    a.label("gf_cdx").b(0x10, 0xF0, 0x00, 0x00, 0x10, 0x10, 0xF0, 0xF0)
+    a.label("gf_cdy").b(0x00, 0x00, 0x10, 0xF0, 0x10, 0xF0, 0x10, 0xF0)
+    # NE_FACE (a Darkernut, not pausing, lined up with Link; the slot): it stops to throw - with 3 monsters or fewer
+    # in the room, no sword out, at most 2 pausing
+    a.label("NE_FACE").b(0xBA).abs(0xBD, ARG).b(0xAA)
+    a.b(0xA9, 0x00).abs(0x8D, SUM).abs(0x8D, CNT).b(0xA0, 0x0B)                  # (SUM: pausing; CNT: monsters)
+    a.label("f_l").abs(0xB9, 0x034F).br(0xF0, "f_c").b(0xC9, SWORD).br(0xF0, "f_n")
+    a.b(0xC9, MONSTERS).br(0xB0, "f_c").abs(0xEE, CNT)
+    a.b(0xC9, KNUT).br(0xD0, "f_c").abs(0xB9, 0x0451).br(0xF0, "f_c").abs(0xEE, SUM)
+    a.label("f_c").b(0x88).br(0xD0, "f_l")
+    a.abs(0xAD, CNT).b(0xC9, MAX_MONSTERS + 1).br(0xB0, "f_n")                    # a crowded room: no
+    a.abs(0xAD, SUM).b(0xC9, MAX_PAUSING).br(0xB0, "f_n").b(0xA9, 0x30).abs(0x9D, 0x0451)
+    a.label("f_n").b(0x60)
     # KP3 / KPB: the Keese's frames on palette 3 (purple, the dark's) / back to theirs (X kept)
     kf = _wram(rom, FRAMES + KEESE + 1)
     kn = _wram(rom, FRAMES + KEESE + 2) - kf
@@ -517,7 +658,8 @@ def _init8(a, rom, rpg) -> None:
     kn = _wram(rom, FRAMES + KNUT_BLUE + 1) - kfirst
     a.label("NE_INIT").b(0xBA).abs(0xBD, ARG).b(0xAA).abs(0xBC, 0x034F)
     for t, lab in ((OCT_SLOW, "noc"), (OCT_FAST, "noc"), (KNUT, "ndk"), (AQUA, "npd"), (DIG1, "nd1"),
-                   (PATRA[0], "npat"), (PATRA[1], "npat"), (MANH, "nman"), (WIZ, "nwz")):
+                   (PATRA[0], "npat"), (PATRA[1], "npat"), (MANH, "nman"), (WIZ, "nwz"),
+                   (0x42, "ngl"), (0x43, "ngl"), (0x44, "ngl"), (0x45, "ngl")):
         a.b(0xC0, t).br(0xD0, f"ni8_{t:02x}").abs(0x4C, lab)
         a.label(f"ni8_{t:02x}")
     a.b(0x60)
@@ -631,6 +773,8 @@ def apply(rom: bytearray, rpg: bool) -> dict:
     a.label("fu_b").abs(0xAE, 0x0340).b(0xA9, DMINI).abs(0x9D, 0x034F).abs(0x20, "ninit_o")                 # (the mini again: its make,
     a.abs(0xAD, D1SAVE).b(0x95, 0xAC, 0xA9, 0x01).abs(0x9D, 0x046B).b(0x60)               #  its state back)
     a.label("fu_m").b(0x8A, 0xA2, FN["NE_FYDR"]).abs(0x20, GATE).b(0xAA).abs(0xBD, 0x034F).br(0xF0, "fu_r")
+    a.b(0xC9, FAIRY).br(0xD0, "fu_t").b(0xB5, 0xAC, 0xC9, 0x04).br(0xF0, "fu_r")              # (an ice flame: no touch)
+    a.label("fu_t")
     a.abs(0x4C, FAIRY_TOUCH)
     a.label("fu_r").b(0x60)
     # NINIT_O (X a slot, its type in): the game's InitObject for it ($0340 kept); X kept
@@ -704,6 +848,12 @@ def apply(rom: bytearray, rpg: bool) -> dict:
     a.abs(0xB9, 0x0070).b(0x18, 0x69, 0x04, 0x95, 0x70).abs(0xB9, 0x0084).b(0x95, 0x84)
     a.b(0x98, 0xAA)
     a.label("wb_x").b(0x68, 0xA8, 0x60)
+    # GLU (UpdateObject's entry for a Gleeok, X slot 1): frost, bank 8's frame first; then the game's
+    a.label("glu").abs(0xAD, GLF).br(0xF0, "gu_g").b(0x8A, 0x48, 0xA2, FN["NE_FGFR"]).abs(0x20, GATE).b(0x68, 0xAA)
+    a.label("gu_g").abs(0x4C, GLEE_UPDATE)
+    # GSH (a head on its neck shoots): frost, an ice flame (bank 8) - no fireball
+    a.label("gsh").abs(0xAD, GLF).br(0xF0, "gh_o").b(0x8A, 0x48, 0xA2, FN["NE_FGS"]).abs(0x20, GATE).b(0x68, 0xAA, 0x60)
+    a.label("gh_o").b(0xA9, 0x56).abs(0x4C, 0x82AF)
     # MANU (UpdateObject's entry for Manhandla, X a part): bone grey, bank 8's frame first; then the game's
     a.label("manu").abs(0xAD, MANF).br(0xF0, "mu_g").b(0x8A, 0x48, 0xA2, FN["NE_GMFR"]).abs(0x20, GATE).b(0x68, 0xAA)
     a.label("mu_g").abs(0x4C, MAN_UPDATE)
@@ -715,34 +865,29 @@ def apply(rom: bytearray, rpg: bool) -> dict:
     a.label("mp_o").abs(0x4C, 0x7988)
     # NINIT (Y a type, X kept, Y kept): the new kinds' inits (bank 8's NE_INIT)
     a.label("ninit")
-    for t in (OCT_SLOW, OCT_FAST, KNUT, AQUA, DIG1, PATRA[0], MANH, WIZ):
+    for t in (OCT_SLOW, OCT_FAST, KNUT, AQUA, DIG1, PATRA[0], MANH, WIZ) + GLEEOKS:
         a.b(0xC0, t).br(0xF0, "ni_go")
     a.b(0xC0, PATRA[1]).br(0xD0, "ni_r")
     a.label("ni_go").b(0x98, 0x48, 0x8A, 0x48, 0xA2, FN["NE_INIT"]).abs(0x20, GATE).b(0x68, 0xAA, 0x68, 0xA8)
     a.label("ni_r").b(0x60)
     if rpg:
         # TGET (Y a type below $4B): A the seed's health for it (z1rpg.enemies' table), a dark one's
-        a.label("tget")
-        dark_check(a, "tg_d", "tg_k")
-        a.label("tg_d").b(0xA9, CUR["hp"], 0x60)
-        a.label("tg_k")
-        knut_check(a, "tg_e", "tg_p")
-        a.label("tg_e").b(0xA9, CUR["k_hp"], 0x60)
-        a.label("tg_p")
-        pd_check(a, "tg_f", "tg_m")
-        a.label("tg_f").b(0xA9, CUR["p_hp"], 0x60)
-        a.label("tg_m").b(0xC0, DMINI).br(0xD0, "tg_q").abs(0xAD, D1F).br(0xF0, "tg_q").b(0xA9, CUR["d_hp"], 0x60)
-        a.label("tg_q")
-        pat_check(a, PATRA, "tg_r", "tg_s")
-        a.label("tg_r").b(0xA9, CUR["t_hp"], 0x60)
-        a.label("tg_s")
-        pat_check(a, EYES, "tg_u", "tg_w")
-        a.label("tg_u").b(0xA9, CUR["t_eye"], 0x60)
-        a.label("tg_w").b(0xC0, MANH).br(0xD0, "tg_z").abs(0xAD, MANF).br(0xF0, "tg_z").b(0xA9, CUR["m_hp"], 0x60)
-        a.label("tg_z").b(0xC0, WIZ).br(0xD0, "tg_n").abs(0xAD, WIZF).br(0xF0, "tg_n").b(0xA9, CUR["w_hp"], 0x60)
+        # (a table: each new kind's type, its flag's low byte - the stack page's - and its health)
+        tt = [(OCT_SLOW, DARKF, CUR["hp"]), (OCT_FAST, DARKF, CUR["hp"]), (KNUT, KNUTF, CUR["k_hp"]),
+              (AQUA, PDF, CUR["p_hp"]), (DMINI, D1F, CUR["d_hp"]), (PATRA[0], PATF, CUR["t_hp"]),
+              (PATRA[1], PATF, CUR["t_hp"]), (EYES[0], PATF, CUR["t_eye"]), (EYES[1], PATF, CUR["t_eye"]),
+              (MANH, MANF, CUR["m_hp"]), (WIZ, WIZF, CUR["w_hp"])]
+        assert all(f >> 8 == 1 for _, f, _ in tt)
+        a.label("tget").abs(0x8C, TT).b(0x8A, 0x48, 0xA2, len(tt) - 1)
+        a.label("tg_l").abs(0xAD, TT).abs(0xDD, "tg_ty").br(0xD0, "tg_x").abs(0xBC, "tg_fl").abs(0xB9, 0x0100)
+        a.br(0xF0, "tg_x").abs(0xBD, "tg_hp").abs(0x8D, TV).b(0x68, 0xAA).abs(0xAC, TT).abs(0xAD, TV).b(0x60)
+        a.label("tg_x").b(0xCA).br(0x10, "tg_l").b(0x68, 0xAA).abs(0xAC, TT)
         a.label("tg_n").abs(0xB9, 0x0000)   # (patched: z1rpg.enemies' table)
         LABELS["tget_tbl"] = a.org + len(a.out) - 2
         a.b(0x60)
+        a.label("tg_ty").b(*[t for t, _, _ in tt])
+        a.label("tg_fl").b(*[f & 0xFF for _, f, _ in tt])
+        a.label("tg_hp").b(*[h for _, _, h in tt])
     else:
         # NOFF (the spawn's health, fixed bank $FD64, bank 4 in): the game's; a dark one's
         a.label("noff").abs(0x20, 0xB000).b(0x48, 0x98, 0x48, 0xA4, 0x00).abs(0x20, "ninit")
@@ -756,6 +901,10 @@ def apply(rom: bytearray, rpg: bool) -> dict:
             a.b(0xC0, t).br(0xF0, "no_bk")
         a.b(0xA9, _wram(rom, DMG + BEAM)).abs(0x8D, DMG + BEAM)
         a.label("no_bk")
+        for t in GLEEOKS + (0x46,):     # (an ice flame's burst: the frost Gleeok's from its make, else the red bombs')
+            a.b(0xC0, t).br(0xF0, "no_gk")
+        a.b(0xA9, OFF_BOMB).abs(0x8D, DMG + BOMB)
+        a.label("no_gk")
         dark_check(a, "no_d", "no_k")
         a.label("no_d").b(0x68, 0xA8, 0x68, 0xA9, OFF_HP, 0x60)
         a.label("no_k")
@@ -774,15 +923,8 @@ def apply(rom: bytearray, rpg: bool) -> dict:
     # FACE (the walkers' turn to face Link, lined up: STY ObjDir,X / LDA $18,X; any walker, only then): a Darkernut
     # stops to throw - with 3 monsters or fewer in the room, no sword out, at most 2 pausing
     a.label("face").b(0x94, 0x98).abs(0xBD, 0x034F).b(0xC9, KNUT).br(0xD0, "f_r").abs(0xAD, KNUTF).br(0xF0, "f_r")
-    a.abs(0xBD, 0x0451).br(0xD0, "f_r")                                           # (pausing already)
-    a.b(0x98, 0x48, 0xA9, 0x00).abs(0x8D, SUM).abs(0x8D, CNT).b(0xA0, 0x0B)   # (SUM: pausing; CNT: monsters)
-    a.label("f_l").abs(0xB9, 0x034F).br(0xF0, "f_c").b(0xC9, SWORD).br(0xF0, "f_n")
-    a.b(0xC9, MONSTERS).br(0xB0, "f_c").abs(0xEE, CNT)
-    a.b(0xC9, KNUT).br(0xD0, "f_c").abs(0xB9, 0x0451).br(0xF0, "f_c").abs(0xEE, SUM)
-    a.label("f_c").b(0x88).br(0xD0, "f_l")
-    a.abs(0xAD, CNT).b(0xC9, MAX_MONSTERS + 1).br(0xB0, "f_n")                    # a crowded room: no
-    a.abs(0xAD, SUM).b(0xC9, MAX_PAUSING).br(0xB0, "f_n").b(0xA9, 0x30).abs(0x9D, 0x0451)
-    a.label("f_n").b(0x68, 0xA8)
+    a.abs(0xBD, 0x0451).br(0xD0, "f_r").b(0x98, 0x48, 0x8A, 0x48, 0xA2, FN["NE_FACE"]).abs(0x20, GATE)
+    a.b(0x68, 0xAA, 0x68, 0xA8)
     a.label("f_r").b(0xB5, 0x18, 0x60)
     # WALK (the Darknuts' update, A = $80, X the Darknut; Y free): a pausing one (a Darkernut only) the Stalfos'
     # pause after its walk; else straight on
@@ -909,6 +1051,27 @@ def apply(rom: bytearray, rpg: bool) -> dict:
     if not rpg:
         R.patch(rom, 7, WDEATH_AT, bytes.fromhex("bd4f03"), bytes([0x20, L["wdeath"] & 0xFF, L["wdeath"] >> 8]),
                 "newenemies: the death's kill count")
+    for g in GLEEOKS:
+        t = R.off(7, UPDATE_TABLE) + 2 * g
+        assert rom[t:t + 2] == bytes([GLEE_UPDATE & 0xFF, GLEE_UPDATE >> 8]), "the Gleeok's update"
+        rom[t:t + 2] = bytes([L["glu"] & 0xFF, L["glu"] >> 8])
+    R.patch(rom, 4, GSHOT_AT, GSHOT_BYTES, bytes([0x20, L["gsh"] & 0xFF, L["gsh"] >> 8, 0xEA, 0xEA]),
+            "newenemies: a Gleeok head's shot")
+    # LFZ (bank 5: Link's input step, frozen - STUN - none; its last frame his colors back)
+    b5 = Asm(space.next_free(rom, "bank5"))
+    b5.label("lfz").abs(0xAD, STUN).br(0xD0, "lz_f").abs(0x4C, 0xB29A)
+    b5.label("lz_f").abs(0xCE, STUN).br(0xD0, "lz_r").abs(0xAE, BUF)
+    for k, v in enumerate((0x3F, 0x11, 0x03)):
+        b5.b(0xA9, v).abs(0x9D, BUF + 1 + k)
+    b5.abs(0xAD, LINK_PAL).abs(0x9D, BUF + 4)
+    for k, v in enumerate(LINK_REST + (0xFF,)):
+        b5.b(0xA9, v).abs(0x9D, BUF + 5 + k)
+    b5.b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF)
+    b5.label("lz_r").b(0x60)
+    c5 = b5.final()
+    assert space.alloc(rom, "bank5", c5) == b5.org
+    R.patch(rom, 7, LINK_IN_AT, bytes.fromhex("209ab2"), bytes([0x20, b5.labels["lfz"] & 0xFF, b5.labels["lfz"] >> 8]),
+            "newenemies: Link's input step")
     t = R.off(7, UPDATE_TABLE) + 2 * MANH
     assert rom[t:t + 2] == bytes([MAN_UPDATE & 0xFF, MAN_UPDATE >> 8]), "Manhandla's update"
     rom[t:t + 2] = bytes([L["manu"] & 0xFF, L["manu"] >> 8])
@@ -948,6 +1111,8 @@ def spoiler() -> str:
               f"bombs {CUR['m_bomb']}, {CUR['m_xp']} XP\n")
         s += (f"  Bomber Wizzrobes (threat value {CUR['w_at']}): {CUR['w_hp']} health, touch {CUR['w_touch']}, "
               f"bombs {CUR['w_bomb']}\n")
+        s += (f"  the frost Gleeok (threat value {CUR['g_at']}): heads x 1.25, touch {CUR['g_touch']}, ice flames' "
+              f"bursts {CUR['g_blast']}, XP x 1.25\n")
     else:
         s += f"  dark Octoroks (threat value {CUR['at']}): 4 hits, touch 1 heart, red bomb 3 hearts\n"
         s += f"  Darkernuts (threat value {CUR['k_at']}): 6 hits, touch 2 hearts, sword 2 hearts\n"
@@ -956,4 +1121,5 @@ def spoiler() -> str:
         s += f"  the dark Patras (threat value {CUR['t_at']}): touch 2 hearts, beams 2 hearts\n"
         s += f"  the bone grey Manhandla (threat value {CUR['m_at']}): 6 hits a head, touch 2 hearts, bombs 3\n"
         s += f"  Bomber Wizzrobes (threat value {CUR['w_at']}): 12 hits, touch 2 hearts, bombs 3\n"
+        s += f"  the frost Gleeok (threat value {CUR['g_at']}): touch 4 hearts, ice flames' bursts 2\n"
     return s

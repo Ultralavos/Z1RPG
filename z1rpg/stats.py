@@ -401,11 +401,19 @@ def _routines(a: Asm, g: Gate):
         a.b(0xA9, NE.CUR["m_touch"]).abs(0x8D, TMP).abs(0x4C, "dm_d0")
         a.label("dm_vb").b(0xC0, NE.BOMB).br(0xD0, "dm_vc").abs(0xAD, NE.MANF).br(0xF0, "dm_vd")
         a.b(0xA9, NE.CUR["m_bomb"]).abs(0x8D, TMP).abs(0x4C, "dm_d0")
-        a.label("dm_vd").abs(0xAD, NE.WIZF).br(0xF0, "dm_vc")
+        a.label("dm_vd").abs(0xAD, NE.GLF).br(0xF0, "dm_vd2")
+        a.b(0xA9, NE.CUR["g_blast"]).abs(0x8D, TMP).abs(0x4C, "dm_d0")
+        a.label("dm_vd2").abs(0xAD, NE.WIZF).br(0xF0, "dm_vc")
         a.b(0xA9, NE.CUR["w_bomb"]).abs(0x8D, TMP).abs(0x4C, "dm_d0")
         a.label("dm_vc").b(0xC0, NE.WIZ).br(0xD0, "dm_ve").abs(0xAD, NE.WIZF).br(0xF0, "dm_ve")
         a.b(0xA9, NE.CUR["w_touch"]).abs(0x8D, TMP).abs(0x4C, "dm_d0")
         a.label("dm_ve")
+        for t in NE.GLEEOKS:
+            a.b(0xC0, t).br(0xF0, "dm_gl")
+        a.br(0xD0, "dm_vf")
+        a.label("dm_gl").abs(0xAD, NE.GLF).br(0xF0, "dm_vf")
+        a.b(0xA9, NE.CUR["g_touch"]).abs(0x8D, TMP).abs(0x4C, "dm_d0")
+        a.label("dm_vf")
     a.b(0xC0, 0x5B).br(0xF0, "dm_5b").b(0xC0, 0x57).br(0xF0, "dm_57")
     a.abs(0xB9, "dmgv").br(0xF0, "dm_g").abs(0x8D, TMP).abs(0x4C, "dm_d0")       # a set damage
     # (owner 2026-12-14) a Moblin's arrow ($5B): MOBLIN_ARROW[0] with a red Moblin ($04) in the room, else [1];
@@ -573,6 +581,11 @@ def _routines(a: Asm, g: Gate):
         a.b(0xC0, NE.WIZ).br(0xD0, "kl_va").abs(0xAD, NE.WIZF).br(0xF0, "kl_va")
         a.b(0xA9, min(255, XP_VALUE.get(NE.WIZ, 0) + 5)).abs(0x4C, "kl_a")
         a.label("kl_va")
+        a.abs(0xAD, NE.GLF).br(0xF0, "kl_vb")
+        for t in NE.GLEEOKS:
+            a.b(0xC0, t).br(0xD0, f"kl_g{t:02x}").b(0xA9, min(255, round(XP_VALUE.get(t, 0) * 1.25))).abs(0x4C, "kl_a")
+            a.label(f"kl_g{t:02x}")
+        a.label("kl_vb")
     a.abs(0xB9, "xpv").br(0xF0, "kl_f").abs(0x4C, "kl_a")              # a set value
     a.label("kl_f").b(0x98, 0x4A, 0xAA).abs(0xBD, HP_TABLE).abs(0x8D, TMP)                  # health: the type's nibble
     a.b(0x98, 0x29, 0x01).br(0xD0, "kl_lo").abs(0xAD, TMP).b(0x4A, 0x4A, 0x4A, 0x4A).abs(0x8D, TMP)

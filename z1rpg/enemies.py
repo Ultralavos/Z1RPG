@@ -300,7 +300,10 @@ def apply(rom: bytearray, health: dict) -> None:
     for lab, game, sta in (("g1", 0xA0, 0x0486), ("g2", 0x60, 0x0485)):
         a.label(lab).b(0x98, 0x48).abs(0xAD, 0x0350).b(0x38, 0xE9, GLEEOKS[0], 0xC9, len(GLEEOKS)).br(0xB0, lab + "g")
         a.b(0xA8).abs(0xB9, "goff").b(0x48).abs(0x20, "mult").abs(0x8D, TMP2).b(0x68, 0x18).abs(0x6D, TMP2).b(0xA8)
-        a.abs(0xB9, lab + "t").abs(0x8D, TMP2).b(0x68, 0xA8).abs(0xAD, TMP2).abs(0x4C, lab + "s")
+        a.abs(0xB9, lab + "t").abs(0x8D, TMP2).b(0x68, 0xA8).abs(0xAD, TMP2)
+        if NE.on():                     # (the test branch: the frost Gleeok's heads x 1.25, at most 255)
+            a.abs(0xAC, NE.GLF).br(0xF0, lab + "s").b(0x4A, 0x4A, 0x18).abs(0x6D, TMP2).br(0x90, lab + "s").b(0xA9, 0xFF)
+        a.abs(0x4C, lab + "s")
         a.label(lab + "g").b(0x68, 0xA8, 0xA9, game)
         a.label(lab + "s").abs(0x9D, sta).b(0x60)
     a.label("goff").b(*[k * n for k in range(len(GLEEOKS))])
