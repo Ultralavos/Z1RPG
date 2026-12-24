@@ -42,6 +42,7 @@ SHOT_AT, SHOT_BYTES = 0x8832, bytes.fromhex("2079b1")
 RDRAW_AT, RDRAW_BYTES = 0x832A, bytes.fromhex("a003e6008810fba900")
 REND_AT, REND_BYTES = 0x833B, bytes.fromhex("bd4f03c955f007c956f003ce4c034cb1fe")
 PUSHED, PUSH_TYPES = 0x035A, (0x62, 0x65, 0x66)
+PUSH_RED = True                         # a screen with a rock or gravestone to push: red (its palette 3 the block's)
 CLOUD_Y = (0xF3, 0x00, 0x0E, 0, 0, 0, 0xF3, 0x00, 0x0E)
 CLOUD_X = (0xF9, 0x0E, 0x07, 0, 0, 0, 0x07, 0xF3, 0xF9)
 LABELS = {}
@@ -106,7 +107,7 @@ def apply(rom: bytearray, rpg: bool) -> dict:
     # SPC: C set on an overworld screen with a rock or gravestone to push, or in a level (palette 3 not the
     # overworld's); X, Y kept
     a.label("spc").b(0xA5, 0x10).br(0xD0, "sp_y").abs(0xAD, PUSHED)
-    for t in PUSH_TYPES:
+    for t in (PUSH_TYPES if PUSH_RED else ()):
         a.b(0xC9, t).br(0xF0, "sp_y")
     a.b(0x18, 0x60)
     a.label("sp_y").b(0x38, 0x60)
