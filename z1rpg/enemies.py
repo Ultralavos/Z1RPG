@@ -165,10 +165,8 @@ def apply(rom: bytearray, health: dict) -> None:
     from . import newenemies as NE
     tbl = (lambda: a.abs(0x20, NE.LABELS["tget"])) if NE.on() else (lambda: a.abs(0xB9, "tbl"))
     a.label("hp").abs(0x20, 0xB000).abs(0x8D, TMP2).b(0x48, 0x98, 0x48, 0xA4, 0x00)
-    if NE.on():                         # (the test branch: a red Octorok - z1rpg.newenemies' NDARK first)
-        a.b(0xC0, NE.OCT_SLOW).br(0xF0, "hp_ne").b(0xC0, NE.OCT_FAST).br(0xD0, "hp_t")
-        a.label("hp_ne").abs(0x20, NE.LABELS["ndark"])
-        a.label("hp_t")
+    if NE.on():                         # (the test branch: the new kinds' inits - z1rpg.newenemies' NINIT)
+        a.abs(0x20, NE.LABELS["ninit"])
     a.b(0xC0, TYPES).br(0xB0, "done")
     tbl()
     a.br(0xD0, "b1").abs(0xAD, TMP2)

@@ -17,6 +17,16 @@ Dark Octoroks (owner 2026-12-23): both red Octoroks ($07, $08) from the seed's v
   - RPG off: 4 wood-sword hits of health ($40), a touch of 1 heart, the bomb's 3 hearts;
   - RPG on: the seed's health (18-25), touch (5-7), bomb (25-35) and XP (9-13, the blue Lynel's 11 +/- 2);
     weak to fire (the candles' flames and the Fire Rod's shot x2, the Ice Rod's shot 0, as FIRE_WEAK).
+Darkernuts (owner 2026-12-23): every red Darknut ($0B) from the seed's value (OFF_K_AT: 15-17 RPG off; ON_K_AT: 16-20
+RPG on); blue Darknuts as they are; the red one's drop group (C, the bomb group) kept:
+  - drawn in the dark colors (its six frames on sprite palette 3: in a level the colors sent - palette 3 is the
+    bosses', a boss room sends its own; on the overworld (the enemy shuffle) as the dark Octoroks);
+  - at the red Darknut's speed; lined up with Link (the walkers' turn: FACE) it stops and throws, as the 2Q Stalfos
+    do (their pause, $0451,X: WALK), its sword going four ways at once (SW4) - only with 3 monsters or fewer in
+    the room, no sword out, at most 2 stopping;
+  - RPG off: 6 hits ($60), a touch of 2 hearts, its sword the game's (2 hearts);
+  - RPG on: the seed's health (30-40), touch (22-27), sword (25-35, any sword while one is in the room), XP (8-12);
+    no weakness.
 DARKF (each red Octorok's init sets it: 1 dark, 0 not) is what the other parts read; every red Octorok in a room is
 made with the same value. Hooks (bank 4): the walkers' shot ($8832, once a shot), a rock's draw ($832A), a shot's
 end ($833B); RPG off the spawn's health (fixed bank $FD64: JSR $B000); RPG on z1rpg.enemies' HP calls NDARK.
@@ -32,6 +42,19 @@ OFF_AT, ON_AT = (11, 13), (13, 17)      # (owner 2026-12-23) the threat value th
                                         #  (RPG off), 15 +/- 2 (RPG on)
 OCT_SLOW, OCT_FAST, OCT_BLUE, ROCK, ROCKB, BOMB = 0x07, 0x08, 0x09, 0x53, 0x54, 0x29
 OFF_HP, OFF_TOUCH, OFF_BOMB = 0x40, 0x01, 0x03   # (RPG off: health; whole hearts)
+KNUT, KNUT_BLUE, SWORD = 0x0B, 0x0C, 0x57       # the red Darknut (the Darkernut), the blue; the thrown sword
+KNUTF, SUM, CNT, PALF = 0x0178, 0x0177, 0x0179, 0x017A   # (RAM, the stack page's unused bottom) 1: the red Darknuts
+                                        #  dark; scratch; scratch; the frame the dark colors went
+OFF_K_AT, ON_K_AT = (15, 17), (16, 20)  # (owner 2026-12-23) the Darkernut's value: 16 +/- 1, 18 +/- 2
+KNUT_HP, KNUT_TOUCH = 0x60, 0x02        # (RPG off: 6 hits, 2 hearts; its sword the game's $57: 2 hearts)
+KNUT_SPEED = 0x20                       # the red Darknut's
+MAX_PAUSING, MAX_MONSTERS, MONSTERS = 2, 3, 0x50   # (throws with 3 monsters or fewer: types below $50)
+WALK_AT, WALK_BYTES = 0x9B4D, bytes.fromhex("206e80")     # bank 4: the Darknuts' update: JSR the walk
+WALK, PAUSE = 0x806E, 0x939A            # bank 4: the walk; the Stalfos' pause and throw
+FACE_AT, FACE_BYTES = 0x80F5, bytes.fromhex("9498b518")    # bank 4: the walkers' turn to face Link
+SW_AT = 0x93C6                          # bank 4: the Stalfos' pause's throw (JSR SPAWN)
+DARK_COLORS = (0x0F, 0x1C, 0x16)        # the overworld blue Moblin's (black, blue, red)
+BUF = 0x0301                            # the tile buffer's length (its data from $0302)
 CUR = {}                                # this seed's: at (the value), and RPG on hp, touch, bomb, xp
 DROP_AT, DROP_BYTES = 0xB0AB, bytes.fromhex("a401b93ab0")    # bank 4: the drop group's table read (LDY $01, A the type)
 
@@ -62,6 +85,9 @@ def roll(seed, rpg: bool) -> dict:
     CUR.clear()
     CUR.update(hp=rng.randint(18, 25), touch=rng.randint(5, 7), bomb=rng.randint(25, 35), xp=rng.randint(9, 13))
     CUR["at"] = rng.randint(*(ON_AT if rpg else OFF_AT))
+    # (owner 2026-12-23) the Darkernut: RPG on health 30-40, touch 22-27, sword 25-35, XP 8-12
+    CUR.update(k_hp=rng.randint(30, 40), k_touch=rng.randint(22, 27), k_sword=rng.randint(25, 35),
+               k_xp=rng.randint(8, 12), k_at=rng.randint(*(ON_K_AT if rpg else OFF_K_AT)))
     return CUR
 
 
@@ -75,6 +101,11 @@ def dark_check(a, label_yes, label_no) -> None:
     a.label(label_yes + "_t").abs(0xAD, DARKF).br(0xF0, label_no).br(0xD0, label_yes)
 
 
+def knut_check(a, label_yes, label_no) -> None:
+    """Y a type: on to label_yes for a Darkernut (a dark red Darknut), else label_no (A lost)."""
+    a.b(0xC0, KNUT).br(0xD0, label_no).abs(0xAD, KNUTF).br(0xF0, label_no).br(0xD0, label_yes)
+
+
 def apply(rom: bytearray, rpg: bool) -> dict:
     """Bank 4's part (before z1rpg.enemies in RPG on: its HP calls NDARK, its table TGET)."""
     from .stats import LV
@@ -82,47 +113,65 @@ def apply(rom: bytearray, rpg: bool) -> dict:
     ofirst = _wram(rom, FRAMES + OCT_SLOW + 1)
     on_ = _wram(rom, FRAMES + OCT_BLUE + 1) - ofirst
     assert ofirst == _wram(rom, FRAMES + OCT_FAST + 1) and on_ == 6, (ofirst, on_)
-    opal = _wram(rom, PALT + ofirst) & 0x03
+    kfirst = _wram(rom, FRAMES + KNUT + 1)
+    kn = _wram(rom, FRAMES + KNUT_BLUE + 1) - kfirst
+    assert kn == 6, kn
     a = Asm(space.next_free(rom, "bank4"))
-    # NDARK (a red Octorok made; X, Y kept): DARKF by the threat value, its frames' palette
-    a.label("ndark").b(0x98, 0x48).abs(0x20, "nval").abs(0xAC, DARKF)
-    a.abs(0x4C, "nd_d")
-    # NVAL: DARKF by the threat value (X kept; Y lost)
-    a.label("nval").b(0xA0, 0x00).abs(0xAD, 0x0671)
-    a.label("nd_l").b(0x0A).br(0x90, "nd_n").b(0xC8, 0xC8)
-    a.label("nd_n").b(0xC9, 0x00).br(0xD0, "nd_l").b(0x98, 0x18).abs(0x6D, 0x0662).abs(0x8D, DARKF)
+    # NSUM: A the threat value (X kept; Y lost; SUM scratch)
+    a.label("nsum").b(0xA0, 0x00).abs(0xAD, 0x0671)
+    a.label("ns_l").b(0x0A).br(0x90, "ns_n").b(0xC8, 0xC8)
+    a.label("ns_n").b(0xC9, 0x00).br(0xD0, "ns_l").b(0x98, 0x18).abs(0x6D, 0x0662).abs(0x8D, SUM)
     if rpg:
-        a.abs(0xAD, TIER).b(0x38, 0xE9, 0x01).br(0x90, "nd_s")         # (the tier - 1: the sticks 0)
-        a.b(0x18).abs(0x6D, DARKF).abs(0x8D, DARKF)
-        a.label("nd_s").abs(0xAD, LV).b(0x38, 0xE9, 0x01, 0x4A, 0x18).abs(0x6D, DARKF)
+        a.abs(0xAD, TIER).b(0x38, 0xE9, 0x01).br(0x90, "ns_s")         # (the tier - 1: the sticks 0)
+        a.b(0x18).abs(0x6D, SUM).abs(0x8D, SUM)
+        a.label("ns_s").abs(0xAD, LV).b(0x38, 0xE9, 0x01, 0x4A, 0x18).abs(0x6D, SUM).b(0x60)
     else:
-        a.abs(0xAD, 0x0657).b(0x18).abs(0x6D, DARKF).abs(0x8D, DARKF)
-        a.abs(0xAD, 0x066F).b(0x4A, 0x4A, 0x4A, 0x4A, 0x38, 0xE9, 0x02).br(0x90, "nd_h")
-        a.b(0x18).abs(0x6D, DARKF).abs(0x8D, DARKF)
-        a.label("nd_h").abs(0xAD, DARKF)
-    a.b(0xA0, 0x00, 0xC9, CUR["at"]).br(0x90, "nv_d").b(0xC8)
-    a.label("nv_d").abs(0x8C, DARKF).b(0x60)
-    a.label("nd_d")
-    if not rpg:                          # (RPG off: the touch by the game's table)
-        a.b(0xA9, _wram(rom, DMG + OCT_SLOW)).b(0xC0, 0x00).br(0xF0, "nd_t").b(0xA9, OFF_TOUCH)
-        a.label("nd_t").abs(0x8D, DMG + OCT_SLOW).abs(0x8D, DMG + OCT_FAST)
-    a.b(0x8A, 0x48).b(0xC0, 0x00).br(0xF0, "nd_q0").b(0xA5, 0x10).br(0xD0, "nd_q0")   # (in a level: red)
-    a.abs(0x20, "spc")
-    if PUSH_RED:
-        a.br(0xB0, "nd_q0")
-    else:                                # (owner 2026-12-23) a push screen: the overworld's palettes sent again (the
-        a.br(0x90, "nd_p0").b(0xA5, 0x14).br(0xF0, "nd_ps")              #  block's, pending or sent: $20 / $22 / $24)
-        for r in (0x20, 0x22, 0x24):
-            a.b(0xC9, r).br(0xF0, "nd_ps")
-        a.br(0xD0, "nd_p0")
-        a.label("nd_ps").b(0xA9, OW_PALETTES, 0x85, 0x14)
-    a.label("nd_p0").b(0xA2, on_ - 1)
-    a.label("nd_p").abs(0xBD, PALT + ofirst).b(0x09, 0x03).abs(0x9D, PALT + ofirst).b(0xCA).br(0x10, "nd_p")
-    a.br(0x30, "nd_o")
-    a.label("nd_q0").b(0xA2, on_ - 1)
-    a.label("nd_q").abs(0xBD, PALT + ofirst).b(0x29, 0xFC, 0x09, opal).abs(0x9D, PALT + ofirst).b(0xCA)
-    a.br(0x10, "nd_q")
-    a.label("nd_o").b(0x68, 0xAA, 0x68, 0xA8, 0x60)
+        a.abs(0xAD, 0x0657).b(0x18).abs(0x6D, SUM).abs(0x8D, SUM)
+        a.abs(0xAD, 0x066F).b(0x4A, 0x4A, 0x4A, 0x4A, 0x38, 0xE9, 0x02).br(0x90, "ns_h")
+        a.b(0x18).abs(0x6D, SUM).abs(0x8D, SUM)
+        a.label("ns_h").abs(0xAD, SUM).b(0x60)
+    # each kind's init (X the object, Y kept): its flag by the threat value; RPG off its touch; its frames' palette
+    for tag, flag, at, first, n, typ, touch in (("oc", DARKF, CUR["at"], ofirst, on_, OCT_SLOW, OFF_TOUCH),
+                                                ("dk", KNUTF, CUR["k_at"], kfirst, kn, KNUT, KNUT_TOUCH)):
+        pal = _wram(rom, PALT + first) & 0x03
+        a.label("n" + tag).b(0x98, 0x48).abs(0x20, "nsum").b(0xA0, 0x00, 0xC9, at).br(0x90, tag + "_v").b(0xC8)
+        a.label(tag + "_v").abs(0x8C, flag)
+        if not rpg:                      # (RPG off: the touch by the game's table)
+            a.b(0xA9, _wram(rom, DMG + typ)).b(0xC0, 0x00).br(0xF0, tag + "_t").b(0xA9, touch)
+            a.label(tag + "_t").abs(0x8D, DMG + typ)
+            if typ == OCT_SLOW:
+                a.abs(0x8D, DMG + OCT_FAST)
+        a.b(0x8A, 0x48).b(0xC0, 0x00).br(0xF0, tag + "_q0")
+        if typ == KNUT:                  # (a level: palette 3 is the bosses' - the dark colors sent, once a frame)
+            a.b(0xA5, 0x10).br(0xF0, tag + "_ow")
+            a.b(0xA5, 0x15).abs(0xCD, PALF).br(0xF0, tag + "_p0").abs(0x8D, PALF).abs(0xAE, BUF)
+            for k, v in enumerate((0x3F, 0x1D, 0x03) + DARK_COLORS + (0xFF,)):
+                a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
+            a.b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF).br(0xD0, tag + "_p0")
+            a.label(tag + "_ow")
+        else:
+            a.b(0xA5, 0x10).br(0xD0, tag + "_q0")   # (an Octorok in a level: red)
+        a.abs(0x20, "spc")
+        if PUSH_RED:
+            a.br(0xB0, tag + "_q0")
+        else:                            # (owner 2026-12-23) a push screen: the overworld's palettes sent again (the
+            a.br(0x90, tag + "_p0").b(0xA5, 0x14).br(0xF0, tag + "_ps")   #  block's, pending or sent: $20 / $22 / $24)
+            for r in (0x20, 0x22, 0x24):
+                a.b(0xC9, r).br(0xF0, tag + "_ps")
+            a.br(0xD0, tag + "_p0")
+            a.label(tag + "_ps").b(0xA9, OW_PALETTES, 0x85, 0x14)
+        a.label(tag + "_p0").b(0xA2, n - 1)
+        a.label(tag + "_p").abs(0xBD, PALT + first).b(0x09, 0x03).abs(0x9D, PALT + first).b(0xCA).br(0x10, tag + "_p")
+        a.br(0x30, tag + "_o")
+        a.label(tag + "_q0").b(0xA2, n - 1)
+        a.label(tag + "_q").abs(0xBD, PALT + first).b(0x29, 0xFC, 0x09, pal).abs(0x9D, PALT + first).b(0xCA)
+        a.br(0x10, tag + "_q")
+        a.label(tag + "_o").b(0x68, 0xAA, 0x68, 0xA8, 0x60)
+    # NINIT (Y a type, X kept, Y kept): the new kinds' inits
+    a.label("ninit").b(0xC0, OCT_SLOW).br(0xF0, "ni_o").b(0xC0, OCT_FAST).br(0xD0, "ni_k")
+    a.label("ni_o").abs(0x4C, "noc")
+    a.label("ni_k").b(0xC0, KNUT).br(0xD0, "ni_r").abs(0x4C, "ndk")
+    a.label("ni_r").b(0x60)
     # SPC: C set on an overworld screen with a rock or gravestone to push, or in a level (palette 3 not the
     # overworld's); X, Y kept
     a.label("spc").b(0xA5, 0x10).br(0xD0, "sp_y").abs(0xAD, PUSHED)
@@ -131,19 +180,54 @@ def apply(rom: bytearray, rpg: bool) -> dict:
     a.b(0x18, 0x60)
     a.label("sp_y").b(0x38, 0x60)
     if rpg:
-        # TGET (Y a type below $4B): A the seed's health for it (z1rpg.enemies' table), a dark one's CUR["hp"]
+        # TGET (Y a type below $4B): A the seed's health for it (z1rpg.enemies' table), a dark one's
         a.label("tget")
-        dark_check(a, "tg_d", "tg_n")
+        dark_check(a, "tg_d", "tg_k")
         a.label("tg_d").b(0xA9, CUR["hp"], 0x60)
+        a.label("tg_k")
+        knut_check(a, "tg_e", "tg_n")
+        a.label("tg_e").b(0xA9, CUR["k_hp"], 0x60)
         a.label("tg_n").abs(0xB9, 0x0000)   # (patched: z1rpg.enemies' table)
         LABELS["tget_tbl"] = a.org + len(a.out) - 2
         a.b(0x60)
     else:
-        # NOFF (the spawn's health, fixed bank $FD64, bank 4 in): the game's; a dark one's OFF_HP
-        a.label("noff").abs(0x20, 0xB000).b(0x48, 0xA5, 0x00, 0xC9, OCT_SLOW).br(0xF0, "no_d")
-        a.b(0xC9, OCT_FAST).br(0xD0, "no_o")
-        a.label("no_d").abs(0x20, "ndark").abs(0xAD, DARKF).br(0xF0, "no_o").b(0x68, 0xA9, OFF_HP, 0x60)
-        a.label("no_o").b(0x68, 0x60)
+        # NOFF (the spawn's health, fixed bank $FD64, bank 4 in): the game's; a dark one's
+        a.label("noff").abs(0x20, 0xB000).b(0x48, 0x98, 0x48, 0xA4, 0x00).abs(0x20, "ninit")
+        dark_check(a, "no_d", "no_k")
+        a.label("no_d").b(0x68, 0xA8, 0x68, 0xA9, OFF_HP, 0x60)
+        a.label("no_k")
+        knut_check(a, "no_e", "no_o")
+        a.label("no_e").b(0x68, 0xA8, 0x68, 0xA9, KNUT_HP, 0x60)
+        a.label("no_o").b(0x68, 0xA8, 0x68, 0x60)
+    # FACE (the walkers' turn to face Link, lined up: STY ObjDir,X / LDA $18,X; any walker, only then): a Darkernut
+    # stops to throw - with 3 monsters or fewer in the room, no sword out, at most 2 pausing
+    a.label("face").b(0x94, 0x98).abs(0xBD, 0x034F).b(0xC9, KNUT).br(0xD0, "f_r").abs(0xAD, KNUTF).br(0xF0, "f_r")
+    a.abs(0xBD, 0x0451).br(0xD0, "f_r")                                           # (pausing already)
+    a.b(0x98, 0x48, 0xA9, 0x00).abs(0x8D, SUM).abs(0x8D, CNT).b(0xA0, 0x0B)   # (SUM: pausing; CNT: monsters)
+    a.label("f_l").abs(0xB9, 0x034F).br(0xF0, "f_c").b(0xC9, SWORD).br(0xF0, "f_n")
+    a.b(0xC9, MONSTERS).br(0xB0, "f_c").abs(0xEE, CNT)
+    a.b(0xC9, KNUT).br(0xD0, "f_c").abs(0xB9, 0x0451).br(0xF0, "f_c").abs(0xEE, SUM)
+    a.label("f_c").b(0x88).br(0xD0, "f_l")
+    a.abs(0xAD, CNT).b(0xC9, MAX_MONSTERS + 1).br(0xB0, "f_n")                    # a crowded room: no
+    a.abs(0xAD, SUM).b(0xC9, MAX_PAUSING).br(0xB0, "f_n").b(0xA9, 0x30).abs(0x9D, 0x0451)
+    a.label("f_n").b(0x68, 0xA8)
+    a.label("f_r").b(0xB5, 0x18, 0x60)
+    # WALK (the Darknuts' update, A = $80, X the Darknut; Y free): a pausing one (a Darkernut only) the Stalfos'
+    # pause after its walk; else straight on
+    a.label("walk").abs(0xBC, 0x0451).br(0xD0, "w_p").abs(0x4C, WALK)
+    a.label("w_p").abs(0x20, WALK).b(0xA9, KNUT_SPEED, 0x85, 0x01).abs(0x4C, PAUSE)
+    # SW4 (the Stalfos' pause's throw: JSR SPAWN, A / $00 the sword; X the thrower): a Darkernut's sword goes four
+    # ways (the three more from SPAWN, its way set to each other one and back)
+    a.label("sw4").abs(0x20, SPAWN).br(0x90, "s4_r").abs(0xBD, 0x034F).b(0xC9, KNUT).br(0xD0, "s4_ok")
+    a.abs(0xAD, KNUTF).br(0xF0, "s4_ok")
+    a.b(0xB5, 0x98).abs(0x8D, SUM).b(0xA9, 0x03).abs(0x8D, CNT)
+    a.label("s4_d").abs(0xAC, CNT).abs(0xB9, "dirs").abs(0xCD, SUM).br(0xF0, "s4_n")
+    a.b(0x95, 0x98, 0xA9, SWORD, 0x85, 0x00).abs(0x20, SPAWN)                   # (X back: SPAWN's $0340)
+    a.label("s4_n").abs(0xCE, CNT).br(0x10, "s4_d")
+    a.abs(0xAD, SUM).b(0x95, 0x98)
+    a.label("s4_ok").b(0x38)
+    a.label("s4_r").b(0x60)
+    a.label("dirs").b(0x01, 0x02, 0x04, 0x08)
     # NDROP (the drop group's table read; A the type): a dark Octorok drops as the blue ones (group C, 2)
     a.label("ndrop").b(0xC9, OCT_SLOW).br(0xF0, "dr_d").b(0xC9, OCT_FAST).br(0xD0, "dr_n")
     a.label("dr_d").abs(0xAC, DARKF).br(0xF0, "dr_n").b(0xA0, 0x02, 0x84, 0x01)
@@ -219,6 +303,12 @@ def apply(rom: bytearray, rpg: bool) -> dict:
         d = R.off(1, DMG + 0x3870 + ty)
         assert rom[d] == 0x80, hex(rom[d])
         rom[d] = OFF_BOMB
+    R.patch(rom, 4, WALK_AT, WALK_BYTES, bytes([0x20, L["walk"] & 0xFF, L["walk"] >> 8]), "newenemies: the Darknuts' walk")
+    R.patch(rom, 4, FACE_AT, FACE_BYTES, bytes([0x20, L["face"] & 0xFF, L["face"] >> 8, 0xEA]),
+            "newenemies: the walkers' turn")
+    R.expect(rom, R.off(4, PAUSE), bytes.fromhex("a50148a000bdf004"), "newenemies: the Stalfos' pause")
+    R.patch(rom, 4, SW_AT, bytes.fromhex("2079b1"), bytes([0x20, L["sw4"] & 0xFF, L["sw4"] >> 8]),
+            "newenemies: the Stalfos' pause's throw")
     R.patch(rom, 4, DROP_AT, DROP_BYTES, bytes([0x20, L["ndrop"] & 0xFF, L["ndrop"] >> 8, 0xEA, 0xEA]),
             "newenemies: the drop group")
     if not rpg:
@@ -236,6 +326,9 @@ def spoiler() -> str:
     if mode.RPG:
         s += (f"  dark Octoroks (threat value {CUR['at']}): {CUR['hp']} health, touch {CUR['touch']}, red bomb "
               f"{CUR['bomb']}, {CUR['xp']} XP, weak to fire\n")
+        s += (f"  Darkernuts (threat value {CUR['k_at']}): {CUR['k_hp']} health, touch {CUR['k_touch']}, sword "
+              f"{CUR['k_sword']}, {CUR['k_xp']} XP\n")
     else:
         s += f"  dark Octoroks (threat value {CUR['at']}): 4 hits, touch 1 heart, red bomb 3 hearts\n"
+        s += f"  Darkernuts (threat value {CUR['k_at']}): 6 hits, touch 2 hearts, sword 2 hearts\n"
     return s

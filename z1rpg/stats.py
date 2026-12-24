@@ -371,6 +371,9 @@ def _routines(a: Asm, g: Gate):
         NE.dark_check(a, "dm_ne", "dm_v2")
         a.label("dm_ne").b(0xA9, NE.CUR["touch"]).abs(0x8D, TMP).abs(0x4C, "dm_d0")
         a.label("dm_v2")
+        NE.knut_check(a, "dm_ke", "dm_v3")
+        a.label("dm_ke").b(0xA9, NE.CUR["k_touch"]).abs(0x8D, TMP).abs(0x4C, "dm_d0")
+        a.label("dm_v3")
     a.b(0xC0, 0x5B).br(0xF0, "dm_5b").b(0xC0, 0x57).br(0xF0, "dm_57")
     a.abs(0xB9, "dmgv").br(0xF0, "dm_g").abs(0x8D, TMP).abs(0x4C, "dm_d0")       # a set damage
     # (owner 2026-12-14) a Moblin's arrow ($5B): MOBLIN_ARROW[0] with a red Moblin ($04) in the room, else [1];
@@ -379,7 +382,13 @@ def _routines(a: Asm, g: Gate):
     a.label("dm_ma").abs(0xBD, 0x034F).b(0xC9, 0x04).br(0xF0, "dm_mr").b(0xCA).br(0xD0, "dm_ma")
     a.b(0xA9, MOBLIN_ARROW[1]).br(0xD0, "dm_ps")
     a.label("dm_mr").b(0xA9, MOBLIN_ARROW[0]).br(0xD0, "dm_ps")
-    a.label("dm_57").b(0xA2, 0x0B)
+    a.label("dm_57")
+    if NE.on():                         # (the test branch: a sword while a Darkernut is in the room - its own)
+        a.abs(0xAD, NE.KNUTF).br(0xF0, "dm_57n").b(0xA2, 0x0B)
+        a.label("dm_kl").abs(0xBD, 0x034F).b(0xC9, NE.KNUT).br(0xF0, "dm_ks").b(0xCA).br(0xD0, "dm_kl").br(0xF0, "dm_57n")
+        a.label("dm_ks").b(0xA9, NE.CUR["k_sword"]).abs(0x4C, "dm_ps")
+        a.label("dm_57n")
+    a.b(0xA2, 0x0B)
     a.label("dm_ly").abs(0xBD, 0x034F).b(0xC9, 0x01).br(0xF0, "dm_lb").b(0xCA).br(0xD0, "dm_ly")
     if STALFOS_SWORD:                   # (owner 2026-12-19) a Stalfos ($2A) in the room: his sword
         a.b(0xA2, 0x0B)
@@ -500,6 +509,9 @@ def _routines(a: Asm, g: Gate):
         NE.dark_check(a, "kl_ne", "kl_v3")
         a.label("kl_ne").b(0xA9, NE.CUR["xp"]).abs(0x4C, "kl_a")
         a.label("kl_v3")
+        NE.knut_check(a, "kl_ke", "kl_v4")
+        a.label("kl_ke").b(0xA9, NE.CUR["k_xp"]).abs(0x4C, "kl_a")
+        a.label("kl_v4")
     a.abs(0xB9, "xpv").br(0xF0, "kl_f").abs(0x4C, "kl_a")              # a set value
     a.label("kl_f").b(0x98, 0x4A, 0xAA).abs(0xBD, HP_TABLE).abs(0x8D, TMP)                  # health: the type's nibble
     a.b(0x98, 0x29, 0x01).br(0xD0, "kl_lo").abs(0xAD, TMP).b(0x4A, 0x4A, 0x4A, 0x4A).abs(0x8D, TMP)
