@@ -28,6 +28,18 @@ RPG on); blue Darknuts as they are; the red one's drop group (C, the bomb group)
   - RPG off: 6 hits ($60), a touch of 2 hearts, its sword the game's (2 hearts);
   - RPG on: the seed's health (30-40), touch (22-27), sword (25-35, any sword while one is in the room), XP (8-12);
     no weakness.
+The Pink Devil Aquamentus (owner 2026-12-23): Aquamentus from the seed's value (OFF_P_AT: 15-17 RPG off; ON_P_AT:
+16-20 RPG on), as the Gambitomizer's rose one:
+  - Rose A (ROSE_COLORS: palette 3, it and its fairies); its fireballs the game's;
+  - waves of the evil fairy twins (type FAIRY: across the room on rows of their own from a puff at either wall,
+    ROSE_FIRST frames after it appears, then each the gap after the last one's gone - shorter as its health goes;
+    4 or 5; the clock stops them; weapons pass through them);
+  - its rush: every RUSH_T frames out left to RUSH_X, then back to RUSH_HOME (its own pacing not meanwhile);
+  - bombs pass through it; the boomerang stuns it (the clock's freeze while stunned);
+  - RPG off: 12 hits ($C0), a touch of 2 hearts, the fairies 2, its fireball 1 (the game's $55, back to the game's
+    as anything else is made);
+  - RPG on: the seed's health (60-75), touch (25-35), fairies (30-40), fireball (20-30), XP (25-35).
+  Bank 8 (through the gate): PDI its start, PDFR its frame, FYDR a fairy's move and draw.
 DARKF (each red Octorok's init sets it: 1 dark, 0 not) is what the other parts read; every red Octorok in a room is
 made with the same value. Hooks (bank 4): the walkers' shot ($8832, once a shot), a rock's draw ($832A), a shot's
 end ($833B); RPG off the spawn's health (fixed bank $FD64: JSR $B000); RPG on z1rpg.enemies' HP calls NDARK.
@@ -36,6 +48,7 @@ import random
 
 from . import rom as R, space
 from .asm import Asm
+from .gate import GATE
 
 ON = []                                 # [1]: the flag on (z1rpg.build)
 DARKF = 0x0176                          # (RAM, the stack page's unused bottom) 1: the red Octoroks dark
@@ -56,6 +69,21 @@ WALK, PAUSE = 0x806E, 0x939A            # bank 4: the walk; the Stalfos' pause a
 FACE_AT, FACE_BYTES = 0x80F5, bytes.fromhex("9498b518")    # bank 4: the walkers' turn to face Link
 SW_AT = 0x93C6                          # bank 4: the Stalfos' pause's throw (JSR SPAWN)
 DARK_COLORS = (0x0F, 0x1C, 0x16)        # the overworld blue Moblin's (black, blue, red)
+# (owner 2026-12-23) the Pink Devil Aquamentus
+AQUA, FAIRY, FIRE = 0x3D, 0x19, 0x55    # Aquamentus; the fairy twins (type $19, the game's DoNothing); its fireball
+PDF, ROT, PDH = 0x017B, 0x017C, 0x017D  # (RAM) 1: Aquamentus the Pink Devil; the next wave's timer; its first health
+OFF_P_AT, ON_P_AT = (15, 17), (16, 20)  # (owner 2026-12-23) its value: 16 +/- 1, 18 +/- 2
+PD_HP, PD_TOUCH, PD_FIRE, PD_FAIRY = 0xC0, 0x02, 0x01, 0x02   # (RPG off: 12 hits; 2 hearts, 1, 2)
+ROSE_COLORS = (0x05, 0x25, 0x35)        # (Rose A: maroon, hot pink, pale pink - palette 3, it and its fairies)
+ROSE_SPD, ROSE_FIRST, ROSE_X = 3, 120, (0x20, 0xD0)
+ROSE_GAPS = (120, 90, 60)               # the gap after a wave's gone: its health over 3/4, over 1/2, else
+ROSE_ROWS = (0x5D, 0x6D, 0x7D, 0x8D, 0x9D, 0xAD, 0xBD)
+FAIRY_TILES, FAIRY_ATTR = (0x50, 0x52), 0xA9   # (the fairy's two frames side by side; no weapon touches them)
+RUSH_T, RUSH_SPD, RUSH_X, RUSH_HOME = 240, 2, 0x30, 0xB0   # (its rush: every RUSH_T frames out left, then back)
+BOMB_BIT, BOOM_BIT = 0x08, 0x02         # (an object's $04B2 weapon mask: set - that weapon passes)
+AQ_UPDATE, AQ_SHOOT, AQ_REST = 0x9786, 0x978E, 0x9791   # bank 4: its update; past its pacing; past its volley too
+FAIRY_TOUCH, FIND_SLOT = 0x7AA7, 0xFEBB  # (the cave flame's touch, bank 4 in; an empty slot: Y)
+FN = {}                                 # the gate's numbers for bank 8's routines (z1rpg.gate)
 BUF = 0x0301                            # the tile buffer's length (its data from $0302)
 CUR = {}                                # this seed's: at (the value), and RPG on hp, touch, bomb, xp
 DROP_AT, DROP_BYTES = 0xB0AB, bytes.fromhex("a401b93ab0")    # bank 4: the drop group's table read (LDY $01, A the type)
@@ -90,6 +118,9 @@ def roll(seed, rpg: bool) -> dict:
     # (owner 2026-12-23) the Darkernut: RPG on health 30-40, touch 22-27, sword 25-35, XP 8-12
     CUR.update(k_hp=rng.randint(30, 40), k_touch=rng.randint(22, 27), k_sword=rng.randint(25, 35),
                k_xp=rng.randint(8, 12), k_at=rng.randint(*(ON_K_AT if rpg else OFF_K_AT)))
+    # (owner 2026-12-23) the Pink Devil: RPG on health 60-75, touch 25-35, fairy 30-40, fireball 20-30, XP 25-35
+    CUR.update(p_hp=rng.randint(60, 75), p_touch=rng.randint(25, 35), p_fairy=rng.randint(30, 40),
+               p_fire=rng.randint(20, 30), p_xp=rng.randint(25, 35), p_at=rng.randint(*(ON_P_AT if rpg else OFF_P_AT)))
     return CUR
 
 
@@ -106,6 +137,80 @@ def dark_check(a, label_yes, label_no) -> None:
 def knut_check(a, label_yes, label_no) -> None:
     """Y a type: on to label_yes for a Darkernut (a dark red Darknut), else label_no (A lost)."""
     a.b(0xC0, KNUT).br(0xD0, label_no).abs(0xAD, KNUTF).br(0xF0, label_no).br(0xD0, label_yes)
+
+
+def pd_check(a, label_yes, label_no) -> None:
+    """Y a type: on to label_yes for the Pink Devil, else label_no (A lost)."""
+    a.b(0xC0, AQUA).br(0xD0, label_no).abs(0xAD, PDF).br(0xF0, label_no).br(0xD0, label_yes)
+
+
+def code8(a, g) -> None:
+    """Bank 8's routines (through the gate - z1rpg.gate; the argument the slot): PDI the Pink Devil's start, PDFR its
+    frame (back: 0 the game's update, 1 past its pacing - the rush, 2 past its volley too - the clock or stunned),
+    FYDR a fairy twin's move and draw."""
+    from .gate import ARG
+    for k in ("NE_PDI", "NE_PDFR", "NE_FYDR"):
+        FN[k] = g.fn(k)
+    a.label("NE_PDI").b(0xBA).abs(0xBD, ARG).b(0xAA)
+    a.b(0xA9, ROSE_FIRST).abs(0x8D, ROT).b(0xA9, 0x00).abs(0x8D, PDH).abs(0x9D, 0x046B)
+    a.b(0xA9, RUSH_T).abs(0x9D, 0x045E)
+    a.b(0x8A, 0x48).abs(0xAE, BUF)                                                  # (its colors: palette 3)
+    for k, v in enumerate((0x3F, 0x1D, 0x03) + ROSE_COLORS + (0xFF,)):
+        a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
+    a.b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF).b(0x68, 0xAA)
+    a.abs(0xBD, 0x04B2).b(0x09, BOMB_BIT, 0x29, 0xFF ^ BOOM_BIT).abs(0x9D, 0x04B2).b(0x60)
+    # PDFR
+    a.label("NE_PDFR").b(0xBA).abs(0xBD, ARG).b(0xAA)
+    # (bombs pass; the boomerang hits it - stuns - while not stunned already)
+    a.abs(0xBD, 0x04B2).b(0x09, BOMB_BIT, 0x29, 0xFF ^ BOOM_BIT).b(0xB4, 0x3D).br(0xF0, "pf_k").b(0x09, BOOM_BIT)
+    a.label("pf_k").abs(0x9D, 0x04B2)
+    a.abs(0xAD, PDH).br(0xD0, "pf_h").abs(0xBD, 0x0485).abs(0x8D, PDH)
+    a.label("pf_h").abs(0xAD, 0x066C).b(0x15, 0x3D).br(0xF0, "pf_w").b(0xA9, 0x02).abs(0x4C, "pf_ret")
+    # the waves: none up and the timer out - the next (4 or 5), the gap by its health
+    a.label("pf_w").b(0xA9, 0x00, 0x85, 0x0C, 0xA0, 0x0B)
+    a.label("pf_l").abs(0xB9, 0x034F).b(0xC9, FAIRY).br(0xD0, "pf_n").b(0xE6, 0x0C)
+    a.label("pf_n").b(0x88).br(0xD0, "pf_l")
+    a.b(0xA5, 0x0C).br(0xD0, "pf_r").abs(0xCE, ROT).br(0xD0, "pf_r")
+    a.abs(0xAD, PDH).b(0x4A).b(0x85, 0x0D).b(0x4A).b(0x85, 0x0E).abs(0xAD, PDH).b(0x38, 0xE5, 0x0E, 0x85, 0x0E)  # (1/2, 3/4)
+    a.b(0xA0, ROSE_GAPS[2]).abs(0xBD, 0x0485).b(0xC5, 0x0D).br(0x90, "pf_g").b(0xA0, ROSE_GAPS[1], 0xC5, 0x0E)
+    a.br(0x90, "pf_g").b(0xA0, ROSE_GAPS[0])
+    a.label("pf_g").abs(0x8C, ROT)
+    a.b(0xA5, 0x18, 0x29, 0x01, 0x18, 0x69, 0x04, 0x85, 0x0C, 0x8A, 0x48).abs(0x20, "ne_rwave").b(0x68, 0xAA)
+    # the rush: its timer out - left RUSH_SPD a frame to RUSH_X, then back a pixel a frame to RUSH_HOME
+    a.label("pf_r").abs(0xBD, 0x046B).br(0xD0, "pf_1").abs(0xDE, 0x045E).br(0xD0, "pf_0")
+    a.b(0xA9, 0x01).abs(0x9D, 0x046B).br(0xD0, "pf_1r")
+    a.label("pf_1").b(0xC9, 0x01).br(0xD0, "pf_2").b(0xB5, 0x70, 0x38, 0xE9, RUSH_SPD, 0x95, 0x70, 0xC9, RUSH_X)
+    a.br(0xB0, "pf_1r").b(0xA9, 0x02).abs(0x9D, 0x046B).br(0xD0, "pf_1r")
+    a.label("pf_2").b(0xF6, 0x70, 0xB5, 0x70, 0xC9, RUSH_HOME).br(0x90, "pf_1r")
+    a.b(0xA9, 0x00).abs(0x9D, 0x046B).b(0xA9, RUSH_T).abs(0x9D, 0x045E)
+    a.label("pf_0").b(0xA9, 0x00).br(0xF0, "pf_ret")
+    a.label("pf_1r").b(0xA9, 0x01)
+    a.label("pf_ret").b(0xBA).abs(0x9D, ARG).b(0x60)
+    # RWAVE: $0C fairy twins; a random row, then a random step of 1-4 round the 7; each from a random wall
+    a.label("ne_rwave").b(0xA5, 0x19, 0x29, 0x07, 0xC9, 0x07).br(0x90, "rw_0").b(0xA9, 0x00)
+    a.label("rw_0").b(0x85, 0x0D, 0xA5, 0x18, 0x4A, 0x29, 0x03, 0x18, 0x69, 0x01, 0x85, 0x0E, 0xA5, 0x1A, 0x85, 0x0B)
+    a.label("rw_w").abs(0x20, FIND_SLOT).br(0xF0, "rw_r")
+    a.b(0xA9, FAIRY).abs(0x99, 0x034F).b(0xA9, 0x00).abs(0x99, 0x00AC)
+    a.abs(0x99, 0x0028).abs(0x99, 0x0492).abs(0x99, 0x04B2).abs(0x99, 0x003D)
+    a.b(0xA9, 0x01).abs(0x99, 0x0405).b(0xA9, FAIRY_ATTR).abs(0x99, 0x04BF)   # (the spawn cloud; its attribute)
+    a.b(0xA6, 0x0D).abs(0xBD, "ne_rows").abs(0x99, 0x0084)
+    a.b(0x46, 0x0B, 0xA9, 0x01, 0xA2, ROSE_X[0]).br(0xB0, "rw_d").b(0xA9, 0x02, 0xA2, ROSE_X[1])
+    a.label("rw_d").abs(0x99, 0x0098).b(0x8A).abs(0x99, 0x0070)
+    a.b(0xA5, 0x0D, 0x18, 0x65, 0x0E, 0xC9, 0x07).br(0x90, "rw_s").b(0xE9, 0x07)
+    a.label("rw_s").b(0x85, 0x0D, 0xC6, 0x0C).br(0xD0, "rw_w")
+    a.label("rw_r").b(0x60)
+    a.label("ne_rows").b(*ROSE_ROWS)
+    # FYDR: across ROSE_SPD a frame (the clock: still), past the far wall gone; drawn as the fairy's two frames side
+    # by side (flying left both flipped), palette 3 (the item writer's two-tile entry)
+    a.label("NE_FYDR").b(0xBA).abs(0xBD, ARG).b(0xAA)
+    a.abs(0xAD, 0x066C).br(0xD0, "fy_dr").b(0xB5, 0x98, 0x4A, 0xA9, ROSE_SPD).br(0xB0, "fy_m").b(0xA9, (-ROSE_SPD) & 0xFF)
+    a.label("fy_m").b(0x18, 0x75, 0x70, 0x95, 0x70, 0x38, 0xE9, ROSE_X[0] - 8, 0xC9, ROSE_X[1] - ROSE_X[0] + 16)
+    a.br(0x90, "fy_dr").b(0xA9, 0x00).abs(0x9D, 0x034F).b(0x60)
+    a.label("fy_dr").abs(0x20, 0xFA93).b(0xB5, 0x98, 0x4A).br(0xB0, "fy_n").b(0xE6, 0x0F)
+    a.label("fy_n").b(0xA9, 0x03).abs(0x20, 0x7988)
+    a.b(0xA9, FAIRY_TILES[0], 0x85, 0x02, 0xA9, FAIRY_TILES[1], 0x85, 0x03, 0x86, 0x08)
+    a.abs(0xAC, 0x0341).abs(0xB9, 0x77AB).abs(0x8D, 0x0343).abs(0xB9, 0x77AC).abs(0x8D, 0x0344)
+    a.b(0xA9, 0x01, 0x85, 0x07, 0xA9, 0x08, 0x85, 0x0A).abs(0x4C, 0x784E)
 
 
 def apply(rom: bytearray, rpg: bool) -> dict:
@@ -169,10 +274,30 @@ def apply(rom: bytearray, rpg: bool) -> dict:
         a.label(tag + "_q").abs(0xBD, PALT + first).b(0x29, 0xFC, 0x09, pal).abs(0x9D, PALT + first).b(0xCA)
         a.br(0x10, tag + "_q")
         a.label(tag + "_o").b(0x68, 0xAA, 0x68, 0xA8, 0x60)
+    # NPD (Aquamentus made; X, Y kept): PDF by the threat value; RPG off its touch; the Pink Devil's start (bank 8)
+    a.label("npd").b(0x98, 0x48).abs(0x20, "nsum").b(0xA0, 0x00, 0xC9, CUR["p_at"]).br(0x90, "pd_v").b(0xC8)
+    a.label("pd_v").abs(0x8C, PDF)
+    if not rpg:
+        a.b(0xA9, _wram(rom, DMG + AQUA)).b(0xC0, 0x00).br(0xF0, "pd_t").b(0xA9, PD_TOUCH)
+        a.label("pd_t").abs(0x8D, DMG + AQUA)
+    a.b(0xC0, 0x00).br(0xF0, "pd_o").b(0x8A).b(0xA2, FN["NE_PDI"]).abs(0x20, GATE).b(0xAA)
+    a.label("pd_o").b(0x68, 0xA8, 0x60)
+    # AQU (UpdateObject's entry for Aquamentus, X it): the Pink Devil's frame first (bank 8), then the game's update
+    # from where it says
+    a.label("aqu").abs(0xAD, PDF).br(0xF0, "aq_g").b(0x8A, 0x48, 0xA2, FN["NE_PDFR"]).abs(0x20, GATE).b(0xA8, 0x68, 0xAA)
+    a.b(0x98).br(0xF0, "aq_g").b(0xC9, 0x01).br(0xF0, "aq_1").abs(0x4C, AQ_REST)
+    a.label("aq_1").abs(0x4C, AQ_SHOOT)
+    a.label("aq_g").abs(0x4C, AQ_UPDATE)
+    # FYU (UpdateObject's entry for FAIRY, X it): the move and draw (bank 8), then - still here - the cave flame's
+    # touch
+    a.label("fyu").b(0x8A, 0xA2, FN["NE_FYDR"]).abs(0x20, GATE).b(0xAA).abs(0xBD, 0x034F).br(0xF0, "fu_r")
+    a.abs(0x4C, FAIRY_TOUCH)
+    a.label("fu_r").b(0x60)
     # NINIT (Y a type, X kept, Y kept): the new kinds' inits
     a.label("ninit").b(0xC0, OCT_SLOW).br(0xF0, "ni_o").b(0xC0, OCT_FAST).br(0xD0, "ni_k")
     a.label("ni_o").abs(0x4C, "noc")
-    a.label("ni_k").b(0xC0, KNUT).br(0xD0, "ni_r").abs(0x4C, "ndk")
+    a.label("ni_k").b(0xC0, KNUT).br(0xD0, "ni_a").abs(0x4C, "ndk")
+    a.label("ni_a").b(0xC0, AQUA).br(0xD0, "ni_r").abs(0x4C, "npd")
     a.label("ni_r").b(0x60)
     # SPC: C set on an overworld screen with a rock or gravestone to push, or in a level (palette 3 not the
     # overworld's); X, Y kept
@@ -187,19 +312,30 @@ def apply(rom: bytearray, rpg: bool) -> dict:
         dark_check(a, "tg_d", "tg_k")
         a.label("tg_d").b(0xA9, CUR["hp"], 0x60)
         a.label("tg_k")
-        knut_check(a, "tg_e", "tg_n")
+        knut_check(a, "tg_e", "tg_p")
         a.label("tg_e").b(0xA9, CUR["k_hp"], 0x60)
+        a.label("tg_p")
+        pd_check(a, "tg_f", "tg_n")
+        a.label("tg_f").b(0xA9, CUR["p_hp"], 0x60)
         a.label("tg_n").abs(0xB9, 0x0000)   # (patched: z1rpg.enemies' table)
         LABELS["tget_tbl"] = a.org + len(a.out) - 2
         a.b(0x60)
     else:
         # NOFF (the spawn's health, fixed bank $FD64, bank 4 in): the game's; a dark one's
         a.label("noff").abs(0x20, 0xB000).b(0x48, 0x98, 0x48, 0xA4, 0x00).abs(0x20, "ninit")
+        # (the fireball's damage: the Pink Devil's while it's made, else the game's - every other kind's make)
+        a.b(0xA9, _wram(rom, DMG + FIRE)).b(0xC0, AQUA).br(0xD0, "no_f").abs(0xAD, PDF).br(0xF0, "no_f0")
+        a.b(0xA9, PD_FIRE).br(0xD0, "no_f")
+        a.label("no_f0").b(0xA9, _wram(rom, DMG + FIRE))
+        a.label("no_f").abs(0x8D, DMG + FIRE)
         dark_check(a, "no_d", "no_k")
         a.label("no_d").b(0x68, 0xA8, 0x68, 0xA9, OFF_HP, 0x60)
         a.label("no_k")
-        knut_check(a, "no_e", "no_o")
+        knut_check(a, "no_e", "no_p")
         a.label("no_e").b(0x68, 0xA8, 0x68, 0xA9, KNUT_HP, 0x60)
+        a.label("no_p")
+        pd_check(a, "no_q", "no_o")
+        a.label("no_q").b(0x68, 0xA8, 0x68, 0xA9, PD_HP, 0x60)
         a.label("no_o").b(0x68, 0xA8, 0x68, 0x60)
     # FACE (the walkers' turn to face Link, lined up: STY ObjDir,X / LDA $18,X; any walker, only then): a Darkernut
     # stops to throw - with 3 monsters or fewer in the room, no sword out, at most 2 pausing
@@ -307,6 +443,16 @@ def apply(rom: bytearray, rpg: bool) -> dict:
     t = R.off(7, UPDATE_TABLE) + 2 * BOMB
     assert rom[t:t + 2] == rom[R.off(7, UPDATE_TABLE):R.off(7, UPDATE_TABLE) + 2], "type $29: DoNothing"
     rom[t:t + 2] = bytes([L["bomb"] & 0xFF, L["bomb"] >> 8])
+    t = R.off(7, UPDATE_TABLE) + 2 * FAIRY
+    assert rom[t:t + 2] == rom[R.off(7, UPDATE_TABLE):R.off(7, UPDATE_TABLE) + 2], "type $19: DoNothing"
+    rom[t:t + 2] = bytes([L["fyu"] & 0xFF, L["fyu"] >> 8])
+    t = R.off(7, UPDATE_TABLE) + 2 * AQUA
+    assert rom[t:t + 2] == bytes([AQ_UPDATE & 0xFF, AQ_UPDATE >> 8]), "Aquamentus' update"
+    R.expect(rom, R.off(4, AQ_UPDATE), bytes.fromhex("ad6c06d00620a29720ef97"), "newenemies: Aquamentus' update")
+    rom[t:t + 2] = bytes([L["aqu"] & 0xFF, L["aqu"] >> 8])
+    d = R.off(1, DMG + 0x3870 + FAIRY)
+    assert rom[d] == 0x00, hex(rom[d])
+    rom[d] = PD_FAIRY                   # (RPG on: stats' DMG_HP)
     for ty in (ROCKB, BOMB):            # (the touch: the blast's - RPG on, stats' DMG_HP)
         d = R.off(1, DMG + 0x3870 + ty)
         assert rom[d] == 0x80, hex(rom[d])
@@ -336,7 +482,10 @@ def spoiler() -> str:
               f"{CUR['bomb']}, {CUR['xp']} XP, weak to fire\n")
         s += (f"  Darkernuts (threat value {CUR['k_at']}): {CUR['k_hp']} health, touch {CUR['k_touch']}, sword "
               f"{CUR['k_sword']}, {CUR['k_xp']} XP\n")
+        s += (f"  the Pink Devil Aquamentus (threat value {CUR['p_at']}): {CUR['p_hp']} health, touch {CUR['p_touch']}, "
+              f"fairies {CUR['p_fairy']}, fireball {CUR['p_fire']}, {CUR['p_xp']} XP\n")
     else:
         s += f"  dark Octoroks (threat value {CUR['at']}): 4 hits, touch 1 heart, red bomb 3 hearts\n"
         s += f"  Darkernuts (threat value {CUR['k_at']}): 6 hits, touch 2 hearts, sword 2 hearts\n"
+        s += f"  the Pink Devil Aquamentus (threat value {CUR['p_at']}): 12 hits, touch 2 hearts, fairies 2 hearts, fireball 1\n"
     return s

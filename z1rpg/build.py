@@ -512,6 +512,9 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
         stats.DMG_HP.pop(t, None)
         if newenemies.ON:
             stats.DMG_HP[t] = newenemies.CUR["bomb"]
+    stats.DMG_HP.pop(newenemies.FAIRY, None)    # (the Pink Devil's fairy twins)
+    if newenemies.ON:
+        stats.DMG_HP[newenemies.FAIRY] = newenemies.CUR["p_fairy"]
     if q2:                                      # (owner 2026-12-19: 2Q's Ropes - the red Lynel's health)
         choices["health"][enemies.ROPE] = choices["health"][enemies.RED_LYNEL]
     g = gate.Gate()
@@ -524,6 +527,13 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
     sw = R.find(out, 7, bytes.fromhex("a000e00df002a008201579"), "stick: the swing's draw")
     save.apply(out, g, choices, [stick.helpers(sw + 11), quest.helpers2(), mapcomp.helpers3()])
     code.labels["HCOPY"] = save.HCOPY_AT
+    if newenemies.ON:                           # (the test branch: z1rpg.newenemies' bank 8 routines)
+        from .asm import Asm
+        a8 = Asm(space.next_free(out, "bank8"))
+        newenemies.code8(a8, g)
+        c8 = a8.final()
+        assert space.alloc(out, "bank8", c8) == a8.org
+        code.labels.update(a8.labels)
     gate.install(out, g, code)
     stats.hooks(out, g)
     stick.apply(out, g)
@@ -656,8 +666,6 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
         from . import enemymix
         enemymix.apply(out, src, ow["seed"])
     from . import newenemies
-    if newenemies.ON:                           # (the test branch: the New Enemies flag)
-        newenemies.apply(out, False)
     if final and ow:                            # (owner 2026-12-20: the start screen)
         from . import start as ST
         ST.apply(out, src, ow.get("start"), ow["seed"])
@@ -667,7 +675,8 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
     if roomext.EXTRA or gamb:                   # (z1rpg.mapv: numbered maps and compasses on a floor; the test branch:
         from . import mapv                      #  gambitomize - a room's item as Link would get it)
         roomext.apply(out, savx=mapv.SAVX, gate_call=gamb)
-    if counter.COMPASS_COUNT or counter.MAP_NAME or counter.SUBMENU or maps or len(counter.WORD) == 6 or gamb:   # (the HUD flags
+    if counter.COMPASS_COUNT or counter.MAP_NAME or counter.SUBMENU or maps or len(counter.WORD) == 6 or gamb \
+            or newenemies.ON:                   # (the HUD flags; the test branch: New Enemies' bank 8 routines)
         from . import hudv                      #  on the game's HUD - z1rpg.hudv; the counter's rooms the built game's)
         from .asm import Asm
         if counter.COMPASS_COUNT:
@@ -683,6 +692,8 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
         hud_on = hudv.apply(out, g, a, maps)
         if gamb:
             gambitize.gtake(a, g)
+        if newenemies.ON:
+            newenemies.code8(a, g)
         if hud_on:
             tweaks.blank_name(out)              # (owner 2026-12-20: z1rpg.counter writes the name - none as it loads)
         code = a.final()
@@ -693,6 +704,8 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
         if gamb:
             gambitize.wram(out, g)
         gate.install(out, g, a)
+        if newenemies.ON:                       # (the test branch: the New Enemies flag - after the gate)
+            newenemies.apply(out, False)
         if hud_on:
             hudv.hook(out, g)
         if counter.SUBMENU:
