@@ -119,7 +119,19 @@ def draw(a, buf: int, tmp: int, tmp2: int, ram=None) -> None:
     a.label("ct_e")
     # (owner 2026-12-14) the level's name over the minimap ("LEVEL-N", nametable $2042-$2048): (0.140: with the
     # "mapname" flag - MAP_NAME; else always shown) blank in a level until Link has its map ($0668's bit (level - 1); Level 9's: $066A bit 0)
-    a.abs(0x8E, CTX).b(0xA5, 0x10).br(0xF0, "hd_x")
+    a.abs(0x8E, CTX).b(0xA5, 0x10).br(0xD0, "hd_go").abs(0x4C, "hd_x")
+    a.label("hd_go")
+    from . import shrines                                   # (the test branch: in a shrine "SHRINE-A".."SHRINE-D")
+    if shrines.CUR.get("shrines"):
+        from .player import level_tiles as _lt
+        stx = _lt("SHRINE") + b"\x62"
+        a.abs(0xAD, shrines.SHRINE).br(0xF0, "hd_ns").b(0x18, 0x69, shrines.LETTER_TILES[0] - 1, 0x48, 0xA0, 0x00)
+        a.label("hd_sl").abs(0xB9, "hd_stx").abs(0x9D, buf + 3).b(0xE8, 0xC8, 0xC0, len(stx)).br(0xD0, "hd_sl")
+        a.b(0x68).abs(0x9D, buf + 3).abs(0xAE, CTX)
+        a.b(0xA9, (0x2048 - len(stx)) >> 8).abs(0x9D, buf).b(0xA9, (0x2048 - len(stx)) & 0xFF).abs(0x9D, buf + 1)
+        a.b(0xA9, len(stx) + 1).abs(0x9D, buf + 2).b(0x8A, 0x18, 0x69, len(stx) + 4, 0xAA).abs(0x4C, "hd_x")
+        a.label("hd_stx").b(*stx)
+        a.label("hd_ns")
     if bonus.CUR:
         a.abs(0xAD, bonus.ACTIVE).br(0xF0, "hd_nb").b(0xA9, bonus.HEART_TILE).br(0xD0, "hd_nm")
         a.label("hd_nb")

@@ -1,0 +1,343 @@
+"""Shrines A-D (owner 2026-12-24; the test branch, the Gambitomizer's gambit.shrines): four small dungeons of 8-12
+rooms in grid squares nobody uses, each a way in, rooms, a guardian and its prize behind the guardian's shutter.
+
+plan   (the final build, after z1rpg.bonus and z1rpg.horseshoe: their squares and the levels' taken) four hosts of
+       Levels 1-8 (their monsters' and bosses' pictures, palettes, level code: Link is "in" that level), each shrine a
+       shape (gambit.shapes.grow) in a grid's free squares - never a square the host itself has elsewhere (a room
+       of the host's with that number would be the shrine's for the code keyed by level and room) - its way in a
+       room with none of its own south, the prize a dead end behind the guardian's room (gambit.shrines._lay), and
+       its prize rolled from the mode's pool (PRIZES).
+apply  (the end of the final build, after the enemy shuffle) the rooms, from the built game's own levels that load
+       the host's pictures (its enemy set; the guardian a boss of its boss set), doors by gambit.shrines._doors,
+       written into the grid's block (only the shrine's squares); its room memory the grid's (the squares are its).
+       Bank 6: the load wrappers (the block: the shrine's grid; the information: the host's, then the shrine's way
+       in, prize room, guardian room, map, its grid's room memory, no stairs). Bank 5: the overworld's door into a
+       level (destinations $0A-$0D: SHRINE 1-4, the level number the host's) and the label (SHRINE-A..D). The
+       overworld: two door repair caves, a money making game and a small secret become shrines A-D.
+The prize: an item standing in the prize room (z1rpg.roomext's EXTRA for codes past $1F), taken the game's way
+(progressive with RPG on; z1rpg.gambitize's GTAKE with Gambitomize). Not in the logic (for now)."""
+import copy
+import random
+from dataclasses import replace
+
+from . import rom as R, space
+from .asm import Asm
+
+ON = []                                 # (z1rpg.build: [1] with the Shrines flag on)
+SHRINE = 0x0190                         # RAM (the stack page's unused bottom): 1-4 in shrine A-D, else 0
+DESTS = (0x0A, 0x0B, 0x0C, 0x0D)
+DOOR_REPAIR, GAMBLE, SMALL_SECRET = 0x17, 0x16, 0x23
+COUNT = (8, 12)
+LOAD_TABLE, BLOCK_SRC, COPY = 0x8043, 0x80A4, 0x80D7        # bank 6
+ENTRY_HOOK, ENTRY_BYTES = 0xB49F, bytes.fromhex("4a4a8510")  # bank 5: the overworld's door into a level
+LABEL_HOOK, LABEL_BYTES = 0xB02A, bytes.fromhex("adb16bf0eb")
+LETTER_TILES = (0x0A, 0x0B, 0x0C, 0x0D)
+WORD = (0x1C, 0x11, 0x1B, 0x12, 0x17, 0x0E)                  # SHRINE
+DASH = 0x62
+# (owner 2026-12-24) the prize pools: (code, weight)
+SWORD_UP, ARROW_UP, RING_UP, CANDLE_UP = 0x02, 0x08, 0x12, 0x06
+MAGIC_KEY, ICE_ROD, FIRE_ROD, BOOK, LADDER, RECORDER, BOW, WAND = 0x0B, 0x10, 0x24, 0x11, 0x0D, 0x05, 0x0A, 0x10
+RED_RING, MAGIC_SWORD, SILVER = 0x13, 0x03, 0x09
+PRIZES = {
+    ("on", False): ((SWORD_UP, 40), (ARROW_UP, 20), (RING_UP, 20), (MAGIC_KEY, 10), (ICE_ROD, 4), (FIRE_ROD, 4),
+                    (BOOK, 2)),
+    ("off", False): tuple((c, 1) for c in (RED_RING, MAGIC_SWORD, SILVER, WAND, LADDER, MAGIC_KEY)),
+    ("off", True): tuple((c, 1) for c in (SWORD_UP, RING_UP, ARROW_UP, CANDLE_UP, MAGIC_KEY, BOW, RECORDER, LADDER,
+                                          WAND)),
+    ("on", True): tuple((c, 1) for c in (SWORD_UP, SWORD_UP, ARROW_UP, RING_UP, ICE_ROD, FIRE_ROD, CANDLE_UP, LADDER,
+                                         MAGIC_KEY, RECORDER)),
+}
+NAMES = {SWORD_UP: "sword upgrade", ARROW_UP: "arrow upgrade", RING_UP: "ring upgrade", CANDLE_UP: "candle upgrade",
+         MAGIC_KEY: "magic key", FIRE_ROD: "Fire Rod", BOOK: "book", LADDER: "ladder", RECORDER: "recorder",
+         BOW: "bow", RED_RING: "red ring", MAGIC_SWORD: "magical sword", SILVER: "silver arrows"}
+CUR = {}
+
+
+def _name(code, rpg):
+    if code == ICE_ROD:
+        return "Ice Rod" if rpg else "wand"
+    return NAMES.get(code, f"item ${code:02X}")
+
+
+def _world(src, h, grids):
+    from . import rando, dshuffle
+    return dshuffle.parse_world(rando.hybrid(src, bytes(h)), src, grids=grids)
+
+
+def _cells(lv) -> set:
+    return set(lv.room_nums) | {s.room_num for s in lv.staircase_rooms} | set(lv.staircase_room_pool)
+
+
+def plan(seed, src, dungeons, layout, rpg: bool, gamb: bool) -> dict:
+    """The shrines' places and prizes (CUR), or {} with the flag off."""
+    CUR.clear()
+    if not ON:
+        return CUR
+    from . import dshuffle, bonus, horseshoe, levels as LV
+    D = dshuffle._z()
+    from gambit.shapes import grow, STYLES
+    from gambit.shrines import _lay
+    h = bytearray(R.expand(src))
+    if dungeons is not None:
+        dshuffle.install(h, dungeons)
+    grids = {n: (layout or LV.FIRST_QUEST)[n] for n in range(1, 10)}
+    world = _world(src, h, grids)
+    busy = {g: set() for g in (1, 2, 3, 4)}
+    for lv in world.levels:
+        busy[grids[lv.level_num]] |= _cells(lv)
+    if bonus.CUR:
+        busy[bonus.CUR["grid"]] |= set(bonus.CUR["cells"]) | {bonus.CUR["count_cell"]}
+    if horseshoe.CUR:
+        busy[horseshoe.CUR["grid"]].add(horseshoe.CUR["room"])
+    rng = random.Random(f"z1rpg-shrines-{seed}")
+    pool = PRIZES[("on" if rpg else "off", gamb)]
+    codes, weights = [c for c, _ in pool], [w for _, w in pool]
+    for attempt in range(200):
+        hosts = rng.sample(range(1, 9), 4)
+        taken = {g: set(v) for g, v in busy.items()}
+        out = []
+        for k, host in enumerate(hosts):
+            mine = _cells(world.levels[host - 1])
+            n = rng.randint(*COUNT)
+            got = None
+            for _ in range(300):
+                g = rng.choice((1, 2, 3, 4))
+                bar = taken[g] | mine
+                free = [c for c in range(128) if c not in bar]
+                if len(free) < n:
+                    continue
+                st = rng.choice(free)
+                col = st % 16
+                lo = rng.randint(max(0, col - 7), min(col, 8))
+                cells = grow(n, st, bar, rng.choice(STYLES), rng, lo)
+                if not cells:
+                    continue
+                lay = _lay(cells, rng)
+                if lay:
+                    got = (g, sorted(cells), lay)
+                    break
+            if got is None:
+                break
+            g, cells, (ent, guard, prize, tree) = got
+            taken[g] |= set(cells)
+            out.append(dict(letter="ABCD"[k], host=host, grid=g, cells=cells, entrance=ent, guardian=guard,
+                            prize=prize, tree=tree, item=rng.choices(codes, weights)[0]))
+        if len(out) == 4:
+            CUR.update(shrines=out, rpg=rpg, seed=seed)
+            return CUR
+    raise RuntimeError("shrines: no room for four")
+
+
+def extra() -> dict:
+    """z1rpg.roomext's EXTRA entries: the prizes past $1F."""
+    return {(sh["host"], sh["prize"]): sh["item"] for sh in CUR.get("shrines", ()) if sh["item"] > 0x1F}
+
+
+def _rooms(lv):
+    return {r.room_num: r for r in lv.rooms if r.room_num in lv.room_nums}
+
+
+def _qty(src_lv, host_lv, ei):
+    from zora.model.rooms import EnemyInfo
+    q = src_lv.qty_table[ei.count_index]
+    k = min(range(len(host_lv.qty_table)), key=lambda i: (abs(host_lv.qty_table[i] - q), i))
+    return EnemyInfo(ei.enemy, k)
+
+
+def _spots(rooms: dict, ent, table, prize) -> None:
+    """(gambit.shrines' _spots) Each item on a square it may stand on (gambit.dungeons.spot_for); none: the item goes
+    - the prize stays where it is."""
+    from gambit import dungeons as D
+    from zora.model.enums import Item, ItemPosition, RoomAction
+    from zora.model.rooms import ItemInfo, SecretInfo
+    arr = D.arrivals(rooms, {}, ent)
+    for c, r in rooms.items():
+        if r.item_info.item == Item.NOTHING and c != prize:
+            continue
+        k = D.spot_for(r.layout_code, table, r.item_position, r.room_type, arr.get(c, set()))
+        if k is not None:
+            r.item_position = ItemPosition(k)
+        elif c != prize:
+            r.item_info = replace(ItemInfo(Item.NOTHING), is_dark=r.item_info.is_dark)
+            if r.room_action == RoomAction.ALL_DEAD_ITEM:
+                r.secret_info = SecretInfo(RoomAction.ALL_DEAD, r.item_position)
+
+
+def _build_rooms(world, sh, rng):
+    """{cell: Room} for one shrine from the built game's levels (the host's enemy set; the guardian its boss set)."""
+    from zora.model.enums import Enemy, Item, RoomAction, RoomType
+    from zora.model.rooms import ItemInfo, SecretInfo, EnemyInfo
+    from gambit.shrines import _usable, _doors, GUARDS, KEEP_ITEMS
+    host = world.levels[sh["host"] - 1]
+    same = [lv for lv in world.levels if lv.level_num != 9 and lv.enemy_sprite_set == host.enemy_sprite_set]
+    bosses = [(lv, r) for lv in world.levels if lv.boss_sprite_set == host.boss_sprite_set
+              for r in _rooms(lv).values() if r.enemy in GUARDS and _usable(r)]
+    if not bosses:
+        raise RuntimeError(f"shrine {sh['letter']}: no guardian for level {sh['host']}")
+    cards = [(lv, r) for lv in same for r in _rooms(lv).values()
+             if _usable(r) and r.enemy not in GUARDS and r.enemy != Enemy.HUNGRY_GORIYA]
+    plain = [(lv, r) for lv, r in cards if r.enemy == Enemy.NOTHING or r.room_type == RoomType.TRIFORCE_ROOM]
+    ent0 = next(r for r in host.rooms if r.room_num == host.entrance_room)
+    cells, ent, guard, prize = sh["cells"], sh["entrance"], sh["guardian"], sh["prize"]
+    for _ in range(100):
+        glv, groom = rng.choice(bosses)
+        others = [c for c in cells if c not in (ent, guard, prize)]
+        picks = rng.sample(cards, min(len(cards), len(others)))
+        while len(picks) < len(others):
+            picks.append(rng.choice(cards))
+        src = {ent: (host, ent0), guard: (glv, groom), prize: rng.choice(plain or cards)}
+        src.update(zip(others, picks))
+        rooms = {}
+        for c, (lv, r0) in src.items():
+            r = copy.deepcopy(r0)
+            r.room_num = c
+            r.enemy_info = _qty(lv, host, r.enemy_info)
+            item = r.item_info.item
+            keep = item if item in KEEP_ITEMS and c not in (guard, prize, ent) else Item.NOTHING
+            dark = r.item_info.is_dark
+            r.item_info = replace(ItemInfo(keep), is_dark=dark)
+            act = r.room_action if r.room_action in (RoomAction.ALL_DEAD, RoomAction.ALL_DEAD_ITEM) else RoomAction.NONE
+            if act == RoomAction.ALL_DEAD_ITEM and keep == Item.NOTHING:
+                act = RoomAction.ALL_DEAD
+            r.secret_info = SecretInfo(act, r.item_position)
+            if r.movable_block:
+                r.layout_info = replace(r.layout_info, movable_block=False)
+            rooms[c] = r
+        code = sh["item"]
+        rooms[prize].item_info = replace(ItemInfo(Item(code if code <= 0x1F else 0)), is_dark=False)
+        rooms[prize].enemy_info = EnemyInfo(Enemy.NOTHING)
+        rooms[prize].secret_info = SecretInfo(RoomAction.NONE, rooms[prize].item_position)
+        rooms[guard].secret_info = SecretInfo(RoomAction.ALL_DEAD, rooms[guard].item_position)
+        if not _doors(rooms, sh["tree"], ent, guard, prize, rng):
+            continue
+        _spots(rooms, ent, list(host.item_position_table), prize)
+        sh["guardian_from"] = glv.level_num
+        sh["boss"] = groom.enemy.name
+        return rooms
+    raise RuntimeError(f"shrine {sh['letter']}: no doors")
+
+
+def apply(out: bytearray, src: bytes) -> None:
+    """The shrines into the built game (see the module's docstring)."""
+    if not CUR.get("shrines"):
+        return
+    from . import dshuffle, levels as LV
+    dshuffle._z()
+    from zora.model.levels import LevelBlock
+    from zora.model.rooms import Room
+    from zora.rom.serialize.levels import encode_level_block
+    from zora.generate.shapes.minimap import synthesize_minimap
+    shrines = CUR["shrines"]
+    grids = {n: LV.grid_of(out, n) for n in range(1, 10)}
+    world = _world(src, out, grids)
+    rng = random.Random(f"z1rpg-shrines-rooms-{CUR['seed']}")
+    for sh in shrines:
+        rooms = _build_rooms(world, sh, rng)
+        blk = LevelBlock([Room.blank(i) for i in range(128)])
+        for c, r in rooms.items():
+            blk[c] = r
+        enc = encode_level_block(blk, 0x03)
+        at = R.off(6, LV.BLOCKS[sh["grid"]])
+        for t in range(6):
+            for c in sh["cells"]:
+                out[at + 0x80 * t + c] = enc[0x80 * t + c]
+    # bank 6: the load wrappers (chained to what the table holds: z1rpg.bonus' may be there)
+    t = R.off(6, LOAD_TABLE)
+    prev_blk, prev_inf = out[t] | out[t + 1] << 8, out[t + 2] | out[t + 3] << 8
+    recs = []
+    for sh in shrines:
+        md, cmds, ms, mc = synthesize_minimap(set(sh["cells"]))
+        mem = LV.MEMORY[sh["grid"]]
+        recs.append(bytes([sh["entrance"], sh["prize"], sh["guardian"], ms, mc, mem & 0xFF, mem >> 8]) + bytes(md)
+                    + bytes([len(cmds)]) + bytes(cmds))
+
+    def build6(org):
+        a = Asm(org)
+        a.label("blk").b(0xA5, 0x10).br(0xD0, "b_lv").abs(0x8D, SHRINE).abs(0x4C, prev_blk)
+        a.label("b_lv").abs(0xAE, SHRINE).br(0xF0, "b_v")
+        a.abs(0xBD, "blo").b(0x85, 0x00).abs(0xBD, "bhi").b(0x85, 0x01).abs(0x20, BLOCK_SRC).abs(0x4C, COPY)
+        a.label("b_v").abs(0x4C, prev_blk)
+        a.label("inf").abs(0x20, prev_inf).b(0xA5, 0x10).br(0xF0, "i_x").abs(0xAE, SHRINE).br(0xD0, "i_s")
+        a.label("i_x").b(0x60)
+        a.label("i_s").abs(0xBD, "rlo").b(0x85, 0x00).abs(0xBD, "rhi").b(0x85, 0x01).b(0xA0, 0x00)
+        for at in (0x6BAD, 0x6BAE, 0x6BBC, 0x6BAB, 0x6BAC, 0x6BAF, 0x6BB0):  # way in, prize, guardian, map, memory
+            a.b(0xB1, 0x00).abs(0x8D, at).b(0xC8)
+        a.b(0xA2, 0x00).label("i_m").b(0xB1, 0x00).abs(0x9D, 0x6BBD).b(0xC8, 0xE8, 0xE0, 16).br(0xD0, "i_m")
+        a.b(0xB1, 0x00, 0x85, 0x02, 0xC8, 0xA2, 0x00)                               # the map's drawing
+        a.label("i_c").b(0xB1, 0x00).abs(0x9D, 0x6BCD).b(0xC8, 0xE8, 0xE4, 0x02).br(0xD0, "i_c")
+        a.b(0xA9, 0xFF, 0xA2, 0x09).label("i_st").abs(0x9D, 0x6BB2).b(0xCA).br(0x10, "i_st")   # no stairs
+        a.b(0x60)
+        a.label("blo").b(0, *[LV.BLOCKS[sh["grid"]] & 0xFF for sh in shrines])
+        a.label("bhi").b(0, *[LV.BLOCKS[sh["grid"]] >> 8 for sh in shrines])
+        a.label("rlo").b(0)
+        a.out += [("lo", f"r{k}") for k in range(4)]
+        a.label("rhi").b(0)
+        a.out += [("hi", f"r{k}") for k in range(4)]
+        for k, r in enumerate(recs):
+            a.label(f"r{k}").b(*r)
+        return a
+    a = build6(space.next_free(out, "bank6"))
+    a.final()
+    a = build6(space.next_free(out, "bank6"))
+    assert space.alloc(out, "bank6", a.final()) == a.org
+    out[t:t + 4] = bytes([a.labels["blk"] & 0xFF, a.labels["blk"] >> 8, a.labels["inf"] & 0xFF, a.labels["inf"] >> 8])
+    # bank 5: the overworld's door into a level, the label
+    hosts = [sh["host"] for sh in shrines]
+
+    def build5(org):
+        e = Asm(org)
+        e.label("e").b(0x4A, 0x4A, 0xC9, DESTS[0]).br(0x90, "lv").b(0xE9, DESTS[0] - 1).abs(0x8D, SHRINE)
+        e.b(0xAA).abs(0xBD, "host").b(0x85, 0x10, 0x60)
+        e.label("lv").b(0x85, 0x10, 0xA9, 0x00).abs(0x8D, SHRINE).b(0x60)
+        e.label("host").b(0, *hosts)
+        e.label("lab").abs(0xAD, SHRINE).br(0xD0, "shr").abs(0xAD, 0x6BB1).br(0xD0, "has").abs(0x4C, 0xB01A)
+        e.label("has").abs(0x4C, 0xB02F)
+        e.label("shr").abs(0xAE, 0x0301).b(0xA0, 0x00)
+        e.label("cp").abs(0xB9, "rec").abs(0x9D, 0x0302).b(0xE8, 0xC8, 0xC0, 10).br(0xD0, "cp")
+        e.abs(0xAD, SHRINE).b(0x18, 0x69, LETTER_TILES[0] - 1).abs(0x9D, 0x0302).b(0xE8)
+        e.b(0xA9, 0xFF).abs(0x9D, 0x0302).abs(0x8E, 0x0301).b(0xA9, 0x00).abs(0x4C, 0xB018)
+        e.label("rec").b(0x20, 0x41, 0x08, *WORD, DASH)        # ($2041: as z1rpg.counter writes it)
+        return e
+    e = build5(space.next_free(out, "bank5"))
+    e.final()
+    e = build5(space.next_free(out, "bank5"))
+    assert space.alloc(out, "bank5", e.final()) == e.org
+    R.patch(out, 5, ENTRY_HOOK, ENTRY_BYTES, bytes([0x20, e.labels["e"] & 0xFF, e.labels["e"] >> 8, 0xEA]),
+            "shrines: the overworld's level door")
+    lab = e.labels["lab"]
+    if out[R.off(5, LABEL_HOOK):R.off(5, LABEL_HOOK) + 5] == LABEL_BYTES:
+        out[R.off(5, LABEL_HOOK):R.off(5, LABEL_HOOK) + 5] = bytes([0x4C, lab & 0xFF, lab >> 8, 0xEA, 0xEA])
+    if out[R.off(5, dshuffle.EXIT_HOOK):R.off(5, dshuffle.EXIT_HOOK) + 4] == dshuffle.EXIT_BYTES:
+        dshuffle.exit_hook(out, False)          # (a shrine's way in can be anywhere)
+    # the overworld: two door repair caves, a money making game and a small secret
+    from .rando import LEVEL_BLOCK_DEST
+    B = R.off(6, LEVEL_BLOCK_DEST)
+    orng = random.Random(f"z1rpg-shrines-ow-{CUR['seed']}")
+    by = lambda d: [s for s in range(128) if out[B + s] >> 2 == d]
+    picks = []
+    for d, n in ((DOOR_REPAIR, 2), (GAMBLE, 1), (SMALL_SECRET, 1)):
+        opts = by(d)
+        picks += orng.sample(opts, min(n, len(opts)))
+    spare = [s for d in (DOOR_REPAIR, GAMBLE, SMALL_SECRET) for s in by(d) if s not in picks]
+    while len(picks) < 4:                       # (too few of one kind: another of the three)
+        picks.append(spare.pop(orng.randrange(len(spare))))
+    orng.shuffle(picks)
+    for k, s in enumerate(picks):
+        out[B + s] = (out[B + s] & 0x03) | (DESTS[k] << 2)
+        shrines[k]["screen"] = s
+    if any(sh["grid"] in (3, 4) for sh in shrines):
+        from . import mode, save
+        if not mode.RPG and not save.VANILLA_ON[0]:
+            save.apply_vanilla(out)             # (grids 3 and 4's room memory kept with RPG off)
+
+
+def spoiler() -> str:
+    if not CUR.get("shrines"):
+        return ""
+    from .spoiler import screen_name
+    s = "\nShrines:\n"
+    for sh in CUR["shrines"]:
+        boss = sh.get("boss", "?").replace("_", " ").title()
+        s += (f"  Shrine {sh['letter']}: {screen_name(sh['screen'])} - host Level {sh['host']}, {len(sh['cells'])} rooms "
+              f"(grid {sh['grid']}), guardian {boss}, prize {_name(sh['item'], CUR['rpg'])}\n")
+    return s

@@ -34,7 +34,8 @@ def roll(seed: int) -> dict:
 
 FLAGS = ("armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
          "bosses", "ganonzelda", "chaos", "secondq", "dlogic", "bombmen", "goriya", "rpg",
-         "start", "owquest", "owshuffle", "counter", "levelnum", "spoiler", "gambit", "newenemies")
+         "start", "owquest", "owshuffle", "counter", "levelnum", "spoiler", "gambit", "newenemies",
+         "shrines")
 # (owner 2026-12-20) the old flags "overworld" (yes / no), "compass" and "mapname" (off / on / random) are gone from the
 # flags code - the overworld shuffle's five ways and the item counter / level numbers took their place; as options
 # (the build's callers, the CLI) they still mean "all", "compass" and "map" (legacy)
@@ -88,10 +89,11 @@ FLAG_VALUES = {"armos": (False, True), "anyroads": (False, True), "extra": (Fals
                "levelnum": ("shown", "hidden", "map", "random"),   #  LEVELNUM)
                "spoiler": (False, True),
                "gambit": ("off", "on"),         # (the test branch: z1rpg.gambitize, RPG off)
-               "newenemies": (False, True)}     # (the test branch: z1rpg.newenemies)
+               "newenemies": (False, True),     # (the test branch: z1rpg.newenemies)
+               "shrines": (False, True)}        # (the test branch: z1rpg.shrines)
 NEW_OFF = {"bombmen": "no", "goriya": "no", "rpg": "on", "start": "vanilla", "owquest": "1q", "owshuffle": "none",
            "counter": "off", "levelnum": "shown", "spoiler": False, "gambit": "off",
-           "newenemies": False}     # (flags whose default leaves a seed's rolls as before them)
+           "newenemies": False, "shrines": False}     # (flags whose default leaves a seed's rolls as before them)
 DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
@@ -169,6 +171,8 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
     newenemies.ON[:] = [1] if o.get("newenemies") else []
     if newenemies.ON:
         newenemies.roll(seed, rpg)
+    from . import shrines                       # (the test branch: the Shrines flag)
+    shrines.ON[:] = [1] if o.get("shrines") else []
     from . import trade, roomext
     kept = (dict(roomext.EXTRA), list(trade.FLOOR_QUEST), trade.TRADES, list(trade.SCREEN_QUEST), trade.TAKE_ANY,
             dict(trade.WHERE))
@@ -326,6 +330,8 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
                 info["spoiler_text"] += damage.spoiler()
             from . import newenemies
             info["spoiler_text"] += newenemies.spoiler()
+            from . import shrines
+            info["spoiler_text"] += shrines.spoiler()
         return bytes(out)
     # (owner 2026-12-15) the overworld's own shuffles, in every build of the seed (ZORA's): the Armos, the any roads
     ow = {"armos": bool(o["armos"]), "anyroads": bool(o["anyroads"] and o["overworld"]), "seed": seed,
@@ -493,10 +499,13 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
         bonus.CUR["shops"] = [sp[1] for sp, it in (plan or {}).get("items", {}).items()
                               if sp[0] == "shop" and it == bonus.HEART]
     from . import horseshoe                     # (owner 2026-12-16: the hidden room, the final build's only)
+    from . import shrines                       # (the test branch: after the bonus' and the horseshoe's squares)
     if final:
         horseshoe.plan(seed, src, dungeons, layout)
+        shrines.plan(seed, src, dungeons, layout, True, bool(gambit_rpg.CUR))
     else:
         horseshoe.CUR.clear()
+        shrines.CUR.clear()
     trade.quotes_for(out, choices["sword_pieces"])
     from . import cavequote
     cavequote.reserve(out)                      # (owner 2026-12-16: the wood sword and letter caves' words)
@@ -561,7 +570,7 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
     counter.apply(out)
     if counter.SUBMENU:
         counter.submenu(out)                    # (owner 2026-12-16: the overworld submenu's map and compass)
-    roomext.apply(out, {**roomext.EXTRA, **horseshoe.extra()}, gate_call=bool(gambit_rpg.CUR))
+    roomext.apply(out, {**roomext.EXTRA, **horseshoe.extra(), **shrines.extra()}, gate_call=bool(gambit_rpg.CUR))
     abilities.apply(out)
     if newenemies.ON:                           # (the test branch: before z1rpg.enemies - its HP calls NDARK)
         newenemies.apply(out, True)
@@ -604,6 +613,7 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
     gambit_rpg.display_hooks(out, src)          # (the test branch: the Armos', the coast's and rooms' items shown right)
     P.apply(out, player)
     horseshoe.write(out)                        # (after the enemy shuffle: the room stays empty)
+    shrines.apply(out, src)                     # (the test branch: after the enemy shuffle - its rooms the built game's)
     from . import shopquote
     shopquote.write(out)                        # (0.234: shop D's prices on E12 / C16, from the build's own)
     lag.cap(out)                                # (0.228, owner 2026-12-22: no room of 8 monsters that lag - last)
@@ -620,6 +630,12 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
     from . import horseshoe, bonus, l9hints
     horseshoe.CUR.clear()                       # (none of the extras)
     bonus.CUR.clear()
+    from . import shrines, save as _save        # (the test branch: the Shrines flag)
+    _save.VANILLA_ON[0] = False
+    if final:
+        shrines.plan(seed, src, dungeons, layout, False, bool(plan and plan.get("gambit")))
+    else:
+        shrines.CUR.clear()
     if ow and ow.get("armos"):
         owquest.armos_moved(rando.shuffle_armos(out, ow["seed"])[0])
     if ow and owquest.FULL_WHERE and not trade.WHERE:   # (0.237: the full mixed deal - where it put the caves)
@@ -710,6 +726,7 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
             hudv.hook(out, g)
         if counter.SUBMENU:
             counter.submenu(out)
+    shrines.apply(out, src)                     # (the test branch: after the enemy shuffle)
     P.apply(out, player)
     from . import shopquote
     shopquote.write(out)                        # (0.234: shop D's prices on E12 / C16, from the build's own)

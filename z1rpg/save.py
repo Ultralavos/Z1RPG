@@ -57,10 +57,14 @@ def _copy(a: Asm, to_saved: bool, stats: bool = True) -> None:
     a.abs(0xAD, LUCK if to_saved else LUCK_S).abs(0x8D, LUCK_S if to_saved else LUCK)
 
 
+VANILLA_ON = [False]                    # (z1rpg.shrines: apply_vanilla done for this build)
+
+
 def apply_vanilla(rom: bytearray) -> dict:
     """(owner 2026-12-19) RPG off (z1rpg.mode) with grids 3 or 4 in use: their room memory kept as with RPG on - one
     file (files 2 and 3's save RAM its room), a load copies saved -> working (a new file clears them first), a save
     working -> saved. The rest of the menus the game's own."""
+    VANILLA_ON[0] = True
     a = Asm(space.next_free(rom, "bank2"))
     a.label("load").abs(0xAD, MARKER).b(0xC9, MARKER_VALUE).br(0xF0, "l_cp")
     a.b(0xA9, MARKER_VALUE).abs(0x8D, MARKER).b(0xA9, 0x00)
