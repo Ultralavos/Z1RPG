@@ -13,7 +13,8 @@ Dark Octoroks (owner 2026-12-23): both red Octoroks ($07, $08) from the seed's v
     Zora's there; owner 2026-12-23: on a screen with a rock or gravestone to push too - its palette record, sent
     the frame before, made the overworld's own again: a pushed block moves in the dark colors);
   - their rocks are red bombs (type $54, unused in the game: the rock's own update, drawn as a bomb) blasting at a
-    wall, the room's edge, Link or his shield (the blast: type $29, the game's DoNothing - its update BOMB);
+    wall, the room's edge, Link or his shield (the blast: type $29, the game's DoNothing - its update BOMB); at most
+    MAX_BOMBS of them out at once (owner 2026-12-23: lag), past that a plain rock;
   - RPG off: 4 wood-sword hits of health ($40), a touch of 1 heart, the bomb's 3 hearts;
   - RPG on: the seed's health (18-25), touch (5-7), bomb (25-35) and XP (9-13, the blue Lynel's 11 +/- 2);
     weak to fire (the candles' flames and the Fire Rod's shot x2, the Ice Rod's shot 0, as FIRE_WEAK).
@@ -42,6 +43,7 @@ OFF_AT, ON_AT = (11, 13), (13, 17)      # (owner 2026-12-23) the threat value th
                                         #  (RPG off), 15 +/- 2 (RPG on)
 OCT_SLOW, OCT_FAST, OCT_BLUE, ROCK, ROCKB, BOMB = 0x07, 0x08, 0x09, 0x53, 0x54, 0x29
 OFF_HP, OFF_TOUCH, OFF_BOMB = 0x40, 0x01, 0x03   # (RPG off: health; whole hearts)
+MAX_BOMBS = 2                           # (owner 2026-12-23: lag) red bombs and blasts out at once; past that rocks
 KNUT, KNUT_BLUE, SWORD = 0x0B, 0x0C, 0x57       # the red Darknut (the Darkernut), the blue; the thrown sword
 KNUTF, SUM, CNT, PALF = 0x0178, 0x0177, 0x0179, 0x017A   # (RAM, the stack page's unused bottom) 1: the red Darknuts
                                         #  dark; scratch; scratch; the frame the dark colors went
@@ -236,6 +238,12 @@ def apply(rom: bytearray, rpg: bool) -> dict:
     # red bomb (ROCKB)
     a.label("shot").abs(0x20, SPAWN).br(0x90, "sh_r").b(0xA4, 0x59).abs(0xB9, 0x034F).b(0xC9, ROCK).br(0xD0, "sh_s")
     a.abs(0xBD, 0x034F).b(0xC9, OCT_BLUE).br(0xB0, "sh_s").abs(0xAD, DARKF).br(0xF0, "sh_s")
+    # (owner 2026-12-23: lag) at most MAX_BOMBS red bombs and blasts at a time - past that a plain rock
+    a.b(0xA9, 0x00).abs(0x8D, CNT).b(0xA0, 0x0B)
+    a.label("sh_c").abs(0xB9, 0x034F).b(0xC9, ROCKB).br(0xF0, "sh_b").b(0xC9, BOMB).br(0xD0, "sh_n")
+    a.label("sh_b").abs(0xEE, CNT)
+    a.label("sh_n").b(0x88).br(0xD0, "sh_c")
+    a.abs(0xAD, CNT).b(0xC9, MAX_BOMBS).br(0xB0, "sh_s").b(0xA4, 0x59)
     a.b(0xA9, ROCKB).abs(0x99, 0x034F)
     a.label("sh_s").b(0x38)
     a.label("sh_r").b(0x60)
