@@ -40,6 +40,13 @@ The Pink Devil Aquamentus (owner 2026-12-23): Aquamentus from the seed's value (
     as anything else is made);
   - RPG on: the seed's health (60-75), touch (25-35), fairies (30-40), fireball (20-30), XP (25-35).
   Bank 8 (through the gate): PDI its start, PDFR its frame, FYDR a fairy's move and draw.
+The firebat Digdogger (owner 2026-12-24): the single Digdogger ($39) from the Pink Devil's value, as the
+Gambitomizer's plum one: the purple Gohma's colors; the recorder shrinks it as ever, then as its mini comes out the
+room goes dark and D1_KEESE Keese (purple, palette 3) appear at random squares, not by Link (weapons pass through
+them their first D1_IMMUNE frames; their kills don't count, no XP); a bite does D1_BITE and leaves a flame there
+(the Keese a FAIRY in state 2); the mini waits (a FAIRY in state 3) till the last is gone, then the lights and the
+mini (12 hits / the seed's 90-110); every D1_SHOT frames it sends a Gohma bat at Link (a FAIRY in state 1, BAT_MAX
+out at most); no statue fire in the dark. RPG on: touch 35-45, bite 25-35, bat 20-30, the mini's XP its own + 10.
 DARKF (each red Octorok's init sets it: 1 dark, 0 not) is what the other parts read; every red Octorok in a room is
 made with the same value. Hooks (bank 4): the walkers' shot ($8832, once a shot), a rock's draw ($832A), a shot's
 end ($833B); RPG off the spawn's health (fixed bank $FD64: JSR $B000); RPG on z1rpg.enemies' HP calls NDARK.
@@ -84,6 +91,18 @@ BOMB_BIT, BOOM_BIT = 0x08, 0x02         # (an object's $04B2 weapon mask: set - 
 AQ_UPDATE, AQ_SHOOT, AQ_REST = 0x9786, 0x978E, 0x9791   # bank 4: its update; past its pacing; past its volley too
 FAIRY_TOUCH, FIND_SLOT = 0x7AA7, 0xFEBB  # (the cave flame's touch, bank 4 in; an empty slot: Y)
 FN = {}                                 # the gate's numbers for bank 8's routines (z1rpg.gate)
+# (owner 2026-12-24) the firebat Digdogger: the single one ($39), its mini ($18); the dark's Keese
+DIG1, DMINI, KEESE = 0x39, 0x18, 0x1B
+D1F, D1ROOM, D1SAVE, D1CNT, D1T, D1KILL = 0x017E, 0x017F, 0x0180, 0x0181, 0x0182, 0x0183   # (RAM) the phase (1 the
+                                        #  big one, 2 the dark, 3 the mini); its room; the mini's $AC; frames in the
+                                        #  dark; the bats' timer; the room's kills as the dark began
+KILLS = 0x034F                          # (ObjType[0]: the room's kills)
+D1_HP, D1_BITE, D1_BAT = 0xC0, 0x02, 0x01   # (RPG off: the mini 12 hits; the Keese's bite 2 hearts, a bat 1)
+D1_KEESE, D1_SHOT, D1_IMMUNE, D1_DARK, BAT_MAX, FLAME_T, BAT_SPEED = 6, 64, 75, 11, 6, 90, 0x180
+PURPLE_COLORS = (0x04, 0x14, 0x30)      # (the purple Gohma's: dark purple, purple, white - palette 3)
+FADE = 0x6B7E + 0x7C                    # WRAM LevelInfo's fade: steps of palettes 2, 3 (PPU $3F08)
+FLAME_TILES = (0x5C, 0x5C)              # (a flame: the candle's)
+INITOBJ = 0xFD41                        # (fixed bank, bank 4 in: InitObject for the slot $0340, its type in)
 BUF = 0x0301                            # the tile buffer's length (its data from $0302)
 CUR = {}                                # this seed's: at (the value), and RPG on hp, touch, bomb, xp
 DROP_AT, DROP_BYTES = 0xB0AB, bytes.fromhex("a401b93ab0")    # bank 4: the drop group's table read (LDY $01, A the type)
@@ -121,6 +140,10 @@ def roll(seed, rpg: bool) -> dict:
     # (owner 2026-12-23) the Pink Devil: RPG on health 60-75, touch 25-35, fairy 30-40, fireball 20-30, XP 25-35
     CUR.update(p_hp=rng.randint(60, 75), p_touch=rng.randint(25, 35), p_fairy=rng.randint(30, 40),
                p_fire=rng.randint(20, 30), p_xp=rng.randint(25, 35), p_at=rng.randint(*(ON_P_AT if rpg else OFF_P_AT)))
+    # (owner 2026-12-24) the firebat Digdogger: RPG on the mini 90-110, touch 35-45, the Keese's bite 25-35, a bat
+    # 20-30, the mini's XP its own + 10; the Pink Devil's threat value
+    CUR.update(d_hp=rng.randint(90, 110), d_touch=rng.randint(35, 45), d_bite=rng.randint(25, 35),
+               d_bat=rng.randint(20, 30), d_at=rng.randint(*(ON_P_AT if rpg else OFF_P_AT)))
     return CUR
 
 
@@ -144,16 +167,25 @@ def pd_check(a, label_yes, label_no) -> None:
     a.b(0xC0, AQUA).br(0xD0, label_no).abs(0xAD, PDF).br(0xF0, label_no).br(0xD0, label_yes)
 
 
-def code8(a, g) -> None:
+def d1_check(a, label_yes, label_no) -> None:
+    """Y a type: on to label_yes for the firebat Digdogger (big or mini), else label_no (A lost)."""
+    a.b(0xC0, DIG1).br(0xF0, label_yes + "_t").b(0xC0, 0x38).br(0xF0, label_yes + "_t").b(0xC0, DMINI).br(0xD0, label_no)
+    a.label(label_yes + "_t").abs(0xAD, D1F).br(0xF0, label_no).br(0xD0, label_yes)
+
+
+def code8(a, g, rom) -> None:
     """Bank 8's routines (through the gate - z1rpg.gate; the argument the slot): PDI the Pink Devil's start, PDFR its
     frame (back: 0 the game's update, 1 past its pacing - the rush, 2 past its volley too - the clock or stunned),
     FYDR a fairy twin's move and draw."""
     from .gate import ARG
-    for k in ("NE_PDI", "NE_PDFR", "NE_FYDR"):
+    for k in ("NE_PDI", "NE_PDFR", "NE_FYDR", "NE_D1I", "NE_D1M", "NE_D1W"):
         FN[k] = g.fn(k)
+    rpg = mode_rpg()
     a.label("NE_PDI").b(0xBA).abs(0xBD, ARG).b(0xAA)
     a.b(0xA9, ROSE_FIRST).abs(0x8D, ROT).b(0xA9, 0x00).abs(0x8D, PDH).abs(0x9D, 0x046B)
     a.b(0xA9, RUSH_T).abs(0x9D, 0x045E)
+    if not rpg:
+        a.b(0xA9, PD_FAIRY).abs(0x8D, DMG + FAIRY)                                  # (type $19: the fairies)
     a.b(0x8A, 0x48).abs(0xAE, BUF)                                                  # (its colors: palette 3)
     for k, v in enumerate((0x3F, 0x1D, 0x03) + ROSE_COLORS + (0xFF,)):
         a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
@@ -203,7 +235,8 @@ def code8(a, g) -> None:
     # FYDR: across ROSE_SPD a frame (the clock: still), past the far wall gone; drawn as the fairy's two frames side
     # by side (flying left both flipped), palette 3 (the item writer's two-tile entry)
     a.label("NE_FYDR").b(0xBA).abs(0xBD, ARG).b(0xAA)
-    a.abs(0xAD, 0x066C).br(0xD0, "fy_dr").b(0xB5, 0x98, 0x4A, 0xA9, ROSE_SPD).br(0xB0, "fy_m").b(0xA9, (-ROSE_SPD) & 0xFF)
+    a.b(0xB5, 0xAC).br(0xF0, "fy_0").b(0xC9, 0x01).br(0xF0, "fy_bat").abs(0x4C, "fy_fl")
+    a.label("fy_0").abs(0xAD, 0x066C).br(0xD0, "fy_dr").b(0xB5, 0x98, 0x4A, 0xA9, ROSE_SPD).br(0xB0, "fy_m").b(0xA9, (-ROSE_SPD) & 0xFF)
     a.label("fy_m").b(0x18, 0x75, 0x70, 0x95, 0x70, 0x38, 0xE9, ROSE_X[0] - 8, 0xC9, ROSE_X[1] - ROSE_X[0] + 16)
     a.br(0x90, "fy_dr").b(0xA9, 0x00).abs(0x9D, 0x034F).b(0x60)
     a.label("fy_dr").abs(0x20, 0xFA93).b(0xB5, 0x98, 0x4A).br(0xB0, "fy_n").b(0xE6, 0x0F)
@@ -211,6 +244,125 @@ def code8(a, g) -> None:
     a.b(0xA9, FAIRY_TILES[0], 0x85, 0x02, 0xA9, FAIRY_TILES[1], 0x85, 0x03, 0x86, 0x08)
     a.abs(0xAC, 0x0341).abs(0xB9, 0x77AB).abs(0x8D, 0x0343).abs(0xB9, 0x77AC).abs(0x8D, 0x0344)
     a.b(0xA9, 0x01, 0x85, 0x07, 0xA9, 0x08, 0x85, 0x0A).abs(0x4C, 0x784E)
+    # (state 1, a Gohma bat: straight on at its speed (the clock: still), off the room gone; drawn as a fairy, palette 3)
+    a.label("fy_bat").abs(0xAD, 0x066C).br(0xD0, "fy_dr")
+    a.abs(0xBD, 0x0451).b(0x18).abs(0x7D, 0x0444).abs(0x9D, 0x0451).b(0xB5, 0x70).abs(0x7D, 0x0437).b(0x95, 0x70)
+    a.abs(0xBD, 0x045E).b(0x18).abs(0x7D, 0x041F).abs(0x9D, 0x045E).b(0xB5, 0x84).abs(0x7D, 0x0412).b(0x95, 0x84)
+    a.b(0xB5, 0x70, 0x38, 0xE9, 0x10, 0xC9, 0xE0).br(0xB0, "fy_g").b(0xB5, 0x84, 0x38, 0xE9, 0x40, 0xC9, 0xA8)
+    a.br(0x90, "fy_dr")
+    a.label("fy_g").b(0xA9, 0x00).abs(0x9D, 0x034F).b(0x60)
+    # (state 2, a flame: FLAME_T frames ($28), then gone)
+    a.label("fy_fl").b(0xB5, 0x28).br(0xF0, "fy_g").abs(0x20, 0xFA93).b(0xA9, 0x03).abs(0x20, 0x7988)
+    a.b(0xA9, FLAME_TILES[0], 0x85, 0x02, 0xA9, FLAME_TILES[1], 0x85, 0x03, 0x86, 0x08)
+    a.abs(0xAC, 0x0341).abs(0xB9, 0x77AB).abs(0x8D, 0x0343).abs(0xB9, 0x77AC).abs(0x8D, 0x0344)
+    a.b(0xA9, 0x01, 0x85, 0x07, 0xA9, 0x08, 0x85, 0x0A).abs(0x4C, 0x784E)
+    # NE_D1I (the single Digdogger made, the firebat one): D1F 1, its colors; RPG off a bat's or flame's touch
+    a.label("NE_D1I").b(0xA9, 0x01).abs(0x8D, D1F)
+    if not rpg:
+        a.b(0xA9, D1_BAT).abs(0x8D, DMG + FAIRY)
+    a.abs(0xAE, BUF)
+    for k, v in enumerate((0x3F, 0x1D, 0x03) + PURPLE_COLORS + (0xFF,)):
+        a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
+    a.b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF).b(0x60)
+    # NE_D1M (its mini's update, X it; back: 1 - the dark begun, the Keese to make (bank 4); else 0)
+    a.label("NE_D1M").b(0xBA).abs(0xBD, ARG).b(0xAA).abs(0xAD, D1F).b(0xC9, 0x01).br(0xD0, "dm_3")
+    # (phase 1, the mini just out: it waits (a FAIRY, state 3, nothing a frame); the dark; the Keese)
+    a.b(0xB5, 0xAC).abs(0x8D, D1SAVE).b(0xA9, FAIRY).abs(0x9D, 0x034F).b(0xA9, 0x03, 0x95, 0xAC)
+    a.b(0xA9, 0x00).abs(0x9D, 0x0405).abs(0x8D, D1CNT).abs(0xAD, KILLS).abs(0x8D, D1KILL)
+    a.b(0xA5, 0xEB).abs(0x8D, D1ROOM).b(0xA9, 0x02).abs(0x8D, D1F)
+    if not rpg:
+        a.b(0xA9, D1_BITE).abs(0x8D, DMG + KEESE)
+    a.abs(0x20, "ne_kp3").b(0xA9, D1_DARK).abs(0x20, "ne_dpal").b(0xA9, 0x01).abs(0x4C, "dm_ret")
+    # (phase 3: every D1_SHOT frames (not on the clock) a bat from it at Link, BAT_MAX out at most)
+    a.label("dm_3").abs(0xAD, 0x066C).br(0xD0, "dm_0").abs(0xCE, D1T).br(0xD0, "dm_0").b(0xA9, D1_SHOT).abs(0x8D, D1T)
+    a.b(0x86, 0x0D, 0xA9, 0x00, 0x85, 0x0E, 0xA0, 0x0B)
+    a.label("dm_bc").abs(0xB9, 0x034F).b(0xC9, FAIRY).br(0xD0, "dm_bn").b(0xE6, 0x0E)
+    a.label("dm_bn").b(0x88).br(0xD0, "dm_bc").b(0xA5, 0x0E, 0xC9, BAT_MAX).br(0xB0, "dm_0")
+    a.abs(0x20, FIND_SLOT).br(0xF0, "dm_0").b(0x98, 0xAA, 0xA9, FAIRY).abs(0x9D, 0x034F)
+    a.b(0xA9, 0x00).abs(0x9D, 0x0405).b(0x95, 0x28).abs(0x9D, 0x04B2).b(0x95, 0x3D).b(0xA9, FAIRY_ATTR).abs(0x9D, 0x04BF)
+    a.b(0xA4, 0x0D).abs(0xB9, 0x0070).b(0x85, 0x04).abs(0xB9, 0x0084).b(0x85, 0x05).abs(0x20, "baim")
+    a.label("dm_0").b(0xA9, 0x00)
+    a.label("dm_ret").b(0xBA).abs(0x9D, ARG).b(0x60)
+    # NE_D1W (the waiting mini's update, X it; back: 2 - the Keese all gone, the mini back (bank 4); else 0)
+    a.label("NE_D1W").b(0xBA).abs(0xBD, ARG).b(0xAA)
+    a.b(0xA5, 0xEB).abs(0xCD, D1ROOM).br(0xF0, "dw_in")                            # (Link gone: off, the lights)
+    a.b(0xA9, 0x00).abs(0x8D, D1F).abs(0x9D, 0x034F)
+    if not rpg:
+        a.b(0xA9, 0x80).abs(0x8D, DMG + KEESE)
+    a.abs(0x20, "ne_kpb").b(0xA9, 0x00).abs(0x20, "ne_dpal").abs(0x4C, "dw_0")
+    a.label("dw_in").abs(0xAD, D1KILL).abs(0x8D, KILLS)                            # (the Keese's kills don't count)
+    a.b(0xA9, 0x00, 0x85, 0x0E, 0x85, 0x0D).abs(0xAD, D1CNT).b(0xC9, D1_IMMUNE).br(0xB0, "dw_a")
+    a.abs(0xEE, D1CNT).b(0xA9, 0x20, 0x85, 0x0D)                                    # ($0D: young - no weapons)
+    a.label("dw_a").b(0xA0, 0x0B)
+    a.label("dw_l").abs(0xB9, 0x034F).b(0xC9, KEESE).br(0xD0, "dw_f").b(0xE6, 0x0E)
+    a.abs(0xB9, 0x04BF).b(0x29, 0xDF, 0x05, 0x0D).abs(0x99, 0x04BF)
+    # (a bite: Link just hurt ($04F0 his timer) and this Keese on him - a flame there)
+    a.abs(0xAD, 0x04F0).b(0xC9, 0x17).br(0x90, "dw_n")                              # (his timer starts at $18)
+    a.b(0xA5, 0x70, 0x38).abs(0xF9, 0x0070).abs(0x20, "babs").b(0xC9, 0x0C).br(0xB0, "dw_n")
+    a.b(0xA5, 0x84, 0x38).abs(0xF9, 0x0084).abs(0x20, "babs").b(0xC9, 0x0C).br(0xB0, "dw_n")
+    a.b(0xA9, FAIRY).abs(0x99, 0x034F).b(0xA9, 0x02).abs(0x99, 0x00AC).b(0xA9, FLAME_T).abs(0x99, 0x0028)
+    a.b(0xA9, FAIRY_ATTR).abs(0x99, 0x04BF).br(0xD0, "dw_n")
+    a.label("dw_f").b(0xC9, FIRE).br(0xD0, "dw_n").b(0xA9, 0x00).abs(0x99, 0x034F)   # (lag: no statue fire in the dark)
+    a.label("dw_n").b(0x88).br(0xD0, "dw_l").b(0xA5, 0x0E).br(0xD0, "dw_k")
+    a.b(0xA9, 0x03).abs(0x8D, D1F).b(0xA9, D1_SHOT).abs(0x8D, D1T)                    # (none left: the mini, the lights)
+    if not rpg:
+        a.b(0xA9, 0x80).abs(0x8D, DMG + KEESE)
+    a.abs(0x20, "ne_kpb").b(0xA9, 0x00).abs(0x20, "ne_dpal").b(0xA9, 0x02).br(0xD0, "dw_ret")
+    a.label("dw_k").b(0xA5, 0x15, 0x29, 0x1F).br(0xD0, "dw_0").b(0xA9, D1_DARK).abs(0x20, "ne_dpal")   # (the dark kept)
+    a.label("dw_0").b(0xA9, 0x00)
+    a.label("dw_ret").b(0xBA).abs(0x9D, ARG).b(0x60)
+    # KP3 / KPB: the Keese's frames on palette 3 (purple, the dark's) / back to theirs (X kept)
+    kf = _wram(rom, FRAMES + KEESE + 1)
+    kn = _wram(rom, FRAMES + KEESE + 2) - kf
+    kp = _wram(rom, PALT + kf) & 0x03
+    a.label("ne_kp3").b(0xA0, kn - 1)
+    a.label("kp3_l").abs(0xB9, PALT + kf).b(0x09, 0x03).abs(0x99, PALT + kf).b(0x88).br(0x10, "kp3_l").b(0x60)
+    a.label("ne_kpb").b(0xA0, kn - 1)
+    a.label("kpb_l").abs(0xB9, PALT + kf).b(0x29, 0xFC, 0x09, kp).abs(0x99, PALT + kf).b(0x88).br(0x10, "kpb_l").b(0x60)
+    # DPAL: palettes 2 and 3 (PPU $3F08) the fade's step A (X kept)
+    a.label("ne_dpal").b(0x0A, 0x0A, 0x0A, 0x85, 0x0E, 0x8A, 0x48).abs(0xAE, BUF)
+    a.b(0xA9, 0x3F).abs(0x9D, BUF + 1).b(0xA9, 0x08).abs(0x9D, BUF + 2).abs(0x9D, BUF + 3)
+    a.b(0xA4, 0x0E, 0xA9, 0x08, 0x85, 0x0F)
+    a.label("dp_l").abs(0xB9, FADE).abs(0x9D, BUF + 4).b(0xE8, 0xC8, 0xC6, 0x0F).br(0xD0, "dp_l")
+    a.b(0xA9, 0xFF).abs(0x9D, BUF + 4).b(0xE8, 0xE8, 0xE8).abs(0x8E, BUF).b(0x68, 0xAA, 0x60)
+    _aim_code(a)
+
+
+def mode_rpg() -> bool:
+    from . import mode
+    return bool(mode.RPG)
+
+
+def _aim_code(a) -> None:
+    """BAIM (a bat X from $04 / $05, straight at Link: BAT_SPEED, state 1), BDIV, B15, BABS (the Gambitomizer's)."""
+    a.label("baim").b(0xA5, 0x04, 0x95, 0x70, 0xA5, 0x05, 0x95, 0x84)
+    a.b(0xA9, 0x00).abs(0x9D, 0x0451).abs(0x9D, 0x045E)
+    a.b(0xA9, 0x00, 0x85, 0x08, 0xA5, 0x70, 0x38, 0xF5, 0x70).br(0xB0, "bs_x").b(0x49, 0xFF, 0x69, 0x01, 0xE6, 0x08)
+    a.label("bs_x").b(0x85, 0x06, 0xA5, 0x84, 0x38, 0xF5, 0x84).br(0xB0, "bs_y").b(0x49, 0xFF, 0x69, 0x01, 0xA4, 0x08)
+    a.b(0xC8, 0xC8, 0x84, 0x08)
+    a.label("bs_y").b(0x85, 0x07)
+    a.b(0xA5, 0x06, 0xC5, 0x07).br(0xB0, "bs_xm")
+    a.b(0xA5, 0x07, 0x85, 0x0A, 0xA5, 0x06).abs(0x20, "bdiv")
+    a.abs(0x20, "b15").abs(0x9D, 0x0444).b(0x98).abs(0x9D, 0x0437)
+    a.b(0xA9, BAT_SPEED & 0xFF).abs(0x9D, 0x041F).b(0xA9, BAT_SPEED >> 8).abs(0x9D, 0x0412).abs(0x4C, "bs_sg")
+    a.label("bs_xm").b(0xA5, 0x06).br(0xD0, "bs_xn").b(0xE6, 0x06)
+    a.label("bs_xn").b(0xA5, 0x06, 0x85, 0x0A, 0xA5, 0x07).abs(0x20, "bdiv")
+    a.abs(0x20, "b15").abs(0x9D, 0x041F).b(0x98).abs(0x9D, 0x0412)
+    a.b(0xA9, BAT_SPEED & 0xFF).abs(0x9D, 0x0444).b(0xA9, BAT_SPEED >> 8).abs(0x9D, 0x0437)
+    a.label("bs_sg").b(0xA5, 0x08, 0x4A).br(0x90, "bs_sy")
+    a.b(0xA9, 0x00, 0x38).abs(0xFD, 0x0444).abs(0x9D, 0x0444).b(0xA9, 0x00).abs(0xFD, 0x0437).abs(0x9D, 0x0437)
+    a.label("bs_sy").b(0xA5, 0x08, 0x29, 0x02).br(0xF0, "bs_st")
+    a.b(0xA9, 0x00, 0x38).abs(0xFD, 0x041F).abs(0x9D, 0x041F).b(0xA9, 0x00).abs(0xFD, 0x0412).abs(0x9D, 0x0412)
+    a.label("bs_st").b(0xA9, 0x01, 0x95, 0xAC, 0x60)
+    a.label("bdiv").b(0xC5, 0x0A).br(0x90, "bd_0").b(0xA9, 0xFF, 0x60)
+    a.label("bd_0").b(0x85, 0x0C, 0xA9, 0x00, 0x85, 0x0D, 0xA0, 0x08)
+    a.label("bd_l").b(0x06, 0x0D, 0x06, 0x0C).br(0xB0, "bd_s").b(0xA5, 0x0C, 0xC5, 0x0A).br(0x90, "bd_n")
+    a.label("bd_s").b(0xA5, 0x0C, 0x38, 0xE5, 0x0A, 0x85, 0x0C, 0xE6, 0x0D)
+    a.label("bd_n").b(0x88).br(0xD0, "bd_l").b(0xA5, 0x0D, 0x60)
+    a.label("b15").b(0x85, 0x0E, 0x4A, 0x18, 0x65, 0x0E, 0x08, 0xA0, 0x00, 0x28).br(0x90, "b15r").b(0xC8)
+    a.label("b15r").b(0x60)
+    a.label("babs").br(0xB0, "bab_r").b(0x49, 0xFF, 0x69, 0x01)
+    a.label("bab_r").b(0x60)
 
 
 def apply(rom: bytearray, rpg: bool) -> dict:
@@ -288,16 +440,52 @@ def apply(rom: bytearray, rpg: bool) -> dict:
     a.b(0x98).br(0xF0, "aq_g").b(0xC9, 0x01).br(0xF0, "aq_1").abs(0x4C, AQ_REST)
     a.label("aq_1").abs(0x4C, AQ_SHOOT)
     a.label("aq_g").abs(0x4C, AQ_UPDATE)
-    # FYU (UpdateObject's entry for FAIRY, X it): the move and draw (bank 8), then - still here - the cave flame's
-    # touch
-    a.label("fyu").b(0x8A, 0xA2, FN["NE_FYDR"]).abs(0x20, GATE).b(0xAA).abs(0xBD, 0x034F).br(0xF0, "fu_r")
+    # FYU (UpdateObject's entry for FAIRY, X it): state 3 the firebat Digdogger's waiting mini (bank 8's D1W; 2: the
+    # mini back); else the move and draw (bank 8), then - still here - the cave flame's touch
+    a.label("fyu").b(0xB5, 0xAC, 0xC9, 0x03).br(0xD0, "fu_m").b(0x8A, 0xA2, FN["NE_D1W"]).abs(0x20, GATE)
+    a.b(0xC9, 0x02).br(0xF0, "fu_b").b(0x60)
+    a.label("fu_b").abs(0xAE, 0x0340).b(0xA9, DMINI).abs(0x9D, 0x034F).abs(0x20, "ninit_o")                 # (the mini again: its make,
+    a.abs(0xAD, D1SAVE).b(0x95, 0xAC, 0xA9, 0x01).abs(0x9D, 0x046B).b(0x60)               #  its state back)
+    a.label("fu_m").b(0x8A, 0xA2, FN["NE_FYDR"]).abs(0x20, GATE).b(0xAA).abs(0xBD, 0x034F).br(0xF0, "fu_r")
     a.abs(0x4C, FAIRY_TOUCH)
     a.label("fu_r").b(0x60)
+    # NINIT_O (X a slot, its type in): the game's InitObject for it ($0340 kept); X kept
+    a.label("ninit_o").abs(0xAD, 0x0340).b(0x48).abs(0x8E, 0x0340).abs(0x20, INITOBJ).abs(0xAE, 0x0340)
+    a.b(0x68).abs(0x8D, 0x0340).b(0x60)
+    # D1U (UpdateObject's entry for the mini, X it): the firebat one's frame first (bank 8; 1: the dark begun - its
+    # Keese), then the game's update while it's still the mini
+    a.label("d1u").abs(0xAD, D1F).br(0xD0, "du_on").abs(0x4C, "du_g")
+    a.label("du_on").b(0x8A, 0x48, 0xA2, FN["NE_D1M"]).abs(0x20, GATE).b(0xA8, 0x68, 0xAA)
+    a.b(0xC0, 0x01).br(0xF0, "du_ks").abs(0x4C, "du_c")
+    a.label("du_ks").b(0x8A, 0x48, 0xA9, D1_KEESE, 0x85, 0x0C, 0xA5, 0x18, 0x45, 0x15, 0x85, 0x0A)
+    a.label("du_k").abs(0x20, FIND_SLOT).br(0xF0, "du_x").b(0x98, 0xAA, 0xA9, KEESE).abs(0x9D, 0x034F).abs(0x20, "ninit_o")
+    a.b(0xA9, 0x00).abs(0x9D, 0x0405).abs(0xBD, 0x04BF).b(0x09, 0x20).abs(0x9D, 0x04BF)   # (no cloud; young)
+    # (at a random square of the room: x $20 + 16 x 0-11, y $5D + 16 x 0-6; not within $18 of Link)
+    a.b(0xA5, 0x0A, 0x18, 0x69, 0x47, 0x85, 0x0A)                                   # (each the next square)
+    a.label("du_p").b(0xA5, 0x0A, 0x29, 0x0F, 0xC9, 0x0C).br(0x90, "du_xx").b(0xE9, 0x0C)
+    a.label("du_xx").b(0x0A, 0x0A, 0x0A, 0x0A, 0x69, 0x20, 0x95, 0x70, 0xA5, 0x0A, 0x4A, 0x4A, 0x4A, 0x4A, 0x29, 0x07)
+    a.b(0xC9, 0x07).br(0x90, "du_yy").b(0xA9, 0x03)
+    a.label("du_yy").b(0x0A, 0x0A, 0x0A, 0x0A, 0x69, 0x5D, 0x95, 0x84)
+    for c, lab in ((0x70, "du_dx"), (0x84, "du_dy")):
+        a.b(0xB5, c, 0x38, 0xE5, c).br(0xB0, lab).b(0x49, 0xFF, 0x69, 0x01)
+        a.label(lab).b(0xC9, 0x18).br(0xB0, "du_ok")
+    a.b(0xA5, 0x0A, 0x18, 0x69, 0x35, 0x85, 0x0A).br(0xD0, "du_p")                # (too near: the next square)
+    a.label("du_ok").b(0xC6, 0x0C).br(0xD0, "du_k")
+    a.label("du_x").b(0x68, 0xAA, 0x60)
+    a.label("du_c").abs(0xBD, 0x034F).b(0xC9, DMINI).br(0xF0, "du_g").b(0x60)
+    a.label("du_g").abs(0x4C, 0x0000)    # (patched: the mini's own update)
+    LABELS["du_orig"] = a.org + len(a.out) - 2
+    # ND1 (the single Digdogger made; X, Y kept): the firebat one by the threat value (bank 8's D1I), else D1F 0
+    a.label("nd1").b(0x98, 0x48).abs(0x20, "nsum").b(0xC9, CUR["d_at"]).br(0x90, "n1_n")
+    a.b(0x8A, 0xA2, FN["NE_D1I"]).abs(0x20, GATE).b(0xAA).br(0xD0, "n1_o")
+    a.label("n1_n").b(0xA9, 0x00).abs(0x8D, D1F)
+    a.label("n1_o").b(0x68, 0xA8, 0x60)
     # NINIT (Y a type, X kept, Y kept): the new kinds' inits
     a.label("ninit").b(0xC0, OCT_SLOW).br(0xF0, "ni_o").b(0xC0, OCT_FAST).br(0xD0, "ni_k")
     a.label("ni_o").abs(0x4C, "noc")
     a.label("ni_k").b(0xC0, KNUT).br(0xD0, "ni_a").abs(0x4C, "ndk")
-    a.label("ni_a").b(0xC0, AQUA).br(0xD0, "ni_r").abs(0x4C, "npd")
+    a.label("ni_a").b(0xC0, AQUA).br(0xD0, "ni_d").abs(0x4C, "npd")
+    a.label("ni_d").b(0xC0, DIG1).br(0xD0, "ni_r").abs(0x4C, "nd1")
     a.label("ni_r").b(0x60)
     # SPC: C set on an overworld screen with a rock or gravestone to push, or in a level (palette 3 not the
     # overworld's); X, Y kept
@@ -315,8 +503,9 @@ def apply(rom: bytearray, rpg: bool) -> dict:
         knut_check(a, "tg_e", "tg_p")
         a.label("tg_e").b(0xA9, CUR["k_hp"], 0x60)
         a.label("tg_p")
-        pd_check(a, "tg_f", "tg_n")
+        pd_check(a, "tg_f", "tg_m")
         a.label("tg_f").b(0xA9, CUR["p_hp"], 0x60)
+        a.label("tg_m").b(0xC0, DMINI).br(0xD0, "tg_n").abs(0xAD, D1F).br(0xF0, "tg_n").b(0xA9, CUR["d_hp"], 0x60)
         a.label("tg_n").abs(0xB9, 0x0000)   # (patched: z1rpg.enemies' table)
         LABELS["tget_tbl"] = a.org + len(a.out) - 2
         a.b(0x60)
@@ -334,8 +523,10 @@ def apply(rom: bytearray, rpg: bool) -> dict:
         knut_check(a, "no_e", "no_p")
         a.label("no_e").b(0x68, 0xA8, 0x68, 0xA9, KNUT_HP, 0x60)
         a.label("no_p")
-        pd_check(a, "no_q", "no_o")
+        pd_check(a, "no_q", "no_m")
         a.label("no_q").b(0x68, 0xA8, 0x68, 0xA9, PD_HP, 0x60)
+        a.label("no_m").b(0xC0, DMINI).br(0xD0, "no_o").abs(0xAD, D1F).br(0xF0, "no_o")
+        a.b(0x68, 0xA8, 0x68, 0xA9, D1_HP, 0x60)
         a.label("no_o").b(0x68, 0xA8, 0x68, 0x60)
     # FACE (the walkers' turn to face Link, lined up: STY ObjDir,X / LDA $18,X; any walker, only then): a Darkernut
     # stops to throw - with 3 monsters or fewer in the room, no sword out, at most 2 pausing
@@ -446,6 +637,9 @@ def apply(rom: bytearray, rpg: bool) -> dict:
     t = R.off(7, UPDATE_TABLE) + 2 * FAIRY
     assert rom[t:t + 2] == rom[R.off(7, UPDATE_TABLE):R.off(7, UPDATE_TABLE) + 2], "type $19: DoNothing"
     rom[t:t + 2] = bytes([L["fyu"] & 0xFF, L["fyu"] >> 8])
+    t = R.off(7, UPDATE_TABLE) + 2 * DMINI
+    R.patch(rom, 4, LABELS["du_orig"], b"\x00\x00", bytes(rom[t:t + 2]), "newenemies: the mini's update")
+    rom[t:t + 2] = bytes([L["d1u"] & 0xFF, L["d1u"] >> 8])
     t = R.off(7, UPDATE_TABLE) + 2 * AQUA
     assert rom[t:t + 2] == bytes([AQ_UPDATE & 0xFF, AQ_UPDATE >> 8]), "Aquamentus' update"
     R.expect(rom, R.off(4, AQ_UPDATE), bytes.fromhex("ad6c06d00620a29720ef97"), "newenemies: Aquamentus' update")

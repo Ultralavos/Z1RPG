@@ -530,7 +530,7 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
     if newenemies.ON:                           # (the test branch: z1rpg.newenemies' bank 8 routines)
         from .asm import Asm
         a8 = Asm(space.next_free(out, "bank8"))
-        newenemies.code8(a8, g)
+        newenemies.code8(a8, g, out)
         c8 = a8.final()
         assert space.alloc(out, "bank8", c8) == a8.org
         code.labels.update(a8.labels)
@@ -693,7 +693,7 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
         if gamb:
             gambitize.gtake(a, g)
         if newenemies.ON:
-            newenemies.code8(a, g)
+            newenemies.code8(a, g, out)
         if hud_on:
             tweaks.blank_name(out)              # (owner 2026-12-20: z1rpg.counter writes the name - none as it loads)
         code = a.final()
