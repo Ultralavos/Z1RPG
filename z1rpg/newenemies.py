@@ -59,6 +59,12 @@ Gambitomizer's: Bombamentus' colors (palette 3: MPAL); its heads shoot nothing (
 apart) a red bomb for each head still on, GM_GAP frames apart (24: 16 lagged in RPG on), the first on Link's square,
 the rest on random ones; bombs don't hurt it (its parts' masks). RPG off 6 hits a head, touch 2 hearts, bombs 3;
 RPG on 50-65 a head, touch 25-35, bombs 30-40, XP 25-35. Bank 8's GMFR (from MANU, its first part only).
+Bomber Wizzrobes (owner 2026-12-24): the red Wizzrobes ($24) from the seed's value (OFF_W_AT 19-21, ON_W_AT 20-24),
+as the Gambitomizer's: the dark colors (palette 3); WIZ_DROP into its visible time it leaves a red bomb where it
+stands (WDROP), and one as it dies (RPG off WDEATH, bank 7 $FCBD; RPG on stats' KILL) - at most WIZ_BOMBS out, none
+within 16 px of another; bombs don't hurt it, of the fires only the candles' flames do (WCHK: the blue's third hit
+kills it - RPG off 4 a hit of its 12 - the red's first; the Fire Rod none, as every Wizzrobe). RPG off 12 hits,
+touch 2 hearts, bombs 3; RPG on 45-55, touch 25-30, bombs 30-40, XP its own + 5.
 DARKF (each red Octorok's init sets it: 1 dark, 0 not) is what the other parts read; every red Octorok in a room is
 made with the same value. Hooks (bank 4): the walkers' shot ($8832, once a shot), a rock's draw ($832A), a shot's
 end ($833B); RPG off the spawn's health (fixed bank $FD64: JSR $B000); RPG on z1rpg.enemies' HP calls NDARK.
@@ -133,6 +139,16 @@ STATUE_TIMES = (0x50, 0x80, 0xF0, 0x60)  # (the volleys' gaps: the statues' relo
 MSHOT_AT, MSHOT_BYTES = 0xA217, bytes.fromhex("a95620af82")    # bank 4: a head's fireball
 MPAL_AT, MPAL_BYTES = 0xA2F6, bytes.fromhex("29800901208879")  # its draw: AND #$80 / ORA #1 / JSR $7988
 MAN_UPDATE = 0xA187
+# (owner 2026-12-24) the Bomber Wizzrobes: the red ones ($24, the teleporting ones)
+WIZ, WIZF = 0x24, 0x018A
+OFF_W_AT, ON_W_AT = (19, 21), (20, 24)  # (owner 2026-12-24) its value: 20 +/- 1, 22 +/- 2
+WIZ_HP, WIZ_TOUCH, WIZ_BLUE_OFF = 0xC0, 0x02, 0x40   # (RPG off: 12 hits, touch 2 hearts; the blue candle 4 a hit)
+WIZ_DROP, WIZ_MASK, WIZ_BOMBS = 0x84, 0xDE, 3   # (its visible time's drop; the mask: fire hurts ($20), bombs don't
+                                        #  ($08); red bombs out at most)
+WDROP_AT, WDROP_BYTES = 0xA035, bytes.fromhex("b5acc9b0")                    # bank 4: its visible time's count
+WCHK_AT, WCHK_BYTES = 0xA052, bytes.fromhex("a01020dc7ca01120dc7c")        # its bomb / fire checks
+WDEATH_AT = 0xFCBD                      # bank 7: the death's kill count (RPG off: LDA $034F,X)
+CHECK_BF, COLLIDE, HIT, KNOCK, CANDLE = 0x7CDC, 0x7DFB, 0x7C16, 0x7E26, 0x065B
 INITOBJ = 0xFD41                        # (fixed bank, bank 4 in: InitObject for the slot $0340, its type in)
 BUF = 0x0301                            # the tile buffer's length (its data from $0302)
 CUR = {}                                # this seed's: at (the value), and RPG on hp, touch, bomb, xp
@@ -183,6 +199,9 @@ def roll(seed, rpg: bool) -> dict:
     # dark Patra's threat value
     CUR.update(m_hp=rng.randint(50, 65), m_touch=rng.randint(25, 35), m_bomb=rng.randint(30, 40),
                m_xp=rng.randint(25, 35), m_at=rng.randint(*(ON_T_AT if rpg else OFF_T_AT)))
+    # (owner 2026-12-24) the Bomber Wizzrobe: RPG on 45-55, touch 25-30, bombs 30-40, XP its own + 5
+    CUR.update(w_hp=rng.randint(45, 55), w_touch=rng.randint(25, 30), w_bomb=rng.randint(30, 40),
+               w_at=rng.randint(*(ON_W_AT if rpg else OFF_W_AT)))
     return CUR
 
 
@@ -496,7 +515,7 @@ def _init8(a, rom, rpg) -> None:
     kn = _wram(rom, FRAMES + KNUT_BLUE + 1) - kfirst
     a.label("NE_INIT").b(0xBA).abs(0xBD, ARG).b(0xAA).abs(0xBC, 0x034F)
     for t, lab in ((OCT_SLOW, "noc"), (OCT_FAST, "noc"), (KNUT, "ndk"), (AQUA, "npd"), (DIG1, "nd1"),
-                   (PATRA[0], "npat"), (PATRA[1], "npat"), (MANH, "nman")):
+                   (PATRA[0], "npat"), (PATRA[1], "npat"), (MANH, "nman"), (WIZ, "nwz")):
         a.b(0xC0, t).br(0xD0, f"ni8_{t:02x}").abs(0x4C, lab)
         a.label(f"ni8_{t:02x}")
     a.b(0x60)
@@ -514,8 +533,10 @@ def _init8(a, rom, rpg) -> None:
         a.b(0x18).abs(0x6D, SUM).abs(0x8D, SUM)
         a.label("ns_h").abs(0xAD, SUM).b(0x60)
     # each kind's init (X the object, Y kept): its flag by the threat value; RPG off its touch; its frames' palette
+    wfirst = _wram(rom, FRAMES + WIZ + 1)
     for tag, flag, at, first, n, typ, touch in (("oc", DARKF, CUR["at"], ofirst, on_, OCT_SLOW, OFF_TOUCH),
-                                                ("dk", KNUTF, CUR["k_at"], kfirst, kn, KNUT, KNUT_TOUCH)):
+                                                ("dk", KNUTF, CUR["k_at"], kfirst, kn, KNUT, KNUT_TOUCH),
+                                                ("wz", WIZF, CUR["w_at"], wfirst, 4, WIZ, WIZ_TOUCH)):
         pal = _wram(rom, PALT + first) & 0x03
         a.label("n" + tag).b(0x98, 0x48).abs(0x20, "nsum").b(0xA0, 0x00, 0xC9, at).br(0x90, tag + "_v").b(0xC8)
         a.label(tag + "_v").abs(0x8C, flag)
@@ -525,7 +546,9 @@ def _init8(a, rom, rpg) -> None:
             if typ == OCT_SLOW:
                 a.abs(0x8D, DMG + OCT_FAST)
         a.b(0x8A, 0x48).b(0xC0, 0x00).br(0xF0, tag + "_q0")
-        if typ == KNUT:                  # (a level: palette 3 is the bosses' - the dark colors sent, once a frame)
+        if typ == WIZ:                   # (a Bomber: its flame hits counted from 0 - WFIRE)
+            a.b(0xA9, 0x00).abs(0x9D, 0x046B)
+        if typ in (KNUT, WIZ):           # (a level: palette 3 is the bosses' - the dark colors sent, once a frame)
             a.b(0xA5, 0x10).br(0xF0, tag + "_ow")
             a.b(0xA5, 0x15).abs(0xCD, PALF).br(0xF0, tag + "_p0").abs(0x8D, PALF).abs(0xAE, BUF)
             for k, v in enumerate((0x3F, 0x1D, 0x03) + DARK_COLORS + (0xFF,)):
@@ -641,6 +664,44 @@ def apply(rom: bytearray, rpg: bool) -> dict:
     a.abs(0xCE, PTIME).br(0xD0, "pk_r").b(0xA9, PAT_T).abs(0x8D, PTIME)
     a.b(0x8A, 0x48, 0xA2, FN["NE_PFIRE"]).abs(0x20, GATE).b(0x68, 0xAA)
     a.label("pk_r").b(0x60)
+    # WDROP (a red Wizzrobe's visible time, X; the game's LDA $AC,X / CMP #$B0 after): a Bomber's red bomb at WIZ_DROP
+    a.label("wdrop").abs(0xAD, WIZF).br(0xF0, "wd_r").b(0xB5, 0xAC, 0xC9, WIZ_DROP).br(0xD0, "wd_r").abs(0x20, "wbomb")
+    a.label("wd_r").b(0xB5, 0xAC, 0xC9, 0xB0, 0x60)
+    # WCHK (its bomb / fire checks, X): the game's; a Bomber's the fire only (WIZ_MASK) - the blue candle's third
+    # hit kills it (each a third: RPG off 4 of its 12), the red's first
+    a.label("wchk").abs(0xBD, 0x034F).b(0xC9, WIZ).br(0xD0, "wc_o").abs(0xAD, WIZF).br(0xD0, "wc_u")
+    a.label("wc_o").b(0xA0, 0x10).abs(0x20, CHECK_BF).b(0xA0, 0x11).abs(0x4C, CHECK_BF)
+    a.label("wc_u").b(0xA9, WIZ_MASK).abs(0x9D, 0x04B2).b(0xA0, 0x10).abs(0x20, "wfire").b(0xA0, 0x11)
+    a.label("wfire").b(0x84, 0x00).abs(0xB9, 0x00AC).b(0xC9, 0x20).br(0x90, "wf_r")          # (a fire: $20 and up)
+    a.b(0xA9, 0x20, 0x85, 0x09, 0xA9, 0x0E, 0x85, 0x0D)
+    a.abs(0xB9, 0x0070).b(0x18, 0x69, 0x08, 0x85, 0x04).abs(0xB9, 0x0084).b(0x18, 0x69, 0x08, 0x85, 0x05)
+    a.b(0xA5, 0x0D).abs(0x20, COLLIDE).br(0xF0, "wf_r")
+    a.abs(0xAD, CANDLE).b(0xC9, 0x02).br(0xB0, "wf_k").abs(0xFE, 0x046B).abs(0xBD, 0x046B).b(0xC9, 0x03).br(0xB0, "wf_k")
+    a.b(0xA9, 0x01 if rpg else WIZ_BLUE_OFF).br(0xD0, "wf_d")
+    a.label("wf_k").b(0xA9, 0xFF)
+    a.label("wf_d").b(0x85, 0x07).abs(0x20, HIT)
+    a.abs(0xBD, 0x04B2).b(0x25, 0x09).br(0xD0, "wf_r").abs(0x20, KNOCK)
+    a.label("wf_r").b(0x60)
+    if not rpg:                         # WDEATH (RPG off: the death's kill count, X): a Bomber leaves a red bomb
+        a.label("wdeath").abs(0xBD, 0x034F).b(0xC9, WIZ).br(0xD0, "wx_r").abs(0xAD, WIZF).br(0xF0, "wx_r")
+        a.abs(0x20, "wbomb")
+        a.label("wx_r").abs(0xBD, 0x034F).b(0x60)
+    # WBOMB (X the Wizzrobe): a red bomb (BOMB, lit then the blast) at its feet; at most WIZ_BOMBS out, none within
+    # 16 px of another (X, Y kept)
+    a.label("wbomb").b(0x98, 0x48, 0xA9, 0x00, 0x85, 0x0E, 0xA0, 0x0B)
+    a.label("wb_l").abs(0xB9, 0x034F).b(0xC9, BOMB).br(0xD0, "wb_n").b(0xE6, 0x0E)
+    a.b(0xB5, 0x70, 0x18, 0x69, 0x04, 0x38).abs(0xF9, 0x0070).abs(0x20, "abs").b(0xC9, 0x10).br(0xB0, "wb_n")
+    a.b(0xB5, 0x84, 0x38).abs(0xF9, 0x0084).abs(0x20, "abs").b(0xC9, 0x10).br(0x90, "wb_x")
+    a.label("wb_n").b(0x88).br(0xD0, "wb_l")
+    a.b(0xA5, 0x0E, 0xC9, WIZ_BOMBS).br(0xB0, "wb_x")
+    a.abs(0x20, FIND_SLOT).br(0xF0, "wb_x")
+    a.b(0x8A, 0x48, 0x98, 0xAA, 0xA9, BOMB).abs(0x9D, 0x034F)
+    a.b(0xA9, 0x00).abs(0x9D, 0x0405).b(0x95, 0xAC, 0x95, 0x28).abs(0x9D, 0x04B2)
+    a.abs(0xBD, 0x04BF).b(0x09, 0x20).abs(0x9D, 0x04BF)
+    a.b(0x68, 0xA8, 0x94, 0x98)
+    a.abs(0xB9, 0x0070).b(0x18, 0x69, 0x04, 0x95, 0x70).abs(0xB9, 0x0084).b(0x95, 0x84)
+    a.b(0x98, 0xAA)
+    a.label("wb_x").b(0x68, 0xA8, 0x60)
     # MANU (UpdateObject's entry for Manhandla, X a part): bone grey, bank 8's frame first; then the game's
     a.label("manu").abs(0xAD, MANF).br(0xF0, "mu_g").b(0x8A, 0x48, 0xA2, FN["NE_GMFR"]).abs(0x20, GATE).b(0x68, 0xAA)
     a.label("mu_g").abs(0x4C, MAN_UPDATE)
@@ -652,7 +713,7 @@ def apply(rom: bytearray, rpg: bool) -> dict:
     a.label("mp_o").abs(0x4C, 0x7988)
     # NINIT (Y a type, X kept, Y kept): the new kinds' inits (bank 8's NE_INIT)
     a.label("ninit")
-    for t in (OCT_SLOW, OCT_FAST, KNUT, AQUA, DIG1, PATRA[0], MANH):
+    for t in (OCT_SLOW, OCT_FAST, KNUT, AQUA, DIG1, PATRA[0], MANH, WIZ):
         a.b(0xC0, t).br(0xF0, "ni_go")
     a.b(0xC0, PATRA[1]).br(0xD0, "ni_r")
     a.label("ni_go").b(0x98, 0x48, 0x8A, 0x48, 0xA2, FN["NE_INIT"]).abs(0x20, GATE).b(0x68, 0xAA, 0x68, 0xA8)
@@ -675,7 +736,8 @@ def apply(rom: bytearray, rpg: bool) -> dict:
         a.label("tg_s")
         pat_check(a, EYES, "tg_u", "tg_w")
         a.label("tg_u").b(0xA9, CUR["t_eye"], 0x60)
-        a.label("tg_w").b(0xC0, MANH).br(0xD0, "tg_n").abs(0xAD, MANF).br(0xF0, "tg_n").b(0xA9, CUR["m_hp"], 0x60)
+        a.label("tg_w").b(0xC0, MANH).br(0xD0, "tg_z").abs(0xAD, MANF).br(0xF0, "tg_z").b(0xA9, CUR["m_hp"], 0x60)
+        a.label("tg_z").b(0xC0, WIZ).br(0xD0, "tg_n").abs(0xAD, WIZF).br(0xF0, "tg_n").b(0xA9, CUR["w_hp"], 0x60)
         a.label("tg_n").abs(0xB9, 0x0000)   # (patched: z1rpg.enemies' table)
         LABELS["tget_tbl"] = a.org + len(a.out) - 2
         a.b(0x60)
@@ -702,8 +764,10 @@ def apply(rom: bytearray, rpg: bool) -> dict:
         a.label("no_q").b(0x68, 0xA8, 0x68, 0xA9, PD_HP, 0x60)
         a.label("no_m").b(0xC0, DMINI).br(0xD0, "no_mh").abs(0xAD, D1F).br(0xF0, "no_mh")
         a.b(0x68, 0xA8, 0x68, 0xA9, D1_HP, 0x60)
-        a.label("no_mh").b(0xC0, MANH).br(0xD0, "no_o").abs(0xAD, MANF).br(0xF0, "no_o")
+        a.label("no_mh").b(0xC0, MANH).br(0xD0, "no_wz").abs(0xAD, MANF).br(0xF0, "no_wz")
         a.b(0x68, 0xA8, 0x68, 0xA9, M_HP, 0x60)
+        a.label("no_wz").b(0xC0, WIZ).br(0xD0, "no_o").abs(0xAD, WIZF).br(0xF0, "no_o")
+        a.b(0x68, 0xA8, 0x68, 0xA9, WIZ_HP, 0x60)
         a.label("no_o").b(0x68, 0xA8, 0x68, 0x60)
     # FACE (the walkers' turn to face Link, lined up: STY ObjDir,X / LDA $18,X; any walker, only then): a Darkernut
     # stops to throw - with 3 monsters or fewer in the room, no sword out, at most 2 pausing
@@ -834,6 +898,13 @@ def apply(rom: bytearray, rpg: bool) -> dict:
     R.expect(rom, R.off(4, PAUSE), bytes.fromhex("a50148a000bdf004"), "newenemies: the Stalfos' pause")
     R.patch(rom, 4, SW_AT, bytes.fromhex("2079b1"), bytes([0x20, L["sw4"] & 0xFF, L["sw4"] >> 8]),
             "newenemies: the Stalfos' pause's throw")
+    R.patch(rom, 4, WDROP_AT, WDROP_BYTES, bytes([0x20, L["wdrop"] & 0xFF, L["wdrop"] >> 8, 0xEA]),
+            "newenemies: a red Wizzrobe's visible time")
+    R.patch(rom, 4, WCHK_AT, WCHK_BYTES, bytes([0x20, L["wchk"] & 0xFF, L["wchk"] >> 8]) + b"\xEA" * 7,
+            "newenemies: a red Wizzrobe's bomb / fire checks")
+    if not rpg:
+        R.patch(rom, 7, WDEATH_AT, bytes.fromhex("bd4f03"), bytes([0x20, L["wdeath"] & 0xFF, L["wdeath"] >> 8]),
+                "newenemies: the death's kill count")
     t = R.off(7, UPDATE_TABLE) + 2 * MANH
     assert rom[t:t + 2] == bytes([MAN_UPDATE & 0xFF, MAN_UPDATE >> 8]), "Manhandla's update"
     rom[t:t + 2] = bytes([L["manu"] & 0xFF, L["manu"] >> 8])
@@ -871,6 +942,8 @@ def spoiler() -> str:
               f"{CUR['t_touch']} / {CUR['t_etouch']}, beams {CUR['t_beam']}, {CUR['t_xp']} XP\n")
         s += (f"  the bone grey Manhandla (threat value {CUR['m_at']}): {CUR['m_hp']} a head, touch {CUR['m_touch']}, "
               f"bombs {CUR['m_bomb']}, {CUR['m_xp']} XP\n")
+        s += (f"  Bomber Wizzrobes (threat value {CUR['w_at']}): {CUR['w_hp']} health, touch {CUR['w_touch']}, "
+              f"bombs {CUR['w_bomb']}\n")
     else:
         s += f"  dark Octoroks (threat value {CUR['at']}): 4 hits, touch 1 heart, red bomb 3 hearts\n"
         s += f"  Darkernuts (threat value {CUR['k_at']}): 6 hits, touch 2 hearts, sword 2 hearts\n"
@@ -878,4 +951,5 @@ def spoiler() -> str:
         s += f"  the firebat Digdogger (threat value {CUR['d_at']}): mini 12 hits, Keese bite 2 hearts, bats 1\n"
         s += f"  the dark Patras (threat value {CUR['t_at']}): touch 2 hearts, beams 2 hearts\n"
         s += f"  the bone grey Manhandla (threat value {CUR['m_at']}): 6 hits a head, touch 2 hearts, bombs 3\n"
+        s += f"  Bomber Wizzrobes (threat value {CUR['w_at']}): 12 hits, touch 2 hearts, bombs 3\n"
     return s

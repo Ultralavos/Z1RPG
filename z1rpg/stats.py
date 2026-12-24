@@ -399,9 +399,13 @@ def _routines(a: Asm, g: Gate):
         a.label("dm_va")
         a.b(0xC0, NE.MANH).br(0xD0, "dm_vb").abs(0xAD, NE.MANF).br(0xF0, "dm_vb")
         a.b(0xA9, NE.CUR["m_touch"]).abs(0x8D, TMP).abs(0x4C, "dm_d0")
-        a.label("dm_vb").b(0xC0, NE.BOMB).br(0xD0, "dm_vc").abs(0xAD, NE.MANF).br(0xF0, "dm_vc")
+        a.label("dm_vb").b(0xC0, NE.BOMB).br(0xD0, "dm_vc").abs(0xAD, NE.MANF).br(0xF0, "dm_vd")
         a.b(0xA9, NE.CUR["m_bomb"]).abs(0x8D, TMP).abs(0x4C, "dm_d0")
-        a.label("dm_vc")
+        a.label("dm_vd").abs(0xAD, NE.WIZF).br(0xF0, "dm_vc")
+        a.b(0xA9, NE.CUR["w_bomb"]).abs(0x8D, TMP).abs(0x4C, "dm_d0")
+        a.label("dm_vc").b(0xC0, NE.WIZ).br(0xD0, "dm_ve").abs(0xAD, NE.WIZF).br(0xF0, "dm_ve")
+        a.b(0xA9, NE.CUR["w_touch"]).abs(0x8D, TMP).abs(0x4C, "dm_d0")
+        a.label("dm_ve")
     a.b(0xC0, 0x5B).br(0xF0, "dm_5b").b(0xC0, 0x57).br(0xF0, "dm_57")
     a.abs(0xB9, "dmgv").br(0xF0, "dm_g").abs(0x8D, TMP).abs(0x4C, "dm_d0")       # a set damage
     # (owner 2026-12-14) a Moblin's arrow ($5B): MOBLIN_ARROW[0] with a red Moblin ($04) in the room, else [1];
@@ -521,7 +525,19 @@ def _routines(a: Asm, g: Gate):
     a.label("SYNC").abs(0x4C, "sync")
     # ---- KILL: the game's kill count, then XP and levels. The argument: the object's slot.
     a.label("KILL").b(0xBA).abs(0xBD, ARG).b(0xAA).abs(0xBD, 0x034F).b(0xC9, 0x11).br(0xF0, "kl_c").abs(0xEE, 0x034F)
-    a.label("kl_c").abs(0xBD, 0x034F).b(0xC9, 0x4B).br(0x90, "kl_v").b(0x60)
+    a.label("kl_c")
+    from . import newenemies as NE
+    if NE.on():                         # (the test branch: a Bomber Wizzrobe leaves a red bomb as it dies)
+        a.abs(0xBD, 0x034F).b(0xC9, NE.WIZ).br(0xD0, "kl_wn").abs(0xAD, NE.WIZF).br(0xF0, "kl_wn")
+        a.b(0xA9, 0x00, 0x85, 0x0E, 0xA0, 0x0B)
+        a.label("kl_wc").abs(0xB9, 0x034F).b(0xC9, NE.BOMB).br(0xD0, "kl_wd").b(0xE6, 0x0E)
+        a.label("kl_wd").b(0x88).br(0xD0, "kl_wc").b(0xA5, 0x0E, 0xC9, NE.WIZ_BOMBS).br(0xB0, "kl_wn")
+        a.abs(0x20, NE.FIND_SLOT).br(0xF0, "kl_wn").b(0xA9, NE.BOMB).abs(0x99, 0x034F).b(0xA9, 0x00)
+        a.abs(0x99, 0x0405).abs(0x99, 0x00AC).abs(0x99, 0x0028).abs(0x99, 0x04B2)
+        a.abs(0xB9, 0x04BF).b(0x09, 0x20).abs(0x99, 0x04BF)
+        a.b(0xB5, 0x70, 0x18, 0x69, 0x04).abs(0x99, 0x0070).b(0xB5, 0x84).abs(0x99, 0x0084)
+        a.label("kl_wn")
+    a.abs(0xBD, 0x034F).b(0xC9, 0x4B).br(0x90, "kl_v").b(0x60)
     # (owner 2026-12-14) a little Digdogger ($18): XP only for the last one (no other $18 in the room)
     # (owner 2026-12-14) Patra's small eyes ($25, $26): no XP (Patra's own death gives it all)
     a.label("kl_v").b(0xC9, 0x25).br(0xF0, "kl_no").b(0xC9, 0x26).br(0xD0, "kl_v1")
@@ -554,6 +570,9 @@ def _routines(a: Asm, g: Gate):
         a.b(0xC0, NE.MANH).br(0xD0, "kl_v9").abs(0xAD, NE.MANF).br(0xF0, "kl_v9")
         a.b(0xA9, NE.CUR["m_xp"]).abs(0x4C, "kl_a")
         a.label("kl_v9")
+        a.b(0xC0, NE.WIZ).br(0xD0, "kl_va").abs(0xAD, NE.WIZF).br(0xF0, "kl_va")
+        a.b(0xA9, min(255, XP_VALUE.get(NE.WIZ, 0) + 5)).abs(0x4C, "kl_a")
+        a.label("kl_va")
     a.abs(0xB9, "xpv").br(0xF0, "kl_f").abs(0x4C, "kl_a")              # a set value
     a.label("kl_f").b(0x98, 0x4A, 0xAA).abs(0xBD, HP_TABLE).abs(0x8D, TMP)                  # health: the type's nibble
     a.b(0x98, 0x29, 0x01).br(0xD0, "kl_lo").abs(0xAD, TMP).b(0x4A, 0x4A, 0x4A, 0x4A).abs(0x8D, TMP)
