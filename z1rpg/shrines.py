@@ -370,6 +370,11 @@ def _build_rooms(world, sh, rng):
                                                                                #  waits behind the guardian)
             continue
         _drops(rooms, (ent, guard, prize), rng)
+        from gambit.roar import sound_of        # (owner 2026-12-25: the rooms next to the guardian's roar while it
+        snd = sound_of(rooms[guard].enemy)      #  lives - as Ganon's; the level's boss room the guardian's, $6BBC)
+        for q in (guard - 16, guard + 16, guard - 1, guard + 1):
+            if q in rooms and (abs(q - guard) == 16 or q // 16 == guard // 16):
+                rooms[q].item_info = replace(rooms[q].item_info, boss_sound=snd)
         _spots(rooms, ent, list(host.item_position_table), prize)
         sh["guardian_from"] = glv.level_num
         sh["boss"] = groom.enemy.name
