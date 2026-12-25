@@ -616,6 +616,8 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
         hudv.hook(out, g)
         if counter.SUBMENU:
             counter.submenu(out)
+    from . import roarhud                       # (0.244, owner 2026-12-25: -ROAR- for -LIFE- next to Ganon, RPG off)
+    roarhud.apply(out)
     P.apply(out, player)
     from . import shopquote
     shopquote.write(out)                        # (0.234: shop D's prices on E12 / C16, from the build's own)
