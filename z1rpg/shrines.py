@@ -509,7 +509,8 @@ def code8(a, g) -> None:
     shrines = CUR.get("shrines")
     if not shrines:
         return
-    a.label("SH_TAKE").abs(0x20, 0x730C).abs(0xAE, SHRINE)       # (the game's own JSR $730C first, from here).br(0xF0, "sht_x").b(0xA5, 0x10).br(0xF0, "sht_x")
+    a.label("SH_TAKE").abs(0x20, 0x730C)                          # (the game's own JSR $730C first, from here)
+    a.abs(0xAE, SHRINE).br(0xF0, "sht_x").b(0xA5, 0x10).br(0xF0, "sht_x")
     a.b(0xA5, 0xEB).abs(0xDD, "sht_pr").br(0xD0, "sht_x")
     _kept["fn"] = g.fn("SH_TAKE")
     for k, sh in enumerate(shrines):
