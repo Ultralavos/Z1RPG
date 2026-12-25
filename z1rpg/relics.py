@@ -24,7 +24,19 @@ Item codes $2C-$32 (z1rpg.mapcomp's numbered maps' - the build turns Maps and co
 Relics on). Owned: OWNED ($0673, an inventory byte the game never uses - saved with the file), bit k relic k.
 
 Milestone 1 (here now): the flag, the seed's plan (which relic where) and the spoiler. The items in the game, the
-subscreen box and the seven effects: next."""
+subscreen box and the seven effects: next.
+
+Notes for milestone 2 (2026-12-25, found in the emulator):
+  pictures  an 8x16 sprite's tile byte odd = CHR $1000 (the background's table: COMMON_BG's ROM, file 34703),
+            even = CHR $0000 (SPRITE_PATTERNS, file 32911) - z1rpg.redbomb's $52/$53 drawn by tile byte $53.
+            Blank at runtime with RPG on: CHR $1000 $56-$59 only (z1rpg.mapcomp's two number slots, free without
+            numbered maps) - two pictures; $5A/$5B are z1rpg.stick's hiding sprite; the rest the HUD's or a
+            level's. RPG off: COMMON_BG $30-$56 blank in ROM (to check at runtime). More relics than slots: load
+            pictures as needed (the tile buffer, as z1rpg.mapcomp's number slots).
+  draw      RPG on: z1rpg.quest's FD ($E71D) - codes FIRST..LAST go to MCG (maps): relics' first. RPG off:
+            z1rpg.mapv's FD / TK hooks (only with numbered maps - never with Relics) - a like pair of hooks.
+  take      RPG on: z1rpg.stick's TAKE (BOOST for $25-$40) and z1rpg.mapcomp's TK; RPG off: TakeItem's table read
+            ($7391, mapv's TAKE_AT) - OWNED's bit, the cap of MAX_HELD."""
 import random
 
 ON = []                                 # (z1rpg.build: [1] with the Relics flag on)
