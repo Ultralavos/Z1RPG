@@ -183,7 +183,7 @@ def plan(seed, src, dungeons, layout, rpg: bool, gamb: bool) -> dict:
                 srng = random.Random(f"z1rpg-shrines-stat-{seed}")
                 for sh in out:
                     sh["stat"] = (srng.choice(sorted(STAT_AT)), srng.randint(*STAT_GAIN))
-            CUR.update(shrines=out, rpg=rpg, seed=seed)
+            CUR.update(shrines=out, rpg=rpg, seed=seed, gamb=gamb)
             return CUR
     raise RuntimeError("shrines: no room for four")
 
@@ -209,7 +209,7 @@ def _qty(src_lv, host_lv, ei):
     return EnemyInfo(ei.enemy, k)
 
 
-def _walls(rooms: dict, cells, ent, guard, prize, rng) -> bool:
+def _walls(rooms: dict, cells, ent, guard, prize, rng, deep: bool = True) -> bool:
     """(owner 2026-12-24) z1rpg.shapes' door mix with CAPS; the prize behind the guardian's shutter (its other sides
     solid), the way in's south open. Every room reached, and left again (gambit.dungeons' _reach / _back); a room
     with a shutter opens it when its monsters die. False: no walls that work."""
@@ -268,7 +268,7 @@ def _walls(rooms: dict, cells, ent, guard, prize, rng) -> bool:
             continue
         side = {-16: Side.NORTH, 16: Side.SOUTH, -1: Side.WEST, 1: Side.EAST}
         d = _dist(cs, ent, lambda c, q: walls[c][side[q - c]] != SOLID and walls[q][side[c - q]] != SOLID)
-        if d[prize] < _deep(max(d.values())):
+        if deep and d[prize] < _deep(max(d.values())):
             continue                            # (owner 2026-12-24: the prize not too near the way in)
         for c in cs:
             for sd in Side:
@@ -337,7 +337,7 @@ def _build_rooms(world, sh, rng):
     plain = [(lv, r) for lv, r in cards if r.enemy == Enemy.NOTHING or r.room_type == RoomType.TRIFORCE_ROOM]
     ent0 = next(r for r in host.rooms if r.room_num == host.entrance_room)
     cells, ent, guard, prize = sh["cells"], sh["entrance"], sh["guardian"], sh["prize"]
-    for _ in range(100):
+    for tries in range(100):
         glv, groom = rng.choice(bosses)
         others = [c for c in cells if c not in (ent, guard, prize)]
         picks = rng.sample(cards, min(len(cards), len(others)))
@@ -366,7 +366,8 @@ def _build_rooms(world, sh, rng):
         rooms[prize].enemy_info = EnemyInfo(Enemy.NOTHING)
         rooms[prize].secret_info = SecretInfo(RoomAction.NONE, rooms[prize].item_position)
         rooms[guard].secret_info = SecretInfo(RoomAction.ALL_DEAD, rooms[guard].item_position)
-        if not _walls(rooms, cells, ent, guard, prize, rng):
+        if not _walls(rooms, cells, ent, guard, prize, rng, deep=tries < 60):   # (late: any depth - it still
+                                                                               #  waits behind the guardian)
             continue
         _drops(rooms, (ent, guard, prize), rng)
         _spots(rooms, ent, list(host.item_position_table), prize)
@@ -400,6 +401,24 @@ def apply(out: bytearray, src: bytes) -> None:
         for t in range(6):
             for c in sh["cells"]:
                 out[at + 0x80 * t + c] = enc[0x80 * t + c]
+    # the overworld: two door repair caves, a money making game and a small secret
+    from .rando import LEVEL_BLOCK_DEST
+    B = R.off(6, LEVEL_BLOCK_DEST)
+    orng = random.Random(f"z1rpg-shrines-ow-{CUR['seed']}")
+    by = lambda d: [s for s in range(128) if out[B + s] >> 2 == d]
+    picks = []
+    for d, n in ((DOOR_REPAIR, 2), (GAMBLE, 1), (SMALL_SECRET, 1)):
+        opts = by(d)
+        picks += orng.sample(opts, min(n, len(opts)))
+    spare = [s for d in (DOOR_REPAIR, GAMBLE, SMALL_SECRET) for s in by(d) if s not in picks]
+    while len(picks) < 4:                       # (too few of one kind: another of the three)
+        picks.append(spare.pop(orng.randrange(len(spare))))
+    orng.shuffle(picks)
+    for k, s in enumerate(picks):
+        out[B + s] = (out[B + s] & 0x03) | (DESTS[k] << 2)
+        shrines[k]["screen"] = s
+    from . import smuggler                     # (owner 2026-12-24: the smuggler, one seed in three; the hint)
+    smuggler.plan(out, CUR["seed"], shrines, CUR["rpg"], CUR.get("gamb", False))
     # bank 6: the load wrappers (chained to what the table holds: z1rpg.bonus' may be there)
     t = R.off(6, LOAD_TABLE)
     prev_blk, prev_inf = out[t] | out[t + 1] << 8, out[t + 2] | out[t + 3] << 8
@@ -412,7 +431,13 @@ def apply(out: bytearray, src: bytes) -> None:
 
     def build6(org):
         a = Asm(org)
-        a.label("blk").b(0xA5, 0x10).br(0xD0, "b_lv").abs(0x8D, SHRINE).abs(0x4C, prev_blk)
+        a.label("blk").b(0xA5, 0x10).br(0xD0, "b_lv").abs(0x8D, SHRINE)
+        if "on" in smuggler.CUR:                # (the overworld: then the smuggler's screen, once open)
+            a.abs(0x20, prev_blk)
+            smuggler.unlock(a, shrines)
+            a.b(0x60)
+        else:
+            a.abs(0x4C, prev_blk)
         a.label("b_lv").abs(0xAE, SHRINE).br(0xF0, "b_v")
         a.abs(0xBD, "blo").b(0x85, 0x00).abs(0xBD, "bhi").b(0x85, 0x01).abs(0x20, BLOCK_SRC).abs(0x4C, COPY)
         a.label("b_v").abs(0x4C, prev_blk)
@@ -470,22 +495,8 @@ def apply(out: bytearray, src: bytes) -> None:
         dshuffle.exit_hook(out, False)          # (a shrine's way in can be anywhere)
     _take(out, shrines)
     _letters(out, shrines)
-    # the overworld: two door repair caves, a money making game and a small secret
-    from .rando import LEVEL_BLOCK_DEST
-    B = R.off(6, LEVEL_BLOCK_DEST)
-    orng = random.Random(f"z1rpg-shrines-ow-{CUR['seed']}")
-    by = lambda d: [s for s in range(128) if out[B + s] >> 2 == d]
-    picks = []
-    for d, n in ((DOOR_REPAIR, 2), (GAMBLE, 1), (SMALL_SECRET, 1)):
-        opts = by(d)
-        picks += orng.sample(opts, min(n, len(opts)))
-    spare = [s for d in (DOOR_REPAIR, GAMBLE, SMALL_SECRET) for s in by(d) if s not in picks]
-    while len(picks) < 4:                       # (too few of one kind: another of the three)
-        picks.append(spare.pop(orng.randrange(len(spare))))
-    orng.shuffle(picks)
-    for k, s in enumerate(picks):
-        out[B + s] = (out[B + s] & 0x03) | (DESTS[k] << 2)
-        shrines[k]["screen"] = s
+    smuggler.hooks(out)
+    smuggler.place_hint(out)
     if any(sh["grid"] in (3, 4) for sh in shrines):
         from . import mode, save
         if not mode.RPG and not save.VANILLA_ON[0]:
@@ -498,7 +509,7 @@ def code8(a, g) -> None:
     shrines = CUR.get("shrines")
     if not shrines:
         return
-    a.label("SH_TAKE").abs(0xAE, SHRINE).br(0xF0, "sht_x").b(0xA5, 0x10).br(0xF0, "sht_x")
+    a.label("SH_TAKE").abs(0x20, 0x730C).abs(0xAE, SHRINE)       # (the game's own JSR $730C first, from here).br(0xF0, "sht_x").b(0xA5, 0x10).br(0xF0, "sht_x")
     a.b(0xA5, 0xEB).abs(0xDD, "sht_pr").br(0xD0, "sht_x")
     _kept["fn"] = g.fn("SH_TAKE")
     for k, sh in enumerate(shrines):
@@ -523,8 +534,9 @@ def _take(out: bytearray, shrines, g=None) -> None:
     the triforce's own too)."""
     from .gate import GATE
     fn = _kept["fn"]
-    st = bytes([0x20, 0x0C, 0x73, 0xA2, fn, 0x4C, GATE & 0xFF, GATE >> 8])
-    for region in ("fixed2", "fixed3", "fixed4", "fixed1", "wram1"):
+    st = bytes([0xA2, fn, 0x4C, GATE & 0xFF, GATE >> 8])
+    for region in ("fixed2", "fixed3", "fixed4", "fixed1", "wram1", "bank4"):   # (bank 4: the room item's check's
+                                                                                #  caller's bank, $B148)
         if space.left(out, region) >= len(st):
             break
     org = space.alloc(out, region, st)
@@ -579,4 +591,5 @@ def spoiler() -> str:
         s += (f"  Shrine {sh['letter']}: {screen_name(sh['screen'])} - host Level {sh['host']}, {len(sh['cells'])} rooms "
               f"(grid {sh['grid']}), guardian {boss}, prize {_name(sh['item'], CUR['rpg'])}"
               + (f" and {sh['stat'][1]} {sh['stat'][0]}" if "stat" in sh else "") + "\n")
-    return s
+    from . import smuggler
+    return s + smuggler.spoiler()

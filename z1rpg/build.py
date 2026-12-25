@@ -505,6 +505,9 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
     if final:
         horseshoe.plan(seed, src, dungeons, layout)
         shrines.plan(seed, src, dungeons, layout, True, bool(gambit_rpg.CUR))
+        if shrines.CUR.get("shrines"):          # (the smuggler's roll, wares and words: before z1rpg.quotes.finish)
+            from . import smuggler
+            smuggler.early(out, seed, True, bool(gambit_rpg.CUR))
     else:
         horseshoe.CUR.clear()
         shrines.CUR.clear()
@@ -544,6 +547,8 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
         if newenemies.ON:
             newenemies.code8(a8, g, out)
         shrines.code8(a8, g)
+        from . import smuggler
+        smuggler.code8(a8, g, out)
         c8 = a8.final()
         assert space.alloc(out, "bank8", c8) == a8.org
         code.labels.update(a8.labels)
@@ -645,6 +650,9 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
     if ow and owquest.FULL_WHERE and not trade.WHERE:   # (0.237: the full mixed deal - where it put the caves)
         trade.WHERE.update(owquest.FULL_WHERE)
     quotes.reset(out)                           # (owner 2026-12-19: the pay hint caves' and Level 9's old men's
+    if shrines.CUR.get("shrines"):              # (the test branch: the smuggler's roll, wares and words)
+        from . import smuggler
+        smuggler.early(out, seed, False, bool(plan and plan.get("gambit")))
     economy.reserve(out)                        #  hints still Z1RPG's - only what the game has)
     l9hints.reserve(out)
     from . import oldhints, shopquote, gambitize
@@ -716,6 +724,8 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
         if newenemies.ON:
             newenemies.code8(a, g, out)
         shrines.code8(a, g)
+        from . import smuggler
+        smuggler.code8(a, g, out)
         if hud_on:
             tweaks.blank_name(out)              # (owner 2026-12-20: z1rpg.counter writes the name - none as it loads)
         code = a.final()
