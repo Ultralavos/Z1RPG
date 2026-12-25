@@ -520,6 +520,8 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
     else:
         horseshoe.CUR.clear()
         shrines.CUR.clear()
+        from . import relics
+        relics.CUR.clear()
     trade.quotes_for(out, choices["sword_pieces"])
     from . import cavequote
     cavequote.reserve(out)                      # (owner 2026-12-16: the wood sword and letter caves' words)
@@ -656,6 +658,8 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
         relics.plan(seed, False, bool(plan and plan.get("gambit")))
     else:
         shrines.CUR.clear()
+        from . import relics
+        relics.CUR.clear()
     if ow and ow.get("armos"):
         owquest.armos_moved(rando.shuffle_armos(out, ow["seed"])[0])
     if ow and owquest.FULL_WHERE and not trade.WHERE:   # (0.237: the full mixed deal - where it put the caves)
@@ -754,6 +758,8 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
         if counter.SUBMENU:
             counter.submenu(out)
     shrines.apply(out, src)                     # (the test branch: after the enemy shuffle)
+    from . import relics                        # (the test branch: the relics' items, RPG off)
+    relics.apply_off(out)
     from . import roarhud                       # (0.244, owner 2026-12-25: -ROAR- for -LIFE- next to Ganon, RPG off)
     roarhud.apply(out)
     P.apply(out, player)

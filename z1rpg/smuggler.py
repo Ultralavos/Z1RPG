@@ -112,7 +112,9 @@ def early(rom: bytearray, seed, rpg: bool = False, gamb: bool = False) -> None:
 
     def add(rows):                      # (bank 1 anywhere: the words' room where there is some)
         n = len(words(rows))
-        return quotes.add(rom, rows, next(r for r in ("wram2", "bank1d", "bank1b")   # (not bank1q: the quotes'
+        from . import relics           # (Relics: z1rpg.relics' draw and take need wram2 - bank1b first)
+        order = ("bank1b", "wram2", "bank1d") if relics.ON else ("wram2", "bank1d", "bank1b")
+        return quotes.add(rom, rows, next(r for r in order   # (not bank1q: the quotes'
                                                                                  #  table; nor bank1: the old men's)
                                           if space.left(rom, r) >= n))
     if rng.random() < CHANCE:
@@ -183,7 +185,9 @@ def hooks(out: bytearray) -> None:
         return
     c = R.find(out, 1, QUOTE_SITE + bytes([0x20]), "smuggler: the cave's quote (after shopquote's JSR SQ)")
     sq = out[R.off(1, c + 8)] | out[R.off(1, c + 9)] << 8
-    regions = ("wram2", "bank1q", "bank1", "bank1d", "bank1b")    # (wram2: bank 1 $B770-$B86F - run from bank 1's
+    from . import relics                                          # (Relics: wram2 last)
+    regions = (("bank1q", "bank1", "bank1d", "bank1b", "wram2") if relics.ON else
+               ("wram2", "bank1q", "bank1", "bank1d", "bank1b"))  # (wram2: bank 1 $B770-$B86F - run from bank 1's
                                                                   #  ROM here, the cave's code's bank)
     reg = lambda n: next(r for r in regions if space.left(out, r) >= n)
     qh, qd = CUR["qh"], CUR.get("qd")

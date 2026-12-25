@@ -123,3 +123,110 @@ def spoiler() -> str:
     for where, key in CUR.get("dealt", ()):
         s += f"  {RELICS[key][0]}: {where}\n"
     return s
+
+
+# ---- milestone 2: RPG off - the items in the game ----------------------------------------------------------------
+HC = 0x0193                             # (RAM, the stack page's unused bottom) the relics held, counted at a cave's start
+TILES_OFF = 0x40                        # (CHR $1000 / COMMON_BG: relic k's picture at $40 + 2k, $41 + 2k - blank with
+                                        #  RPG off; an 8x16 sprite's odd tile byte draws from there)
+
+
+def _tile(rows) -> bytes:
+    lo, hi = bytearray(8), bytearray(8)
+    for y, row in enumerate(rows):
+        for x, c in enumerate(row):
+            v = 0 if c == "." else int(c)
+            lo[y] |= (v & 1) << (7 - x)
+            hi[y] |= (v >> 1) << (7 - x)
+    return bytes(lo + hi)
+
+
+def _held_code(a, prefix):
+    """A = the number of relics held (OWNED's bits); X kept? no - X and Y spent."""
+    a.abs(0xAD, OWNED).b(0xA0, 0x00, 0xA2, 0x07)
+    a.label(prefix + "_c").b(0x4A).br(0x90, prefix + "_z").b(0xC8)
+    a.label(prefix + "_z").b(0xCA).br(0xD0, prefix + "_c").b(0x98)
+
+
+def apply_off(rom: bytearray) -> None:
+    """RPG off: the relics' pictures (COMMON_BG), their draw (fixed bank $E71D - z1rpg.mapv's place: never with
+    Relics) and take (TakeItem's table read, $7391: OWNED's bit, TakeItem returns), and the fixed shop slots (the
+    cave's start after z1rpg.shopquote's SQ: a relic owned, or MAX_HELD held - the slot's own ware back)."""
+    if not CUR or CUR["rpg"]:
+        return
+    from . import rom as R, space, mapv, stats
+    from .asm import Asm
+    for k, key in enumerate(ORDER):
+        rows = picture(key)
+        for t, half in ((TILES_OFF + 2 * k, rows[:8]), (TILES_OFF + 2 * k + 1, rows[8:])):
+            o = stats.COMMON_BG + 16 * t
+            assert not any(rom[o:o + 16]), f"relics: tile {t:#x} not blank"
+            rom[o:o + 16] = _tile(half)
+    c = R.find(rom, 1, mapv.COPY[:6], "relics: the WRAM copy's end")
+    if rom[R.off(1, c) + 7] == 0x7F:
+        rom[R.off(1, c) + 7] = 0x80
+    # the fixed shop slots: the relic's code and price in the cave table; the slot's own kept for its fallback
+    WARES, PRICES = 0x8600, 0x863C
+    falls = []
+    for (d, slot), key in CUR["shops"].items():
+        at = R.off(6, WARES + 3 * (d - 0x10) + slot)
+        falls.append((d, slot, rom[at], rom[at + 0x3C], code(key)))
+        rom[at] = (rom[at] & 0xC0) | code(key)
+        rom[at + 0x3C] = CUR["prices"][(d, slot)]
+    from .smuggler import QUOTE_SITE
+    cs = R.find(rom, 1, QUOTE_SITE + bytes([0x20]), "relics: the cave's start (after shopquote's JSR SQ)")
+    prev = rom[R.off(1, cs + 8)] | rom[R.off(1, cs + 9)] << 8
+    org = space.next_free(rom, "wram2")
+
+    def build(w):
+        a = Asm(w)
+        # FD: the item draw by code - a relic: its picture (odd tile byte) and palette
+        a.label("FD").b(0xAA, 0xE0, FIRST).br(0x90, "fd_v").b(0xE0, FIRST + len(ORDER)).br(0xB0, "fd_v")
+        a.b(0x8A, 0x38, 0xE9, FIRST, 0xAA).abs(0xBD, "fd_t").abs(0x8D, "fdt").abs(0xBD, "fd_p")
+        a.abs(0x20, 0x7988).b(0xA9, 0x00, 0x85, 0x0F, 0x85, 0x0C, 0x85, 0x52).abs(0xAC, 0x0341)
+        a.abs(0xB9, 0x77AB).abs(0x8D, 0x0343).abs(0xB9, 0x77AC).abs(0x8D, 0x0344)
+        a.b(0xA2, 0x0F, 0x86, 0x08, 0xA9, 0x01, 0x85, 0x07, 0xA9, 0x08, 0x85, 0x0A).abs(0xAD, "fdt").abs(0x4C, 0x7940)
+        a.label("fd_v").abs(0xBD, 0x72C8).abs(0x4C, 0xE721)
+        # TK: TakeItem's table read - a relic: its bit, TakeItem returns
+        a.label("TK").b(0xAA, 0xE0, FIRST).br(0x90, "tk_v").b(0xE0, FIRST + len(ORDER)).br(0xB0, "tk_v")
+        a.b(0x8A, 0x38, 0xE9, FIRST, 0xAA).abs(0xBD, "bit").abs(0x0D, OWNED).abs(0x8D, OWNED).b(0x68, 0x68, 0x60)
+        a.label("tk_v").abs(0xBD, 0x72A4).b(0x60)
+        a.label("fd_t").b(*[TILES_OFF + 2 * k + 1 for k in range(len(ORDER))])
+        a.label("fd_p").b(*[RELICS[k][2] for k in ORDER])
+        a.label("bit").b(*[1 << k for k in range(len(ORDER))])
+        a.label("fdt").b(0)
+        return a
+    a = build(org - 0x3870)
+    code_ = a.final()
+    assert space.alloc(rom, "wram2", code_) == org
+    t = a.labels
+    c = R.find(rom, 7, mapv.DRAW_AT, "relics: the item draw by code")
+    R.patch(rom, 7, c, mapv.DRAW_AT[:4], bytes([0x4C, t["FD"] & 0xFF, t["FD"] >> 8]), "relics: the item draw")
+    c = R.find(rom, 1, mapv.TAKE_AT, "relics: TakeItem's tables")
+    R.patch(rom, 1, c, mapv.TAKE_AT[:4], bytes([0x20, t["TK"] & 0xFF, t["TK"] >> 8]), "relics: TakeItem's tables")
+    if not falls:                       # (Gambitomize: no fixed shop relics)
+        return
+
+    def build_cs(w):
+        """CS: the cave's start - each fixed slot holding a relic owned, or with MAX_HELD held: its own ware back."""
+        c = Asm(w)
+        c.label("CS").abs(0x20, prev).b(0x98, 0x48).abs(0xAD, OWNED).b(0xA2, 0x00, 0xA0, 0x08)   # (Y kept)
+        c.label("cs_c").b(0x4A).br(0x90, "cs_z").b(0xE8)
+        c.label("cs_z").b(0x88).br(0xD0, "cs_c").abs(0x8E, HC).b(0xA0, len(falls) - 1)
+        c.label("cs_l").abs(0xBE, "cs_w").abs(0xBD, 0x6A7E).b(0x29, 0x3F).abs(0xD9, "cs_cd").br(0xD0, "cs_nx")
+        c.abs(0xAD, OWNED).abs(0x39, "cs_m").br(0xD0, "cs_f").abs(0xAD, HC).b(0xC9, MAX_HELD).br(0x90, "cs_nx")
+        c.label("cs_f").abs(0xB9, "cs_wv").abs(0x9D, 0x6A7E).abs(0xB9, "cs_pv").abs(0x9D, 0x6ABA)
+        c.label("cs_nx").b(0x88).br(0x10, "cs_l").b(0x68, 0xA8, 0x60)
+        c.label("cs_w").b(*[3 * (d - 0x10) + slot for d, slot, _, _, _ in falls])
+        c.label("cs_cd").b(*[cd for *_, cd in falls])
+        c.label("cs_m").b(*[1 << (cd - FIRST) for *_, cd in falls])
+        c.label("cs_wv").b(*[w for _, _, w, _, _ in falls])
+        c.label("cs_pv").b(*[p_ for _, _, _, p_, _ in falls])
+        return c
+    n = len(build_cs(0x8000).final())
+    reg = next(r for r in ("bank1q", "bank1", "bank1b", "bank1d", "wram2") if space.left(rom, r) >= n)
+    at = space.next_free(rom, reg)
+    c = build_cs(at)                    # (run from bank 1's ROM: the cave's code's bank)
+    assert space.alloc(rom, reg, c.final()) == at
+    R.patch(rom, 1, cs + 7, bytes([0x20, prev & 0xFF, prev >> 8]), bytes([0x20, at & 0xFF, at >> 8]),
+            "relics: the cave's start")
