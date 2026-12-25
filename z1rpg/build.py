@@ -743,6 +743,8 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
         if counter.SUBMENU:
             counter.submenu(out)
     shrines.apply(out, src)                     # (the test branch: after the enemy shuffle)
+    from . import roarhud                       # (the test branch, owner 2026-12-25: -ROAR- for -LIFE-, RPG off)
+    roarhud.apply(out)
     P.apply(out, player)
     from . import shopquote
     shopquote.write(out)                        # (0.234: shop D's prices on E12 / C16, from the build's own)
