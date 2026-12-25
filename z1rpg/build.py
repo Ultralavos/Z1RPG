@@ -743,7 +743,7 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
         if counter.SUBMENU:
             counter.submenu(out)
     shrines.apply(out, src)                     # (the test branch: after the enemy shuffle)
-    from . import roarhud                       # (the test branch, owner 2026-12-25: -ROAR- for -LIFE-, RPG off)
+    from . import roarhud                       # (0.244, owner 2026-12-25: -ROAR- for -LIFE- next to Ganon, RPG off)
     roarhud.apply(out)
     P.apply(out, player)
     from . import shopquote
