@@ -35,7 +35,7 @@ def roll(seed: int) -> dict:
 FLAGS = ("armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
          "bosses", "ganonzelda", "chaos", "secondq", "dlogic", "bombmen", "goriya", "rpg",
          "start", "owquest", "owshuffle", "counter", "levelnum", "spoiler", "gambit", "newenemies",
-         "shrines")
+         "shrines", "relics")
 # (owner 2026-12-20) the old flags "overworld" (yes / no), "compass" and "mapname" (off / on / random) are gone from the
 # flags code - the overworld shuffle's five ways and the item counter / level numbers took their place; as options
 # (the build's callers, the CLI) they still mean "all", "compass" and "map" (legacy)
@@ -90,10 +90,11 @@ FLAG_VALUES = {"armos": (False, True), "anyroads": (False, True), "extra": (Fals
                "spoiler": (False, True),
                "gambit": ("off", "on"),         # (the test branch: z1rpg.gambitize, RPG off)
                "newenemies": (False, True),     # (the test branch: z1rpg.newenemies)
-               "shrines": (False, True)}        # (the test branch: z1rpg.shrines)
+               "shrines": (False, True),        # (the test branch: z1rpg.shrines)
+               "relics": (False, True)}         # (the test branch: z1rpg.relics)
 NEW_OFF = {"bombmen": "no", "goriya": "no", "rpg": "on", "start": "vanilla", "owquest": "1q", "owshuffle": "none",
            "counter": "off", "levelnum": "shown", "spoiler": False, "gambit": "off",
-           "newenemies": False, "shrines": False}     # (flags whose default leaves a seed's rolls as before them)
+           "newenemies": False, "shrines": False, "relics": False}     # (flags whose default leaves a seed's rolls as before them)
 DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
@@ -173,6 +174,10 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
         newenemies.roll(seed, rpg)
     from . import shrines                       # (the test branch: the Shrines flag)
     shrines.ON[:] = [1] if o.get("shrines") else []
+    from . import relics                        # (the test branch: the Relics flag - its codes the numbered maps')
+    relics.ON[:] = [1] if o.get("relics") else []
+    if relics.ON and o.get("mapcomp") == "yes":
+        o["mapcomp"] = "inside"
     from . import trade, roomext
     kept = (dict(roomext.EXTRA), list(trade.FLOOR_QUEST), trade.TRADES, list(trade.SCREEN_QUEST), trade.TAKE_ANY,
             dict(trade.WHERE))
@@ -332,6 +337,8 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
             info["spoiler_text"] += newenemies.spoiler()
             from . import shrines
             info["spoiler_text"] += shrines.spoiler()
+            from . import relics
+            info["spoiler_text"] += relics.spoiler()
         return bytes(out)
     # (owner 2026-12-15) the overworld's own shuffles, in every build of the seed (ZORA's): the Armos, the any roads
     ow = {"armos": bool(o["armos"]), "anyroads": bool(o["anyroads"] and o["overworld"]), "seed": seed,
@@ -505,6 +512,8 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
     if final:
         horseshoe.plan(seed, src, dungeons, layout)
         shrines.plan(seed, src, dungeons, layout, True, bool(gambit_rpg.CUR))
+        from . import relics                    # (the test branch: the seed's relics)
+        relics.plan(seed, True, bool(gambit_rpg.CUR))
         if shrines.CUR.get("shrines"):          # (the smuggler's roll, wares and words: before z1rpg.quotes.finish)
             from . import smuggler
             smuggler.early(out, seed, True, bool(gambit_rpg.CUR))
@@ -643,6 +652,8 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
     _save.VANILLA_ON[0] = False
     if final:
         shrines.plan(seed, src, dungeons, layout, False, bool(plan and plan.get("gambit")))
+        from . import relics                    # (the test branch: the seed's relics)
+        relics.plan(seed, False, bool(plan and plan.get("gambit")))
     else:
         shrines.CUR.clear()
     if ow and ow.get("armos"):
