@@ -538,10 +538,12 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
     sw = R.find(out, 7, bytes.fromhex("a000e00df002a008201579"), "stick: the swing's draw")
     save.apply(out, g, choices, [stick.helpers(sw + 11), quest.helpers2(), mapcomp.helpers3()])
     code.labels["HCOPY"] = save.HCOPY_AT
-    if newenemies.ON:                           # (the test branch: z1rpg.newenemies' bank 8 routines)
-        from .asm import Asm
+    if newenemies.ON or shrines.CUR.get("shrines"):  # (the test branch: z1rpg.newenemies' / shrines' bank 8
+        from .asm import Asm                    #  routines)
         a8 = Asm(space.next_free(out, "bank8"))
-        newenemies.code8(a8, g, out)
+        if newenemies.ON:
+            newenemies.code8(a8, g, out)
+        shrines.code8(a8, g)
         c8 = a8.final()
         assert space.alloc(out, "bank8", c8) == a8.org
         code.labels.update(a8.labels)
@@ -694,7 +696,8 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
         from . import mapv                      #  branch: gambitomize - a room's item as Link would get it; shrines)
         roomext.apply(out, {**roomext.EXTRA, **shrines.extra()}, savx=mapv.SAVX, gate_call=gamb)
     if counter.COMPASS_COUNT or counter.MAP_NAME or counter.SUBMENU or maps or len(counter.WORD) == 6 or gamb \
-            or newenemies.ON:                   # (the HUD flags; the test branch: New Enemies' bank 8 routines)
+            or newenemies.ON or shrines.CUR.get("shrines"):   # (the HUD flags; the test branch: New Enemies' /
+                                        #  the shrines' bank 8 routines)
         from . import hudv                      #  on the game's HUD - z1rpg.hudv; the counter's rooms the built game's)
         from .asm import Asm
         if counter.COMPASS_COUNT:
@@ -712,6 +715,7 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
             gambitize.gtake(a, g)
         if newenemies.ON:
             newenemies.code8(a, g, out)
+        shrines.code8(a, g)
         if hud_on:
             tweaks.blank_name(out)              # (owner 2026-12-20: z1rpg.counter writes the name - none as it loads)
         code = a.final()

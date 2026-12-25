@@ -55,6 +55,17 @@ NAMES = {SWORD_UP: "sword upgrade", ARROW_UP: "arrow upgrade", RING_UP: "ring up
          MAGIC_KEY: "magic key", FIRE_ROD: "Fire Rod", BOOK: "book", LADDER: "ladder", RECORDER: "recorder",
          BOW: "bow", RED_RING: "red ring", MAGIC_SWORD: "magical sword", SILVER: "silver arrows"}
 CUR = {}
+_kept = {}
+TAKE_CALL, TAKE_ITEM = 0x891E, 0x7370     # bank 1: the one JSR TakeItem (WRAM) - an item Link touches
+HELD, HELD_BYTES = 0xA850, bytes.fromhex("a91b")   # bank 5: the triforce's exit: LDA #$1B / STA HeldItem
+TRI_EXIT = 0xEBA3                       # (fixed bank: $11 and $13 to 0) then mode $12: out as with the triforce
+ROW_SITE, ROW_BYTES = 0xB28E, bytes.fromhex("b925b28514")   # bank 5: the item screen's row cue
+TRI_SEL, TRI_ROW = 0x5A, 0xA235         # the triforce frame's bottom row's selector; its record (bank 6)
+# (owner 2026-12-24) RPG on: each shrine's prize also gives 1-8 of a stat, the seed's for each
+from .stats import STR as _STR, INT as _INT, DEF as _DEF
+from .luck import LUCK as _LUCK
+STAT_AT = {"STR": _STR, "INT": _INT, "DEF": _DEF, "LUCK": _LUCK}
+STAT_GAIN = (1, 8)
 
 
 def _name(code, rpg):
@@ -168,6 +179,10 @@ def plan(seed, src, dungeons, layout, rpg: bool, gamb: bool) -> dict:
             out.append(dict(letter="ABCD"[k], host=host, grid=g, cells=cells, entrance=ent, guardian=guard,
                             prize=prize, tree=tree, item=rng.choices(codes, weights)[0]))
         if len(out) == 4:
+            if rpg:                             # (its own stream: the rest of the plan as it was)
+                srng = random.Random(f"z1rpg-shrines-stat-{seed}")
+                for sh in out:
+                    sh["stat"] = (srng.choice(sorted(STAT_AT)), srng.randint(*STAT_GAIN))
             CUR.update(shrines=out, rpg=rpg, seed=seed)
             return CUR
     raise RuntimeError("shrines: no room for four")
@@ -453,6 +468,8 @@ def apply(out: bytearray, src: bytes) -> None:
         out[R.off(5, LABEL_HOOK):R.off(5, LABEL_HOOK) + 5] = bytes([0x4C, lab & 0xFF, lab >> 8, 0xEA, 0xEA])
     if out[R.off(5, dshuffle.EXIT_HOOK):R.off(5, dshuffle.EXIT_HOOK) + 4] == dshuffle.EXIT_BYTES:
         dshuffle.exit_hook(out, False)          # (a shrine's way in can be anywhere)
+    _take(out, shrines)
+    _letters(out, shrines)
     # the overworld: two door repair caves, a money making game and a small secret
     from .rando import LEVEL_BLOCK_DEST
     B = R.off(6, LEVEL_BLOCK_DEST)
@@ -475,6 +492,83 @@ def apply(out: bytearray, src: bytes) -> None:
             save.apply_vanilla(out)             # (grids 3 and 4's room memory kept with RPG off)
 
 
+def code8(a, g) -> None:
+    """(bank 8; z1rpg.gate's SH_TAKE) The room's item taken in a shrine's prize room (z1rpg.shrines' _take): RPG on its
+    stat (1-8, at most 255); out of the shrine as with the triforce ($11 and $13 to 0, mode $12)."""
+    shrines = CUR.get("shrines")
+    if not shrines:
+        return
+    a.label("SH_TAKE").abs(0xAE, SHRINE).br(0xF0, "sht_x").b(0xA5, 0x10).br(0xF0, "sht_x")
+    a.b(0xA5, 0xEB).abs(0xDD, "sht_pr").br(0xD0, "sht_x")
+    _kept["fn"] = g.fn("SH_TAKE")
+    for k, sh in enumerate(shrines):
+        if "stat" not in sh:
+            continue
+        at, n = STAT_AT[sh["stat"][0]], sh["stat"][1]
+        a.b(0xE0, k + 1).br(0xD0, f"sht_s{k}").abs(0xAD, at).b(0x18, 0x69, n).br(0x90, f"sht_c{k}").b(0xA9, 0xFF)
+        a.label(f"sht_c{k}").abs(0x8D, at)
+        a.label(f"sht_s{k}")
+    a.abs(0x20, TRI_EXIT).b(0xA9, 0x12, 0x85, 0x12)
+    a.label("sht_x").b(0x60)
+    a.label("sht_pr").b(0, *[sh["prize"] for sh in shrines])
+
+
+ROOM_TAKE = bytes.fromhex("e013d003200c73a504")     # (WRAM; bank 1's copy) the room's item (slot $13): JSR $730C,
+                                                    #  then into TakeItem
+
+
+def _take(out: bytearray, shrines, g=None) -> None:
+    """(owner 2026-12-24, as the Gambitomizer's) The room's item taken (slot $13) -> also SH_TAKE (bank 8, through the
+    gate from a stub in the fixed bank); Link holds the room's item as he leaves (bank 5's held item: the room's, $AB -
+    the triforce's own too)."""
+    from .gate import GATE
+    fn = _kept["fn"]
+    st = bytes([0x20, 0x0C, 0x73, 0xA2, fn, 0x4C, GATE & 0xFF, GATE >> 8])
+    for region in ("fixed2", "fixed3", "fixed4", "fixed1", "wram1"):
+        if space.left(out, region) >= len(st):
+            break
+    org = space.alloc(out, region, st)
+    c = R.find(out, 1, ROOM_TAKE, "shrines: the room's item taken")
+    R.patch(out, 1, c + 4, bytes([0x20, 0x0C, 0x73]), bytes([0x20, org & 0xFF, org >> 8]), "shrines: the prize")
+    if out[R.off(5, HELD):R.off(5, HELD) + 2] == HELD_BYTES:
+        out[R.off(5, HELD):R.off(5, HELD) + 2] = bytes([0xA5, 0xAB])
+
+
+def _letters(out: bytearray, shrines) -> None:
+    """(owner 2026-12-24, the Gambitomizer's gambit.shrines.letters) The overworld item screen's TRIFORCE gets A B to
+    its left and C D to its right, each shrine's letter once its prize is taken (its prize room's memory, bit $10:
+    the room memory of its grid). The submenu's row cue for the triforce frame's bottom row writes that row and the
+    letters' row into the tile buffer instead (selector 0)."""
+    from .levels import MEMORY
+    if out[R.off(5, ROW_SITE):R.off(5, ROW_SITE) + 5] != ROW_BYTES:
+        return                                  # (something else has the row cue: no letters)
+    enc = lambda c: 0x24 if c == " " else ord(c) - 55
+    b6 = R.off(6, TRI_ROW)
+    bottom = bytes(out[b6:b6 + 15])
+    assert bottom[:3] == bytes([0x2B, 0x6A, 0x0C]) and out[b6 + 15] == 0xFF, bottom.hex()
+    text = list(bottom) + [0x2B, 0xA9, 0x0E] + [enc(c) for c in "AB TRIFORCE CD"] + [0xFF]
+    spots = tuple(15 + 3 + x for x in (0, 1, 12, 13))
+
+    def build(org):
+        a = Asm(org)
+        a.label("row").b(0xB9, 0x25, 0xB2, 0xC9, TRI_SEL).br(0xF0, "t_go").b(0x60)
+        a.label("t_go").b(0xA2, len(text) - 1)
+        a.label("t_cp").abs(0xBD, "rec").abs(0x9D, 0x0302).b(0xCA).br(0x10, "t_cp")
+        for k, sp in enumerate(spots):
+            mem = MEMORY[shrines[k]["grid"]] + shrines[k]["prize"]
+            a.abs(0xAD, mem).b(0x29, 0x10).br(0xD0, f"t_k{k}").b(0xA9, 0x24).abs(0x8D, 0x0302 + sp)
+            a.label(f"t_k{k}")
+        a.b(0xA9, len(text) - 1).abs(0x8D, 0x0301).b(0xA9, 0x00, 0x60)
+        a.label("rec").b(*text)
+        return a
+    a = build(space.next_free(out, "bank5"))
+    a.final()
+    a = build(space.next_free(out, "bank5"))
+    assert space.alloc(out, "bank5", a.final()) == a.org
+    r = a.labels["row"]
+    out[R.off(5, ROW_SITE):R.off(5, ROW_SITE) + 3] = bytes([0x20, r & 0xFF, r >> 8])
+
+
 def spoiler() -> str:
     if not CUR.get("shrines"):
         return ""
@@ -483,5 +577,6 @@ def spoiler() -> str:
     for sh in CUR["shrines"]:
         boss = sh.get("boss", "?").replace("_", " ").title()
         s += (f"  Shrine {sh['letter']}: {screen_name(sh['screen'])} - host Level {sh['host']}, {len(sh['cells'])} rooms "
-              f"(grid {sh['grid']}), guardian {boss}, prize {_name(sh['item'], CUR['rpg'])}\n")
+              f"(grid {sh['grid']}), guardian {boss}, prize {_name(sh['item'], CUR['rpg'])}"
+              + (f" and {sh['stat'][1]} {sh['stat'][0]}" if "stat" in sh else "") + "\n")
     return s
