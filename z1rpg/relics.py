@@ -9,9 +9,9 @@ the same with RPG on or off, Gambitomize on or off, Shrines on or off:
   Stone of the Broken Shield Darknuts can't block from the front (shops and shrines only)      200
   Bomb Bag of Replenishment  a bomb every 10 kills                                             150
 
-(base prices in a shop, each with the economy's +-20%; anywhere else a relic is free). No prerequisites.
+(base prices in a shop, each with the economy's +-20%; old men, the deck and shrines: free). No prerequisites.
 
-Where (each relic at most once a seed; Link holds 3 at most - shown in the box left of the B box on the subscreen;
+Where (each relic at most once a seed; Link holds 3 at most - shown above the item screen's top row;
 a fourth: the spot's usual fallback):
   RPG off, Gambitomize off   shop A's and shop B's magic shield slots, the potion shop's middle slot (3 fixed)
   RPG on, Gambitomize off    shop A's middle slot (its bombs), the potion shop's middle slot (2 fixed)
@@ -23,8 +23,11 @@ A "relic 1" / "relic 2" card: a random relic not already dealt this seed.
 Item codes $2C-$32 (z1rpg.mapcomp's numbered maps' - the build turns Maps and compasses: Yes into Inside with
 Relics on). Owned: OWNED ($0673, an inventory byte the game never uses - saved with the file), bit k relic k.
 
-Milestone 1 (here now): the flag, the seed's plan (which relic where) and the spoiler. The items in the game, the
-subscreen box and the seven effects: next.
+Done (2026-12-25): the flag and plan; the items (pictures, draw, take); the fixed shop slots and their fallback;
+Link's relics above the item screen's top row (sprites, their own palettes); the seven effects; Gambitomize (deck,
+old men, shops - "relic 1" / "relic 2" cards, one to a pair or a shop) and the shrines' pools. A relic Link can't
+get (owned, or MAX_HELD held): Gambitomize's fallback (a blue potion, a bomb pack in a shop - shown and given); a
+shrine prize without Gambitomize gives a blue potion (it still shows the relic). Later: RPG on's number relics.
 
 Notes for milestone 2 (2026-12-25, found in the emulator):
   pictures  an 8x16 sprite's tile byte odd = CHR $1000 (the background's table: COMMON_BG's ROM, file 34703),
