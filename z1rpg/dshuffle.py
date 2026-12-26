@@ -1078,7 +1078,8 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             continue
         if o.get("classic") and not q2 and classic(world, D, items, rng, o["dungeons"] in ("shapes", "mixed")):
             continue
-        if o.get("droptiles") and droptiles(world, D, items, rng, bool(q2 or o.get("tchaos"))):
+        if o.get("droptiles") and droptiles(world, D, items, rng, bool(q2 or o.get("tchaos")),
+                                            {n: set(v.get("more", [])) for n, v in starts.items()}):
             continue
         _no_empty_drops(world)
         _empty_turnstiles(world)
@@ -1307,11 +1308,13 @@ def _bubbles(world, rng) -> None:
 # three others rolled; a room item on one of the four its room allows, at random - never a tile in front of a door,
 # water, a block, a statue or a stair, the top right corner of a layout that can be a push-block stair (where those
 # stairs show), or a push block's square and the four it slides into; a tile Link walks to from a door he can come in
-# by (chutes: the side a door opens on). Zelda's room, the single block room and the circle wall room hold none. A room
+# by (chutes: the side a door opens on). Zelda's room, the single block, circle wall and turnstile rooms, the ways in
+# and the people's rooms hold none; the triforce drops on one of the four its room allows too. A room
 # none of the four suits: its item moves to the nearest room that has one (bombs and rupees with none: left out).
 DROP_CENTRE = 0x89
 DROP_DOOR_FRONT = {(5, 0), (6, 0), (5, 6), (6, 6), (0, 3), (11, 3)}      # (column, row)
-DROP_NEVER = ("ZELDA_ROOM", "SINGLE_BLOCK_ROOM", "CIRCLE_WALL")
+DROP_NEVER = ("ZELDA_ROOM", "SINGLE_BLOCK_ROOM", "CIRCLE_WALL", "TURNSTILE_ROOM")
+TRIFORCE_CENTRE = []                            # (the tests: levels whose triforce room took none of the four)
 DROP_CORNER = (11, 0)                           # ($D6: a push block's stairs)
 
 
@@ -1334,7 +1337,7 @@ def drop_ok(r, spot) -> bool:
     return True
 
 
-def droptiles(world, D, items: dict, rng, push_items: bool) -> list:
+def droptiles(world, D, items: dict, rng, push_items: bool, more: dict = None) -> list:
     """Random drop tiles (see DROP_CENTRE). push_items: 2Q / Total chaos logic - a push-block stair room may hold an
     item. Returns what found no place (none: a room that can't hold one gives way)."""
     from dataclasses import replace
@@ -1356,8 +1359,10 @@ def droptiles(world, D, items: dict, rng, push_items: bool) -> list:
         arr = D.arrivals(own, D._dlinks(level, own), level.entrance_room)
         ups = _ups(level)
 
+        ways = {level.entrance_room} | set((more or {}).get(n, ())) | set(EXTRA_STARTS.get(n, ()))
+
         def slots(r, c):
-            if r.room_action == A.BLOCK_STAIRS and not push_items:
+            if r.room_action == A.BLOCK_STAIRS and not push_items or c in ways or r.is_person:
                 return []
             return [k for k in range(4) if drop_ok(r, table[k])
                     and _reach_kind(r, arr.get(c, set()), ups.get(c, set()), table[k], D) == "foot"]
@@ -1365,8 +1370,13 @@ def droptiles(world, D, items: dict, rng, push_items: bool) -> list:
         for c, r in sorted(own.items()):
             if r.item_info.item == Item.NOTHING:
                 continue
-            if r.item_info.item == Item.TRIFORCE or r.room_type.name == "GANON_ROOM":
-                r.item_position = ItemPosition(k0)      # (the triforce on the centre, as the game has it)
+            if r.room_type.name == "GANON_ROOM":
+                continue
+            if r.item_info.item == Item.TRIFORCE:       # (its room stays: one of the four it allows, else the centre)
+                ks = slots(r, c)
+                r.item_position = ItemPosition(rng.choice(ks) if ks else k0)
+                if not ks:
+                    TRIFORCE_CENTRE.append(n)
                 continue
             ks = slots(r, c)
             if ks:
