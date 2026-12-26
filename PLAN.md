@@ -386,4 +386,5 @@ Base game first, randomizer later. Each step is playable on its own and checked 
 - 0.243: RETRY no longer erases a file that was never saved (RPG on). The low-health beep's flag sat in save RAM on file 1's active flag (since 0.205) and cleared it; it is now in RAM.
 - 0.244: RPG off, the status bar's -LIFE- reads -ROAR- in a room next to Ganon while he lives (as the Gambitomizer does); RPG on already shows ROAR in the XP number's place.
 - 0.245: power-on clears $0140-$019F (Z1RPG's RAM - the game itself clears only $0000-$00EF and $0300-$07FE), so nothing starts as leftover garbage on hardware or emulators that don't zero RAM.
+- 0.246: shapes dungeons deal the quest's own number of keys, bombs and 5-rupee drops (45 / 23 / 17 in the first quest) - no longer scaled up by the shapes' extra rooms (one level could get 14 keys).
 - (owner 2026-12-23) Test site: branch gambit-test (Gambitomizer features moving over) published at /test/ of the page - pages.yml (main) packs it too; test-site.yml on a push to gambit-test runs pages.yml on main. The branch's page is marked TEST, keeps its own browser settings, its version ends in T.
