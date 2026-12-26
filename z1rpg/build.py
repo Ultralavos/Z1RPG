@@ -634,6 +634,8 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
     P.apply(out, player)
     horseshoe.write(out)                        # (after the enemy shuffle: the room stays empty)
     shrines.apply(out, src)                     # (the test branch: after the enemy shuffle - its rooms the built game's)
+    from . import relics                        # (the test branch: the relics' shop slots, RPG on)
+    relics.apply(out)
     from . import shopquote
     shopquote.write(out)                        # (0.234: shop D's prices on E12 / C16, from the build's own)
     lag.cap(out)                                # (0.228, owner 2026-12-22: no room of 8 monsters that lag - last)
@@ -759,7 +761,7 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
             counter.submenu(out)
     shrines.apply(out, src)                     # (the test branch: after the enemy shuffle)
     from . import relics                        # (the test branch: the relics' items, RPG off)
-    relics.apply_off(out)
+    relics.apply(out)
     from . import roarhud                       # (0.244, owner 2026-12-25: -ROAR- for -LIFE- next to Ganon, RPG off)
     roarhud.apply(out)
     P.apply(out, player)

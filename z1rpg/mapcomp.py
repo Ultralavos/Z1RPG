@@ -31,12 +31,17 @@ def helpers3() -> Asm:
     # compass in its own level as the game's ($17 / $16); every other code past $23 nothing more (z1rpg.stick's
     # TAKE has done its part): TakeItem returns
     a.label("TK").b(0xAA, 0xE0, FIRE_ROD_ITEM).br(0xD0, "tk_1").b(0xA2, 0x10)
-    a.label("tk_1").b(0xE0, FIRST).br(0x90, "tk_2").b(0xE0, LAST + 1).br(0xB0, "tk_2")
-    # (0.202: the level number straight from the code - SBC #FIRST - 1, three bytes fewer)
-    a.b(0x8A, 0x38, 0xE9, FIRST - 1, 0xA0, 0x17, 0xC9, 0x0A).br(0x90, "tk_m").b(0xE9, 0x09, 0xA0, 0x16)
-    a.label("tk_m").b(0xC5, 0x10).br(0xD0, "tk_s").b(0x98, 0xAA)
-    a.label("tk_2").b(0xE0, 0x24).br(0xB0, "tk_s").abs(0xBD, 0x72A4).b(0x60)
-    a.label("tk_s").b(0x68, 0x68, 0x60)
+    from . import relics                                # (the test branch: with Relics no numbered maps - $2C-$32 the
+    if relics.ON:                                       #  relics, taken by stats' BOOST; TakeItem returns)
+        a.label("tk_1").b(0xE0, 0x24).br(0xB0, "tk_s").abs(0xBD, 0x72A4).b(0x60)
+        a.label("tk_s").b(0x68, 0x68, 0x60)
+    else:
+        a.label("tk_1").b(0xE0, FIRST).br(0x90, "tk_2").b(0xE0, LAST + 1).br(0xB0, "tk_2")
+        # (0.202: the level number straight from the code - SBC #FIRST - 1, three bytes fewer)
+        a.b(0x8A, 0x38, 0xE9, FIRST - 1, 0xA0, 0x17, 0xC9, 0x0A).br(0x90, "tk_m").b(0xE9, 0x09, 0xA0, 0x16)
+        a.label("tk_m").b(0xC5, 0x10).br(0xD0, "tk_s").b(0x98, 0xAA)
+        a.label("tk_2").b(0xE0, 0x24).br(0xB0, "tk_s").abs(0xBD, 0x72A4).b(0x60)
+        a.label("tk_s").b(0x68, 0x68, 0x60)
     # (z1rpg.quest's FD) the new items' pictures and palettes by code - $24 (moved here from helpers 2), then the
     # blue stick's (owner 2026-12-14: a sword item when the next weapon is the blue stick shows it)
     from .quest import NEW_ITEMS
@@ -66,7 +71,10 @@ def routines(a: Asm, sd: int, fdt: int) -> None:
     from . import horseshoe
     a.label("mg_0").b(0xC9, QREWARD + 1).br(0x90, "mg_00").b(0xA9, horseshoe.PAL).abs(0x8D, MCK)
     a.b(0xA9, 0x00).abs(0x8D, OVT).b(0xA9, SLOT_TILES[horseshoe.SLOT] + 1).b(0xBA).abs(0x9D, ARG).b(0x60)
-    a.label("mg_00").b(0x38, 0xE9, FIRST, 0xA0, 0x00, 0xC9, 0x09).br(0x90, "mg_m")
+    a.label("mg_00")
+    from . import relics
+    relics.mcg(a)                                       # (the test branch: a relic's picture)
+    a.b(0x38, 0xE9, FIRST, 0xA0, 0x00, 0xC9, 0x09).br(0x90, "mg_m")
     a.b(0xE9, 0x09, 0xC8)
     a.label("mg_m").abs(0x8D, TMP).abs(0x8C, TMP2).b(0xA9, 0x00).abs(0x8D, OVT).abs(0xAD, TMP)
     a.b(0x18, 0x69, 0x01, 0xC5, 0x10).br(0xF0, "mg_r")                               # its own level: no number
@@ -92,6 +100,8 @@ def refresh(a: Asm, buf: int, glyphs) -> None:
     statmen.refresh(a, buf)                             # (owner 2026-12-18: a mugger's boosts - letters only)
     from . import horseshoe
     horseshoe.refresh(a, buf)                           # (owner 2026-12-16: the horseshoe's picture in slot 1)
+    from . import relics
+    relics.refresh(a, buf)                              # (the test branch: the relic drawn's picture in slot 0)
     a.abs(0xAD, TOGGLE).b(0x4A).b(0x29, 0x03).b(0xC9, 0x03).br(0x90, "rf_k").b(0xA9, 0x00)
     a.label("rf_k").b(0xA8).b(0xC0, 0x02).br(0xD0, "rf_kk").abs(0x4C, "bl_go")     # (0.139: z1rpg.blood's turn)
     a.label("rf_kk").abs(0xB9, SLOTD).b(0xC9, 0x09).br(0xB0, "rf_q")
