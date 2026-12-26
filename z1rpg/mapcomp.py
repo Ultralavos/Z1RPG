@@ -98,6 +98,8 @@ def refresh(a: Asm, buf: int, glyphs) -> None:
     people.refresh(a)                                   # (owner 2026-12-19: a hungry something's picture)
     from . import statmen
     statmen.refresh(a, buf)                             # (owner 2026-12-18: a mugger's boosts - letters only)
+    from . import relics
+    relics.gate(a, buf)                                 # (the test branch: the item screen open - the RELICS box's)
     from . import horseshoe
     horseshoe.refresh(a, buf)                           # (owner 2026-12-16: the horseshoe's picture in slot 1)
     from . import relics

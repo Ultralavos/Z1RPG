@@ -193,6 +193,7 @@ def apply(rom: bytearray) -> None:
     from . import rom as R, space, mapv, stats
     from .asm import Asm
     _shops(rom)
+    box(rom)
     if CUR["rpg"]:
         return
     for k, key in enumerate(ORDER):
@@ -283,3 +284,91 @@ def boost(a) -> None:
     a.abs(0xBD, "rl_bit").abs(0x0D, OWNED).abs(0x8D, OWNED).b(0x60)
     a.label("rl_bit").b(*[1 << k for k in range(len(ORDER))])
     a.label("rl_b")
+
+
+# ---- milestone 2: the RELICS box (the item screen, left of the B box: Gambitomizer's) -------------------------------
+SUBMENU = 0xE1                          # the item screen's step (0 closed)
+TMP, LIST, RR, RD = 0x0195, 0x0196, 0x0199, 0x019A      # (RAM, the stack page's unused bottom)
+BOX_ROW0, BOX_COL = 14, 1
+ROW_HOOK, ROW_BYTES = 0xB27A, bytes.fromhex("a9ff8d0603")     # bank 5: the item screen's blank row record's end
+BUF = 0x0302
+BOX_ATTR = (0x2BD8, 0x05)               # (gambit.relics: the box's attribute byte - the game never writes it)
+
+
+def gate(a, buf: int) -> None:
+    """Bank 8, z1rpg.mapcomp's refresh (an odd call, X the buffer's next record), RPG on: the item screen open - no
+    picture refresh (the box's pictures in slots 0-2); closed, slot 2 ($5A/$5B: the stick's hiding sprite) blank
+    again after the box used it (RD: 2 tiles to clear) - one tile a call. Else on (rl_g)."""
+    if not ON:
+        return
+    a.b(0xA5, SUBMENU).br(0xF0, "rl_go").abs(0x4C, "rf_x")
+    a.label("rl_go").abs(0xAC, RD).br(0xF0, "rl_g").b(0xC0, 0x03).br(0x90, "rl_gc")
+    a.b(0xA9, 0x00).abs(0x8D, RD).br(0xF0, "rl_g")
+    a.label("rl_gc").b(0x88).abs(0x8C, RD).b(0x98, 0x0A, 0x0A, 0x0A, 0x0A, 0x18, 0x69, 0xA0).abs(0x9D, buf + 1)
+    a.b(0xA9, 0x15).abs(0x9D, buf).b(0xA9, 0x10).abs(0x9D, buf + 2).b(0xA0, 0x10, 0xA9, 0x00)
+    a.label("rl_gz").abs(0x9D, buf + 3).b(0xE8, 0x88).br(0xD0, "rl_gz").b(0xE8, 0xE8, 0xE8).abs(0x4C, "rf_x")
+    a.label("rl_g")
+
+
+def box(rom: bytearray) -> None:
+    """Bank 5, the item screen's rows (each a blank row record; $B27A its end): rows 14-17 - the box's part of it
+    after (columns 1-5: the frame, Link's relics in the seed's order, 3 at most); row 14 also the box's attribute
+    byte. RPG off: relic k's picture is $40 + 2k always. RPG on: the j-th relic's picture goes to slot j ($56 + 2j,
+    row 14 + j's record) - slot 2 cleared again once the screen closes (gate)."""
+    from . import rom as R, space
+    from .asm import Asm
+    rpg = CUR["rpg"]
+    site = R.find(rom, 5, ROW_BYTES + bytes([0x4C]), "relics: the item screen's blank row")
+
+    def build(org):
+        a = Asm(org)
+        a.label("BX").b(0xA9, 0xFF).abs(0x8D, BUF + 4).b(0x8A, 0x48)
+        a.abs(0xAD, BUF + 1).b(0x38, 0xE9, 0xC0, 0xA8).abs(0xAD, BUF).b(0xE9, 0x29).br(0xD0, "bx_o0")
+        a.b(0x98, 0x29, 0x9F).br(0xF0, "bx_go")
+        a.label("bx_o0").abs(0x4C, "bx_o")
+        a.label("bx_go").b(0x98, 0x4A, 0x4A, 0x4A, 0x4A, 0x4A).abs(0x8D, RR)
+        # Link's relics: LIST[0-2] (k, $FF none)
+        a.b(0xA9, 0xFF).abs(0x8D, LIST).abs(0x8D, LIST + 1).abs(0x8D, LIST + 2)
+        a.abs(0xAD, OWNED).abs(0x8D, TMP).b(0xA2, 0x00, 0xA0, 0x00)
+        a.label("bx_l").abs(0x4E, TMP).br(0x90, "bx_n").b(0x8A).abs(0x99, LIST).b(0xC8, 0xC0, 0x03).br(0xF0, "bx_d")
+        a.label("bx_n").b(0xE8, 0xE0, len(ORDER)).br(0xD0, "bx_l")
+        a.label("bx_d").b(0xA2, 0x04)
+        a.abs(0xAD, BUF).abs(0x9D, BUF).b(0xE8).abs(0xAD, BUF + 1).b(0x18, 0x69, BOX_COL).abs(0x9D, BUF).b(0xE8)
+        a.b(0xA9, 0x05).abs(0x9D, BUF).b(0xE8).abs(0xAC, RR).abs(0xB9, "bx_lt").abs(0x9D, BUF).b(0xE8)
+        a.b(0xA0, 0x00)
+        a.label("bx_j").b(0x98, 0x48).abs(0xAD, RR).b(0xF0, 0x04, 0xC9, 0x03).br(0xD0, "bx_p")
+        a.b(0xA9, 0x6A).br(0xD0, "bx_put")
+        a.label("bx_p").abs(0xB9, LIST).b(0xC9, 0xFF).br(0xD0, "bx_t").b(0xA9, 0x24).br(0xD0, "bx_put")
+        if rpg:
+            a.label("bx_t").b(0x98)                     # (RPG on: slot j)
+        else:
+            a.label("bx_t")                             # (RPG off: relic k's own)
+        a.b(0x0A, 0x18, 0x69, (SLOT_ON if rpg else TILES_OFF) - 1).abs(0x6D, RR)
+        a.label("bx_put").abs(0x9D, BUF).b(0xE8, 0x68, 0xA8, 0xC8, 0xC0, 0x03).br(0xD0, "bx_j")
+        a.abs(0xAC, RR).abs(0xB9, "bx_rt").abs(0x9D, BUF).b(0xE8)
+        a.b(0x98).br(0xD0, "bx_a")
+        for v in (BOX_ATTR[0] >> 8, BOX_ATTR[0] & 0xFF, 1, BOX_ATTR[1]):
+            a.b(0xA9, v).abs(0x9D, BUF).b(0xE8)
+        a.label("bx_a")
+        if rpg:                                         # (row 14 + j: slot j's picture, j < 3, a relic there)
+            a.b(0xC0, 0x03).br(0xB0, "bx_e").abs(0xB9, LIST).b(0xC9, 0xFF).br(0xF0, "bx_e")
+            a.b(0x0A, 0x0A, 0x0A, 0x0A, 0x0A).abs(0x8D, TMP)
+            a.b(0xA9, 0x15).abs(0x9D, BUF).b(0xE8, 0x98, 0x0A, 0x0A, 0x0A, 0x0A, 0x0A, 0x18, 0x69, 0x60)
+            a.abs(0x9D, BUF).b(0xE8, 0xA9, 0x20).abs(0x9D, BUF).b(0xE8).abs(0xAC, TMP)
+            a.label("bx_c").abs(0xB9, "bx_pic").abs(0x9D, BUF).b(0xE8, 0xC8, 0x98, 0x29, 0x1F).br(0xD0, "bx_c")
+            a.abs(0xAD, RR).b(0xC9, 0x02).br(0xD0, "bx_e").b(0xA9, 0x02).abs(0x8D, RD)
+            a.label("bx_e")
+        a.b(0xA9, 0xFF).abs(0x9D, BUF).abs(0x8E, BUF - 1)
+        a.label("bx_o").b(0x68, 0xAA, 0xA9, 0xFF, 0xA0, 0xFF, 0x60)
+        a.label("bx_lt").b(0x69, 0x6C, 0x6C, 0x6E)
+        a.label("bx_rt").b(0x6B, 0x6C, 0x6C, 0x6D)
+        if rpg:
+            a.label("bx_pic")
+            for key in ORDER:
+                rows = picture(key)
+                a.b(*_tile(rows[:8]), *_tile(rows[8:]))
+        return a
+    org = space.next_free(rom, "bank5")
+    a = build(org)
+    assert space.alloc(rom, "bank5", a.final()) == org
+    R.patch(rom, 5, site, ROW_BYTES, bytes([0x20, org & 0xFF, org >> 8, 0xEA, 0xEA]), "relics: the RELICS box")
