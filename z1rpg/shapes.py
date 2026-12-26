@@ -51,6 +51,7 @@ PUSH_SHUT_2Q = {7: 4, 8: 3}             # (owner 2026-12-21: the second quest's 
 DOORS_2Q = [("open", 28), ("shut", 24), ("lock", 10), ("bomb", 10), ("walk", 9), ("solid", 19)]
 # (owner 2026-12-21) the minor items' deal: a room's chance of one, then its kind (None: nothing) - 1Q, 2Q logic
 PUSH_STAIRS_EMPTY = True                # (owner 2026-12-26: 1Q logic - no item in a push-block stair room; 2Q and
+BIG3_MAX = 120                          # (owner 2026-12-26: levels 7-9's rooms together, at most)
 TCHAOS = False                          #  Total chaos can have one - z1rpg.dshuffle sets TCHAOS)
 MINOR_FIRST = 4                         # (owner 2026-12-26: the first sweep's minor items a level, then on)
 MINOR_DEAL = {False: (0.50, [("key", 45), ("bomb", 20), ("rupee", 15), (None, 20)]),
@@ -210,7 +211,10 @@ def geometry(rng):
     for attempt in range(400):
         try:
             taken = {g: set() for g in GRIDS}
-            sizes = [rng.randint(lo, hi) for lo, hi in SIZES]
+            while True:                         # (owner 2026-12-26: levels 7-9 - the biggest three - 120 rooms at most)
+                sizes = [rng.randint(lo, hi) for lo, hi in SIZES]
+                if sum(sorted(sizes)[-3:]) <= BIG3_MAX:
+                    break
             rng.shuffle(sizes)
             shapes = []
             for n in sizes:
