@@ -45,7 +45,16 @@ import random
 ON = []                                 # (z1rpg.build: [1] with the Relics flag on)
 CUR = {}
 OWNED = 0x0673
-FIRST = 0x2C
+FIRST = 0x2C                            # (set by the build: FIRST_OFF / FIRST_ON)
+FIRST_OFF, FIRST_ON = 0x2C, 0x35        # (RPG off: the numbered maps' codes - its own maps are the game's $17;
+                                        #  RPG on: the numbered compasses' - its own maps are numbered ($2C-$34, 0.225)
+                                        #  but its compasses the game's $16 in their own level, and Relics keeps the
+                                        #  maps and compasses there - owner 2026-12-26: maps were missing)
+
+
+def set_mode(rpg: bool) -> None:
+    global FIRST
+    FIRST = FIRST_ON if rpg else FIRST_OFF
 MAX_HELD = 3
 # key: (name, base price, sprite palette, where it may be: None anywhere)
 RELICS = {
@@ -138,6 +147,7 @@ def spoiler() -> str:
 # ---- milestone 2: RPG off - the items in the game ----------------------------------------------------------------
 HC = 0x0193                             # (RAM, the stack page's unused bottom) the relics held, counted at a cave's start
 TKK = 0x019E                            # (RAM) the relic being taken (RPG off's TK)
+FDT = 0x019F                            # (RAM) the relic being drawn's tile (RPG off's FD)
 POTION_CODE = 0x1F                      # a blue potion: a relic's fallback with MAX_HELD held
 POTION_RAM = 0x065E                     # Link's potion (1 blue, 2 red)
 TILES_OFF = 0x40                        # (CHR $1000 / COMMON_BG: relic k's picture at $40 + 2k, $41 + 2k - blank with
@@ -263,25 +273,27 @@ def apply(rom: bytearray) -> None:
         a = Asm(w)
         # FD: the item draw by code - a relic: its picture (odd tile byte) and palette
         a.label("FD").b(0xAA, 0xE0, FIRST).br(0x90, "fd_v").b(0xE0, FIRST + len(ORDER)).br(0xB0, "fd_v")
-        a.b(0x8A, 0x38, 0xE9, FIRST, 0xAA).abs(0xBD, "fd_t").abs(0x8D, "fdt").abs(0xBD, "fd_p")
+        a.b(0x8A, 0x38, 0xE9, FIRST, 0xAA, 0x0A, 0x69, TILES_OFF + 1).abs(0x8D, FDT).abs(0xBD, "fd_p")  # (C clear)
         a.abs(0x20, 0x7988).b(0xA9, 0x00, 0x85, 0x0F, 0x85, 0x0C, 0x85, 0x52).abs(0xAC, 0x0341)
         a.abs(0xB9, 0x77AB).abs(0x8D, 0x0343).abs(0xB9, 0x77AC).abs(0x8D, 0x0344)
-        a.b(0xA2, 0x0F, 0x86, 0x08, 0xA9, 0x01, 0x85, 0x07, 0xA9, 0x08, 0x85, 0x0A).abs(0xAD, "fdt").abs(0x4C, 0x7940)
+        a.b(0xA2, 0x0F, 0x86, 0x08, 0xA9, 0x01, 0x85, 0x07, 0xA9, 0x08, 0x85, 0x0A).abs(0xAD, FDT).abs(0x4C, 0x7940)
         a.label("fd_v").abs(0xBD, 0x72C8).abs(0x4C, 0xE721)
         # TK: TakeItem's table read - a relic: its bit, TakeItem returns
         a.label("TK")
         key_extra(a, "tq_")
         a.b(0xAA, 0xE0, FIRST).br(0x90, "tk_v").b(0xE0, FIRST + len(ORDER)).br(0xB0, "tk_v")
-        a.b(0x8A, 0x38, 0xE9, FIRST).abs(0x8D, TKK).abs(0xAD, OWNED).b(0xA2, 0x00)   # (MAX_HELD held: a blue potion)
-        a.label("tk_c").b(0x4A).br(0x90, "tk_z").b(0xE8)
-        a.label("tk_z").b(0xC9, 0x00).br(0xD0, "tk_c").b(0xE0, MAX_HELD).br(0x90, "tk_ok").b(0xA2, POTION_CODE)
-        a.br(0xD0, "tk_v")
-        a.label("tk_ok").abs(0xAE, TKK).abs(0xBD, "bit").abs(0x0D, OWNED).abs(0x8D, OWNED).b(0x68, 0x68, 0x60)
+        if CUR["gamb"]:                 # (Gambitomize: its GTAKE has made a relic Link can't get the fallback)
+            a.b(0x8A, 0x38, 0xE9, FIRST, 0xAA)
+        else:                           # (MAX_HELD held: a blue potion)
+            a.b(0x8A, 0x38, 0xE9, FIRST).abs(0x8D, TKK).abs(0xAD, OWNED).b(0xA2, 0x00)
+            a.label("tk_c").b(0x4A).br(0x90, "tk_z").b(0xE8)
+            a.label("tk_z").b(0xC9, 0x00).br(0xD0, "tk_c").b(0xE0, MAX_HELD).br(0x90, "tk_ok").b(0xA2, POTION_CODE)
+            a.br(0xD0, "tk_v")
+            a.label("tk_ok").abs(0xAE, TKK)
+        a.abs(0xBD, "bit").abs(0x0D, OWNED).abs(0x8D, OWNED).b(0x68, 0x68, 0x60)
         a.label("tk_v").abs(0xBD, 0x72A4).b(0x60)
-        a.label("fd_t").b(*[TILES_OFF + 2 * k + 1 for k in range(len(ORDER))])
         a.label("fd_p").b(*[RELICS[k][2] for k in ORDER])
         a.label("bit").b(*[1 << k for k in range(len(ORDER))])
-        a.label("fdt").b(0)
         return a
     a = build(org - 0x3870)
     code_ = a.final()
@@ -306,6 +318,7 @@ def mcg(a) -> None:
         return
     from .mapcomp import MCK, OVT
     from .gate import ARG
+    a.b(0xC9, FIRST).br(0x90, "rl_m")                   # (the numbered maps below: on)
     a.b(0xC9, FIRST + len(ORDER)).br(0xB0, "rl_m").b(0x38, 0xE9, FIRST - 1).abs(0x8D, RSH).b(0xAA)
     a.abs(0xBD, "rl_pal").abs(0x8D, MCK).b(0xA9, 0x00).abs(0x8D, OVT)
     a.b(0xA9, SLOT_ON + 1, 0xBA).abs(0x9D, ARG).b(0x60)
@@ -359,6 +372,7 @@ def boost(a) -> None:
     """Bank 8, stats' BOOST at bo_mcp (A: the code - $25, 7 and up): a relic - OWNED's bit, return. Else on."""
     if not ON:
         return
+    a.b(0xC9, FIRST - 0x25).br(0x90, "rl_b0")           # (the numbered maps below: on, carry set again)
     a.b(0xC9, FIRST - 0x25 + len(ORDER)).br(0xB0, "rl_b").b(0x38, 0xE9, FIRST - 0x25, 0xAA)
     a.b(0x18, 0x69, FIRST).abs(0x20, "rl_fb").br(0x90, "rl_bk")     # (owned, or MAX_HELD held: a blue potion)
     a.abs(0xAD, POTION_RAM).b(0xC9, 0x02).br(0xB0, "rl_br").abs(0xEE, POTION_RAM)
@@ -366,6 +380,7 @@ def boost(a) -> None:
     a.label("rl_bk").abs(0xBD, "rl_bit").abs(0x0D, OWNED).abs(0x8D, OWNED).b(0x60)
     a.label("rl_bit").b(*[1 << k for k in range(len(ORDER))])
     fb8(a)
+    a.label("rl_b0").b(0x38)
     a.label("rl_b")
 
 

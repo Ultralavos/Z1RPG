@@ -176,6 +176,7 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
     shrines.ON[:] = [1] if o.get("shrines") else []
     from . import relics                        # (the test branch: the Relics flag - its codes the numbered maps')
     relics.ON[:] = [1] if o.get("relics") else []
+    relics.set_mode(rpg)                        # (its codes: RPG off $2C-$32, RPG on $35-$3B)
     if relics.ON and o.get("mapcomp") == "yes":
         o["mapcomp"] = "inside"
     from . import trade, roomext

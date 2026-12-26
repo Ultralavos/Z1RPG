@@ -31,17 +31,14 @@ def helpers3() -> Asm:
     # compass in its own level as the game's ($17 / $16); every other code past $23 nothing more (z1rpg.stick's
     # TAKE has done its part): TakeItem returns
     a.label("TK").b(0xAA, 0xE0, FIRE_ROD_ITEM).br(0xD0, "tk_1").b(0xA2, 0x10)
-    from . import relics                                # (the test branch: with Relics no numbered maps - $2C-$32 the
-    if relics.ON:                                       #  relics, taken by stats' BOOST; TakeItem returns)
-        a.label("tk_1").b(0xE0, 0x24).br(0xB0, "tk_s").abs(0xBD, 0x72A4).b(0x60)
-        a.label("tk_s").b(0x68, 0x68, 0x60)
-    else:
-        a.label("tk_1").b(0xE0, FIRST).br(0x90, "tk_2").b(0xE0, LAST + 1).br(0xB0, "tk_2")
-        # (0.202: the level number straight from the code - SBC #FIRST - 1, three bytes fewer)
-        a.b(0x8A, 0x38, 0xE9, FIRST - 1, 0xA0, 0x17, 0xC9, 0x0A).br(0x90, "tk_m").b(0xE9, 0x09, 0xA0, 0x16)
-        a.label("tk_m").b(0xC5, 0x10).br(0xD0, "tk_s").b(0x98, 0xAA)
-        a.label("tk_2").b(0xE0, 0x24).br(0xB0, "tk_s").abs(0xBD, 0x72A4).b(0x60)
-        a.label("tk_s").b(0x68, 0x68, 0x60)
+    from . import relics                                # (the test branch: with Relics the numbered compasses' codes
+    top = relics.FIRST_ON if relics.ON else LAST + 1    #  are the relics' - stats' BOOST takes them; TakeItem returns)
+    a.label("tk_1").b(0xE0, FIRST).br(0x90, "tk_2").b(0xE0, top).br(0xB0, "tk_2")
+    # (0.202: the level number straight from the code - SBC #FIRST - 1, three bytes fewer)
+    a.b(0x8A, 0x38, 0xE9, FIRST - 1, 0xA0, 0x17, 0xC9, 0x0A).br(0x90, "tk_m").b(0xE9, 0x09, 0xA0, 0x16)
+    a.label("tk_m").b(0xC5, 0x10).br(0xD0, "tk_s").b(0x98, 0xAA)
+    a.label("tk_2").b(0xE0, 0x24).br(0xB0, "tk_s").abs(0xBD, 0x72A4).b(0x60)
+    a.label("tk_s").b(0x68, 0x68, 0x60)
     # (z1rpg.quest's FD) the new items' pictures and palettes by code - $24 (moved here from helpers 2), then the
     # blue stick's (owner 2026-12-14: a sword item when the next weapon is the blue stick shows it)
     from .quest import NEW_ITEMS

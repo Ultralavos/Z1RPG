@@ -25,7 +25,7 @@ WEAKEST = [(POTION,), (0x12, 0x13), (SHIELD,), (MAGIC_KEY,), (0x1D, 0x1E), (0x01
            (HEART,), (LETTER,), (RED_BOMBS,), (BAIT,), (QUEST,), (RAFT,), (BRACELET,), (RECORDER,), (0x06, 0x07),
            (0x08, 0x09), (ICE_ROD,), (BOOK,), (LADDER,), (BOW,)]
 RANK = {c: k for k, codes in enumerate(WEAKEST) for c in codes}
-RANK.update({c: -1 for c in range(0x2C, 0x33)})     # (the test branch: z1rpg.relics' codes - the logic's weakest)
+RANK.update({c: -1 for c in range(0x35, 0x3C)})     # (the test branch: z1rpg.relics' codes, RPG on - the logic's weakest)
 LINES = dict(G.LINES)                   # (with z1rpg.gambitize's "relic" cards' line)
 DECK_MIN, DECK_MAX = 18, 26
 STAT_MEN = []                           # (z1rpg.build) the stat old men this build: [(level, room, (three boosts))]
