@@ -41,12 +41,19 @@ def apply(rom: bytearray, extra: dict = None, savx: int = None, gate_call: bool 
         a.label("ex_n").b(0xCA).br(0x10, "ex_l")
     a.abs(0xB9, 0x6A7E).b(0x29, 0x1F)
     a.label("ex_d")
+    from . import relics
+    rl = relics.ON and any(relics.is_relic(c) for c in extra.values())
+    if rl:                                      # (the test branch: a relic Link can't get - owned, or 3 held - shows
+        a.abs(0x20, "rl_fb").br(0x90, "ex_rl").b(0xA9, relics.POTION_CODE)   #  a blue potion, as it loads)
+        a.label("ex_rl")
     if gate_call:                               # ($03: "no item" - never through it)
         from .gate import GATE
         a.b(0xC9, 0x03).br(0xF0, "ex_s")
         a.label("ex_g").b(0xA2, 0x00).abs(0x20, GATE)
         a.label("ex_s")
     a.abs(0xAE, SAVX2_).b(0x60)
+    if rl:
+        relics.fb8(a)
     if items:
         a.label("ex_lv").b(*[lv for (lv, _), _ in items])
         a.label("ex_rm").b(*[rm for (_, rm), _ in items])
