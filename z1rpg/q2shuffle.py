@@ -327,6 +327,58 @@ def _write(level, deal, walls, quiet, e, qty) -> dict:
     return where
 
 
+# (owner 2026-12-26) the second quest's walls level by level: of the pairs of rooms that touch - open, open / shutter,
+# solid, locked, bomb, walk-through, shutter both, walk-through / solid, open / solid
+WALLS_2Q = {1: (6, 2, 2, 2, 3, 0, 1, 0, 0), 2: (4, 2, 1, 3, 0, 0, 0, 0, 0), 3: (7, 6, 5, 4, 3, 1, 0, 1, 0),
+            4: (6, 6, 6, 2, 0, 1, 0, 0, 0), 5: (11, 7, 13, 3, 4, 5, 2, 2, 1), 6: (11, 3, 2, 3, 5, 2, 1, 0, 0),
+            7: (9, 9, 8, 5, 4, 3, 2, 0, 0), 8: (7, 13, 6, 2, 0, 0, 2, 0, 0), 9: (19, 11, 7, 5, 9, 6, 5, 4, 5)}
+OPEN_SHUT = 1 / 3                               # (owner 2026-12-26: an open door's other side a shutter this often)
+SOLID_SCALE = (6, 7, 8, 9)                      # (owner 2026-12-26: levels whose solid cap scales with their pairs)
+# (owner 2026-12-26) the first quest's, the same way (it has no walk-through or one-way walls)
+WALLS_1Q = {1: (7, 3, 0, 6, 2, 0, 0, 0, 0), 2: (10, 4, 0, 3, 5, 0, 1, 0, 0), 3: (9, 4, 0, 4, 2, 0, 2, 0, 0),
+            4: (9, 4, 1, 5, 4, 0, 1, 0, 0), 5: (8, 4, 6, 6, 5, 0, 1, 0, 0), 6: (7, 10, 4, 5, 3, 0, 1, 0, 0),
+            7: (11, 7, 13, 5, 10, 0, 2, 0, 0), 8: (7, 6, 6, 4, 6, 0, 3, 0, 0), 9: (16, 8, 34, 16, 19, 0, 3, 0, 0)}
+SPLIT_1Q = 1 / 4                                # (owner 2026-12-26: 1Q logic's open / shutter share: 1/4 shutter both)
+OPEN_SHUT_1Q = 1 / 4                            # (owner 2026-12-26: 1Q logic's open door's other side a shutter)
+PER_LEVEL_1Q = True                             # (owner 2026-12-26: random shapes' 1Q logic by WALLS_1Q)
+PER_LEVEL = True                                # (owner 2026-12-26: random shapes' 2Q logic by WALLS_2Q)
+
+
+def _roll_q2_lv(n, c, q, rng, used, shut_ok, flip, WT, table=None):
+    """(owner 2026-12-26) Random shapes' 2Q logic, level by level: the level's WALLS_2Q, its open / shutter share split
+    evenly between open both and shutter both; an open door's other side rolled open or a shutter (half and half);
+    solid, walk-through, walk-through / solid and open / solid capped at the level's second quest counts (a kind
+    past its cap rolled again without it). (a, b)."""
+    from .shapes import _pick
+    OPEN, SHUT, LOCK, BOMB, SOLID = WT.OPEN_DOOR, WT.SHUTTER_DOOR, WT.LOCKED_DOOR_1, WT.BOMB_HOLE, WT.SOLID_WALL
+    WALK = WT.WALK_THROUGH_WALL_1
+    table = table or WALLS_2Q
+    o, os_, sol, lk, bm, wk, sh, w1, osd = table[n]
+    if n in SOLID_SCALE and used.get("pairs"):     # (owner 2026-12-26: 6-9's solid walls scale with their pairs)
+        sol_cap = max(sol, round(sol * used["pairs"] / sum(table[n])))
+    else:
+        sol_cap = sol
+    caps = {"solid": sol_cap, "walk": wk, "walk1": w1, "opensolid": osd}
+    sp = SPLIT_1Q if table is WALLS_1Q else 0.5     # (owner 2026-12-26: the open / shutter share to shutter both)
+    mix = [("open", o + os_ * (1 - sp)), ("shut", sh + os_ * sp), ("lock", lk), ("bomb", bm), ("solid", sol), ("walk", wk),
+           ("walk1", w1), ("opensolid", osd)]
+    mix = [(k, w) for k, w in mix if w > 0 and used.get("lv_" + k, 0) < caps.get(k, 10 ** 6)]
+    kind = _pick(rng, mix)
+    if kind in caps:
+        used["lv_" + kind] = used.get("lv_" + kind, 0) + 1
+    if kind == "open":
+        x, y = (c, q) if flip else (q, c)       # (one side open, the other open or a shutter)
+        other = SHUT if shut_ok(y) and rng.random() < (OPEN_SHUT_1Q if table is WALLS_1Q else OPEN_SHUT) else OPEN
+        return (OPEN, other) if x == c else (other, OPEN)
+    if kind == "shut":
+        return (SHUT if shut_ok(c) else OPEN), (SHUT if shut_ok(q) else OPEN)
+    if kind == "walk1":
+        return (WALK, SOLID) if flip else (SOLID, WALK)
+    if kind == "opensolid":
+        return (OPEN, SOLID) if flip else (SOLID, OPEN)
+    return ({"lock": LOCK, "bomb": BOMB, "solid": SOLID, "walk": WALK}[kind],) * 2
+
+
 def _roll_q2(c, q, rng, used, solids, vsolids, caps, shut_ok, flip, WT):
     """(owner 2026-12-21) Random shapes' 2Q logic: a wall between c and q - open 28, shutter 24, locked 10, bomb 10,
     walk-through 9, solid 19 (of 100); a solid or walk-through past the level's second quest count rolled again
@@ -372,6 +424,7 @@ def _doors(n, cells, deal, e, links, rng, D, vsolids, shapes: bool = False, swap
     walk_all, walk_one, shut_one, open_solid = CAPS[n]
     used = {"walk": 0, "walk1": 0, "shut1": 0, "opensolid": 0}
     walls = {c: {sd: (None if neighbor(c, sd) in cs else SOLID) for sd in Side} for c in cells}
+    used["pairs"] = sum(1 for c in cells for sd in (Side.EAST, Side.SOUTH) if neighbor(c, sd) in cs)
     walls[e][S] = OPEN
     quiet = set()
 
@@ -440,7 +493,11 @@ def _doors(n, cells, deal, e, links, rng, D, vsolids, shapes: bool = False, swap
                 continue
             flip = rng.random() < 0.5
             if shapes:                          # (owner 2026-12-21: random shapes' 2Q logic - the quest's own mix)
-                a, b, solids = _roll_q2(c, q, rng, used, solids, vsolids, CAPS[n], shut_ok, flip, WT)
+                if PER_LEVEL:
+                    a, b = _roll_q2_lv(n, c, q, rng, used, shut_ok, flip, WT)
+                    solids += a == SOLID and b == SOLID
+                else:
+                    a, b, solids = _roll_q2(c, q, rng, used, solids, vsolids, CAPS[n], shut_ok, flip, WT)
                 put(c, sd, a, b)
                 continue
             roll = rng.randint(1, 4)
