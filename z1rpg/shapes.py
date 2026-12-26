@@ -118,7 +118,7 @@ SIZES = (12, 17), (13, 18), (14, 21), (14, 23), (17, 27), (24, 43), (20, 37), (2
 WIDTH = 8                                   # (the level map's window)
 MAX_SEGMENTS = 3                            # (a level's stairways: at most 10)
 STAIRS = {1: 1, 2: 1, 3: 1, 4: 1, 5: 3, 6: 3, 7: 3, 8: 4, 9: 14}
-DEAL_ORDER = (7, 5, 9, 6, 4, 8, 1, 2, 3)
+DEAL_ORDER = (4, 3, 2, 1, 5, 6, 7, 8, 9)    # (owner 2026-12-26: the pool dealt in this order)
 EXTRA_BOSSES = {1: (0, 1), 2: (0, 1), 3: (0, 1), 4: (0, 2), 5: (0, 3), 6: (0, 3), 7: (0, 3), 8: (1, 3), 9: (0, 3)}
 
 
