@@ -91,7 +91,7 @@ or in an item cellar. Each level keeps its number of items; cellars nobody needs
 random stair rooms when more items than usual roll a cellar.
 With RPG off, same as dungeons is **Classic**: items only drop on tiles in rooms that vanilla uses (an item whose
 room has no such tile moves to the nearest room that does). In 1Q a push-block stair room never has a standing item.
-In random shapes and mixed chaos push-block stair rooms hold no item either, an item room with monsters drops its item
+In random shapes and mixed chaos push-block stair rooms hold no item either (RPG on too, with 1Q logic; 2Q and Total chaos can have one), an item room with monsters drops its item
 two times in three (else it stands), and a plain room with no usable tile gets a vanilla layout that has one
 (z1rpg/dshuffle.py classic).
 **Total chaos** follows the dungeon type's own quest, except for the items. With the major item shuffle on, the

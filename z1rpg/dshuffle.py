@@ -952,6 +952,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         from . import ichaos as _ic
         shapes_mod = __import__("z1rpg.shapes", fromlist=["x"])
         shapes_mod.COUNT_CONTENT = bool(o.get("ichaos"))
+        shapes_mod.TCHAOS = bool(o.get("tchaos"))
         shapes_mod.EXTRA_STAIRS.clear()
         ic_info = {}
         ppl = None
