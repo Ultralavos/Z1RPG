@@ -29,9 +29,8 @@ Ganon's open and locked doors are shutters, his north (to Zelda) a shutter. A ro
 open door through a solid wall.
 The monsters: bosses first - levels 1-3 one more at 50%, 4 up to 2 more, 5-7 and 9 up to 3 more, 8 one to three
 more - each a boss of the level's family (the families of monsters: z1rpg.dshuffle's full shuffle), in rooms that
-can hold it; then the level's first quest monster groups, one by one, each in a random empty room that can hold it;
-then (0.110, as ZORA's shapes) every other room a group drawn evenly from the first quest groups of the levels
-sharing its sprite set, counts of 8 drawn as 6 (lag) - no empty rooms but the ways in and those no group fits.
+can hold it; then (0.110 / 0.247, as ZORA's shapes) every other room a group drawn evenly from the first quest groups of the
+levels sharing its sprite set, counts of 8 drawn as 6 (lag) - no empty rooms but the ways in and those no group fits.
 A shutter in a room left without monsters becomes an open door.
 The colors: each level one of ZORA's 23 dungeon color sets (levels 1-8's own, the first's raised clone, its 14
 template variants), no two levels alike.
@@ -1557,15 +1556,8 @@ def _monsters(n, lv, rs, ent, base, seen_e, seen_b, boss_tpl, lvls, rng, A, T, W
         r.item_info = replace(r.item_info, boss_sound=tpl.item_info.boss_sound)
         if r.room_action == A.NONE:
             r.secret_info = replace(r.secret_info, trigger=A.ALL_DEAD)
-    groups = list(base[n]["groups"])
-    rng.shuffle(groups)
-    for ei in groups:
-        ok = [c for c in free() if fits(rs[c], ei)]
-        if not ok:
-            continue
-        c = rng.choice(ok)
-        rs[c].enemy_info = ei
-    # (0.110, owner 2026-12-15: ZORA's shapes fill, lag in mind) then every other empty room: a group drawn evenly from
+    # (0.247, owner 2026-12-26: as ZORA's shapes, SH-ENEMY-03 - no longer the level's own groups first)
+    # (0.110, owner 2026-12-15: ZORA's shapes fill, lag in mind) every empty room: a group drawn evenly from
     # the pool - every distinct group (monster and count) of the first quest levels sharing this level's sprite set
     # (ZORA: A 1, 2, 7; B 3, 5, 8; C 4, 6, 9) - redrawn while the room can't hold it; a drawn group's count at most
     # FILL_MAX (the 8s to 6: lag)
