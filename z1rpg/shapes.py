@@ -51,6 +51,12 @@ PUSH_SHUT_2Q = {7: 4, 8: 3}             # (owner 2026-12-21: the second quest's 
 DOORS_2Q = [("open", 28), ("shut", 24), ("lock", 10), ("bomb", 10), ("walk", 9), ("solid", 19)]
 # (owner 2026-12-21) the minor items' deal: a room's chance of one, then its kind (None: nothing) - 1Q, 2Q logic
 PUSH_STAIRS_EMPTY = True                # (owner 2026-12-26: 1Q logic - no item in a push-block stair room; 2Q and
+LINEAR_Q2 = True                        # (owner 2026-12-26: 2Q logic only - levels 7 and 8 may be snake style)
+LAST_SNAKE = set()                      # (the last geometry's snake-style levels: the spoiler / tests)
+SNAKE_CHANCE = 0.075                    # (owner 2026-12-26, 2Q logic: 7 and 8 each roll for snake style - about 5% a level
+                                        #  as built: a roll whose layout fails is rolled again)
+KILL_SHUT_1Q = 1 / 4                    # (owner 2026-12-26, 1Q logic: the same)
+KILL_SHUT = 1 / 3                       # (owner 2026-12-26, 2Q logic: a kill room's open door a shutter this often)
 BIG3_MAX = 120                          # (owner 2026-12-26: levels 7-9's rooms together, at most)
 TCHAOS = False                          #  Total chaos can have one - z1rpg.dshuffle sets TCHAOS)
 MINOR_FIRST = 4                         # (owner 2026-12-26: the first sweep's minor items a level, then on)
@@ -206,7 +212,97 @@ def grow(n, taken, rng, cols0=(), max_seg=None):
     return pieces
 
 
-def geometry(rng):
+def grow_linear(n, taken, rng, parts=None):
+    """(owner 2026-12-26, 2Q logic) Snake style: clusters joined by snakes a room wide, with branches: each part (2-3, none
+    touching another - the stairways join them) grows a cluster of 3-6 rooms, then from one of its rooms a snake of
+    2-4 rooms - to a new cluster, or a dead-end branch. [segments], its way in first."""
+    parts = parts or 1
+    cuts = sorted(rng.sample(range(8, n - 7), parts - 1)) if parts > 1 and n >= 8 * parts else []
+    sizes = [b - a for a, b in zip([0] + cuts, cuts + [n])]
+    placed, segs, out = set(), [], set()
+    for si, size in enumerate(sizes):
+        own, mine = set(), []
+        cols = lambda extra=(): {x & 15 for x in placed | own | set(extra)}
+
+        def free(q):
+            return (q not in taken and q not in placed and q not in own and q not in out and _span_ok(cols(), q)
+                    and not any(x in placed for x in _nb(q).values()))
+        starts = [c for c in range(128) if free(c) and (si or c + 16 not in placed)]
+        if not starts:
+            raise Retry
+        if si:                                  # (the next part: away from where the last one ended)
+            last = segs[-1][-1]
+            starts.sort(key=lambda c: -abs((c & 15) - (last & 15)) - abs((c >> 4) - (last >> 4)))
+            starts = starts[:max(1, len(starts) // 3)]
+        start = rng.choice(starts)
+        if not si:
+            out.add(start + 16)                 # (the way in's south: the way out, never a room)
+
+        def add(q):
+            own.add(q)
+            mine.append(q)
+
+        def hug(q, skip=()):                # (owner 2026-12-26: snake style - rooms a wall's width from the others)
+            r, k = q >> 4, q & 15
+            ring = [(r + dr, k + dk) for dr in range(-2, 3) for dk in range(-2, 3) if 0 < abs(dr) + abs(dk) <= 2]
+            return sum(1 for rr, kk in ring if 0 <= rr < 8 and 0 <= kk < 16 and rr * 16 + kk in own
+                       and rr * 16 + kk not in skip)
+
+        def pick(cand, skip=()):
+            cand = sorted(set(cand))
+            if rng.random() < 0.25:
+                return rng.choice(cand)
+            best = max(hug(q, skip) for q in cand)
+            return rng.choice([q for q in cand if hug(q, skip) >= best - 1])
+
+        def cluster(seed, k):
+            grp = {seed}
+            add(seed)
+            for _ in range(k - 1):
+                if len(mine) >= size:
+                    return grp
+                cand = [q for c in grp for q in _nb(c).values() if free(q)
+                        and all(x in grp or x not in own for x in _nb(q).values())]   # (touches its cluster only)
+                if not cand:
+                    return grp
+                q = max(set(cand), key=lambda q: (sum(x in grp for x in _nb(q).values()), rng.random()))
+                grp.add(q)
+                add(q)
+            return grp
+        groups = [cluster(start, rng.randint(3, 5))]
+        tries = 0
+        while len(mine) < size:
+            tries += 1
+            if tries > 200:
+                raise Retry
+            g = rng.choice(groups)
+            c = rng.choice(sorted(g))
+            path, cur = [], c
+            for _ in range(rng.randint(3, 7)):
+                cand = [q for q in _nb(cur).values() if free(q) and q not in path
+                        and all(x == cur or (x not in own and x not in path) for x in _nb(q).values())]
+                if not cand:
+                    break
+                cur = pick(cand, {c})
+                path.append(cur)
+            path = path[:size - len(mine)]
+            if not path or (len(path) < 2 and size - len(mine) > 1):
+                continue
+            cur = path[-1]
+            for q in path:
+                add(q)
+            left = size - len(mine)
+            if left >= 3 and rng.random() < 0.5:   # (a new cluster at the snake's end; else a dead-end branch)
+                cand = [q for q in _nb(cur).values() if free(q)
+                        and all(x == cur or x not in own for x in _nb(q).values())]
+                if cand:
+                    groups.append(cluster(pick(cand), min(left, rng.randint(3, 5))) | {cur})
+        placed |= own
+        segs.append(mine)
+    return segs
+
+
+def geometry(rng, q2=False):
     """The nine shapes: {level: (grid, [segments])}."""
     for attempt in range(400):
         try:
@@ -237,6 +333,31 @@ def geometry(rng):
             for group in ((7, 8, 9), (5, 6), (3, 4), (1, 2)):
                 levels += rng.sample(group, len(group))
             out = {lv: (g, seg) for lv, (n, _r, g, seg) in zip(levels, shapes)}
+            LAST_SNAKE.clear()
+            if q2 and LINEAR_Q2:                # (owner 2026-12-26, 2Q logic only: 7 and 8 snake style, each its own roll)
+                for lv in (7, 8):
+                    if rng.random() >= SNAKE_CHANCE:     # (each level its own roll)
+                        continue
+                    g, seg = out[lv]
+                    n = sum(len(x) for x in seg)
+                    for x in seg:
+                        taken[g] -= set(x)
+                    for _try in range(300):
+                        try:
+                            seg2 = grow_linear(n, taken[g], rng)
+                            break
+                        except Retry:
+                            continue
+                    else:
+                        seg2 = None             # (no room for one: the shape it had)
+                    if seg2 is None:
+                        for x in seg:
+                            taken[g] |= set(x)
+                        continue
+                    for x in seg2:
+                        taken[g] |= set(x)
+                    out[lv] = (g, seg2)
+                    LAST_SNAKE.add(lv)
             # room for the cellars: 9's segments are at most 3 (10 stairways)
             for g in GRIDS:
                 need = sum(len(seg) - 1 + (STAIRS[lv] + 1) // 2 + (1 if lv in (8, 9) else 0)
@@ -589,6 +710,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
     from gambit.items import BARRED_TYPES
     from .dshuffle import _consts, _barred, Card
     from .rando import MAJOR, HEART, TRIFORCE, MAP, COMPASS
+    from . import q2shuffle as q2shuffle_mod
     extra, quests = base_tables
     push, open_stairs = _consts()
     stair_types = [(t, False) for t in (T.NARROW_STAIR_ROOM, T.SPIRAL_STAIR_ROOM)] + \
@@ -709,7 +831,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
         LAST_CHAOS.update(chaos_roll(rng, sizes, need, pairs, q2))
         geo, taken = geometry_mixed(rng, world, LAST_CHAOS, pairs)
     else:
-        geo, taken = geometry(rng)
+        geo, taken = geometry(rng, q2)
     layout = {n: geo[n][0] for n in lvls}
     # (owner 2026-12-19) a shape's every part past the first (a part touching no other side to side) gets a transport
     # of its own; the level's own transports are its quest's (2Q Level 2's one only reached its separate part: none)
@@ -921,6 +1043,22 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
     for n in sorted(lvls):
         _monsters(n, lvls[n], rooms_of[n], ways[n], base, seen_e, seen_b, boss_tpl, lvls, rng, A, T, WT,
                   Side, Enemy, replace)
+    # (owner 2026-12-26, 2Q logic) a room whose shutters open as its monsters die or with its push block: its open
+    # doors shutters too; the way in's shutters open doors
+    if (q2 and q2shuffle_mod.PER_LEVEL) or (not q2 and q2shuffle_mod.PER_LEVEL_1Q):
+        for n in sorted(lvls):
+            for c, r in rooms_of[n].items():
+                if r.room_action in (A.ALL_DEAD, A.BLOCK_DOOR) and c not in ways[n] \
+                        and r.room_type not in (T.ZELDA_ROOM, T.GANON_ROOM):
+                    for sd in Side:             # (owner 2026-12-26: a kill room's 1 in 3, a push block's all)
+                        if r.walls[sd] == WT.OPEN_DOOR and _nb(c).get(sd.name[0]) in rooms_of[n] \
+                                and (r.room_action == A.BLOCK_DOOR or rng.random() < (KILL_SHUT if q2 else KILL_SHUT_1Q)):
+                            r.walls[sd] = WT.SHUTTER_DOOR
+            for c in ways[n]:
+                if c in rooms_of[n]:
+                    for sd in Side:
+                        if rooms_of[n][c].walls[sd] == WT.SHUTTER_DOOR:
+                            rooms_of[n][c].walls[sd] = WT.OPEN_DOOR
     # ---- the items
     elig = lambda c, r, n: (r.item_info.item == Item(nothing) and c not in ways[n] and not r.is_person
                             and r.room_type not in BARRED_TYPES and r.room_type not in (T.ZELDA_ROOM, T.GANON_ROOM)
@@ -1258,11 +1396,17 @@ def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy, bu
             if nbr(c, k) is not None:
                 put(c, k, a, b)
     solids = 0
+    from . import q2shuffle as _q2s
+    used = {"pairs": sum(1 for c in cells for k in ("E", "S") if nbr(c, k) is not None)}
     for c in sorted(cells):                     # (top left: rows, then columns - the room numbers' order)
         for k in ("N", "E", "S", "W"):
             if nbr(c, k) is None or walls[c][S2[k]] is not None:
                 continue
             q = nbr(c, k)
+            if _q2s.PER_LEVEL_1Q:               # (owner 2026-12-26: the level's own first quest mix and caps)
+                a, b = _q2s._roll_q2_lv(n, c, q, rng, used, shut_ok, rng.random() < 0.5, WT, _q2s.WALLS_1Q)
+                put(c, k, a, b)
+                continue
             # (owner 2026-12-21) the first quest's own mix: open 26, shutter 20, bomb 17, locked 17, solid 20; a solid
             # past the level's first quest count rolled again without solid or locked; the other side of an open
             # door or shutter open or a shutter, half and half (where allowed)
