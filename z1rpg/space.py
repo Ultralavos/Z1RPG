@@ -25,6 +25,11 @@ REGIONS = {
     "bank2": (2, 0xB100, 0xBF2F),
     "bank5": (5, 0xB8A0, 0xBF50),
     "bank4": (4, 0xB480, 0xBF00),
+    "bank4b": (4, 0xA895, 0xA8C0),     # (the test branch: bank 4's other $FF runs, both PRGs - the Gambitomizer's
+    "bank4c": (4, 0x9B01, 0x9B20),     #  gambit.space bank4b-f; z1rpg.relics' effects when "bank4" is short)
+    "bank4d": (4, 0x9087, 0x90A0),
+    "bank4e": (4, 0xAFBA, 0xAFF5),
+    "bank4f": (4, 0xB46F, 0xB480),
     "bank6": (6, 0xAE00, 0xBF2F),       # (bank 6's free run past what the builds write: code run with bank 6 in)
     "fixed1": (7, 0xFF42, 0xFF50),      # (the fixed bank's free runs: z1rpg.banksafe's stubs)
     "fixed2": (7, 0xFFC0, 0xFFEB),

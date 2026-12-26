@@ -547,24 +547,32 @@ def effects(rom: bytearray) -> None:
     have = placed()
     if not have:
         return
-    j = Asm(space.next_free(rom, "bank4"))
+
+    def bank4(org):
+        j = Asm(org)
+        if "statue jammer" in have:
+            j.label("jam").abs(0x2C, OWNED).br(0x70, "jm_r").abs(0x4C, 0x82AF)
+            j.label("jm_r").b(0x60)
+        if "skull ring" in have:
+            j.label("bub").abs(0xAD, OWNED).b(0x29, bit("skull ring")).br(0xD0, "bu_no").b(0xA5, 0x06).br(0xF0, "bu_r")
+            j.abs(0xBD, 0x034F).b(0x60)
+            j.label("bu_no").b(0xA9, 0x00)
+            j.label("bu_r").b(0x60)
+        if "ember hourglass" in have:
+            j.label("emb").b(0x95, 0x28).abs(0xAD, OWNED).b(0x29, bit("ember hourglass")).br(0xF0, "em_r")
+            j.abs(0x5E, 0x041F).abs(0x5E, 0x0444)
+            j.label("em_r").b(0x60)
+        return j
     assert ORDER.index("statue jammer") == 6
-    if "statue jammer" in have:
-        j.label("jam").abs(0x2C, OWNED).br(0x70, "jm_r").abs(0x4C, 0x82AF)
-        j.label("jm_r").b(0x60)
-    if "skull ring" in have:
-        j.label("bub").abs(0xAD, OWNED).b(0x29, bit("skull ring")).br(0xD0, "bu_no").b(0xA5, 0x06).br(0xF0, "bu_r")
-        j.abs(0xBD, 0x034F).b(0x60)
-        j.label("bu_no").b(0xA9, 0x00)
-        j.label("bu_r").b(0x60)
-    if "ember hourglass" in have:
-        j.label("emb").b(0x95, 0x28).abs(0xAD, OWNED).b(0x29, bit("ember hourglass")).br(0xF0, "em_r")
-        j.abs(0x5E, 0x041F).abs(0x5E, 0x0444)
-        j.label("em_r").b(0x60)
+    j = bank4(0x8000)
     if j.labels:
+        n = len(j.final())              # (owner 2026-12-26: "bank4" can be short with New Enemies and the enemy
+        reg = next((r for r in ("bank4", "bank4b", "bank4e", "bank4c", "bank4d", "bank4f")    #  shuffle: bank 4's
+                    if space.left(rom, r) >= n), None)                                  #  other free runs)
+        assert reg, f"relics: bank 4 short ({n} wanted)"
+        j = bank4(space.next_free(rom, reg))
         code = j.final()
-        assert space.left(rom, "bank4") >= len(code), f"relics: bank 4 short ({len(code)} wanted)"
-        assert space.alloc(rom, "bank4", code) == j.org
+        assert space.alloc(rom, reg, code) == j.org
         t = j.labels
         if "jam" in t:
             R.patch(rom, 4, STATUE_AT, STATUE_BYTES, bytes([0xA9, 0x55, 0x20, t["jam"] & 0xFF, t["jam"] >> 8]),
