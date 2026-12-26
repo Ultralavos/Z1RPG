@@ -88,7 +88,11 @@ def plan(seed, rpg: bool, gamb: bool) -> dict:
     if not ON:
         return CUR
     rng = random.Random(f"z1rpg-relics-{seed}")
-    CUR.update(rpg=rpg, gamb=gamb, used=set(), shops={}, prices={}, rng=rng)
+    deal = gamb if isinstance(gamb, dict) else {}
+    CUR.update(rpg=rpg, gamb=bool(gamb), used=set(), shops={}, prices={}, rng=rng, dealt=[])
+    for where, k in deal.get("relics", ()):     # (Gambitomize's deal: the deck, the old men, the shops)
+        CUR["used"].add(k)
+        CUR["dealt"].append((where, k))
     if not gamb:
         for spot in FIXED[rpg]:
             key = take(rng, "shop")
@@ -97,13 +101,16 @@ def plan(seed, rpg: bool, gamb: bool) -> dict:
     return CUR
 
 
-def take(rng, where: str):
-    """A relic not dealt yet this seed that may go to where ("shop", "shrine", "deck", "old man"); None: none left."""
+def take(rng, where: str, label: str = None):
+    """A relic not dealt yet this seed that may go to where ("shop", "shrine", "deck", "old man"); None: none left.
+    label: noted for the spoiler (the fixed shops note their own)."""
     left = [k for k in ORDER if k not in CUR["used"] and (RELICS[k][3] is None or where in RELICS[k][3])]
     if not left:
         return None
     k = rng.choice(left)
     CUR["used"].add(k)
+    if label:
+        CUR["dealt"].append((label, k))
     return k
 
 
@@ -127,6 +134,9 @@ def spoiler() -> str:
 
 # ---- milestone 2: RPG off - the items in the game ----------------------------------------------------------------
 HC = 0x0193                             # (RAM, the stack page's unused bottom) the relics held, counted at a cave's start
+TKK = 0x019E                            # (RAM) the relic being taken (RPG off's TK)
+POTION_CODE = 0x1F                      # a blue potion: a relic's fallback with MAX_HELD held
+POTION_RAM = 0x065E                     # Link's potion (1 blue, 2 red)
 TILES_OFF = 0x40                        # (CHR $1000 / COMMON_BG: relic k's picture at $40 + 2k, $41 + 2k - blank with
                                         #  RPG off; an 8x16 sprite's odd tile byte draws from there)
 
@@ -259,7 +269,11 @@ def apply(rom: bytearray) -> None:
         a.label("TK")
         key_extra(a, "tq_")
         a.b(0xAA, 0xE0, FIRST).br(0x90, "tk_v").b(0xE0, FIRST + len(ORDER)).br(0xB0, "tk_v")
-        a.b(0x8A, 0x38, 0xE9, FIRST, 0xAA).abs(0xBD, "bit").abs(0x0D, OWNED).abs(0x8D, OWNED).b(0x68, 0x68, 0x60)
+        a.b(0x8A, 0x38, 0xE9, FIRST).abs(0x8D, TKK).abs(0xAD, OWNED).b(0xA2, 0x00)   # (MAX_HELD held: a blue potion)
+        a.label("tk_c").b(0x4A).br(0x90, "tk_z").b(0xE8)
+        a.label("tk_z").b(0xC9, 0x00).br(0xD0, "tk_c").b(0xE0, MAX_HELD).br(0x90, "tk_ok").b(0xA2, POTION_CODE)
+        a.br(0xD0, "tk_v")
+        a.label("tk_ok").abs(0xAE, TKK).abs(0xBD, "bit").abs(0x0D, OWNED).abs(0x8D, OWNED).b(0x68, 0x68, 0x60)
         a.label("tk_v").abs(0xBD, 0x72A4).b(0x60)
         a.label("fd_t").b(*[TILES_OFF + 2 * k + 1 for k in range(len(ORDER))])
         a.label("fd_p").b(*[RELICS[k][2] for k in ORDER])
@@ -343,8 +357,12 @@ def boost(a) -> None:
     if not ON:
         return
     a.b(0xC9, FIRST - 0x25 + len(ORDER)).br(0xB0, "rl_b").b(0x38, 0xE9, FIRST - 0x25, 0xAA)
-    a.abs(0xBD, "rl_bit").abs(0x0D, OWNED).abs(0x8D, OWNED).b(0x60)
+    a.b(0x18, 0x69, FIRST).abs(0x20, "rl_fb").br(0x90, "rl_bk")     # (owned, or MAX_HELD held: a blue potion)
+    a.abs(0xAD, POTION_RAM).b(0xC9, 0x02).br(0xB0, "rl_br").abs(0xEE, POTION_RAM)
+    a.label("rl_br").b(0x60)
+    a.label("rl_bk").abs(0xBD, "rl_bit").abs(0x0D, OWNED).abs(0x8D, OWNED).b(0x60)
     a.label("rl_bit").b(*[1 << k for k in range(len(ORDER))])
+    fb8(a)
     a.label("rl_b")
 
 
@@ -606,3 +624,94 @@ def kill_hook_off(rom) -> None:
     # (after its LDA $034F,X - z1rpg.newenemies' JSR there with RPG off: either order)
     R.patch(rom, 7, KILL_AT + 3, KILL_BYTES[3:], bytes([0x8A, 0xA2, _kept["kfn"], 0x20, GATE & 0xFF, GATE >> 8,
             0xAA]), "relics: a kill (Ghost Farmer Charm, Bomb Bag)")
+
+
+# ---- milestone 4: Gambitomize and the shrines (owner 2026-12-25) -------------------------------------------------
+R1, R2 = 0x101, 0x102                   # the "relic 1" / "relic 2" cards (no item's code: resolved as dealt)
+CARDS = (R1, R2)
+DECK_MAX = 2                            # the item deck: up to 2 relics (blue potions' places)
+
+
+class Dealer:
+    """One deal's relics: each at most once (the shrines' rolls after it see the same set)."""
+
+    def __init__(self, rng, used=()):
+        self.rng, self.used, self.dealt = rng, set(used), []
+
+    def take(self, where: str, label: str = ""):
+        left = [k for k in ORDER if k not in self.used and (RELICS[k][3] is None or where in RELICS[k][3])]
+        if not left:
+            return None
+        k = self.rng.choice(left)
+        self.used.add(k)
+        self.dealt.append((label or where, k))
+        return code(k)
+
+
+def is_relic(c) -> bool:
+    return isinstance(c, int) and FIRST <= c < FIRST + len(ORDER)
+
+
+def key_of(c) -> str:
+    return ORDER[c - FIRST]
+
+
+def deck_add(deck: dict, rng, dealer, keep=()) -> None:
+    """Up to DECK_MAX relics into the deck's blue potions' places (never the Broken Shield: shops and shrines only)."""
+    from .gambitize import POTION
+    pots = sorted((sp for sp, c in deck.items() if c == POTION and sp not in keep), key=str)
+    rng.shuffle(pots)
+    for sp in pots[:DECK_MAX]:
+        c = dealer.take("deck", f"the deck: {_spot(sp)}")
+        if c is None:
+            break
+        deck[sp] = c
+
+
+def resolve(cards: list, dealer, where: str, label: str, other=None) -> list:
+    """The "relic" cards in cards -> relics (dealt in order); none left -> other() (a card from the pool)."""
+    out = []
+    for c in cards:
+        if c in CARDS:
+            r = dealer.take(where, label)
+            out.append(r if r is not None else other())
+        else:
+            out.append(c)
+    return out
+
+
+def _spot(sp) -> str:
+    names = {"room": "level {} room ${:02X}", "cellar": "level {} cellar ${:02X}"}
+    if sp[0] in names:
+        return names[sp[0]].format(sp[1], sp[2])
+    if sp[0] == "cave":
+        return f"cave ${sp[1]:02X}"
+    return sp[0]
+
+
+def deal_noted(dealer) -> list:
+    return [(w, k) for w, k in dealer.dealt]
+
+
+def fb8(a) -> None:
+    """Bank 8 rl_fb (A an item; A, X, Y kept): C set - a relic Link must not get (owned, or MAX_HELD held): the
+    spot's fallback instead."""
+    a.label("rl_fb").b(0xC9, FIRST).br(0x90, "rf_no").b(0xC9, FIRST + len(ORDER)).br(0xB0, "rf_no2")
+    a.b(0x48, 0x8A, 0x48, 0x98, 0x48, 0xBA).abs(0xBD, 0x0103).b(0x38, 0xE9, FIRST, 0xA8)
+    a.abs(0xAD, OWNED).abs(0x39, "rf_bit").br(0xD0, "rf_y")
+    a.abs(0xAD, OWNED).b(0xA0, 0x00, 0xA2, len(ORDER))
+    a.label("rf_c").b(0x4A).br(0x90, "rf_z").b(0xC8)
+    a.label("rf_z").b(0xCA).br(0xD0, "rf_c").b(0xC0, MAX_HELD).br(0xB0, "rf_y").b(0x18).br(0x90, "rf_r")
+    a.label("rf_y").b(0x38)
+    a.label("rf_r").b(0x68, 0xA8, 0x68, 0xAA, 0x68, 0x60)
+    a.label("rf_no2").b(0x18)
+    a.label("rf_no").b(0x60)
+    a.label("rf_bit").b(*[1 << k for k in range(len(ORDER))])
+
+
+def names_prices() -> None:
+    """The relics' names and base prices in rando's tables (the spoiler, a gambitomized shop's price)."""
+    from . import rando
+    for k, key in enumerate(ORDER):
+        rando.NAMES[FIRST + k] = RELICS[key][0].upper()
+        rando.PRICES[FIRST + k] = RELICS[key][1]

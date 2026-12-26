@@ -51,6 +51,16 @@ PRIZES = {
     ("on", True): tuple((c, 1) for c in (SWORD_UP, SWORD_UP, ARROW_UP, RING_UP, ICE_ROD, FIRE_ROD, CANDLE_UP, LADDER,
                                          MAGIC_KEY, RECORDER)),
 }
+# (owner 2026-12-25) with Relics on: "relic 1" / "relic 2" (z1rpg.relics' cards: a relic not dealt yet)
+_R1, _R2 = 0x101, 0x102
+PRIZES_RELICS = {
+    ("on", False): ((SWORD_UP, 30), (ARROW_UP, 15), (RING_UP, 15), (MAGIC_KEY, 5), (ICE_ROD, 4), (FIRE_ROD, 4),
+                    (BOOK, 2), (_R1, 20), (_R2, 5)),
+    ("off", False): ((_R1, 280),) + tuple((c, 60) for c in (_R2, RED_RING, MAGIC_SWORD, SILVER, WAND, LADDER,
+                                                             MAGIC_KEY)),     # (relic 1 40%; the other 7 equal)
+    ("off", True): PRIZES[("off", True)] + ((_R1, 1), (_R2, 1)),
+    ("on", True): PRIZES[("on", True)] + ((_R1, 1), (_R2, 1)),
+}
 NAMES = {SWORD_UP: "sword upgrade", ARROW_UP: "arrow upgrade", RING_UP: "ring upgrade", CANDLE_UP: "candle upgrade",
          MAGIC_KEY: "magic key", FIRE_ROD: "Fire Rod", BOOK: "book", LADDER: "ladder", RECORDER: "recorder",
          BOW: "bow", RED_RING: "red ring", MAGIC_SWORD: "magical sword", SILVER: "silver arrows"}
@@ -69,6 +79,9 @@ STAT_GAIN = (1, 8)
 
 
 def _name(code, rpg):
+    from . import relics
+    if relics.is_relic(code):
+        return relics.RELICS[relics.key_of(code)][0]
     if code == ICE_ROD:
         return "Ice Rod" if rpg else "wand"
     return NAMES.get(code, f"item ${code:02X}")
@@ -146,7 +159,8 @@ def plan(seed, src, dungeons, layout, rpg: bool, gamb: bool) -> dict:
     if horseshoe.CUR:
         busy[horseshoe.CUR["grid"]].add(horseshoe.CUR["room"])
     rng = random.Random(f"z1rpg-shrines-{seed}")
-    pool = PRIZES[("on" if rpg else "off", gamb)]
+    from . import relics
+    pool = (PRIZES_RELICS if relics.ON else PRIZES)[("on" if rpg else "off", gamb)]
     codes, weights = [c for c, _ in pool], [w for _, w in pool]
     for attempt in range(200):
         hosts = rng.sample(range(1, 9), 4)
@@ -179,6 +193,14 @@ def plan(seed, src, dungeons, layout, rpg: bool, gamb: bool) -> dict:
             out.append(dict(letter="ABCD"[k], host=host, grid=g, cells=cells, entrance=ent, guardian=guard,
                             prize=prize, tree=tree, item=rng.choices(codes, weights)[0]))
         if len(out) == 4:
+            if relics.ON and relics.CUR:        # (the relic cards: a relic not dealt yet; none left - a roll again
+                rrng = random.Random(f"z1rpg-shrines-relic-{seed}")     #  without them)
+                plain = [(c, w) for c, w in pool if c not in (_R1, _R2)]
+                for sh in out:
+                    if sh["item"] in (_R1, _R2):
+                        k = relics.take(rrng, "shrine", f"shrine {sh['letter']}")
+                        sh["item"] = relics.code(k) if k else rrng.choices([c for c, _ in plain],
+                                                                           [w for _, w in plain])[0]
             if rpg:                             # (its own stream: the rest of the plan as it was)
                 srng = random.Random(f"z1rpg-shrines-stat-{seed}")
                 for sh in out:

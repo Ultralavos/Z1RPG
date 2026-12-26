@@ -511,9 +511,9 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
     from . import shrines                       # (the test branch: after the bonus' and the horseshoe's squares)
     if final:
         horseshoe.plan(seed, src, dungeons, layout)
+        from . import relics                    # (the test branch: the seed's relics - before the shrines' prizes)
+        relics.plan(seed, True, gambit_rpg.CUR or False)
         shrines.plan(seed, src, dungeons, layout, True, bool(gambit_rpg.CUR))
-        from . import relics                    # (the test branch: the seed's relics)
-        relics.plan(seed, True, bool(gambit_rpg.CUR))
         if shrines.CUR.get("shrines"):          # (the smuggler's roll, wares and words: before z1rpg.quotes.finish)
             from . import smuggler
             smuggler.early(out, seed, True, bool(gambit_rpg.CUR))
@@ -662,9 +662,9 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
     from . import shrines, save as _save        # (the test branch: the Shrines flag)
     _save.VANILLA_ON[0] = False
     if final:
+        from . import relics                    # (the test branch: the seed's relics - before the shrines' prizes)
+        relics.plan(seed, False, (plan or {}).get("gambit") or False)
         shrines.plan(seed, src, dungeons, layout, False, bool(plan and plan.get("gambit")))
-        from . import relics                    # (the test branch: the seed's relics)
-        relics.plan(seed, False, bool(plan and plan.get("gambit")))
     else:
         shrines.CUR.clear()
         from . import relics

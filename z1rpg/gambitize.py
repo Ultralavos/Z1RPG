@@ -42,6 +42,8 @@ WEAKEST = [(POTION,), (0x12, 0x13), (SHIELD,), (BOOK,), (MAGIC_KEY,), (0x1D, 0x1
            (HEART,), (LETTER,), (BAIT,), (RAFT,), (BRACELET,), (RECORDER,), (0x06, 0x07), (0x08, 0x09), (LADDER,),
            (BOW,)]
 RANK = {c: k for k, codes in enumerate(WEAKEST) for c in codes}
+RANK.update({c: -1 for c in range(0x2C, 0x33)})     # (the test branch: z1rpg.relics' codes - the logic's weakest)
+LINES.update({0x101: "relic", 0x102: "relic"})      # (its "relic 1" / "relic 2" cards: one a pair, one a shop)
 # one old man a level (the Gambitomizer's gambit.oldman: 5 and 6 by the start, 7 the tip-of-the-nose one, 8 D14)
 OLD_MEN = ((1, 0x41), (2, 0x1F), (3, 0x2B), (4, 0x00), (5, 0x67), (6, 0x6A), (7, 0x5B), (8, 0x3D))
 SHOPS = (0x1D, 0x1E, 0x1F, 0x20)        # A, B, C, D
@@ -64,13 +66,13 @@ def _pairs(rng, cards, n):
     return out
 
 
-def _three(rng):
+def _three(rng, pool=POOL):
     """A gambitomized shop's three: drawn one at a time from the pool, no two of one line."""
-    idx = list(range(len(POOL)))
+    idx = list(range(len(pool)))
     rng.shuffle(idx)
     got = []
     for i in idx:
-        c = POOL[i]
+        c = pool[i]
         if any(c == g or (LINES.get(c) and LINES.get(c) == LINES.get(g)) for g in got):
             continue
         got.append(c)
@@ -86,14 +88,31 @@ def weakest(codes) -> int:
 def deal(game, rng, shuffle: bool = True, items0: dict = None) -> dict:
     """One deal: {"deck": {spot: code}, "men": [(level, room, a, b)], "gshops": {screen: [3 codes]},
     "swaps": {(dest, slot): code}}."""
+    from . import relics                        # (the test branch: the Relics flag - the deck's up to 2 first, then
+    dealer = relics.Dealer(rng) if relics.ON else None      #  the old men's and the shops' "relic" cards)
+    if dealer:
+        relics.names_prices()
+    deck_relics = [dealer.take("deck") for _ in range(relics.DECK_MAX)] if dealer and shuffle else []
+    deck_relics = [c for c in deck_relics if c is not None]
+    if dealer:
+        dealer.dealt.clear()
+    pool_r = POOL + (relics.CARDS if dealer else ())
+    plain = [c for c in POOL if LINES.get(c) is None]
     spots = [sp for sp in game.majors if sp[0] in ("room", "cellar")]
     spots += [("coast",), ("armos",), ("cave", LETTER_CAVE), ("cave", WHITE_CAVE)]
     if shuffle:
         n = rng.randint(10, 16)
         cards = [POOL[i] for i in rng.sample(range(len(POOL)), n)]
-        deck_cards = cards + [POTION] * (len(spots) - n)
+        rl = deck_relics[:max(0, len(spots) - n)]       # (relics before the blue potions)
+        for c in deck_relics[len(rl):]:
+            dealer.used.discard(relics.key_of(c))
+        deck_relics = rl
+        deck_cards = cards + rl + [POTION] * (len(spots) - n - len(rl))
         rng.shuffle(deck_cards)
         deck = dict(zip(spots, deck_cards))
+        for sp, c in deck.items():
+            if relics.is_relic(c):
+                dealer.dealt.append((f"the deck: {relics._spot(sp)}", relics.key_of(c)))
         if deck[("coast",)] == LADDER:          # (the coast never the ladder)
             k = rng.choice([sp for sp in spots if deck[sp] != LADDER])
             deck[("coast",)], deck[k] = deck[k], deck[("coast",)]
@@ -101,7 +120,7 @@ def deal(game, rng, shuffle: bool = True, items0: dict = None) -> dict:
     else:                                       # (owner 2026-12-23: no item shuffle - the items stay where they are)
         deck = {sp: items0[sp] for sp in spots + [("cave", MAGICAL_CAVE)] if sp in items0}
     # the old men
-    draw = [POOL[i] for i in rng.sample(range(len(POOL)), 16)]
+    draw = [pool_r[i] for i in rng.sample(range(len(pool_r)), 16)]
     rng.shuffle(draw)
     from .dshuffle import MOVED, PEOPLE         # (the people and room shuffles: each old man where he went)
     at = lambda p: MOVED.get(PEOPLE.get(p, p), PEOPLE.get(p, p))
@@ -111,6 +130,9 @@ def deal(game, rng, shuffle: bool = True, items0: dict = None) -> dict:
     while len(pairs) < len(olds):               # (the last two one line: shuffled again - every old man two cards)
         rng.shuffle(draw)
         pairs = _pairs(rng, draw, len(olds))
+    if dealer:
+        pairs = [tuple(relics.resolve(list(p), dealer, "old man", f"the old man in level {lv}",
+                                      lambda: rng.choice(plain))) for (lv, _rm), p in zip(olds, pairs)]
     men = [(*at((lv, rm)), a, b) for (lv, rm), (a, b) in zip(olds, pairs)]
     # (owner 2026-12-23, the 2Q dungeons) each old man 1-4: a 1 - whichever he gives costs a heart container
     hc = [rng.randint(1, 4) == 1 for _ in men] if secondq.GAMBIT else [False] * len(men)
@@ -118,7 +140,11 @@ def deal(game, rng, shuffle: bool = True, items0: dict = None) -> dict:
     dests = game.dests
     shop_screens = [s for s in game.entrances if dests[s] in SHOPS]
     keep = keep_map(game, rng)
-    gshops = {s: _three(rng) for s in shop_screens if s not in keep}
+    gshops = {s: _three(rng, pool_r) for s in shop_screens if s not in keep}
+    if dealer:
+        for s_ in sorted(gshops):
+            gshops[s_] = relics.resolve(gshops[s_], dealer, "shop", f"the shop on screen ${s_:02X}",
+                                        lambda: rng.choice([c for c in plain if c not in gshops[s_]]))
     # the swaps
     slots = []
     for d in (0x1F, 0x20, 0x1D, 0x1E):
@@ -128,7 +154,7 @@ def deal(game, rng, shuffle: bool = True, items0: dict = None) -> dict:
         slots.append((d, slot))
     if not shuffle:                             # (owner 2026-12-23, no item shuffle: the four slots keep their own
         return _finish(rng, deck, men, gshops,  #  items - bait, blue ring, wood arrows, blue candle - sold once)
-                       {(d, k): game.wares[d][k] & 0x3F for d, k in slots}, keep, hc)
+                       {(d, k): game.wares[d][k] & 0x3F for d, k in slots}, keep, hc, dealer)
     have = list(deck.values())
     want = [ARROW_UP] * max(0, 2 - have.count(ARROW_UP))
     if CANDLE_UP not in have:
@@ -155,10 +181,10 @@ def deal(game, rng, shuffle: bool = True, items0: dict = None) -> dict:
                 break
             sp = pots.pop()
         deck[sp] = c
-    return _finish(rng, deck, men, gshops, swaps, keep, hc)
+    return _finish(rng, deck, men, gshops, swaps, keep, hc, dealer)
 
 
-def _finish(rng, deck, men, gshops, swaps, keep, hc=None) -> dict:
+def _finish(rng, deck, men, gshops, swaps, keep, hc=None, dealer=None) -> dict:
     # (owner 2026-12-23) the gambitomized shops' prices: Z1RPG's ranges - each item's price spread as the shops'
     # (z1rpg.economy: +-20%)
     from .rando import price
@@ -167,7 +193,8 @@ def _finish(rng, deck, men, gshops, swaps, keep, hc=None) -> dict:
                for s, three in sorted(gshops.items())}
     from . import secondq
     return {"deck": deck, "men": men, "gshops": gshops, "swaps": swaps, "keep": keep, "gprices": gprices,
-            "hc": list(hc or [False] * len(men)), "muggers": list(secondq.GAMBIT_MUGGERS)}
+            "hc": list(hc or [False] * len(men)), "muggers": list(secondq.GAMBIT_MUGGERS),
+            "relics": list(dealer.dealt) if dealer else []}
 
 
 def logic_items(g: dict) -> dict:
@@ -356,6 +383,10 @@ def gtake(a8: Asm, gt) -> None:
     # (owner 2026-12-23) a kept shop's own item (not a swapped slot's): the game's - as it is, no upgrade or bombs
     a8.abs(0xAC, GT_G).br(0xD0, "gt_f").abs(0xAC, GT_S).br(0xD0, "gt_f").b(0x60)
     a8.label("gt_f").abs(0x8D, GT_FB).abs(0xAD, GT_C)
+    from . import relics as _rl
+    if _rl.ON:                                  # (the test branch: a relic owned, or 3 held - the fallback)
+        a8.abs(0x20, "rl_fb").br(0x90, "gt_rl").abs(0x4C, "gt_fall")
+        a8.label("gt_rl")
     for code, have in sorted(HAVE.items()):     # lines: the next level, at the top the fallback
         a8.b(0xC9, code).br(0xD0, f"gt_n{code}").abs(0xAD, have).b(0xC9, TOP[have]).br(0x90, f"gt_u{code}")
         a8.abs(0x4C, "gt_fall")
@@ -382,7 +413,11 @@ def gtake(a8: Asm, gt) -> None:
     a8.label("DSP").b(0x98, 0x48, 0xBA).abs(0xBD, 0x0105).abs(0x20, "dspc").b(0xBA).abs(0x9D, 0x0105)
     a8.b(0x68, 0xA8, 0x60)                      # (Y kept: the room's item code's caller's)
     a8.label("ds_p").b(0xA9, POTION, 0x60)
-    a8.label("dspc").b(0xC9, 0x01).br(0x90, "ds_l").b(0xC9, 0x04).br(0xB0, "ds_l")
+    a8.label("dspc")
+    if _rl.ON:                                  # (the test branch: a relic Link can't get - a blue potion)
+        a8.abs(0x20, "rl_fb").br(0x90, "ds_rl").abs(0x4C, "ds_p")
+        a8.label("ds_rl")
+    a8.b(0xC9, 0x01).br(0x90, "ds_l").b(0xC9, 0x04).br(0xB0, "ds_l")
     a8.abs(0xAD, 0x0657).b(0xC9, 0x03).br(0xB0, "ds_p").b(0x69, 0x01, 0x60)          # (a sword: the next)
     a8.label("ds_l")
     for codes, have in (((0x08, 0x09), 0x0659), ((0x06, 0x07), 0x065B), ((0x12, 0x13), 0x0662)):
@@ -399,6 +434,8 @@ def gtake(a8: Asm, gt) -> None:
         a8.label(f"ds_q{code}")
     a8.b(0xC9, HEART).br(0xD0, "ds_r").abs(0xAC, 0x066F).b(0xC0, 0xF0).br(0x90, "ds_r").abs(0x4C, "ds_p")
     a8.label("ds_r").b(0x60)
+    if _rl.ON:
+        _rl.fb8(a8)
 
 
 def apply(rom: bytearray, g: dict, src: bytes = None) -> dict:
