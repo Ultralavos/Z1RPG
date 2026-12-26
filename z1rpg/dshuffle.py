@@ -1309,7 +1309,7 @@ def _bubbles(world, rng) -> None:
 # water, a block, a statue or a stair, the top right corner of a layout that can be a push-block stair (where those
 # stairs show), or a push block's square and the four it slides into; a tile Link walks to from a door he can come in
 # by (chutes: the side a door opens on). Zelda's room, the single block, circle wall and turnstile rooms, the ways in
-# and the people's rooms hold none; the triforce drops on one of the four its room allows too. A room
+# and the people's rooms hold none; an item in the triforce room (its layout) always on the centre. A room
 # none of the four suits: its item moves to the nearest room that has one (bombs and rupees with none: left out).
 DROP_CENTRE = 0x89
 DROP_DOOR_FRONT = {(5, 0), (6, 0), (5, 6), (6, 6), (0, 3), (11, 3)}      # (column, row)
@@ -1364,6 +1364,8 @@ def droptiles(world, D, items: dict, rng, push_items: bool, more: dict = None) -
         def slots(r, c):
             if r.room_action == A.BLOCK_STAIRS and not push_items or c in ways or r.is_person:
                 return []
+            if r.room_type.name == "TRIFORCE_ROOM":     # (owner 2026-12-26: the centre - the cellars' and the
+                return [k0]                             #  game's triforces' square)
             return [k for k in range(4) if drop_ok(r, table[k])
                     and _reach_kind(r, arr.get(c, set()), ups.get(c, set()), table[k], D) == "foot"]
         homeless = []
