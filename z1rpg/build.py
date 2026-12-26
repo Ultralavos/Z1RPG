@@ -552,14 +552,16 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
     sw = R.find(out, 7, bytes.fromhex("a000e00df002a008201579"), "stick: the swing's draw")
     save.apply(out, g, choices, [stick.helpers(sw + 11), quest.helpers2(), mapcomp.helpers3()])
     code.labels["HCOPY"] = save.HCOPY_AT
-    if newenemies.ON or shrines.CUR.get("shrines"):  # (the test branch: z1rpg.newenemies' / shrines' bank 8
-        from .asm import Asm                    #  routines)
+    from . import relics
+    if newenemies.ON or shrines.CUR.get("shrines") or relics.CUR.get("shops"):  # (the test branch: z1rpg.newenemies' /
+        from .asm import Asm                    #  shrines' / relics' bank 8 routines)
         a8 = Asm(space.next_free(out, "bank8"))
         if newenemies.ON:
             newenemies.code8(a8, g, out)
         shrines.code8(a8, g)
         from . import smuggler
         smuggler.code8(a8, g, out)
+        relics.code8(a8, g, out)
         c8 = a8.final()
         assert space.alloc(out, "bank8", c8) == a8.org
         code.labels.update(a8.labels)
