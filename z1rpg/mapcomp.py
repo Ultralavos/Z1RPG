@@ -92,6 +92,8 @@ def refresh(a: Asm, buf: int, glyphs) -> None:
     """In stats' DRAW (after its one row), X the tile buffer's next record, every other call (TOGGLE odd): one
     slot's digit into CHR RAM
     (the background table: $1000 + 16 * its tile; 16 bytes, the digit in color 3: white); X past it."""
+    from . import relics
+    relics.frame8(a)                                    # (the test branch: the Stone of the Broken Shield's types)
     a.abs(0xAD, TOGGLE).b(0x29, 0x01).br(0xD0, "rf_go").abs(0x4C, "rf_x")             # (DRAW counts TOGGLE)
     a.label("rf_go")
     from . import people

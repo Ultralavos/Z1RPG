@@ -227,7 +227,12 @@ def _progressive(a: Asm) -> None:
     weapon tier's: the blue stick (a picture code past NEW_ITEMS), then the wood (1), white (2), magical sword (3)."""
     from .gate import ARG
     from .stick import TIER as _T
-    a.label("PG").b(0xBA).abs(0xBD, ARG).abs(0x20, "pgm").abs(0x20, "pgs").abs(0x4C, "pv_x")
+    from . import relics as _rl
+    a.label("PG").b(0xBA).abs(0xBD, ARG)
+    if _rl.ON:
+        a.abs(0x20, "rl_tk")                    # (the test branch: a relic's take - the Key Duplicator's key)
+    a.abs(0x20, "pgm").abs(0x20, "pgs").abs(0x4C, "pv_x")
+    _rl.take8(a)
     a.label("PV").b(0xBA).abs(0xBD, ARG).b(0xC9, 0x04).br(0xB0, "pv_n").b(0xC9, 0x01).br(0x90, "pv_n")
     a.abs(0xAC, DTIER).abs(0xB9, "pv_sw").abs(0x4C, "pv_x")      # (0.134: the tier shown - kept while held up)
     # (0.202) the Ice Rod ($10): its own blue picture's code (quest's FD: $24 + NEW_ITEMS + 1, after the blue stick's)
@@ -535,6 +540,9 @@ def _routines(a: Asm, g: Gate):
     # ---- KILL: the game's kill count, then XP and levels. The argument: the object's slot.
     a.label("KILL").b(0xBA).abs(0xBD, ARG).b(0xAA).abs(0xBD, 0x034F).b(0xC9, 0x11).br(0xF0, "kl_c").abs(0xEE, 0x034F)
     a.label("kl_c")
+    from . import relics as _rlk
+    if _rlk.kill_on():                  # (the test branch: the Ghost Farmer Charm, the Bomb Bag of Replenishment)
+        _rlk.kill8(a)
     from . import newenemies as NE
     if NE.on():                         # (the test branch: a Bomber Wizzrobe leaves a red bomb as it dies)
         a.abs(0xBD, 0x034F).b(0xC9, NE.WIZ).br(0xD0, "kl_wn").abs(0xAD, NE.WIZF).br(0xF0, "kl_wn")
@@ -1052,6 +1060,8 @@ def build(rom: bytearray, g: Gate, gains=None, boosts=None, luck_gains=None) -> 
     if boosts is not None:
         BOOSTS = tuple(boosts)
     a = Asm(space.next_free(rom, "bank8"))
+    from . import relics as _rl2
+    _rl2.ROMREF[0] = rom                        # (the test branch: z1rpg.relics' frame8 reads bank 1's checks)
     _routines(a, g)
     a.final()
     a2 = Asm(a.org)                                 # (a second pass: every label known)

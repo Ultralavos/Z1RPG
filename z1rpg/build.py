@@ -644,6 +644,11 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
     return bytes(R.finish(out))
 
 
+def _relics_kill() -> bool:
+    from . import relics
+    return relics.kill_on()
+
+
 def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, player=(),
                    dungeons: dict = None, ow: dict = None, final: bool = True) -> bytes:
     """(owner 2026-12-19) RPG off (z1rpg.mode): the game as it was made, the shuffles' work only."""
@@ -723,7 +728,8 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
         from . import mapv                      #  branch: gambitomize - a room's item as Link would get it; shrines)
         roomext.apply(out, {**roomext.EXTRA, **shrines.extra()}, savx=mapv.SAVX, gate_call=gamb)
     if counter.COMPASS_COUNT or counter.MAP_NAME or counter.SUBMENU or maps or len(counter.WORD) == 6 or gamb \
-            or newenemies.ON or shrines.CUR.get("shrines"):   # (the HUD flags; the test branch: New Enemies' /
+            or newenemies.ON or shrines.CUR.get("shrines") or _relics_kill():   # (the HUD flags; the test branch:
+                                        #  New Enemies' / the relics' kill /
                                         #  the shrines' bank 8 routines)
         from . import hudv                      #  on the game's HUD - z1rpg.hudv; the counter's rooms the built game's)
         from .asm import Asm
@@ -745,6 +751,8 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
         shrines.code8(a, g)
         from . import smuggler
         smuggler.code8(a, g, out)
+        from . import relics as _rl
+        _rl.code8(a, g, out)
         if hud_on:
             tweaks.blank_name(out)              # (owner 2026-12-20: z1rpg.counter writes the name - none as it loads)
         code = a.final()
@@ -755,6 +763,7 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
         if gamb:
             gambitize.wram(out, g)
         gate.install(out, g, a)
+        _rl.kill_hook_off(out)
         if newenemies.ON:                       # (the test branch: the New Enemies flag - after the gate)
             newenemies.apply(out, False)
         if hud_on:

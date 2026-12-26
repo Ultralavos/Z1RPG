@@ -47,12 +47,12 @@ MAX_HELD = 3
 # key: (name, base price, sprite palette, where it may be: None anywhere)
 RELICS = {
     "key hoarder": ("Key Duplicator", 150, 2, None),
-    "statue jammer": ("Anti-Statue Charm", 75, 2, None),
     "skull ring": ("Skull Ring", 100, 1, None),
     "ghost farmer charm": ("Ghost Farmer Charm", 100, 1, None),
     "ember hourglass": ("Ember Hourglass", 75, 2, None),
     "shield breaker": ("Stone of the Broken Shield", 200, 1, ("shop", "shrine")),
     "bomb bag of replenishment": ("Bomb Bag of Replenishment", 150, 1, None),
+    "statue jammer": ("Anti-Statue Charm", 75, 2, None),     # (last: OWNED's bit 6 - BIT's V, its 3-byte test)
 }
 ORDER = list(RELICS)                    # (relic k: code FIRST + k, OWNED's bit k)
 # (owner 2026-12-25) the fixed shop slots without Gambitomize: (dest, slot)
@@ -206,6 +206,9 @@ def code8(a, g, rom) -> None:
     """(bank 8, RPG on; z1rpg.gate's RL_CS from the cave's start) _cs, with the slots' own wares as the ROM has them
     now (before apply writes the relics in)."""
     _kept.clear()
+    if ON and CUR and not CUR["rpg"]:
+        code8_off(a, g)
+        return
     if not ON or not CUR or not CUR["rpg"] or not CUR["shops"]:
         return
     from . import rom as R
@@ -229,6 +232,7 @@ def apply(rom: bytearray) -> None:
     from .asm import Asm
     _shops(rom)
     box(rom)
+    effects(rom)
     if CUR["rpg"]:
         return
     for k, key in enumerate(ORDER):
@@ -252,7 +256,9 @@ def apply(rom: bytearray) -> None:
         a.b(0xA2, 0x0F, 0x86, 0x08, 0xA9, 0x01, 0x85, 0x07, 0xA9, 0x08, 0x85, 0x0A).abs(0xAD, "fdt").abs(0x4C, 0x7940)
         a.label("fd_v").abs(0xBD, 0x72C8).abs(0x4C, 0xE721)
         # TK: TakeItem's table read - a relic: its bit, TakeItem returns
-        a.label("TK").b(0xAA, 0xE0, FIRST).br(0x90, "tk_v").b(0xE0, FIRST + len(ORDER)).br(0xB0, "tk_v")
+        a.label("TK")
+        key_extra(a, "tq_")
+        a.b(0xAA, 0xE0, FIRST).br(0x90, "tk_v").b(0xE0, FIRST + len(ORDER)).br(0xB0, "tk_v")
         a.b(0x8A, 0x38, 0xE9, FIRST, 0xAA).abs(0xBD, "bit").abs(0x0D, OWNED).abs(0x8D, OWNED).b(0x68, 0x68, 0x60)
         a.label("tk_v").abs(0xBD, 0x72A4).b(0x60)
         a.label("fd_t").b(*[TILES_OFF + 2 * k + 1 for k in range(len(ORDER))])
@@ -309,6 +315,27 @@ def refresh(a, buf: int) -> None:
         rows = picture(key)
         a.b(*_tile(rows[:8]), *_tile(rows[8:]))
     a.label("rl_n")
+
+
+KEY_ITEM, KEYS = 0x19, 0x066E           # a small key's item code; Link's keys
+
+
+def key_extra(a, p) -> None:
+    """A: the item taken (kept). The Key Duplicator owned and a small key: one more key (TakeItem adds the other)."""
+    k = ORDER.index("key hoarder")
+    a.b(0xC9, KEY_ITEM).br(0xD0, p + "x").b(0x48).abs(0xAD, OWNED).b(0x29, 1 << k).br(0xF0, p + "p")
+    a.abs(0xAD, KEYS).b(0xC9, 0xFF).br(0xF0, p + "p").abs(0xEE, KEYS)
+    a.label(p + "p").b(0x68)
+    a.label(p + "x")
+
+
+def take8(a) -> None:
+    """Bank 8, RPG on: rl_tk (from stats' PG - every item taken, A the item): key_extra."""
+    if not ON:
+        return
+    a.label("rl_tk")
+    key_extra(a, "rk_")
+    a.b(0x60)
 
 
 def boost(a) -> None:
@@ -417,3 +444,165 @@ def box(rom: bytearray) -> None:
         site = R.find(rom, 5, ROW_BYTES + bytes([0x4C]), "relics: the item screen's blank row")
         R.patch(rom, 5, site, ROW_BYTES, bytes([0x20, t["BX"] & 0xFF, t["BX"] >> 8, 0xEA, 0xEA]),
                 "relics: the relics' pictures")
+
+
+# ---- milestone 3: the effects -----------------------------------------------------------------------------------
+STATUE_AT, STATUE_BYTES = 0x86D2, bytes.fromhex("a95520af82")     # bank 4: a statue's fireball (LDA #$55 / JSR $82AF)
+BUBBLE_AT, BUBBLE_BYTES = 0x845F, bytes.fromhex("a506f00bbd4f03")  # bank 4 UpdateBubble: LDA $06 / BEQ exit / LDA $034F,X
+AIM_AT, AIM_BYTES = 0x83C5, bytes.fromhex("a91095ac952860")        # bank 4 UpdateFireball's aim's end (once a shot)
+PARRY = bytes.fromhex("c90bf004c90cd00d")   # bank 1 (run from WRAM): the two Darknut checks (the hit's, the sword's)
+WRAM_DELTA = 0x3870                     # bank 1 $A500.. -> WRAM $6C90..
+
+
+def bit(key) -> int:
+    return 1 << ORDER.index(key)
+
+
+ALL = [False]                           # (tests only: every relic's effect built in)
+
+
+def placed() -> set:
+    if ALL[0] and CUR:
+        return set(ORDER)
+    return set(CUR.get("used", ())) if CUR else set()
+
+
+def parry_sites(rom) -> list:
+    """Bank 1's two Darknut checks (ROM addresses)."""
+    from . import rom as R
+    b = bytes(rom[R.off(1, 0x8000):R.off(1, 0x8000) + 0x4000])
+    out, i = [], b.find(PARRY)
+    while i >= 0:
+        out.append(0x8000 + i)
+        i = b.find(PARRY, i + 1)
+    assert len(out) == 2, out
+    return out
+
+
+ROMREF = [None]                         # (z1rpg.stats' build: the ROM, for frame8)
+
+
+def frame8(a, rom=None) -> None:
+    """Bank 8, RPG on, every refresh call: the Stone of the Broken Shield - the Darknut checks' types in WRAM's copy
+    of bank 1 ($0B / $0C; $FF owned: no Darknut parries). (The game copies bank 1 again as modes start.)"""
+    if not ON or not CUR or "shield breaker" not in placed():
+        return
+    rom = rom if rom is not None else ROMREF[0]
+    ops = [(s - WRAM_DELTA + 1, s - WRAM_DELTA + 5) for s in parry_sites(rom)]
+    a.abs(0xAD, OWNED).b(0x29, bit("shield breaker")).br(0xF0, "rl_f0").b(0xA9, 0xFF)
+    for o1, o2 in ops:
+        a.abs(0x8D, o1).abs(0x8D, o2)
+    a.br(0xD0, "rl_f1")
+    a.label("rl_f0").b(0xA9, 0x0B)
+    for o1, _ in ops:
+        a.abs(0x8D, o1)
+    a.b(0xA9, 0x0C)
+    for _, o2 in ops:
+        a.abs(0x8D, o2)
+    a.label("rl_f1")
+
+
+def effects(rom: bytearray) -> None:
+    """Both modes, for the seed's relics. Bank 4: the Anti-Statue Charm (a statue's shot skipped), the Skull Ring
+    (a bubble's touch: none), the Ember Hourglass (a fireball's speeds halved once aimed). RPG off: the Stone of the
+    Broken Shield's check in wram2 (bank 1's Darknut checks: JSR it - ROM, so every copy has it); RPG on: frame8."""
+    from . import rom as R, space
+    from .asm import Asm
+    have = placed()
+    if not have:
+        return
+    j = Asm(space.next_free(rom, "bank4"))
+    assert ORDER.index("statue jammer") == 6
+    if "statue jammer" in have:
+        j.label("jam").abs(0x2C, OWNED).br(0x70, "jm_r").abs(0x4C, 0x82AF)
+        j.label("jm_r").b(0x60)
+    if "skull ring" in have:
+        j.label("bub").abs(0xAD, OWNED).b(0x29, bit("skull ring")).br(0xD0, "bu_no").b(0xA5, 0x06).br(0xF0, "bu_r")
+        j.abs(0xBD, 0x034F).b(0x60)
+        j.label("bu_no").b(0xA9, 0x00)
+        j.label("bu_r").b(0x60)
+    if "ember hourglass" in have:
+        j.label("emb").b(0x95, 0x28).abs(0xAD, OWNED).b(0x29, bit("ember hourglass")).br(0xF0, "em_r")
+        j.abs(0x5E, 0x041F).abs(0x5E, 0x0444)
+        j.label("em_r").b(0x60)
+    if j.labels:
+        code = j.final()
+        assert space.left(rom, "bank4") >= len(code), f"relics: bank 4 short ({len(code)} wanted)"
+        assert space.alloc(rom, "bank4", code) == j.org
+        t = j.labels
+        if "jam" in t:
+            R.patch(rom, 4, STATUE_AT, STATUE_BYTES, bytes([0xA9, 0x55, 0x20, t["jam"] & 0xFF, t["jam"] >> 8]),
+                    "relics: the Anti-Statue Charm")
+        if "bub" in t:
+            ex = BUBBLE_AT + 4 + BUBBLE_BYTES[3]
+            R.patch(rom, 4, BUBBLE_AT, BUBBLE_BYTES, bytes([0x20, t["bub"] & 0xFF, t["bub"] >> 8, 0xF0,
+                    (ex - (BUBBLE_AT + 5)) & 0xFF, 0xEA, 0xEA]), "relics: the Skull Ring")
+        if "emb" in t:
+            R.patch(rom, 4, AIM_AT + 4, AIM_BYTES[4:], bytes([0x4C, t["emb"] & 0xFF, t["emb"] >> 8]),
+                    "relics: the Ember Hourglass")
+    if "shield breaker" in have and not CUR["rpg"]:
+        # DK (A: the monster's type): Z set - a Darknut to check for its parry (not owned); Z clear - not
+        org = space.next_free(rom, "wram2")
+        d = Asm(org - WRAM_DELTA)
+        d.label("DK").b(0xC9, 0x0B).br(0xF0, "dk_d").b(0xC9, 0x0C).br(0xD0, "dk_r")
+        d.label("dk_d").abs(0xAD, OWNED).b(0x29, bit("shield breaker"))
+        d.label("dk_r").b(0x60)
+        assert space.alloc(rom, "wram2", d.final()) == org
+        dk = d.labels["DK"]
+        for s_ in parry_sites(rom):     # (C9 0B F0 04 C9 0C D0 0D -> JSR DK / BNE (the same place) / NOP x3)
+            R.patch(rom, 1, s_, PARRY, bytes([0x20, dk & 0xFF, dk >> 8, 0xD0, 0x0D + 3, 0xEA, 0xEA, 0xEA]),
+                    "relics: the Stone of the Broken Shield")
+
+
+KILL_AT, KILL_BYTES = 0xFCBD, bytes.fromhex("bd4f03c911f003ee4f03")   # (fixed) a kill: the room's kill count (bank 4 in)
+RCNT = 0x019D                           # (RAM, the stack page's bottom) kills toward the Bomb Bag's next bomb
+HELP_COUNT, HELP_VALUE = 0x50, 0x51     # the help drop's count (10: the next drop sure) and kind (0: 5 rupees)
+BOMBS, BOMB_MAX = 0x0658, 0x067C
+GHINIS = (0x21, 0x22)                   # a Ghini, its flying ghosts
+
+
+def kill8(a) -> None:
+    """Bank 8, a kill (X the monster's slot; after the cycle's step, before the drop is chosen - X, Y kept): the
+    Ghost Farmer Charm - a Ghini: the help drop now (5 rupees, a blue rupee); the Bomb Bag of Replenishment - every
+    10th kill a bomb (to the most)."""
+    have = placed()
+    if "ghost farmer charm" in have:
+        a.abs(0xAD, OWNED).b(0x29, bit("ghost farmer charm")).br(0xF0, "rk_gn").abs(0xBD, 0x034F)
+        a.b(0xC9, GHINIS[0]).br(0xF0, "rk_gy").b(0xC9, GHINIS[1]).br(0xD0, "rk_gn")
+        a.label("rk_gy").b(0xA9, 0x0A, 0x85, HELP_COUNT, 0xA9, 0x00, 0x85, HELP_VALUE)
+        a.label("rk_gn")
+    if "bomb bag of replenishment" in have:
+        a.abs(0xAD, OWNED).b(0x29, bit("bomb bag of replenishment")).br(0xF0, "rk_bn").abs(0xEE, RCNT)
+        a.abs(0xAD, RCNT).b(0xC9, 0x0A).br(0x90, "rk_bn").b(0xA9, 0x00).abs(0x8D, RCNT)
+        a.abs(0xAD, BOMBS).abs(0xCD, BOMB_MAX).br(0xB0, "rk_bn").abs(0xEE, BOMBS)
+        a.label("rk_bn")
+
+
+def kill_on() -> bool:
+    return bool(ON and CUR and {"ghost farmer charm", "bomb bag of replenishment"} & placed())
+
+
+def code8_off(a, g) -> None:
+    """(bank 8, RPG off; z1rpg.gate's RL_KILL from the fixed bank's kill: the argument the slot) the game's room
+    kill count, then kill8."""
+    if CUR.get("rpg", True) or not kill_on():
+        return
+    from .gate import ARG
+    _kept["kfn"] = g.fn("RL_KILL")
+    a.label("RL_KILL").b(0xBA).abs(0xBD, ARG).b(0xAA).abs(0xBD, 0x034F).b(0xC9, 0x11).br(0xF0, "rk_c")
+    a.abs(0xEE, 0x034F)
+    a.label("rk_c")
+    kill8(a)
+    a.b(0x60)
+
+
+def kill_hook_off(rom) -> None:
+    """RPG off: the fixed bank's kill (its CMP #$11 / BEQ / INC $034F) -> TXA / LDX #RL_KILL / JSR GATE / TAX (the
+    gate gives the argument back)."""
+    if "kfn" not in _kept:
+        return
+    from . import rom as R
+    from .gate import GATE
+    # (after its LDA $034F,X - z1rpg.newenemies' JSR there with RPG off: either order)
+    R.patch(rom, 7, KILL_AT + 3, KILL_BYTES[3:], bytes([0x8A, 0xA2, _kept["kfn"], 0x20, GATE & 0xFF, GATE >> 8,
+            0xAA]), "relics: a kill (Ghost Farmer Charm, Bomb Bag)")
