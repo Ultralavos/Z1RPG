@@ -88,8 +88,17 @@ def _name(code, rpg):
 
 
 def _world(src, h, grids):
+    """The built game's levels. (owner 2026-12-26: a garbled guardian) Each level's boss set as the game loads it -
+    bank 3's pointers (the boss shuffle's), which rando.hybrid leaves out: without them every level read as its
+    vanilla set, and a guardian of the wrong set drew with the host's other pictures."""
     from . import rando, dshuffle
-    return dshuffle.parse_world(rando.hybrid(src, bytes(h)), src, grids=grids)
+    from zora.model.enums import BossSpriteSet
+    world = dshuffle.parse_world(rando.hybrid(src, bytes(h)), src, grids=grids)
+    sets = {0x9FDB: BossSpriteSet.A, 0xA3DB: BossSpriteSet.B, 0xA7DB: BossSpriteSet.C}  # (bank 3's pattern blocks)
+    for lv in world.levels:
+        o = R.off(3, dshuffle.BOSS_SETS + 2 * lv.level_num)
+        lv.boss_sprite_set = sets.get(h[o] | h[o + 1] << 8, lv.boss_sprite_set)
+    return world
 
 
 def _cells(lv) -> set:
