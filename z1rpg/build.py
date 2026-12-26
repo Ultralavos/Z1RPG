@@ -220,6 +220,8 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
         # (owner 2026-12-21) the file code: four pictures above the first file, from the version and the rolls' seed
         from . import title
         out = bytearray(out)
+        from . import poweron                   # (0.245: $0140-$019F zeroed at power-on)
+        poweron.apply(out)
         from . import mode
         icons = title.code(seed, mode.RPG)
         title.apply(out, icons)
