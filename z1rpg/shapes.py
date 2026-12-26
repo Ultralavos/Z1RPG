@@ -38,7 +38,8 @@ template variants), no two levels alike.
 The items: each level's map first (owner 2026-12-21: within MAP_REACH's bomb / walk-through walls of the way in),
 then its floor majors, heart container, compass and triforce in random rooms (an item a push block's stairs room holds
 stands; else it drops when the room is cleared 80% of the time); then (owner 2026-12-21) the quest's keys, bombs and
-rupees in one pool, scaled by the shapes' rooms against the quest's, dealt level 1 to 9 and round again, each empty
+rupees in one pool - the quest's own counts (0.246, owner 2026-12-26: no scaling by the shapes' rooms), dealt level
+1 to 9 and round again, each empty
 room that can hold one in turn by MINOR_DEAL (a kind run out: rolled again among what is left), dropping MINOR_DROP of
 the time. The cellars keep their items.
 """
@@ -949,16 +950,15 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
             c = rng.choice(ok)
             put(rs[c], code)
             items[tag] = c
-    # (owner 2026-12-21) the minor items: the quest's keys, bombs and rupees in one pool, each kind scaled by the
-    # shapes' rooms against the quest's; dealt level 1 to 9 and round again till dealt, each empty room that can hold
+    # (owner 2026-12-21) the minor items: the quest's keys, bombs and rupees in one pool (0.246: their own counts);
+    # dealt level 1 to 9 and round again till dealt, each empty room that can hold
     # one in turn - MINOR_DEAL's chance of one, then its kind (a kind the pool is out of: rolled again among what is
     # left); it drops when the room is cleared MINOR_DROP of the time (push-block rooms, rooms without monsters: it
     # stands)
     from collections import Counter
     KIND = {"key": int(Item.KEY), "bomb": int(Item.BOMBS), "rupee": int(Item.FIVE_RUPEES)}
-    ratio = sum(len(rooms_of[n]) for n in lvls) / max(1, sum(base[n]["rooms"] for n in lvls))
-    have = Counter(minors)
-    left = {k: round(have[code] * ratio) for k, code in KIND.items()}
+    have = Counter(minors)                      # (0.246, owner 2026-12-26: the quest's own counts - no scaling by
+    left = {k: have[code] for k, code in KIND.items()}  #  the shapes' rooms against the quest's)
     chance, kinds = MINOR_DEAL[bool(q2)]
     for _round in range(300):
         if not any(left.values()):
