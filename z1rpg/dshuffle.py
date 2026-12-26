@@ -49,7 +49,7 @@ DRAW_ORDER = (7, 6, 4, 8, 3, 1, 2, 5, 9)     # (owner 2026-12-15) the full shuff
 OPTIONS = {"dungeons": "off", "pushq": False, "extra": False, "bosses": False, "ganonzelda": "no", "secondq": False,
            "dlogic": "default", "q2": None, "bombmen": "no", "goriya": "no",
            "ichaos": False, "classic": False, "tchaos": False, "majors_on": False,
-           "ow_changed": False}             # (z1rpg.ichaos also reads the plan's "hearts" and "mapcomp", the build's)   # (owner 2026-12-19: z1rpg.people)
+           "ow_changed": False, "droptiles": False}   # (the test branch, owner 2026-12-26: random drop tiles)             # (z1rpg.ichaos also reads the plan's "hearts" and "mapcomp", the build's)   # (owner 2026-12-19: z1rpg.people)
 GZ_MODES = ("no", "linked", "unlinked")     # (owner 2026-12-15, ZORA's: Shuffle Ganon and Zelda; linked: Ganon
                                             #  must be beaten - ZORA's Force Ganon Fight)
 BOSS_SETS = 0x8014                          # bank 3: the boss-set pointers (0 the overworld, 1-9 the levels)
@@ -1078,6 +1078,8 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             continue
         if o.get("classic") and not q2 and classic(world, D, items, rng, o["dungeons"] in ("shapes", "mixed")):
             continue
+        if o.get("droptiles") and droptiles(world, D, items, rng, bool(q2 or o.get("tchaos"))):
+            continue
         _no_empty_drops(world)
         _empty_turnstiles(world)
         h = bytearray(rando.hybrid(src, out))
@@ -1299,6 +1301,115 @@ def _bubbles(world, rng) -> None:
     groups = getattr(getattr(world, "enemies", None), "mixed_groups", {}) or {}
     for code, members in groups.items():
         assert Enemy.RED_BUBBLE not in members or Enemy.BLUE_BUBBLE in members, f"dshuffle: mix ${code:02X}"
+
+
+# (the test branch, owner 2026-12-26) Random drop tiles: each level's item cellar square (the centre, $89) kept, its
+# three others rolled; a room item on one of the four its room allows, at random - never a tile in front of a door,
+# water, a block, a statue or a stair, the top right corner of a layout that can be a push-block stair (where those
+# stairs show), or a push block's square and the four it slides into; a tile Link walks to from a door he can come in
+# by (chutes: the side a door opens on). Zelda's room, the single block room and the circle wall room hold none. A room
+# none of the four suits: its item moves to the nearest room that has one (bombs and rupees with none: left out).
+DROP_CENTRE = 0x89
+DROP_DOOR_FRONT = {(5, 0), (6, 0), (5, 6), (6, 6), (0, 3), (11, 3)}      # (column, row)
+DROP_NEVER = ("ZELDA_ROOM", "SINGLE_BLOCK_ROOM", "CIRCLE_WALL")
+DROP_CORNER = (11, 0)                           # ($D6: a push block's stairs)
+
+
+def drop_ok(r, spot) -> bool:
+    """The tile $XY can hold room r's item (Link's way to it apart)."""
+    from zora.generate.drop_squares import push_block_square
+    push, _stairs = _consts()
+    if r.room_type.name in DROP_NEVER:
+        return False
+    q = _sq(spot)
+    land, _water = _squares(r.layout_code)
+    if q not in land or q in DROP_DOOR_FRONT:
+        return False
+    if q == DROP_CORNER and (r.room_type in push or r.room_action.name == "BLOCK_STAIRS"):
+        return False
+    if r.layout_code & 0x40:                    # (a push block: its square and where it slides)
+        b = _sq(push_block_square(r.layout_code & 0x3F))
+        if abs(q[0] - b[0]) + abs(q[1] - b[1]) <= 1:
+            return False
+    return True
+
+
+def droptiles(world, D, items: dict, rng, push_items: bool) -> list:
+    """Random drop tiles (see DROP_CENTRE). push_items: 2Q / Total chaos logic - a push-block stair room may hold an
+    item. Returns what found no place (none: a room that can't hold one gives way)."""
+    from dataclasses import replace
+    from zora.model.enums import Item, ItemPosition, RoomAction as A, Side, WallType as WT
+    from gambit.items import BARRED_TYPES
+    SMALL = (Item.BOMBS, Item.FIVE_RUPEES)
+    every = [(x + 2) << 4 | (y + 6) for y in range(7) for x in range(12)
+             if (x, y) not in DROP_DOOR_FRONT and (x + 2) << 4 | (y + 6) != DROP_CENTRE]
+    bad = []
+    for level in world.levels:
+        n = level.level_num
+        t = list(level.item_position_table)
+        k0 = t.index(DROP_CENTRE) if DROP_CENTRE in t else 0
+        others = rng.sample(every, 3)
+        table = [DROP_CENTRE if i == k0 else others.pop() for i in range(4)]
+        level.item_position_table = table
+        rooms = {r.room_num: r for r in level.rooms}
+        own = {c: rooms[c] for c in level.room_nums if c in rooms}
+        arr = D.arrivals(own, D._dlinks(level, own), level.entrance_room)
+        ups = _ups(level)
+
+        def slots(r, c):
+            if r.room_action == A.BLOCK_STAIRS and not push_items:
+                return []
+            return [k for k in range(4) if drop_ok(r, table[k])
+                    and _reach_kind(r, arr.get(c, set()), ups.get(c, set()), table[k], D) == "foot"]
+        homeless = []
+        for c, r in sorted(own.items()):
+            if r.item_info.item == Item.NOTHING:
+                continue
+            if r.item_info.item == Item.TRIFORCE or r.room_type.name == "GANON_ROOM":
+                r.item_position = ItemPosition(k0)      # (the triforce on the centre, as the game has it)
+                continue
+            ks = slots(r, c)
+            if ks:
+                r.item_position = ItemPosition(rng.choice(ks))
+            else:
+                homeless.append(c)
+        rank = lambda c: (own[c].item_info.item in SMALL, own[c].item_info.item != Item.KEY, c)
+        for c in sorted(homeless, key=rank):
+            r = own[c]
+            dist = lambda d: abs((d & 15) - (c & 15)) + abs((d >> 4) - (c >> 4))
+            tracked = lambda d: any(key[0] == n and v == d for key, v in items.items())
+            order = sorted(own, key=lambda d: (own[d].item_info.item != Item.NOTHING, dist(d), d))
+            for d in order:
+                t_ = own[d]
+                free = t_.item_info.item == Item.NOTHING or (
+                    t_.item_info.item in SMALL and r.item_info.item not in SMALL and not tracked(d))
+                if d == c or not free or t_.is_person or t_.room_type in BARRED_TYPES \
+                        or t_.room_action == A.MONEY_OR_LIFE or d not in arr:
+                    continue
+                kt = slots(t_, d)
+                if not kt:
+                    continue
+                t_.item_info = replace(t_.item_info, item=r.item_info.item)
+                t_.item_position = ItemPosition(rng.choice(kt))
+                r.item_info = replace(r.item_info, item=Item.NOTHING)
+                if r.room_action == A.ALL_DEAD_ITEM:
+                    shut = WT.SHUTTER_DOOR in [r.walls[sd] for sd in Side]
+                    r.secret_info = replace(r.secret_info, trigger=A.ALL_DEAD if shut else A.NONE)
+                    if t_.room_action in (A.NONE, A.ALL_DEAD) and t_.enemy_info.enemy.value:
+                        t_.secret_info = replace(t_.secret_info, trigger=A.ALL_DEAD_ITEM)
+                for key, v in list(items.items()):
+                    if key[0] == n and v == c:
+                        items[key] = d
+                level.triforce_room_ptr = None
+                break
+            else:
+                if r.item_info.item in SMALL and not tracked(c):
+                    r.item_info = replace(r.item_info, item=Item.NOTHING)
+                    if r.room_action == A.ALL_DEAD_ITEM:
+                        r.secret_info = replace(r.secret_info, trigger=A.ALL_DEAD)
+                else:
+                    bad.append(("droptiles", n, c))
+    return bad
 
 
 def classic(world, D, items: dict, rng, shaped: bool) -> list:

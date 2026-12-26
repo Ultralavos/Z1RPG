@@ -35,7 +35,7 @@ def roll(seed: int) -> dict:
 FLAGS = ("armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
          "bosses", "ganonzelda", "chaos", "secondq", "dlogic", "bombmen", "goriya", "rpg",
          "start", "owquest", "owshuffle", "counter", "levelnum", "spoiler", "gambit", "newenemies",
-         "shrines", "relics")
+         "shrines", "relics", "droptiles")
 # (owner 2026-12-20) the old flags "overworld" (yes / no), "compass" and "mapname" (off / on / random) are gone from the
 # flags code - the overworld shuffle's five ways and the item counter / level numbers took their place; as options
 # (the build's callers, the CLI) they still mean "all", "compass" and "map" (legacy)
@@ -91,10 +91,11 @@ FLAG_VALUES = {"armos": (False, True), "anyroads": (False, True), "extra": (Fals
                "gambit": ("off", "on"),         # (the test branch: z1rpg.gambitize, RPG off)
                "newenemies": (False, True),     # (the test branch: z1rpg.newenemies)
                "shrines": (False, True),        # (the test branch: z1rpg.shrines)
-               "relics": (False, True)}         # (the test branch: z1rpg.relics)
+               "relics": (False, True),         # (the test branch: z1rpg.relics)
+               "droptiles": (False, True)}      # (the test branch, owner 2026-12-26: dshuffle.droptiles)
 NEW_OFF = {"bombmen": "no", "goriya": "no", "rpg": "on", "start": "vanilla", "owquest": "1q", "owshuffle": "none",
            "counter": "off", "levelnum": "shown", "spoiler": False, "gambit": "off",
-           "newenemies": False, "shrines": False, "relics": False}     # (flags whose default leaves a seed's rolls as before them)
+           "newenemies": False, "shrines": False, "relics": False, "droptiles": False}     # (flags whose default leaves a seed's rolls as before them)
 DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
