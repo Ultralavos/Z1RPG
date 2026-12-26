@@ -50,6 +50,9 @@ DOORS_1Q = [("open", 26), ("shut", 20), ("bomb", 17), ("lock", 17), ("solid", 20
 PUSH_SHUT_2Q = {7: 4, 8: 3}             # (owner 2026-12-21: the second quest's shutters in push-block stair rooms)
 DOORS_2Q = [("open", 28), ("shut", 24), ("lock", 10), ("bomb", 10), ("walk", 9), ("solid", 19)]
 # (owner 2026-12-21) the minor items' deal: a room's chance of one, then its kind (None: nothing) - 1Q, 2Q logic
+PUSH_STAIRS_EMPTY = True                # (owner 2026-12-26: 1Q logic - no item in a push-block stair room; 2Q and
+TCHAOS = False                          #  Total chaos can have one - z1rpg.dshuffle sets TCHAOS)
+MINOR_FIRST = 4                         # (owner 2026-12-26: the first sweep's minor items a level, then on)
 MINOR_DEAL = {False: (0.50, [("key", 45), ("bomb", 20), ("rupee", 15), (None, 20)]),
               True: (0.40, [("key", 50), ("bomb", 15), ("rupee", 20), (None, 15)])}
 MINOR_DROP = 0.80                       # (a dealt minor item drops when the room is cleared; else it stands)
@@ -103,7 +106,8 @@ def _map_cost(cells, walls, links, starts, walk_ok, WT, Side, q2=False):
                 heapq.heappush(todo, (d + k, q))
     return best
 FILL_MAX = 2                            # (0.110) a drawn group's count index at most (the counts 3, 5, 6, 8: 6)
-CLASSES = {1: (15, 25, 2), 2: (20, 35, 2), 3: (25, 40, 3), 4: (30, 60, 2)}    # (fewest, most, times; owner 2026-12-21)
+SIZES = (12, 17), (13, 18), (14, 21), (14, 23), (17, 27), (24, 43), (20, 37), (29, 43), (39, 61)  # (owner 2026-12-26:
+                                        #  ZORA's per-level rooms, nine rolls - labelled by size as before)
 WIDTH = 8                                   # (the level map's window)
 MAX_SEGMENTS = 3                            # (a level's stairways: at most 10)
 STAIRS = {1: 1, 2: 1, 3: 1, 4: 1, 5: 3, 6: 3, 7: 3, 8: 4, 9: 14}
@@ -206,13 +210,10 @@ def geometry(rng):
     for attempt in range(400):
         try:
             taken = {g: set() for g in GRIDS}
-            left = {k: v[2] for k, v in CLASSES.items()}
+            sizes = [rng.randint(lo, hi) for lo, hi in SIZES]
+            rng.shuffle(sizes)
             shapes = []
-            for _ in range(9):
-                cls = rng.choice([k for k in left if left[k]])
-                left[cls] -= 1
-                lo, hi, _t = CLASSES[cls]
-                n = rng.randint(lo, hi)
+            for n in sizes:
                 for _try in range(30):
                     g = rng.choice(GRIDS)
                     if 128 - len(taken[g]) < n + 20:
@@ -920,7 +921,8 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
     elig = lambda c, r, n: (r.item_info.item == Item(nothing) and c not in ways[n] and not r.is_person
                             and r.room_type not in BARRED_TYPES and r.room_type not in (T.ZELDA_ROOM, T.GANON_ROOM)
                             and r.enemy_info.enemy != Enemy.HUNGRY_GORIYA and r.room_action != A.MONEY_OR_LIFE
-                            and not (r.room_type == T.VERTICAL_CHUTE_ROOM and r.room_action == A.BLOCK_STAIRS))
+                            and not (r.room_type == T.VERTICAL_CHUTE_ROOM and r.room_action == A.BLOCK_STAIRS)
+                            and not (PUSH_STAIRS_EMPTY and not q2 and not TCHAOS and r.room_action == A.BLOCK_STAIRS))
 
     def put(r, code):
         r.item_info = replace(r.item_info, item=Item(code))
@@ -957,16 +959,28 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
     from collections import Counter
     KIND = {"key": int(Item.KEY), "bomb": int(Item.BOMBS), "rupee": int(Item.FIVE_RUPEES)}
     have = Counter(minors)                      # (0.246, owner 2026-12-26: the quest's own counts - no scaling by
-    left = {k: have[code] for k, code in KIND.items()}  #  the shapes' rooms against the quest's)
+    ratio = 1.0                                 #  the shapes' rooms against the quest's; mixed chaos's can be huge:
+    if chaos:                                   #  scaled up there, never down)
+        ratio = max(1.0, sum(len(rooms_of[n]) for n in lvls) / max(1, sum(base[n]["rooms"] for n in lvls)))
+    left = {k: round(have[code] * ratio) for k, code in KIND.items()}
     chance, kinds = MINOR_DEAL[bool(q2)]
-    for _round in range(300):
+    # (owner 2026-12-26) the first sweep moves on to the next level once a level has MINOR_FIRST; the rooms it
+    # skipped are rolled from level 1 the normal way, then the rounds as before
+    skipped = set()
+    for _round in range(301):
         if not any(left.values()):
             break
         for n in sorted(lvls):
+            got = 0
             for c in sorted(rooms_of[n]):
                 r = rooms_of[n][c]
                 if not any(left.values()):
                     break
+                if _round == 0 and got >= MINOR_FIRST:
+                    skipped.add((n, c))
+                    continue
+                if _round == 1 and (n, c) not in skipped:
+                    continue
                 if not elig(c, r, n) or rng.random() >= chance:
                     continue
                 k = _pick(rng, kinds)
@@ -975,6 +989,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
                 if k is None:
                     continue
                 left[k] -= 1
+                got += 1
                 r.item_info = replace(r.item_info, item=Item(KIND[k]))
                 if r.room_action in (A.BLOCK_STAIRS, A.BLOCK_DOOR) or r.enemy_info.enemy == Enemy.NOTHING:
                     continue
