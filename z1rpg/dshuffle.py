@@ -1083,6 +1083,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             continue
         _no_empty_drops(world)
         _empty_turnstiles(world)
+        cellar_squares(world)
         h = bytearray(rando.hybrid(src, out))
         code = getattr(world.dungeon_nothing_code, "value", world.dungeon_nothing_code)
         for slot, block in enumerate(world.blocks):
@@ -1304,6 +1305,7 @@ def _bubbles(world, rng) -> None:
         assert Enemy.RED_BUBBLE not in members or Enemy.BLUE_BUBBLE in members, f"dshuffle: mix ${code:02X}"
 
 
+<<<<<<< HEAD
 # (the test branch, owner 2026-12-26) Random drop tiles: each level's item cellar square (the centre, $89) kept, its
 # three others rolled; a room item on one of the four its room allows, at random - never a tile in front of a door,
 # water, a block, a statue or a stair, the top right corner of a layout that can be a push-block stair (where those
@@ -1422,6 +1424,20 @@ def droptiles(world, D, items: dict, rng, push_items: bool, more: dict = None) -
                 else:
                     bad.append(("droptiles", n, c))
     return bad
+=======
+def cellar_squares(world) -> None:
+    """(owner 2026-12-27 bug: a map and compass in a cellar off its spot) An item cellar's item square is an index into
+    its level's four ($T5 bits 4-5); a cellar copied from another level (1Q / 2Q / Total chaos, random shapes) kept
+    that level's index. Every item cellar: the index of its level's centre square ($89, the cellars' spot)."""
+    for level in world.levels:
+        t = list(level.item_position_table)
+        if 0x89 not in t:
+            continue
+        k = t.index(0x89)
+        for s in level.staircase_rooms:
+            if s.return_dest is not None:
+                s.t5_raw = (s.t5_raw & ~0x30) | k << 4
+>>>>>>> main
 
 
 def classic(world, D, items: dict, rng, shaped: bool) -> list:
