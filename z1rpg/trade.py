@@ -108,10 +108,12 @@ def text(want: int, reward: str):
     """The words: the reward ("THE <name>", "A BETTER WEAPON", ...) on the last row when the rest fits two rows of 24,
     else wrapped."""
     head = wrap(f"BRING ME A {ITEM_NAMES[want]} AND I'LL GIVE YOU")
-    rows = head + [reward + "."] if len(head) <= 2 and len(reward) < 24 else \
-        wrap(f"BRING ME A {ITEM_NAMES[want]} AND I'LL GIVE YOU {reward}.")
-    assert len(rows) <= 3 and all(len(r) <= 24 for r in rows), rows
-    return rows
+    for rw in (reward, "A RELIC"):              # (owner 2026-12-27 bug: a relic's name too long - "THE BOMB BAG OF
+        rows = head + [rw + "."] if len(head) <= 2 and len(rw) < 24 else \
+            wrap(f"BRING ME A {ITEM_NAMES[want]} AND I'LL GIVE YOU {rw}.")      # REPLENISHMENT" after a long want)
+        if len(rows) <= 3 and all(len(r) <= 24 for r in rows):
+            return rows
+    raise AssertionError(rows)
 
 
 def code(item) -> int:

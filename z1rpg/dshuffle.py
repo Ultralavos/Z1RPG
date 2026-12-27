@@ -1363,7 +1363,8 @@ def droptiles(world, D, items: dict, rng, push_items: bool, more: dict = None) -
         ways = {level.entrance_room} | set((more or {}).get(n, ())) | set(EXTRA_STARTS.get(n, ()))
 
         def slots(r, c):
-            if r.room_action == A.BLOCK_STAIRS and not push_items or c in ways or r.is_person:
+            if r.room_action == A.BLOCK_STAIRS and not push_items or c in ways or r.is_person \
+                    or r.enemy_info.enemy.name in ("THE_BEAST", "THE_KIDNAPPED"):
                 return []
             if r.room_type.name == "TRIFORCE_ROOM":     # (owner 2026-12-26: the centre - the cellars' and the
                 return [k0]                             #  game's triforces' square)
@@ -1373,8 +1374,9 @@ def droptiles(world, D, items: dict, rng, push_items: bool, more: dict = None) -
         for c, r in sorted(own.items()):
             if r.item_info.item == Item.NOTHING:
                 continue
-            if r.room_type.name == "GANON_ROOM":
-                continue
+            if r.room_type.name == "GANON_ROOM" or r.enemy_info.enemy.name in ("THE_BEAST", "THE_KIDNAPPED") \
+                    or r.item_info.item == Item.TRIFORCE_OF_POWER:
+                continue                        # (owner 2026-12-27 bug: Ganon's room - any layout - keeps his own)
             if r.item_info.item == Item.TRIFORCE:       # (its room stays: one of the four it allows, else the centre)
                 ks = slots(r, c)
                 r.item_position = ItemPosition(rng.choice(ks) if ks else k0)
