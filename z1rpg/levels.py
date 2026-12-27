@@ -53,3 +53,9 @@ def apply(rom: bytearray, layout: dict = None) -> None:
     # no second quest: registering (a name's quest: ZELDA's 1) and the ending (the next quest) store nothing / 0
     R.patch(rom, 2, 0xA7A7, bytes.fromhex("992d06"), bytes.fromhex("2c2d06"), "levels: register's quest")
     R.patch(rom, 2, 0xAF8A, bytes.fromhex("a901992d06"), bytes.fromhex("a900992d06"), "levels: the ending's next quest")
+    # (owner 2026-12-27 bug: a file named ZELDA played the second quest's levels - the name check stores quest 1 in
+    # the file itself, a third store) its quest 0
+    R.patch(rom, 2, 0x9F68, bytes.fromhex("a000a90191cc"), bytes.fromhex("a000a90091cc"), "levels: ZELDA's quest")
+    # (owner 2026-12-27) the ending only saves the game as it is: SwitchProfileToSecondQuest (wipe the world flags and
+    # items, three hearts, the next quest) returns at once - the save mode ($0D) that jumps to it stores the file
+    R.patch(rom, 2, 0xAF5A, bytes.fromhex("a204"), bytes.fromhex("6004"), "levels: the ending keeps the file")
