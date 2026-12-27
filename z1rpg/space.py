@@ -50,7 +50,9 @@ def resume(rom, region: str) -> None:
     bank, lo, hi = REGIONS[region]
     o = R.off(bank, lo)
     used = [i for i, x in enumerate(rom[o:o + hi - lo]) if x != 0xFF]
-    _next[(id(rom), region)] = lo + (used[-1] + 1 if used else 0)
+    # (owner 2026-12-27 bug: Select swap froze the game) code written last can end in $FF bytes - a JMP $FFxx's high
+    # byte (z1rpg.player's Select swap): two bytes' gap past the last non-$FF one
+    _next[(id(rom), region)] = lo + (used[-1] + 3 if used else 0)
 
 
 def alloc(rom: bytearray, region: str, data: bytes) -> int:
