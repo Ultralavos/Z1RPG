@@ -476,7 +476,11 @@ def shops(a) -> None:
         a.label(f"gs_sw{k}")
     a.b(0xA0, len(gs) - 1)
     a.label("gs_l").abs(0xB9, "gs_scr").b(0xC5, 0xEB).br(0xF0, "gs_g").b(0x88).br(0x10, "gs_l").b(0x60)
-    a.label("gs_g").abs(0xEE, GT_G)
+    # (owner 2026-12-27 bug: bought again) the screen's taken bit set (one bought): no shopkeeper, no wares - as a
+    # take-any cave's InitCave does (a shop's kind never checks it)
+    a.label("gs_g").b(0x98, 0x48, 0xA4, 0xEB).abs(0xB9, 0x067F).b(0x29, 0x10).br(0xF0, "gs_go")
+    a.b(0x68, 0xA9, 0x00).abs(0x8D, 0x0350).b(0x85, 0xAC, 0x60)
+    a.label("gs_go").b(0x68, 0xA8).abs(0xEE, GT_G)
     for k in range(3):
         a.abs(0xBD, CAVE_WARES + k).b(0x29, 0xC0).abs(0x19, f"gs_w{k}")
         if k == 2:
