@@ -425,6 +425,14 @@ def _doors(n, cells, deal, e, links, rng, D, vsolids, shapes: bool = False, swap
     used = {"walk": 0, "walk1": 0, "shut1": 0, "opensolid": 0}
     walls = {c: {sd: (None if neighbor(c, sd) in cs else SOLID) for sd in Side} for c in cells}
     used["pairs"] = sum(1 for c in cells for sd in (Side.EAST, Side.SOUTH) if neighbor(c, sd) in cs)
+
+    def walk_left():                            # (owner 2026-12-27) a walk-through wall past the roll (the push-block
+        if PER_LEVEL:                           #  chute's way out, a cut-off part's door): the level's own cap
+            return used.get("lv_walk", 0) < WALLS_2Q[n][5]
+        return used["walk"] < walk_all
+
+    def walk_take():
+        used["lv_walk" if PER_LEVEL else "walk"] = used.get("lv_walk" if PER_LEVEL else "walk", 0) + 1
     walls[e][S] = OPEN
     quiet = set()
 
@@ -469,7 +477,10 @@ def _doors(n, cells, deal, e, links, rng, D, vsolids, shapes: bool = False, swap
     for c in cells:                             # (0.216) the push-block vertical chute: Link comes up east of it -
         card = deal[c]                          #  its east a way out (open, a bomb wall or a walk-through), last
         if card.room_type == T.VERTICAL_CHUTE_ROOM and card.room_action == A.BLOCK_STAIRS and nb(c, E) is not None:
-            t = rng.choice((OPEN, BOMB, WT.WALK_THROUGH_WALL_1))
+            walk_ok = walk_left()               # (owner 2026-12-27: a walk-through only while the level allows one)
+            t = rng.choice((OPEN, BOMB, WT.WALK_THROUGH_WALL_1) if walk_ok else (OPEN, BOMB))
+            if t == WT.WALK_THROUGH_WALL_1:
+                walk_take()
             put(c, E, t, t)
     # (0.170: Level 9) the way in's only way on is north, through the triforce guardian's room: its east and west
     # solid, its north open; the guardian's other doors shutters (they open when he is gone - ALL_DEAD: the game leaves
@@ -569,8 +580,8 @@ def _doors(n, cells, deal, e, links, rng, D, vsolids, shapes: bool = False, swap
             DEBUG["fail"] = (n, sorted(cs - seen), sorted(seen))
             return None
         c, sd = rng.choice(cand)
-        if used["walk"] < walk_all and rng.random() < 0.3:
-            used["walk"] += 1
+        if walk_left() and rng.random() < 0.3:
+            walk_take()
             put(c, sd, WALK, WALK)
         else:
             put(c, sd, BOMB, BOMB)
