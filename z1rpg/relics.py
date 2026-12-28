@@ -64,8 +64,10 @@ RELICS = {
     "ember hourglass": ("Ember Hourglass", 75, 2, None),
     "shield breaker": ("Stone of the Broken Shield", 200, 1, ("shop", "shrine")),
     "bomb bag of replenishment": ("Bomb Bag of Replenishment", 150, 1, None),
-    "statue jammer": ("Anti-Statue Charm", 75, 2, None),     # (last: OWNED's bit 6 - BIT's V, its 3-byte test)
+    "statue jammer": ("Anti-Statue Charm", 75, 2, None),     # (OWNED's bit 6 - BIT's V, its 3-byte test)
+    "mercury boots": ("Mercury Boots", 150, 2, None),        # (owner 2026-12-28; RPG on only: OWNED's bit 7 - BIT's N)
 }
+RPG_ONLY = {"mercury boots"}
 ORDER = list(RELICS)                    # (relic k: code FIRST + k, OWNED's bit k)
 # (owner 2026-12-25) the fixed shop slots without Gambitomize: (dest, slot)
 POTION, SHOP_A, SHOP_B = 0x1A, 0x1D, 0x1E
@@ -74,6 +76,8 @@ FIXED = {False: ((SHOP_A, 0), (SHOP_B, 0), (POTION, 1)),     # (RPG off: A's and
 SPREAD = 0.2                            # (the economy's +-20%)
 # (owner 2026-12-25) the pictures: 16 rows of 8 (. 1 2 3: the palette's colors); five the Gambitomizer's own
 PICTURES = {
+    "mercury boots": ["........", "........", "3.222...", "33222...", ".3322...", ".3332...", "..222...", "..222...",
+                      "..222...", "..222...", "..222...", "..222...", "..2222..", "..22222.", "..22222.", "........"],
     "shield breaker": ["........", "........", ".111.11.", "12221221", "12221221", "12331321", "12321221", "12221121",
                        "12212121", "12212221", "12212221", ".121221.", "..12121.", "...1.1..", "........", "........"],
     "bomb bag of replenishment": ["........", "..2112..", "...22...", "...11...", "..1221..", ".122221.", "12222321",
@@ -116,7 +120,8 @@ def plan(seed, rpg: bool, gamb: bool) -> dict:
 def take(rng, where: str, label: str = None):
     """A relic not dealt yet this seed that may go to where ("shop", "shrine", "deck", "old man"); None: none left.
     label: noted for the spoiler (the fixed shops note their own)."""
-    left = [k for k in ORDER if k not in CUR["used"] and (RELICS[k][3] is None or where in RELICS[k][3])]
+    left = [k for k in ORDER if k not in CUR["used"] and (RELICS[k][3] is None or where in RELICS[k][3])
+            and (CUR.get("rpg") or k not in RPG_ONLY)]
     if not left:
         return None
     k = rng.choice(left)
@@ -227,8 +232,10 @@ def _cs(c, falls) -> None:
 
 def code8(a, g, rom) -> None:
     """(bank 8, RPG on; z1rpg.gate's RL_CS from the cave's start) _cs, with the slots' own wares as the ROM has them
-    now (before apply writes the relics in)."""
+    now (before apply writes the relics in). The Mercury Boots' MP (boots8)."""
     _kept.clear()
+    if ON and CUR and CUR["rpg"] and "mercury boots" in placed():
+        boots8(a, g)
     if ON and CUR and not CUR["rpg"]:
         code8_off(a, g)
         return
@@ -257,8 +264,11 @@ def apply(rom: bytearray) -> None:
     box(rom)
     effects(rom)
     if CUR["rpg"]:
+        boots(rom)
         return
     for k, key in enumerate(ORDER):
+        if key in RPG_ONLY:                     # (never dealt with RPG off: its tiles left as they were)
+            continue
         rows = picture(key)
         for t, half in ((TILES_OFF + 2 * k, rows[:8]), (TILES_OFF + 2 * k + 1, rows[8:])):
             o = stats.COMMON_BG + 16 * t
@@ -665,7 +675,8 @@ class Dealer:
         self.rng, self.used, self.dealt = rng, set(used), []
 
     def take(self, where: str, label: str = ""):
-        left = [k for k in ORDER if k not in self.used and (RELICS[k][3] is None or where in RELICS[k][3])]
+        left = [k for k in ORDER if k not in self.used and (RELICS[k][3] is None or where in RELICS[k][3])
+                and (FIRST == FIRST_ON or k not in RPG_ONLY)]                  # (RPG on only: the Mercury Boots)
         if not left:
             return None
         k = self.rng.choice(left)
@@ -741,3 +752,113 @@ def names_prices() -> None:
     for k, key in enumerate(ORDER):
         rando.NAMES[FIRST + k] = RELICS[key][0].upper()
         rando.PRICES[FIRST + k] = RELICS[key][1]
+
+
+# ---- the Mercury Boots (owner 2026-12-28; RPG on only) ----------------------------------------------------------
+# Hold A after a stab: the sword stays out (fully extended - it hurts what it touches), Link's legs run at twice the
+# walk's pace for BOOTS_WIND frames with a cloud behind him; letting go first cancels (the sword goes back, no second
+# beam). Then BOOTS_MP (less by INT, as every cost) and the dash: straight on at twice the walk, through doors and
+# from screen to screen, the sword out, until a wall or anything that stops him - there a bomb's blast (bomb walls,
+# the overworld's bombed secrets: the game's own) and a shove back as from a hit, without its damage or flashing.
+# A hit (a shove), a cave, the stairs: the dash ends. The beam: from the first stab, as usual (its frame passes).
+BOOTS_MP, BOOTS_WIND = 10, 30
+MS, MT, MC, MX, MY = 0x0111, 0x0112, 0x0113, 0x0114, 0x0115    # (RAM: the stack page's unused bottom - kept
+                                        #  from room to room; z1rpg.poweron clears it)
+HANDLE_INPUT_CALL = bytes.fromhex("a90520acff209ab220d0ef")      # fixed bank UpdatePlayer: bank 5, Link_HandleInput,
+HANDLE_INPUT, WALKER_MOVE = 0xB29A, 0xEFD0                       #  Walker_Move
+DRAW_CLOUD = 0xF9C9                     # fixed bank: A frame (1-3), X object, [00] / [01] where
+PLACE_WEAPON = 0xA984 - WRAM_DELTA      # bank 1 (WRAM): A state, X slot - in front of Link (WieldBomb's own)
+_mb = {}
+
+
+def boots8(a, g) -> None:
+    """Bank 8 RL_MB: BOOTS_MP (less by INT: stats' mpd) paid - 1, else 0 (MP untouched)."""
+    from .gambit_rpg import LABELS
+    from .gate import ARG
+    from .stats import MP, MPT
+    _mb["fn"] = g.fn("RL_MB")
+    a.label("RL_MB").b(0xA9, BOOTS_MP).abs(0x20, LABELS["mpd"]).abs(0x8D, MPT).abs(0xAD, MP).abs(0xCD, MPT)
+    a.br(0x90, "mb_no").abs(0xED, MPT).abs(0x8D, MP).b(0xA9, 0x01).br(0xD0, "mb_o")
+    a.label("mb_no").b(0xA9, 0x00)
+    a.label("mb_o").b(0xBA).abs(0x9D, ARG).b(0x60)
+
+
+def boots(rom: bytearray) -> None:
+    """Bank 5 MB, called in Link_HandleInput's place every frame UpdatePlayer runs (fixed bank $EDBF)."""
+    from . import rom as R, space
+    from .asm import Asm
+    from .gate import GATE
+    if not CUR or not CUR["rpg"] or "mercury boots" not in placed():
+        return
+    site = R.find(rom, 7, HANDLE_INPUT_CALL, "relics: UpdatePlayer's input call")
+
+    def build(org):
+        a = Asm(org)
+        a.label("MB").abs(0x2C, OWNED).br(0x30, "mb_own").abs(0x4C, HANDLE_INPUT)
+        a.label("mb_own").b(0xA5, 0x12, 0xC9, 0x05).br(0xF0, "mb_5")
+        a.b(0xC9, 0x04).br(0xF0, "mb_hi").b(0xC9, 0x06).br(0xF0, "mb_hi").b(0xC9, 0x07).br(0xF0, "mb_hi")   # (a screen's
+        a.b(0xA9, 0x00).abs(0x8D, MS)                                                   #  change: on)
+        a.label("mb_hi").abs(0x4C, HANDLE_INPUT)
+        a.label("mb_5").abs(0xAD, MS).br(0xD0, "mb_act")
+        # idle: the usual input; a stab's beam frame (state 3) with A held - back to the sword out, the wind-up
+        a.abs(0x20, HANDLE_INPUT).b(0xA5, 0xB9, 0x29, 0x0F, 0xC9, 0x03).br(0xD0, "mb_r")
+        a.b(0xA5, 0xFA, 0x29, 0x80).br(0xF0, "mb_r").b(0xA5, 0xC0).br(0xD0, "mb_r")
+        a.b(0xA9, 0x02, 0x85, 0xB9).abs(0x8D, 0x03DD).b(0xA9, 0x01).abs(0x8D, MS).b(0xA9, BOOTS_WIND).abs(0x8D, MT)
+        a.b(0xA9, 0x00).abs(0x8D, MC).b(0x85, 0xAC)
+        a.label("mb_r").b(0xA2, 0x00, 0x60)
+        a.label("mb_act").b(0xA5, 0xC0).br(0xF0, "mb_a1").abs(0x4C, "mb_stop")     # (shoved - a hit: the end)
+        a.label("mb_a1").abs(0xAD, MS).b(0xC9, 0x01).br(0xF0, "mb_ch").abs(0x4C, "mb_dash")
+        # the wind-up: A let go - cancel; else the sword out, Link still, his legs every 3 frames, the cloud
+        a.label("mb_ch").b(0xA5, 0xFA, 0x29, 0x80).br(0xD0, "mb_c1").abs(0x4C, "mb_cancel")
+        a.label("mb_c1").abs(0x20, "mb_keep").b(0xA9, 0x00).abs(0x8D, 0x03F8)
+        a.abs(0xCE, MC).br(0x10, "mb_c2").b(0xA9, 0x02).abs(0x8D, MC).abs(0xAD, 0x03E4).b(0x49, 0x01).abs(0x8D, 0x03E4)
+        a.label("mb_c2").abs(0x20, "mb_cloud").abs(0xCE, MT).br(0xD0, "mb_r")
+        a.b(0xA9, 0x00, 0xA2, 0xFF).abs(0x20, GATE).b(0xC9, 0x00).br(0xD0, "mb_c3").abs(0x4C, "mb_cancel")   # (MP)
+        a.label("mb_c3").b(0xA9, 0x02).abs(0x8D, MS).b(0xA9, 0x00).abs(0x8D, MC).br(0xF0, "mb_r")
+        # the dash: blocked - where it was a frame ago (after its first): bomb, shove, the end; else facing on, no A /
+        # B, and a second step each frame away from the play area's edges (there the game's own steps line Link up
+        # for the screen's change)
+        a.label("mb_dash").abs(0xAD, MC).br(0xF0, "mb_d0").b(0xA5, 0x70).abs(0xCD, MX).br(0xD0, "mb_d0")
+        a.b(0xA5, 0x84).abs(0xCD, MY).br(0xD0, "mb_d0").abs(0x4C, "mb_blk")
+        a.label("mb_d0").b(0xA9, 0x01).abs(0x8D, MC).b(0xA5, 0x70).abs(0x8D, MX).b(0xA5, 0x84).abs(0x8D, MY)
+        a.abs(0x20, "mb_keep").b(0xA5, 0x98).abs(0x8D, 0x03F8).b(0xA5, 0xF8, 0x29, 0x3F, 0x85, 0xF8)
+        a.abs(0x20, HANDLE_INPUT).b(0xA5, 0x12, 0xC9, 0x05).br(0xD0, "mb_r2").b(0xA5, 0xC0).br(0xD0, "mb_r2")
+        a.b(0xA5, 0x70, 0xC9, 0x20).br(0x90, "mb_r2").b(0xC9, 0xD0).br(0xB0, "mb_r2")
+        a.b(0xA5, 0x84, 0xC9, 0x5D).br(0x90, "mb_r2").b(0xC9, 0xBD).br(0xB0, "mb_r2")
+        a.b(0xA2, 0x00).abs(0x20, WALKER_MOVE).abs(0x4C, "mb_r2")
+        a.label("mb_blk")
+        a.b(0xA5, 0xBC).br(0xD0, "mb_nob").b(0xA2, 0x10, 0xA9, 0x12).abs(0x20, PLACE_WEAPON).b(0xA9, 0x01, 0x85, 0x38)
+        a.label("mb_nob").b(0xA5, 0x98, 0x29, 0x03).br(0xF0, "mb_v").b(0xA5, 0x98, 0x49, 0x03).br(0xD0, "mb_sh")
+        a.label("mb_v").b(0xA5, 0x98, 0x49, 0x0C)
+        a.label("mb_sh").b(0x09, 0x80, 0x85, 0xC0, 0xA9, 0x20, 0x85, 0xD3)
+        a.label("mb_stop").b(0xA9, 0x00).abs(0x8D, MS)
+        a.label("mb_cancel").b(0xA9, 0x00).abs(0x8D, MS).b(0xA5, 0xB9, 0x29, 0x0F, 0xC9, 0x02).br(0xD0, "mb_r2")
+        a.b(0xA9, 0x04, 0x85, 0xB9, 0xA9, 0x01).abs(0x8D, 0x03DD)
+        a.label("mb_r2").b(0xA2, 0x00, 0x60)
+        a.label("mb_keep").b(0xA9, 0x02, 0x85, 0xB9).abs(0x8D, 0x03DD).b(0xA9, 0x00, 0x85, 0xAC, 0x60)
+        # the cloud: 16 pixels behind Link, frames 2 / 3 by turns
+        a.label("mb_cloud").b(0xA5, 0x70, 0x85, 0x00, 0xA5, 0x84, 0x85, 0x01, 0xA5, 0x98)
+        a.b(0xC9, 0x01).br(0xD0, "mb_k2").b(0xA5, 0x00, 0x38, 0xE9, 0x10, 0x85, 0x00).br(0xB0, "mb_kd")
+        a.label("mb_k2").b(0xC9, 0x02).br(0xD0, "mb_k4").b(0xA5, 0x00, 0x18, 0x69, 0x10, 0x85, 0x00).br(0x90, "mb_kd")
+        a.label("mb_k4").b(0xC9, 0x04).br(0xD0, "mb_k8").b(0xA5, 0x01, 0x38, 0xE9, 0x10, 0x85, 0x01).br(0xB0, "mb_kd")
+        a.label("mb_k8").b(0xA5, 0x01, 0x18, 0x69, 0x10, 0x85, 0x01)
+        a.label("mb_kd").abs(0xAD, MT).b(0x4A, 0x4A, 0x29, 0x01, 0x18, 0x69, 0x02, 0xA2, 0x0D).abs(0x20, DRAW_CLOUD)
+        a.b(0x60)
+        return a
+    org = space.next_free(rom, "bank5")
+    a = build(org)
+    code = bytearray(a.final())
+    # (the gate's routine number: LDX #$FF above)
+    i = code.find(bytes([0xA2, 0xFF, 0x20, GATE & 0xFF, GATE >> 8]))
+    assert i > 0
+    code[i + 1] = _mb["fn"]
+    assert space.left(rom, "bank5") >= len(code), f"relics: bank 5 short ({len(code)} wanted)"
+    assert space.alloc(rom, "bank5", bytes(code)) == org
+    mb = a.labels["MB"]
+    for b in (7, 15):
+        try:
+            c = R.find(rom, b, HANDLE_INPUT_CALL, "relics: UpdatePlayer's input call")
+        except Exception:
+            continue
+        R.patch(rom, b, c + 5, bytes([0x20, HANDLE_INPUT & 0xFF, HANDLE_INPUT >> 8]), bytes([0x20, mb & 0xFF, mb >> 8]),
+                "relics: the Mercury Boots")

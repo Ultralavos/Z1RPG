@@ -557,7 +557,7 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
     save.apply(out, g, choices, [stick.helpers(sw + 11), quest.helpers2(), mapcomp.helpers3()])
     code.labels["HCOPY"] = save.HCOPY_AT
     from . import relics
-    if newenemies.ON or shrines.CUR.get("shrines") or relics.CUR.get("shops"):  # (the test branch: z1rpg.newenemies' /
+    if newenemies.ON or shrines.CUR.get("shrines") or relics.CUR.get("shops") or relics.CUR.get("used"):  # (the test branch: z1rpg.newenemies' /
         from .asm import Asm                    #  shrines' / relics' bank 8 routines)
         a8 = Asm(space.next_free(out, "bank8"))
         if newenemies.ON:
