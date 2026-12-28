@@ -1295,7 +1295,8 @@ def _bubbles(world, rng) -> None:
 
 
 def person_doors(world) -> None:
-    """(owner 2026-12-27 bug: Level 9's guardian behind a shutter) A person's room has no shutter of its own: nothing
+    """(owner 2026-12-27 bug: Level 9's guardian behind a shutter) A person's room (a mugger's apart: paying opens his)
+    has no shutter of its own: nothing
     there opens it (the walls' kill-room shutters, a person moved in later - bomb upgrade men, the hungry Goriya). Its
     shutters are open doors - Level 9's guardian (the person north of the way in) keeps its others (2Q: they open when
     he is gone), the one from the way in open."""
@@ -1305,8 +1306,8 @@ def person_doors(world) -> None:
         rooms = {r.room_num: r for r in level.rooms}
         for c in level.room_nums:
             r = rooms.get(c)
-            if r is None or not r.enemy_info.is_person:
-                continue
+            if r is None or not r.enemy_info.is_person or r.room_action.name == "MONEY_OR_LIFE":
+                continue                        # (owner 2026-12-27: a mugger's shutters stay - they open once paid)
             guard = level.level_num == 9 and neighbor(level.entrance_room, Side.NORTH) == c
             for sd in Side:
                 if r.walls[sd] == WT.SHUTTER_DOOR and (not guard or sd == Side.SOUTH):
