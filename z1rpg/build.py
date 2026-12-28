@@ -582,6 +582,8 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
     shopquote.apply(out, bool(gambit_rpg.CUR))  # (0.234, owner 2026-12-22: E12's and C16's shops' words)
     gambit_rpg.hook(out)                        # (the test branch: GSR from InitCave)
     gambit_rpg.price_hook(out)                  # (the test branch: an item mugger's price row)
+    from . import doorquote
+    doorquote.apply(out, seed)                  # (0.261, owner 2026-12-28: the door repair's words, one of a list)
     quotes.finish(out)
     tweaks.apply(out, choices["sword_pieces"])
     if dungeons is not None:
@@ -689,6 +691,8 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
     shopquote.apply(out, gamb)                  # (0.234, owner 2026-12-22: E12's and C16's shops' words)
     if gamb:
         gambitize.reserve(out)
+    from . import doorquote
+    doorquote.apply(out, seed)                  # (0.261, owner 2026-12-28: the door repair's words, one of a list)
     quotes.finish(out)
     if dungeons is not None:
         dshuffle.install(out, dungeons)
