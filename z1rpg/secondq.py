@@ -63,11 +63,13 @@ EXTRA = {}
 FLOOR_QUEST = []
 ROOMS = {}
 # shops: (dest, ware slot, item); trades: (TRADES index, prize, its name)
-WARES = ((0x1D, 2, QREWARD), (0x20, 1, BOOK),
+WARES = ((0x1D, 2, QREWARD), (0x20, 1, BOOK), (0x1F, 0, 0x1C),     # (shop C: the magic shield - the first quest's
+                                                                   #  book there since 2026-12-28)
          (0x1F, 2, 0x04))     # (owner 2026-12-19: two hungry Goriyas - shop C sells bait, the pity heart's slot; not
                               #  a pool slot: bought again and again, as the game's)
 SHOP_QUEST = {(0x1D, 2): HIBISCUS}
-TRADE_PRIZES = ((0, RED_BOMB, "RED BOMBS"), (3, None, "FIRE ROD"), (4, BLUE_RING, "BLUE RING"))
+TRADE_PRIZES = ((0, RED_BOMB, "RED BOMBS"), (1, WOOD_SWORD, "WOOD SWORD"), (2, 0x03, "MAGICAL SWORD"),
+                (3, None, "FIRE ROD"), (4, BLUE_RING, "BLUE RING"))   # (all five: the first quest's changed 2026-12-28)
 
 
 def tables(cellars: dict) -> tuple:

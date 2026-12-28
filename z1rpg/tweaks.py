@@ -3,8 +3,9 @@
   items      Level 1's bow (grid 1's cellar $7F) and Level 6's wand - the Ice Rod (cellar $75) trade places; so do
              Level 1's boomerang (the Goriyas' room $44) and Level 8's book (grid 2's cellar $6F). The level blocks'
              fifth table (bank 6 $8900: grid 1, $8C00: grid 2): a room's item, its low 5 bits.
-             Then (owner 2026-12-14) Level 2's magical boomerang -> a sword (the blue stick), Level 8's boomerang ->
-             the magical boomerang, the wood sword cave's sword -> the boomerang.
+             Then (owner 2026-12-14) Level 2's magical boomerang -> a sword (the blue stick), the wood sword cave's
+             sword -> the boomerang; (owner 2026-12-28) Level 9's red ring -> a sword, Level 1's $44 and Level 8's
+             $6F placeholders for z1rpg.roomext's broom and lens.
   room       (owner 2026-12-15: Level 1's Wallmaster room south of Aquamentus, $45, is the grid room again - its
              double moat of 2026-12-14 undone)
   sword caves (owner 2026-12-14) the white and magical sword caves' swords want the seed's triforce pieces (3-5 /
@@ -26,7 +27,9 @@ ITEM_SWAPS = ((GRID1, 0x7F, 0x0A, GRID1, 0x75, 0x10),       # Level 1's bow <-> 
 # (owner 2026-12-14) then: Level 2's magical boomerang (grid 1's $4F) becomes a sword (item 1, the next tier: the
 # blue stick after the stick); Level 8's boomerang (grid 2's $6F, from the swap above) the magical boomerang; the wood
 # sword cave's sword (the overworld block's cave wares, bank 6 $8600: cave 0's middle) the boomerang
-ITEM_SETS = ((GRID1, 0x4F, 0x1E, 0x01), (GRID2, 0x6F, 0x1D, 0x1E))
+# (owner 2026-12-28) Level 8's book cellar keeps the swap's boomerang as z1rpg.roomext's placeholder (the lens); Level
+# 1's $44 the book as its placeholder (the broom); Level 9's red ring cellar (grid 2's $00) a sword
+ITEM_SETS = ((GRID1, 0x4F, 0x1E, 0x01), (GRID1, 0x44, 0x11, 0x1D), (GRID2, 0x00, 0x13, 0x01))
 SWORD_CAVE_WARE, SWORD, BOOMERANG = 0x8601, 0x01, 0x1D
 # (owner 2026-12-14) the white / magical sword caves (owner 2026-12-21: no longer moved onto F15's and E7's shops);
 # their swords' check (bank 1 $88FC: Y $40 / $B0 against the hearts, $066F) asks
@@ -39,7 +42,10 @@ LEVEL_BLOCK_DEST = 0x8480
 # rupees in place of the shield (0.158, owner 2026-12-18: shop B - the key / blue candle one - the blue potion, 60
 # rupees); the shield / bait / heart shops sell bombs (20 rupees) in place of the bait
 WARES = 0x8600
-SHOP_SETS = ((0x1D, 0, 0x1C, 0x2A, 5), (0x1E, 0, 0x1C, 0x1F, 60), (0x1F, 1, 0x04, 0x00, 20))   # (dest, slot, was, now, price)
+# (owner 2026-12-28) and their majors: shop A's arrows the boomerang, shop C's magic shield the book, shop D's blue
+# ring a sword (prices: z1rpg.economy's spread of rando's)
+SHOP_SETS = ((0x1D, 0, 0x1C, 0x2A, 5), (0x1E, 0, 0x1C, 0x1F, 60), (0x1F, 1, 0x04, 0x00, 20),
+             (0x1D, 2, 0x08, 0x1D, 75), (0x1F, 0, 0x1C, 0x11, 150), (0x20, 1, 0x12, 0x01, 225))   # (dest, slot, was, now, price)
 # (owner 2026-12-14) Level 5's hidden old man (grid 1's $15, behind a bomb wall north of $25, off the map) is gone:
 # $25's north wall solid; his room's slot becomes Level 2's item cellar holding the necklace (z1rpg.roomext's EXTRA:
 # the quest reward code, z1rpg.trade's tq tables naming it), reached by a push block in Level 2's $5E (the five
