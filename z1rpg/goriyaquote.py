@@ -6,8 +6,9 @@ GRUMBLE...", read through quotes.ALIAS from a quote kept while the game is built
   in another level                    "BRING ME SOME SUCCULENT MEAT FROM LEVEL N"
   a trade's prize                     "I'M SURE SOMEONE WOULD TRADE SOME MEAT AWAY"
   the white / magical sword cave      "I KNOW I AIN'T EATING TIL YOU FIND N TRIFORCES" (RPG on: the cave's pieces)
-  the wood sword or letter cave       "I'M OK WITH TAKING CHARITY MEAT"
-  anywhere else (the Armos, the coast; the sword caves with RPG off): the game's own words.
+  the wood sword or letter cave, the Armos   "I'M OK WITH TAKING CHARITY MEAT" (owner 2026-12-28: the Armos too)
+  the coast                           "I PREFER SALTED, SUN-DRIED MEAT"
+  anywhere else (the sword caves with RPG off): the game's own words.
 A shop first (the second quest's shop C sells it again and again). "His own level" only when every hungry Goriya is
 in that level (two in different levels: the other words, true for both); a full room shuffle never says it."""
 from . import rom as R, quotes
@@ -18,7 +19,8 @@ ORIGINAL = "GRUMBLE,GRUMBLE..."
 _kept = {}
 CANDIDATES = ("BUY ME A NICE CUT OF MEAT", "I KNOW I SMELL MEAT AROUND HERE SOMEWHERE",
               "BRING ME SOME SUCCULENT MEAT FROM LEVEL 9", "I'M SURE SOMEONE WOULD TRADE SOME MEAT AWAY",
-              "I KNOW I AIN'T EATING TIL YOU FIND 8 TRIFORCES", "I'M OK WITH TAKING CHARITY MEAT", "GRUMBLE,GRUMBLE...")
+              "I KNOW I AIN'T EATING TIL YOU FIND 8 TRIFORCES", "I'M OK WITH TAKING CHARITY MEAT", "I PREFER SALTED, SUN-DRIED MEAT",
+              "GRUMBLE,GRUMBLE...")
 
 
 def table_room(rom, region: str) -> int:
@@ -75,6 +77,8 @@ def where(out, plan) -> tuple:
             return ("cave", sp[1])
         if sp[0] == "shop":
             return ("shop",)
+        if sp[0] in ("armos", "coast"):
+            return (sp[0],)
     return None
 
 
@@ -92,6 +96,10 @@ def text(src, out, plan, dp, pieces, rpg: bool) -> str:
         if gl and gl == {w[1]}:
             return "I KNOW I SMELL MEAT AROUND HERE SOMEWHERE"
         return f"BRING ME SOME SUCCULENT MEAT FROM LEVEL {label(w[1])}"
+    if w[0] == "coast":
+        return "I PREFER SALTED, SUN-DRIED MEAT"
+    if w[0] == "armos":
+        return "I'M OK WITH TAKING CHARITY MEAT"
     d = w[1]
     if d in (0x10, 0x18):
         return "I'M OK WITH TAKING CHARITY MEAT"
