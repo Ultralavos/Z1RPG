@@ -105,7 +105,8 @@ def apply(rom: bytearray, seed, rpg: bool) -> dict:
             at = hole[0]
             hole[0] += len(d)
         else:                                   # ("bank1q" keeps room for z1rpg.quotes' table)
-            region = next(r for r in ("bank1d", "bank1q") if space.left(rom, r) >= len(d) + (0xA0 if r == "bank1q" else 0))
+            from .goriyaquote import table_room
+            region = next(r for r in ("bank1d", "bank1q") if space.left(rom, r) >= len(d) + table_room(rom, r))
             at = space.alloc(rom, region, d)
         o = R.off(1, at)
         rom[o:o + len(d)] = d

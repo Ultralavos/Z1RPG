@@ -272,6 +272,10 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
             cave_said = cavequote.write(out, src, plan)
         from . import l9hints
         l9_said = l9hints.write(out, src, plan)
+        from . import goriyaquote               # (0.263, owner 2026-12-28: the hungry Goriya names the bait's place)
+        goriya_said = goriyaquote.write(out, src, plan, dp, roll(seed)["sword_pieces"], mode.RPG)
+        if info is not None:
+            info["goriya_words"] = goriya_said
         out = bytes(out)
         if info is not None:
             info["hints"] = said
@@ -582,6 +586,8 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
     shopquote.apply(out, bool(gambit_rpg.CUR))  # (0.234, owner 2026-12-22: E12's and C16's shops' words)
     gambit_rpg.hook(out)                        # (the test branch: GSR from InitCave)
     gambit_rpg.price_hook(out)                  # (the test branch: an item mugger's price row)
+    from . import goriyaquote
+    goriyaquote.reserve(out)                    # (0.263: the hungry Goriya's words, filled at the end)
     from . import cavelines
     cavelines.apply(out, seed, True)            # (0.262, owner 2026-12-28: the caves' everyday words, one of each list)
     quotes.finish(out)
@@ -691,6 +697,8 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
     shopquote.apply(out, gamb)                  # (0.234, owner 2026-12-22: E12's and C16's shops' words)
     if gamb:
         gambitize.reserve(out)
+    from . import goriyaquote
+    goriyaquote.reserve(out)                    # (0.263: the hungry Goriya's words, filled at the end)
     from . import cavelines
     cavelines.apply(out, seed, False)           # (0.262, owner 2026-12-28: the caves' everyday words, one of each list)
     quotes.finish(out)
