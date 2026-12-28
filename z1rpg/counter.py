@@ -47,15 +47,15 @@ WORD = "LEVEL"                          # (owner 2026-12-20: the player's word -
 ROOM_FLAGS, TAKEN = 0x06FF, 0x10
 MEM_PTR = 0x6BAF                        # the level's room memory (low, high: its info's bytes $31/$32)
 # level: rooms holding a major item (Z1RPG 0.016: the first quest's levels with z1rpg.tweaks' swaps)
-ROOMS = {1: (0x44, 0x7F),               # book (was the boomerang), Ice Rod (cellar; was the bow)
-         2: (0x4F, 0x15),               # a sword (was the magical boomerang), the necklace (cellar)
+ROOMS = {1: (0x44, 0x7F),               # broom (was the boomerang), Ice Rod (cellar; was the bow)
+         2: (0x4F, 0x15),               # a sword (was the magical boomerang), the pineapple (cellar)
          3: (0x0F,),                    # raft (cellar)
          4: (0x60,),                    # ladder (cellar)
-         5: (0x04, 0x34),               # recorder (cellar), red bomb upgrade
-         6: (0x75, 0x18),               # bow (cellar; was the wand), hibiscus (the Gleeok)
-         7: (0x4A, 0x39),               # red candle (cellar), magnifying lens (triple Digdogger)
-         8: (0x0F, 0x6F),               # magic key, boomerang (cellars; was the book)
-         9: (0x00, 0x4F)}               # red ring, silver arrows (cellars)               # red ring, silver arrows (cellars)
+         5: (0x04, 0x34),               # recorder (cellar), hibiscus
+         6: (0x75, 0x18),               # bow (cellar; was the wand), magic shield (the Gleeok)
+         7: (0x4A, 0x39),               # red candle (cellar), necklace (triple Digdogger)
+         8: (0x0F, 0x6F),               # magic key, magnifying lens (cellars; was the book)
+         9: (0x00, 0x4F)}               # a sword (was the red ring), silver arrows (cellars)
 
 
 def draw(a, buf: int, tmp: int, tmp2: int, ram=None) -> None:

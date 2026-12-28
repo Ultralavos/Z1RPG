@@ -610,6 +610,23 @@ def _reach_kind(r, came, ups, spot, D):
     return None
 
 
+def _ldests(game) -> dict:
+    """(0.257) The logic's dests as z1rpg.rando's: a trade's screen is ("trade", k), so what a trade gives counts
+    (owner 2026-12-28: arrows and rings now come from trades)."""
+    from . import trade
+    out = dict(game.dests)
+    for k, t in enumerate(trade.TRADES):
+        s = getattr(game, "where", {}).get(t[0]) or owquest_where(t[0])     # (not trade.WHERE: a build before's)
+        if out.get(s) == trade.DEST:            # (only where the trade's cave is: a shuffled overworld's screen
+            out[s] = ("trade", k)               #  holding another cave keeps it)
+    return out
+
+
+def owquest_where(screen: int) -> int:
+    from . import owquest
+    return owquest.FULL_WHERE.get(screen, screen)
+
+
 def _access(world, D, items: dict) -> list:
     """(owner 2026-12-15) Every room item stands on land Link can get to (the ladder allowed; never on a block or
     water): another of the level's four item squares if need be, else it goes to the nearest empty room that has
@@ -932,7 +949,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
     D = _z()
     game0 = rando.Game(src, out)
     doors = [s_ for s_ in game0.entrances if game0.dests[s_] == DOOR_REPAIR]
-    left0 = set(rando.Logic(game0).check(dict(game0.items), dict(game0.dests), pieces)[0])
+    left0 = set(rando.Logic(game0).check(dict(game0.items), _ldests(game0), pieces)[0])
     from zora.rom.layout import LEVEL_INFO_ADDRESS, LEVEL_INFO_SIZE, LEVEL_1_6_DATA_ADDRESS
     from zora.rom.serialize.levels import encode_level_block, _serialize_level_info
     for attempt in range(TRIES * (3 if o["dungeons"] == "mixed" else 1)):     # (mixed chaos: more tries)
@@ -1125,7 +1142,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             # or its shuffle's dungeons put a level behind what it holds): what the places leave out with every item
             # - z1rpg.rando's plan then deals the items and checks the seed
             every = bool(o.get("majors_on") and o.get("ow_changed"))
-            left, win = logic.check(dict(game.items), dict(game.dests), pieces, everything=every)
+            left, win = logic.check(dict(game.items), _ldests(game), pieces, everything=every)
         finally:
             restore(saved)
         # (0.106, owner 2026-12-15) the trades in the logic as everywhere: a trade counts once its wanted quest item
@@ -1195,7 +1212,7 @@ def _swap_fix(src, out, p, layout, stuck, left0, pieces) -> bool:
                 else:
                     t2[R.off(4, armos)] = code
                 lg = rando.Logic(rando.Game(src, bytes(t2)))
-                left, _win = lg.check(dict(lg.g.items), dict(lg.g.dests), pieces)
+                left, _win = lg.check(dict(lg.g.items), _ldests(lg.g), pieces)
                 if not (set(left) - left0) and lg.zelda:
                     p["bank6"].append((at - R.off(6, 0x8000) + 0x8000, bytes([t2[at]])))   # (the room's own byte)
                     if tgt[0] == "shop":

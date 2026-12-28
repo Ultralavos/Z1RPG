@@ -9,12 +9,14 @@ the trade (its own saved bit); the reward appears in the middle place for Link t
 The words are built from what the trade holds (owner 2026-12-14: "BRING ME A <wanted> AND I'LL GIVE YOU THE
 <reward>." - by seed once rewards are placed), each its own quote (z1rpg.quotes).
 
-  G5 ($64, a potion shop): an old man; the broom for the Fire Rod (its own item, z1rpg.stick's FIRE_ROD_ITEM).
-  A2 ($01, a door repair - behind a wall to bomb; owner 2026-12-21, was A11): a Peahat; the pineapple for (owner
-     2026-12-14: for now) the wood sword - item 1, the next weapon tier.
-  A5 ($04, a potion shop; owner 2026-12-21, was C2): an old man; the hibiscus for a sword (item 3, the next tier).
-  G9 ($68, a door repair - behind a wall to bomb): an old man; the magnifying lens for the broom.
-  H7 ($76, a money making game - behind a wall to bomb): an old woman; the necklace for the pineapple.
+  (owner 2026-12-28: the rewards as now)
+  G5 ($64, a potion shop): an old man; the broom for an arrow (the next the player lacks).
+  A2 ($01, a door repair - behind a wall to bomb; owner 2026-12-21, was A11): a Peahat; the pineapple for the red
+     bomb upgrade.
+  A5 ($04, a potion shop; owner 2026-12-21, was C2): an old man; the hibiscus for a ring (the next).
+  G9 ($68, a door repair - behind a wall to bomb): an old man; the magnifying lens for a ring (the next).
+  H7 ($76, a money making game - behind a wall to bomb): an old woman; the necklace for the Fire Rod (its own item,
+     z1rpg.stick's FIRE_ROD_ITEM).
 The old man takes the trade person's look while Link is in that cave (DRAW's upkeep: his sprite's frame, WRAM FRAMES
 $7594 + $73, made the person's - the Peahat's $1A, the potion shop's old woman $74 - and his own anywhere else).
 The traded flags: DONE ($0678, an inventory byte the game never uses, saved with the file), one bit a trade.
@@ -32,6 +34,7 @@ LEVEL_BLOCK_DEST = 0x8480               # bank 6: the overworld screens' cave de
 WARE_MID, NONE = 0x0423, 0x3F
 FRAMES, OLD_MAN, PEAHAT = 0x7594, 0x72, 0x1A
 SWORD, MAGICAL = 0x01, 0x03
+ARROWS, RING, RED_BOMB = 0x08, 0x12, 0x2B    # (progressive: the next arrow / ring the player lacks)
 QREWARD = 0x3E                          # (a quest item as a ware: the cave's trade's reward, by screen - bank 8's
                                         #  MCG draws it, BOOST gives its QOWN bit; cave wares go up to $3E)
 BROOM_ITEM, PINEAPPLE_ITEM = (QREWARD, 2), (QREWARD, 4)
@@ -42,18 +45,19 @@ CHARS = {**{str(d): d for d in range(10)}, **{chr(65 + i): 10 + i for i in range
 # (screen, its dest before, wanted quest item (z1rpg.quest's number), traded flag (address, bit; saved with the
 #  file), reward item, reward's name, the person: None the old man, else a type whose first frame he wears)
 DONE = 0x0678                           # (an inventory byte the game never uses: saved with the file)
-TRADES = (
-    (0x64, 0x1A, 2, (DONE, 0x08), FIRE_ROD_ITEM, "FIRE ROD", None),        # G5, the potion shop
-    (0x01, 0x17, 4, (DONE, 0x10), SWORD, "WOOD SWORD", PEAHAT),            # A2, a door repair
-    (0x04, 0x1A, 5, (DONE, 0x01), MAGICAL, "MAGICAL SWORD", None),         # A5, a potion shop
-    (0x68, 0x17, 6, (DONE, 0x02), BROOM_ITEM, "BROOM", None),              # G9, a door repair
-    (0x76, 0x16, 3, (DONE, 0x04), PINEAPPLE_ITEM, "PINEAPPLE", OLD_WOMAN), # H7, a money making game
+TRADES = (                              # (owner 2026-12-28: the rewards)
+    (0x64, 0x1A, 2, (DONE, 0x08), ARROWS, "ARROWS", None),                 # G5, the potion shop
+    (0x01, 0x17, 4, (DONE, 0x10), RED_BOMB, "RED BOMBS", PEAHAT),          # A2, a door repair
+    (0x04, 0x1A, 5, (DONE, 0x01), RING, "RING", None),                     # A5, a potion shop
+    (0x68, 0x17, 6, (DONE, 0x02), RING, "RING", None),                     # G9, a door repair
+    (0x76, 0x16, 3, (DONE, 0x04), FIRE_ROD_ITEM, "FIRE ROD", OLD_WOMAN),   # H7, a money making game
 )
 SWORD_CAVES = (0x6C, 0x6D)              # (the white and magical sword caves' people: the seed's triforce pieces wanted)
 # quest items on a dungeon floor (z1rpg.roomext's EXTRA, code QREWARD): (room, quest item) - owner 2026-12-14:
 # Level 2's cellar $15, the necklace
-FLOOR_QUEST = [(2, 0x15, 3), (6, 0x18, 5), (7, 0x39, 6)]    # (level, room, quest item: + Level 6's Gleeok room $18:
-                                                             #  the hibiscus; Level 7's $39: the lens)
+# (owner 2026-12-28) Level 1's Goriyas $44 the broom, Level 2's cellar the pineapple, Level 5's $34 the hibiscus, Level
+# 7's $39 the necklace, Level 8's book cellar $6F the lens
+FLOOR_QUEST = [(1, 0x44, 2), (2, 0x15, 4), (5, 0x34, 5), (7, 0x39, 3), (8, 0x6F, 6)]    # (level, room, quest item)
 SCREEN_QUEST = []                       # (z1rpg.rando) quest items in overworld caves and shops: (screen, quest item)
 WHERE = {}                              # (z1rpg.rando) a cave entrance's screen -> where the overworld shuffle put it
 # (owner 2026-12-14) the pool shop slots (dest, ware slot): their item is sold once - the same item in every shop of

@@ -8,10 +8,15 @@ from . import rom as R, space
 from .asm import Asm
 from .stats import SAVX2
 
-EXTRA = {(2, 0x15): 0x3E,               # (owner 2026-12-14) Level 2's cellar: the necklace (z1rpg.trade's QREWARD)
-         (5, 0x34): 0x2B,               # (owner 2026-12-14) Level 5's room south of Digdogger: the red bomb upgrade
-         (6, 0x18): 0x3E,               # (owner 2026-12-14) Level 6's three-headed Gleeok: the hibiscus
-         (7, 0x39): 0x3E}               # (owner 2026-12-14) Level 7's triple Digdogger: the magnifying lens
+EXTRA = {(1, 0x44): 0x3E,               # (owner 2026-12-28) Level 1's Goriyas: the broom (z1rpg.trade's QREWARD)
+         (2, 0x15): 0x3E,               # (owner 2026-12-14) Level 2's cellar: the pineapple (2026-12-28; was the necklace)
+         (5, 0x34): 0x3E,               # (owner 2026-12-14) Level 5's room south of Digdogger: the hibiscus (2026-12-28;
+                                        #  was the red bomb upgrade)
+         (6, 0x18): 0x1C,               # (owner 2026-12-14) Level 6's three-headed Gleeok: the magic shield (2026-12-28;
+                                        #  was the hibiscus)
+         (7, 0x39): 0x3E,               # (owner 2026-12-14) Level 7's triple Digdogger: the necklace (2026-12-28; was the
+                                        #  magnifying lens)
+         (8, 0x6F): 0x3E}               # (owner 2026-12-28) Level 8's book cellar: the magnifying lens               # (owner 2026-12-14) Level 7's triple Digdogger: the magnifying lens
 
 
 def apply(rom: bytearray, extra: dict = None, savx: int = None) -> None:
