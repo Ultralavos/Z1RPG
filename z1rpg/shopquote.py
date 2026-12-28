@@ -4,6 +4,8 @@ shop D only - one cave type; other shops there keep their own words and prices, 
 
   E12 (the first quest's potion shop, behind the bush)   "THE BEST SHOPS ARE HERE AT MCCLEAN!", prices 10% off
   C16 (the island past the river)                        "WELCOME TO KING ISLAND", prices 10% up
+  A10                                                    "HERE AT BOGIE'S ARROW, ALL WARES ARE HALF OFF, TODAY ONLY!",
+                                                         prices half the seed's (owner 2026-12-28)
 
 (owner 2026-12-22: not in the manual.) How: the cave's start (bank 1 $8606, STA $0415 - the quote its person says,
 from the cave table) becomes JSR SQ (bank 1's free run): the store, then in shop D (person $7A) its three prices in
@@ -13,7 +15,9 @@ from . import rom as R, space, quotes
 from .asm import Asm
 
 SHOP_D, CAVE_D = 0x7A, 0x10             # (its person; its cave number, dest $20 - $10)
-SCREENS = {0x4B: ("THE BEST SHOPS ARE HERE AT MCCLEAN!", 0.9), 0x2F: ("WELCOME TO KING ISLAND", 1.1)}
+SCREENS = {0x4B: ("THE BEST SHOPS ARE HERE AT MCCLEAN!", 0.9),      # E12
+           0x2F: ("WELCOME TO KING ISLAND", 1.1),                   # C16
+           0x09: ("HERE AT BOGIE'S ARROW, ALL WARES ARE HALF OFF, TODAY ONLY!", 0.5)}   # A10 (owner 2026-12-28)
 PRICES_ROM = 0x863C                     # bank 6: the caves' prices (3 a cave)
 PRICES_RAM = 0x6ABA                     # (its RAM copy: bank 6 $8400-$86FF at $687E)
 SITE = bytes.fromhex("a8b9a28548293f8d15046829c0")       # (TAY / LDA $85A2,Y / PHA / AND #$3F / STA $0415 / PLA / AND #$C0)
