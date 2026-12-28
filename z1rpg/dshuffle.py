@@ -101,7 +101,9 @@ def _turnstile(D) -> None:
     def passes(room_type, a, b):
         if a is not None and room_type == RoomType.TURNSTILE_ROOM:
             return a == b or ((a in ns) != (b in ns))
-        return base(room_type, a, b)
+        if a is None and room_type == RoomType.VERTICAL_CHUTE_ROOM:
+            return b == Side.EAST               # (owner 2026-12-27 bug: rooms cut off past a chute) only the
+        return base(room_type, a, b)            #  push-block chute has stairs: Link comes up east of the chute
     passes.turnstile = True
     D.passes = passes
 
@@ -1069,6 +1071,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             continue
         _no_empty_drops(world)
         _empty_turnstiles(world)
+        person_doors(world)
         cellar_squares(world)
         h = bytearray(rando.hybrid(src, out))
         code = getattr(world.dungeon_nothing_code, "value", world.dungeon_nothing_code)
@@ -1289,6 +1292,25 @@ def _bubbles(world, rng) -> None:
     groups = getattr(getattr(world, "enemies", None), "mixed_groups", {}) or {}
     for code, members in groups.items():
         assert Enemy.RED_BUBBLE not in members or Enemy.BLUE_BUBBLE in members, f"dshuffle: mix ${code:02X}"
+
+
+def person_doors(world) -> None:
+    """(owner 2026-12-27 bug: Level 9's guardian behind a shutter) A person's room has no shutter of its own: nothing
+    there opens it (the walls' kill-room shutters, a person moved in later - bomb upgrade men, the hungry Goriya). Its
+    shutters are open doors - Level 9's guardian (the person north of the way in) keeps its others (2Q: they open when
+    he is gone), the one from the way in open."""
+    from zora.model.enums import Side, WallType as WT
+    from zora.model.room_grid import neighbor
+    for level in world.levels:
+        rooms = {r.room_num: r for r in level.rooms}
+        for c in level.room_nums:
+            r = rooms.get(c)
+            if r is None or not r.enemy_info.is_person:
+                continue
+            guard = level.level_num == 9 and neighbor(level.entrance_room, Side.NORTH) == c
+            for sd in Side:
+                if r.walls[sd] == WT.SHUTTER_DOOR and (not guard or sd == Side.SOUTH):
+                    r.walls[sd] = WT.OPEN_DOOR
 
 
 def cellar_squares(world) -> None:

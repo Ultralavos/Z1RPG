@@ -1049,7 +1049,8 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
         for n in sorted(lvls):
             for c, r in rooms_of[n].items():
                 if r.room_action in (A.ALL_DEAD, A.BLOCK_DOOR) and c not in ways[n] \
-                        and r.room_type not in (T.ZELDA_ROOM, T.GANON_ROOM):
+                        and r.room_type not in (T.ZELDA_ROOM, T.GANON_ROOM) \
+                        and not r.enemy_info.is_person:     # (owner 2026-12-27 bug: Level 9's guardian old man)
                     for sd in Side:             # (owner 2026-12-26: a kill room's 1 in 3, a push block's all)
                         if r.walls[sd] == WT.OPEN_DOOR and _nb(c).get(sd.name[0]) in rooms_of[n] \
                                 and (r.room_action == A.BLOCK_DOOR or rng.random() < (KILL_SHUT if q2 else KILL_SHUT_1Q)):
