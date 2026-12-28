@@ -651,10 +651,15 @@ def _access(world, D, items: dict) -> list:
                   for k in range(4) for kd in [_reach_kind(r, arr.get(c, set()), ups.get(c, set()), table[k], D)]
                   if kd is not None]
             return min(ks)[3] if ks else None
+        from zora.model.enums import Enemy as _E
         for c, r in sorted(own.items()):
             if r.item_info.item == Item.NOTHING:
                 continue
-            k = best(r, c)
+            # (0.260, owner 2026-12-28) a room by Zelda's door (z1rpg.ganonzelda's gate: its trigger LAST_BOSS, which
+            # hides a room's item at load - only Ganon's death shows it) has its item moved to the nearest room
+            # empty and fit for a drop, dropping there when its monsters die
+            gated = r.room_action == A.LAST_BOSS and r.enemy != _E.THE_BEAST
+            k = None if gated else best(r, c)
             if k is not None:
                 r.item_position = ItemPosition(k)
                 continue
@@ -662,7 +667,8 @@ def _access(world, D, items: dict) -> list:
             for d in sorted(own, key=lambda d: (dist(d), d)):
                 t = own[d]
                 if d == c or t.item_info.item != Item.NOTHING or t.is_person or t.room_type in BARRED_TYPES \
-                        or t.room_action in (A.BLOCK_STAIRS, A.MONEY_OR_LIFE) or d not in arr:
+                        or t.room_action in (A.BLOCK_STAIRS, A.MONEY_OR_LIFE, A.LAST_BOSS) or d not in arr \
+                        or t.enemy in (_E.THE_BEAST, _E.THE_KIDNAPPED) or (gated and d == level.entrance_room):
                     continue
                 k = best(t, d)
                 if k is None:
@@ -670,9 +676,10 @@ def _access(world, D, items: dict) -> list:
                 t.item_info = replace(t.item_info, item=r.item_info.item)
                 t.item_position = ItemPosition(k)
                 r.item_info = replace(r.item_info, item=Item.NOTHING)
-                if r.room_action == A.ALL_DEAD_ITEM:        # (it dropped: it drops in its new room)
-                    shut = WT.SHUTTER_DOOR in [r.walls[sd] for sd in Side]
-                    r.secret_info = replace(r.secret_info, trigger=A.ALL_DEAD if shut else A.NONE)
+                if r.room_action == A.ALL_DEAD_ITEM or gated:   # (it dropped: it drops in its new room)
+                    if not gated:
+                        shut = WT.SHUTTER_DOOR in [r.walls[sd] for sd in Side]
+                        r.secret_info = replace(r.secret_info, trigger=A.ALL_DEAD if shut else A.NONE)
                     if t.room_action in (A.NONE, A.ALL_DEAD) and t.enemy_info.enemy.value:
                         t.secret_info = replace(t.secret_info, trigger=A.ALL_DEAD_ITEM)
                 for key, v in list(items.items()):
