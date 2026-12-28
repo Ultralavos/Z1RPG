@@ -3,12 +3,12 @@
 The game's own clear at power-on (bank 5 $B4E8 ClearRam, from the fixed bank's init with bank 5 in) zeroes $0000-$00EF
 and $0300-$07FE only; Z1RPG's RAM at $0140-$019F (the stack never comes below $01A0) began as whatever the console
 held - an emulator's zeroes, garbage on hardware and many emulators (the shrines' flag, the HUD's, the low HP beep's...).
-The init's call -> CLR (bank 5): its call as it was (ClearRam, or z1rpg.save's boot), then $0110-$019F zeroed (the Mercury Boots: $0111-$0115).
+The init's call -> CLR (bank 5): its call as it was (ClearRam, or z1rpg.save's boot), then $0110-$019F zeroed (the Mercury Boots: $0111-$0116).
 """
 from . import rom as R, space
 from .asm import Asm
 
-FIRST, LAST = 0x0110, 0x019F                 # (from $0110: relics' Mercury Boots at $0111-$0115)
+FIRST, LAST = 0x0110, 0x019F                 # (from $0110: relics' Mercury Boots at $0111-$0116)
 INIT = bytes.fromhex("a90520acff20acb420")      # (fixed bank) LDA #5 / JSR SwitchBank / JSR $B4AC / JSR (ClearRam)
 
 

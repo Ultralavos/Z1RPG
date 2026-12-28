@@ -754,11 +754,13 @@ def names_prices() -> None:
         rando.PRICES[FIRST + k] = RELICS[key][1]
 
 
+import re as _re  # noqa: E402
+
 # ---- the Mercury Boots (owner 2026-12-28; RPG on only) ----------------------------------------------------------
 # Hold A after a stab: the sword stays out (fully extended - it hurts what it touches), Link's legs run at twice the
 # walk's pace for BOOTS_WIND frames with a cloud behind him; letting go first cancels (the sword goes back, no second
 # beam). Then BOOTS_MP (less by INT, as every cost) and the dash: straight on at twice the walk, through doors and
-# from screen to screen, the sword out, until a wall or anything that stops him - there a bomb's blast (bomb walls,
+# from screen to screen, the sword out, until a wall or anything that stops him - there what a bomb would open (bomb walls,
 # the overworld's bombed secrets: the game's own) and a shove back as from a hit, without its damage or flashing.
 # A hit (a shove), a cave, the stairs: the dash ends. The beam: from the first stab, as usual (its frame passes).
 BOOTS_MP, BOOTS_WIND = 10, 30
@@ -767,6 +769,11 @@ MS, MT, MC, MX, MY = 0x0111, 0x0112, 0x0113, 0x0114, 0x0115    # (RAM: the stack
 HANDLE_INPUT_CALL = bytes.fromhex("a90520acff209ab220d0ef")      # fixed bank UpdatePlayer: bank 5, Link_HandleInput,
 HANDLE_INPUT, WALKER_MOVE = 0xB29A, 0xEFD0                       #  Walker_Move
 DRAW_CLOUD = 0xF9C9                     # fixed bank: A frame (1-3), X object, [00] / [01] where
+GB = 0x0116                             # (RAM, by MS) the overworld's open: frames its rock walls see a blast left
+ROCK_WALL = bytes.fromhex("a010b9ac00c913")    # (bank 4 UpdateRockWall) LDY #$10 / LDA a:ObjState,Y / CMP #$13
+BOMB_WALL = _re.compile(                # (the fixed bank: UpdateBomb's minor state 4)
+    rb"\xA0\x04\x88\x30.\xB9(..)\x38\xF5\x70\x20(..)\xC9\x18\xB0.\xB9(..)\x38\xF5\x84\x20..\xC9\x18\xB0.\xB9(..)"
+    rb"\x85\x02\x25\xEE\xD0.\xA5\x54\xD0.\xA9\x05\x20\xAC\xFF\x20(..)\xC9\x04\xD0.\xA9\x06\x85\x54\xA5\x02\x85\x55", _re.S)
 PLACE_WEAPON = 0xA984 - WRAM_DELTA      # bank 1 (WRAM): A state, X slot - in front of Link (WieldBomb's own)
 _mb = {}
 
@@ -791,11 +798,13 @@ def boots(rom: bytearray) -> None:
     if not CUR or not CUR["rpg"] or "mercury boots" not in placed():
         return
     site = R.find(rom, 7, HANDLE_INPUT_CALL, "relics: UpdatePlayer's input call")
+    w = _bomb_wall(rom)
 
     def build(org):
         a = Asm(org)
         a.label("MB").abs(0x2C, OWNED).br(0x30, "mb_own").abs(0x4C, HANDLE_INPUT)
-        a.label("mb_own").b(0xA5, 0x12, 0xC9, 0x05).br(0xF0, "mb_5")
+        a.label("mb_own").abs(0xAD, GB).br(0xF0, "mb_o1").abs(0xCE, GB)
+        a.label("mb_o1").b(0xA5, 0x12, 0xC9, 0x05).br(0xF0, "mb_5")
         a.b(0xC9, 0x04).br(0xF0, "mb_hi").b(0xC9, 0x06).br(0xF0, "mb_hi").b(0xC9, 0x07).br(0xF0, "mb_hi")   # (a screen's
         a.b(0xA9, 0x00).abs(0x8D, MS)                                                   #  change: on)
         a.label("mb_hi").abs(0x4C, HANDLE_INPUT)
@@ -826,8 +835,10 @@ def boots(rom: bytearray) -> None:
         a.b(0xA5, 0x70, 0xC9, 0x20).br(0x90, "mb_r2").b(0xC9, 0xD0).br(0xB0, "mb_r2")
         a.b(0xA5, 0x84, 0xC9, 0x5D).br(0x90, "mb_r2").b(0xC9, 0xBD).br(0xB0, "mb_r2")
         a.b(0xA2, 0x00).abs(0x20, WALKER_MOVE).abs(0x4C, "mb_r2")
-        a.label("mb_blk")
-        a.b(0xA5, 0xBC).br(0xD0, "mb_nob").b(0xA2, 0x10, 0xA9, 0x12).abs(0x20, PLACE_WEAPON).b(0xA9, 0x01, 0x85, 0x38)
+        # blocked: no bomb - slot $10's spot in front of Link (the game's own placing, the slot left empty) opens
+        # what a bomb there would: a level's bombable wall (the bomb's own check, as it blasts), or the overworld's
+        # rock walls (GB: their check sees a blast there for 2 frames - RW)
+        a.label("mb_blk").abs(0x20, "mb_open")
         a.label("mb_nob").b(0xA5, 0x98, 0x29, 0x03).br(0xF0, "mb_v").b(0xA5, 0x98, 0x49, 0x03).br(0xD0, "mb_sh")
         a.label("mb_v").b(0xA5, 0x98, 0x49, 0x0C)
         a.label("mb_sh").b(0x09, 0x80, 0x85, 0xC0, 0xA9, 0x20, 0x85, 0xD3)
@@ -844,6 +855,16 @@ def boots(rom: bytearray) -> None:
         a.label("mb_k8").b(0xA5, 0x01, 0x18, 0x69, 0x10, 0x85, 0x01)
         a.label("mb_kd").abs(0xAD, MT).b(0x4A, 0x4A, 0x29, 0x01, 0x18, 0x69, 0x02, 0xA2, 0x0D).abs(0x20, DRAW_CLOUD)
         a.b(0x60)
+        a.label("mb_open")
+        a.b(0xA5, 0xBC).br(0xD0, "mb_ox").b(0xA2, 0x10, 0xA9, 0x12).abs(0x20, PLACE_WEAPON).b(0xA9, 0x00, 0x85, 0xBC, 0x85, 0x38)
+        a.b(0xA5, 0x10).br(0xD0, "mb_uw").b(0xA9, 0x02).abs(0x8D, GB).br(0xD0, "mb_ox")
+        a.label("mb_uw").b(0xA5, 0x12, 0xC9, 0x09).br(0xF0, "mb_ox").b(0xA0, 0x04)
+        a.label("mb_hl").b(0x88).br(0x30, "mb_ox").abs(0xB9, w["hx"]).b(0x38, 0xE5, 0x80).abs(0x20, w["abs"])
+        a.b(0xC9, 0x18).br(0xB0, "mb_hl").abs(0xB9, w["hy"]).b(0x38, 0xE5, 0x94).abs(0x20, w["abs"])
+        a.b(0xC9, 0x18).br(0xB0, "mb_hl").abs(0xB9, w["rev"]).b(0x85, 0x02, 0x25, 0xEE).br(0xD0, "mb_ox")
+        a.b(0xA5, 0x54).br(0xD0, "mb_ox").b(0xA2, 0x10).abs(0x20, w["find"]).b(0xC9, 0x04).br(0xD0, "mb_ox")
+        a.b(0xA9, 0x06, 0x85, 0x54, 0xA5, 0x02, 0x85, 0x55)
+        a.label("mb_ox").b(0x60)
         return a
     org = space.next_free(rom, "bank5")
     a = build(org)
@@ -862,3 +883,24 @@ def boots(rom: bytearray) -> None:
             continue
         R.patch(rom, b, c + 5, bytes([0x20, HANDLE_INPUT & 0xFF, HANDLE_INPUT >> 8]), bytes([0x20, mb & 0xFF, mb >> 8]),
                 "relics: the Mercury Boots")
+    # (bank 4) UpdateRockWall's search for a blast in slot $10: RW - GB set and the slot empty, a blast there
+    org = space.next_free(rom, "bank4")
+    r = Asm(org)
+    r.label("RW").b(0xA0, 0x10).abs(0xAD, GB).br(0xF0, "rw_n").b(0xA5, 0xBC).br(0xD0, "rw_n").b(0xA9, 0x13).br(0xD0, "rw_c")
+    r.label("rw_n").b(0xA5, 0xBC)
+    r.label("rw_c").b(0xC9, 0x13, 0x60)
+    assert space.alloc(rom, "bank4", r.final()) == org
+    at = R.find(rom, 4, ROCK_WALL, "relics: the rock walls' bomb check")
+    R.patch(rom, 4, at, ROCK_WALL, bytes([0x20, org & 0xFF, org >> 8, 0xEA, 0xEA, 0xEA, 0xEA]),
+            "relics: the Mercury Boots (rock walls)")
+
+
+def _bomb_wall(rom) -> dict:
+    """The fixed bank's bomb wall check (UpdateBomb, its minor state 4): its tables' and routines' addresses."""
+    import re
+    from . import rom as R
+    o = R.off(7, 0xC000)
+    m = list(BOMB_WALL.finditer(bytes(rom[o:o + 0x4000])))
+    assert len(m) == 1, "relics: the bomb's wall check"
+    g = [int.from_bytes(x, "little") for x in m[0].groups()]
+    return dict(hx=g[0], abs=g[1], hy=g[2], rev=g[3], find=g[4])
