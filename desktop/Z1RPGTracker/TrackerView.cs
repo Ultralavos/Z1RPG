@@ -424,7 +424,7 @@ namespace Z1RPGTracker
             }
             Text(g, left + " of " + Data.Entrances(S.OwQuest).Length + " entrance screens left", f11, Dim, new RectangleF(x0, y0 + 172, 192, 16), StringAlignment.Near);
             Text(g, "Left click: mark    Right click: take back", f11, Dim, new RectangleF(x0 - 368, y0 + 226, 560, 16), StringAlignment.Near);
-            Text(g, "Overworld: click an entrance screen for what's there, right click: nothing there (A: an Armos screen)", f11, Dim, new RectangleF(x0 - 368, y0 + 244, 560, 16), StringAlignment.Near);
+            Text(g, "Overworld: right click an entrance screen for what's there, left click: nothing there (A: an Armos screen)", f11, Dim, new RectangleF(x0 - 368, y0 + 244, 560, 16), StringAlignment.Near);
         }
 
         // ---- the overworld: 16 x 8 screens over the map
@@ -463,7 +463,8 @@ namespace Z1RPGTracker
                     else if (spot == "upgrade") UpgradeMarker(g, r, x);
                     else if (spot != null) Marker(g, Data.SpotOf(spot), r, x);
                     int sc = s;
-                    Add(r, () => PickSpot(sc), () => { bool v; S.OwX.TryGetValue(sc.ToString(), out v); S.OwX[sc.ToString()] = !v; Done(); },
+                    // (owner 2026-12-27) left click: nothing there (dark); right click: what's there
+                    Add(r, () => { bool v; S.OwX.TryGetValue(sc.ToString(), out v); S.OwX[sc.ToString()] = !v; Done(); }, () => PickSpot(sc),
                         Data.ScreenName(s) + (spot != null && Data.SpotOf(spot) != null ? ": " + SpotName(Data.SpotOf(spot)) :
                         spot != null && spot.StartsWith("t_") ? ": a trade" : ""));
                     hits.AddRange(later); later.Clear();            // (a shop's wares over its screen)
