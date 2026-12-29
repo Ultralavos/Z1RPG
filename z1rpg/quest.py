@@ -29,6 +29,8 @@ from .asm import Asm
 from .stats import QSEL, COMMON_BG, _tile
 
 BAIT_SLOT, LETTER = 6, 0x0F
+QLAST = 0x0142                          # (0.270; RAM, RPG on - the stack page's unused bottom: z1rpg.hudv's with RPG off)
+                                        # the upkeep's last QSEL
 QOWN = 0x0677
 HELPERS2 = 0x7F00                       # (save RAM $7F00-$7FFE: past the game's copy of bank 1, unused; copied at a
                                         #  file's load)
@@ -253,8 +255,13 @@ def upkeep(a: Asm) -> None:
     a.b(0x2A).abs(0x6D, 0x0350)                                             #  overworld - in a level they change all
     for k in range(3):                                                      #  the time: the upkeep ran every call)
         a.b(0x2A).abs(0x6D, 0x0422 + k)
-    a.label("qk_sg").abs(0xCD, QSIG).br(0xD0, "qk_go").abs(0x4C, "qk_e")
+    a.label("qk_sg").abs(0xCD, QSIG).br(0xD0, "qk_go")
+    # (0.270: Static Scenery seed 1094887483 - in the pineapple's trade cave the letter, the pineapple and the hibiscus
+    # all summed to $80: switching among them changed nothing the sum saw, the letter's picture stayed) a new QSEL
+    # always redraws
+    a.abs(0xAD, QSEL).abs(0xCD, QLAST).br(0xD0, "qk_g2").abs(0x4C, "qk_e")
     a.label("qk_go").abs(0x8D, QSIG)
+    a.label("qk_g2").abs(0xAD, QSEL).abs(0x8D, QLAST)
     a.abs(0xAE, QSEL).b(0xE0, NQ).br(0xB0, "qk_z").abs(0x20, "q_own").br(0xD0, "qk_t")
     a.label("qk_z").b(0xA2, 0x00)
     a.label("qk_l").abs(0x20, "q_own").br(0xD0, "qk_s").b(0xE8, 0xE0, NQ).br(0x90, "qk_l").b(0xA2, 0x00)
