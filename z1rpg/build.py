@@ -480,11 +480,11 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     upgrade.apply(out, g)                       # (owner 2026-12-15: her cave, the room item's touch, recorder, bow)                        # (owner 2026-12-15: the pay hint caves' six hints, filled at the end)
     from . import shopquote
     shopquote.apply(out)                        # (0.234, owner 2026-12-22: E12's and C16's shops' words)
-    from . import goriyaquote
-    goriyaquote.reserve(out)                    # (0.263: the hungry Goriya's words, filled at the end)
     from . import cavelines
     cavelines.apply(out, seed, True)            # (0.262, owner 2026-12-28: the caves' everyday words, one of each list)
-    quotes.finish(out)
+    from . import goriyaquote
+    goriyaquote.reserve(out)                    # (0.263: the hungry Goriya's words, filled at the end - 0.266: in
+    quotes.finish(out)                          #  what cavelines left of the old quotes' places)
     tweaks.apply(out, choices["sword_pieces"])
     if dungeons is not None:
         dshuffle.install(out, dungeons)
@@ -563,11 +563,11 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
     from . import oldhints, shopquote
     oldhints.reserve(out, seed)                 # (0.230, owner 2026-12-22: levels 1-8's old men say hints of the pool)
     shopquote.apply(out)                        # (0.234, owner 2026-12-22: E12's and C16's shops' words)
-    from . import goriyaquote
-    goriyaquote.reserve(out)                    # (0.263: the hungry Goriya's words, filled at the end)
     from . import cavelines
     cavelines.apply(out, seed, False)           # (0.262, owner 2026-12-28: the caves' everyday words, one of each list)
-    quotes.finish(out)
+    from . import goriyaquote
+    goriyaquote.reserve(out)                    # (0.263: the hungry Goriya's words, filled at the end - 0.266: in
+    quotes.finish(out)                          #  what cavelines left of the old quotes' places)
     if dungeons is not None:
         dshuffle.install(out, dungeons)
         dshuffle.exit_hook(out, bool(dungeons.get("extras")))

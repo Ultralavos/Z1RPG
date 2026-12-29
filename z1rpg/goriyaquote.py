@@ -25,20 +25,33 @@ CANDIDATES = ("BUY ME A NICE CUT OF MEAT", "I KNOW I SMELL MEAT AROUND HERE SOME
 
 def table_room(rom, region: str) -> int:
     """What "bank1q" must keep for z1rpg.quotes' table (every quote so far and one more), and a little."""
-    return 2 * (quotes.COUNT + len(quotes._extra.get(id(rom), [])) + 1) + 8 if region == "bank1q" else 0
+    if region != "bank1q":
+        return 0
+    from . import bonus                         # (0.266: and the bonus people's routine, after the table)
+    return 2 * (quotes.COUNT + len(quotes._extra.get(id(rom), [])) + 1) + 8 + (96 if bonus.CUR else 0)
 
 
 def reserve(rom: bytearray) -> None:
     """Before quotes.finish: the kept quote (the most a quote holds), read for $12."""
     from . import space
+    from .cavelines import HOLES
     from .trade import words, wrap
     _kept.clear()
     rows = max((wrap(t) for t in CANDIDATES), key=lambda r: len(words(r)))     # (room for the longest)
     need = len(words(rows))
-    region = next(r for r in ("bank1d", "bank1q") if space.left(rom, r) >= need + table_room(rom, r))
-    n = quotes.add(rom, rows, region)
-    quotes.ALIAS[GORIYA_QUOTE] = n
-    _kept["at"], _kept["n"] = quotes._extra[id(rom)][-1], need
+    data = words(rows)
+    hole = next((h for h in sorted(HOLES, key=lambda h: h[1] - h[0]) if h[1] - h[0] >= need), None)
+    if hole is not None:                        # (0.266: the old quotes' places z1rpg.cavelines left - no new quote)
+        at = hole[0]
+        hole[0] += need
+        o = R.off(1, at)
+        rom[o:o + need] = data
+    else:
+        region = next(r for r in ("bank1d", "bank1q") if space.left(rom, r) >= need + table_room(rom, r))
+        at = space.alloc(rom, region, data)
+    t = R.off(1, quotes.QUOTES + 2 * GORIYA_QUOTE)
+    rom[t:t + 2] = bytes([at & 0xFF, at >> 8])
+    _kept["at"], _kept["n"] = at, need
 
 
 def goriya_levels(src, dp) -> set:
