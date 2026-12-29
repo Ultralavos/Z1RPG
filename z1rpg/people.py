@@ -177,7 +177,7 @@ def tiles_for(sprites: dict, gors: list, rng) -> dict:
 
 
 def spoiler(moves) -> str:
-    return "".join(f"\n  {what[0].upper() + what[1:]}: Level {a[0]} room ${a[1]:02X} -> Level {b[0]} room ${b[1]:02X}"
+    return "".join(f"\n{what[0].upper() + what[1:]}: Level {a[0]} room ${a[1]:02X} -> Level {b[0]} room ${b[1]:02X}"
                    for what, a, b in moves)
 
 

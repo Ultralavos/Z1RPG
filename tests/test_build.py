@@ -103,7 +103,7 @@ def main():
             sp = {"want_spoiler": True}
             build.build(src, seed=8, options=opts, info=sp)
             t = sp["spoiler_text"]
-            assert t.startswith("Z1RPG ") and "Item places" in t and "Level maps" in t and "Level 9\n" in t
+            assert t.startswith("Z1RPG ") and "\nITEMS\n" in t and "\nCAVES\n" in t and "LEVEL 9 MAP\n" in t
         build.build(src, seed=7, options={"dungeons": "shapes", "overworld": True, "majors": True,
                                           "mapcomp": "yes", "hearts": "yes"})
         # (owner 2026-12-15) extra dungeon entrances: each at a Door Repair screen, now its level's; the old man says so
@@ -118,7 +118,7 @@ def main():
         ex = xinfo["dungeons"]["extras"]
         assert ex and all(x1[R.off(6, rando.LEVEL_BLOCK_DEST + rando.start_where(xinfo["plan"]).get(s_, s_))] >> 2 == lv
                           for s_, lv, _r in ex)
-        assert "entrances " in xinfo["spoiler_text"]
+        assert any(", " in ln for ln in xinfo["spoiler_text"].split("\n") if ln.startswith("Level ") and "located at" in ln)
         # (owner 2026-12-15) Shuffle Armos, shuffle any roads (ZORA's)
         ao = {"armos": True, "anyroads": True, "overworld": True, "majors": True}
         a1 = build.build(src, seed=1, options=ao)

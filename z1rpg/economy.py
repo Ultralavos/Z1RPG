@@ -356,28 +356,17 @@ def write(rom: bytearray, said: list) -> None:
 
 
 def spoiler(rom: bytes, seed, said: list) -> str:
-    """The prices and the hints, for the spoiler log."""
-    from .spoiler import heading, CAVES
-    e = roll(seed)
+    """The hints, for the spoiler log (the prices: z1rpg.spoiler's SHOP INFO)."""
+    from .spoiler import Z1R_CAVES, RULE2, short
     price = lambda d, s: rom[_price_at(d, s)]
-    lines = ["", *heading("Prices")]
-    lines += [f"  {CAVES[d]}: {price(d, 1)} rupees" for d in (0x23, 0x21, 0x22)]
-    lines.append(f"  Door Repair: {e['door']} rupees")
-    lines.append(f"  Bomb upgrade (levels): {e['bomb_cost']} rupees for {e['bomb_count']} more bombs")
-    from . import upgrade, mode
-    if mode.RPG:                                # (RPG off: no upgrade woman - H6 the game's own cave)
-        u = upgrade.roll(seed)
-        lines.append(f"  Upgrade woman (H6's cave): the {upgrade.name(u).title()}, {u['price']} rupees")
-    for d in SHOPS:
-        lines.append(f"  {CAVES[d]}: " + ", ".join(str(price(d, s)) for s in range(3) if price(d, s)))
-    lines += ["", *heading("Pay hint caves")]
+    lines = [RULE2, "HINTS"]
     for i, d in enumerate(HINT_CAVES):
         for s in range(3):
-            lines.append(f"  {CAVES[d]}, {price(d, s)} rupees: {said[3 * i + s]}")
+            lines.append(f"{Z1R_CAVES[d]} ({price(d, s)} rupees): {said[3 * i + s]}")
     if len(said) > N_HINTS:
         t = tree_screen(rom)
-        lines.append(f"  Dead-end tree old man, {screen_name(t) if t is not None else 'nowhere'} (free): {said[N_HINTS]}")
-    return "\n".join(lines) + "\n"
+        lines.append(f"Dead-end tree old man ({short(t) if t is not None else 'nowhere'}): {said[N_HINTS]}")
+    return "\n".join(lines)
 
 
 # (0.236, owner 2026-12-22) the dead-end tree old man (the Lost Hills hint cave, dest $15) giving a hint of the pool

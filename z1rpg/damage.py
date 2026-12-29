@@ -115,9 +115,9 @@ def xp(seed) -> None:
 def spoiler() -> str:
     if not CUR:
         return ""
-    from .spoiler import heading
-    return "\n" + "\n".join(heading("Enemy damage this seed (base HP, before the multiplier and DEF)")) + "\n" + \
-        "\n".join(f"  {name}: {v}" + (" (no multiplier; at least 20%)" if name.startswith("Ganon") else "")
+    from .spoiler import section as heading
+    return "\n" + "\n".join(heading("ENEMY DAMAGE (base HP, before the multiplier and DEF)")) + "\n" + \
+        "\n".join(f"{name}: {v}" + (" (no multiplier; at least 20%)" if name.startswith("Ganon") else "")
                   for name, v in CUR) + "\n" + \
-        "\n".join(heading("XP this seed (base, before the multiplier)")) + "\n" + \
-        "\n".join(f"  {name}: {v * 5} (no multiplier)" if name == "Ganon" else f"  {name}: {v}" for name, v in XP_CUR)
+        "\n".join(heading("XP (base, before the multiplier)")) + "\n" + \
+        "\n".join(f"{name}: {v * 5} (no multiplier)" if name == "Ganon" else f"{name}: {v}" for name, v in XP_CUR)
