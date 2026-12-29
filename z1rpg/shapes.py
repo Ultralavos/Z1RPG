@@ -1097,6 +1097,10 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
     ways = {n: set(sections[n]) for n in lvls}
     _guardian(lvls, rooms_of, sections, special, where, rng, A, T, WT, Side)
     _guardian_north(lvls, rooms_of, sections, special, where, A, T, WT, Side)
+    for n0 in lvls:                             # (0.269) no narrow stair room with a way in from the east: its stairs
+        for r0 in rooms_of[n0].values():        #  fill the square inside that door (Link can't pass)
+            if r0.room_type == T.NARROW_STAIR_ROOM and r0.walls[Side.EAST] != WT.SOLID_WALL:
+                raise Retry
     # ---- the monsters
     _Q2[0] = q2
     if VARIETY:                                 # (each set's kinds - both quests' rooms)
@@ -1278,7 +1282,9 @@ def _guardian(lvls, rooms_of, sections, special, where, rng, A, T, WT, Side):
           and not rs[c].is_person and rs[c].room_action not in (A.BLOCK_STAIRS, A.BLOCK_DOOR)
           and rs[c].room_type not in (T.ZELDA_ROOM, T.GANON_ROOM)
           and rs[c].walls[Side.NORTH] == WT.SOLID_WALL
-          and any(rs[c].walls[sd] != WT.SOLID_WALL for sd in (Side.SOUTH, Side.EAST, Side.WEST))]
+          and any(rs[c].walls[sd] != WT.SOLID_WALL for sd in (Side.SOUTH, Side.EAST, Side.WEST))
+          and not (rs[c].room_type == T.NARROW_STAIR_ROOM and rs[g].walls[Side.EAST] != WT.SOLID_WALL)]   # (0.269:
+          # its stairs block its east - Static Scenery seed 1094887483's Level 9: an east door Link couldn't pass)
     if not ok:
         raise Retry
     _swap_person(rs, g, rng.choice(ok), where, WT, Side)
@@ -1320,7 +1326,8 @@ def _guardian_north(lvls, rooms_of, sections, special, where, A, T, WT, Side):
         r = rs.get(c)
         if c is None or r is None or c not in secs[w] or c in secs or (c in special.get(9, ()) and c != g) \
                 or r.is_person or r.room_action in (A.BLOCK_STAIRS, A.BLOCK_DOOR) \
-                or r.room_type in (T.ZELDA_ROOM, T.GANON_ROOM):
+                or r.room_type in (T.ZELDA_ROOM, T.GANON_ROOM) \
+                or (r.room_type == T.NARROW_STAIR_ROOM and rs[g].walls[Side.EAST] != WT.SOLID_WALL):
             raise Retry
         _swap_person(rs, g, c, where, WT, Side)
     r = rs[c]
@@ -1359,7 +1366,9 @@ def _guardian_north(lvls, rooms_of, sections, special, where, A, T, WT, Side):
     def can_open(x, sd):                        # (not the way in's own sides; no person's north)
         m = neighbor(x, sd)
         return x != w and m != w and not (rs[x].is_person and sd == Side.NORTH) \
-            and not (rs[m].is_person and sd == Side.SOUTH)
+            and not (rs[m].is_person and sd == Side.SOUTH) \
+            and not (rs[x].room_type == T.NARROW_STAIR_ROOM and sd == Side.EAST) \
+            and not (rs[m].room_type == T.NARROW_STAIR_ROOM and sd == Side.WEST)
     seen = reached()
     while not cells <= seen:                    # the rooms cut off: a wall to the reached ones opened
         pair = next(((x, sd) for x in sorted(seen) for sd in Side
