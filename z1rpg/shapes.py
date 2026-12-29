@@ -161,7 +161,7 @@ def fresh_mixes(rng, kinds: dict) -> None:
                 body = [TRAPS, 0, 0, 0] + [rng.choice(pick) for _ in range(4)]
             elif n >= 6 and roll < 0.45:        # (bubbles first, two or three)
                 b = rng.choice((2, 3))
-                body = [rng.choice(BUBBLES[:1] * 3 + BUBBLES[1:])] * b + [rng.choice(pick) for _ in range(n - b)]
+                body = [BUBBLES[0]] * b + [rng.choice(pick) for _ in range(n - b)]   # (plain bubbles only)
             else:
                 body = [pick[i % len(pick)] for i in range(n)]
                 rng.shuffle(body)

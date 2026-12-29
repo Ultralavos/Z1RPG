@@ -1746,7 +1746,7 @@ def _variety_setup(sh, src, world) -> None:
         for r in L.rooms:
             e = r.enemy_info.enemy
             if r.room_num in L.room_nums and e != Enemy.NOTHING and not e.is_boss and not r.is_person \
-                    and int(e) < 0x62:
+                    and int(e) < 0x62 and int(e) not in (0x2C, 0x2D):     # (no blue / red bubbles)
                 sh.Q2_GROUPS.setdefault(L.enemy_sprite_set.name, [])
                 if r.enemy_info not in sh.Q2_GROUPS[L.enemy_sprite_set.name]:
                     sh.Q2_GROUPS[L.enemy_sprite_set.name].append(r.enemy_info)
