@@ -27,8 +27,8 @@ shutter (half and half, where allowed). The corridor stair room's east,
 an old man's north and Zelda's north, east and west are solid; the hungry Goriya's north is open or locked;
 Ganon's open and locked doors are shutters, his north (to Zelda) a shutter. A room left out of the level gets an
 open door through a solid wall.
-The monsters: bosses first - levels 1-3 one more at 50%, 4 up to 2 more, 5-7 and 9 up to 3 more, 8 one to three
-more - each a boss of the level's family (the families of monsters: z1rpg.dshuffle's full shuffle), in rooms that
+The monsters: bosses first - (0.267, owner 2026-12-29) BOSSES_1Q / BOSSES_2Q each level's count (Level 9's
+besides Ganon) - each a boss of the level's family (the families of monsters: z1rpg.dshuffle's full shuffle), in rooms that
 can hold it; then (0.110 / 0.247, as ZORA's shapes) every other room a group drawn evenly from the first quest groups of the
 levels sharing its sprite set, counts of 8 drawn as 6 (lag) - no empty rooms but the ways in and those no group fits.
 A shutter in a room left without monsters becomes an open door.
@@ -113,7 +113,7 @@ def _map_cost(cells, walls, links, starts, walk_ok, WT, Side, q2=False):
                 heapq.heappush(todo, (d + k, q))
     return best
 FILL_MAX = 2                            # (0.110) a drawn group's count index at most (the counts 3, 5, 6, 8: 6)
-# ---- (the test branch, owner 2026-12-29) enemy variety (the "variety" option; set by z1rpg.dshuffle):
+# ---- (0.267, owner 2026-12-29) enemy variety (with the enemy shuffle: "variety"; set by z1rpg.dshuffle):
 #  - the dungeon mixed lists (12-30) written again each seed: each picture set (A 1/2/7, B 3/5/8, C 4/6/9) its own
 #    six or seven, two or three of the set's kinds each (some with corner traps or bubbles), each list its old length;
 #  - an empty room's group dealt from a shuffled deck (every group once before any again), the second quest levels'
@@ -173,7 +173,11 @@ WIDTH = 8                                   # (the level map's window)
 MAX_SEGMENTS = 3                            # (a level's stairways: at most 10)
 STAIRS = {1: 1, 2: 1, 3: 1, 4: 1, 5: 3, 6: 3, 7: 3, 8: 4, 9: 14}
 DEAL_ORDER = (4, 3, 2, 1, 5, 6, 7, 8, 9)    # (owner 2026-12-26: the pool dealt in this order)
-EXTRA_BOSSES = {1: (0, 1), 2: (0, 1), 3: (0, 1), 4: (0, 2), 5: (0, 3), 6: (0, 3), 7: (0, 3), 8: (1, 3), 9: (0, 3)}
+# (0.267, owner 2026-12-29) each level's bosses, at least / at most (Level 9: Ganon not counted) - 1Q logic, and 2Q
+# logic by the level the game shows (z1rpg.secondq's LABELS)
+BOSSES_1Q = {1: (1, 3), 2: (1, 3), 3: (1, 3), 4: (2, 4), 5: (2, 4), 6: (2, 5), 7: (5, 8), 8: (5, 8), 9: (5, 8)}
+BOSSES_2Q = {1: (2, 4), 2: (2, 4), 3: (1, 3), 4: (4, 6), 5: (3, 5), 6: (3, 5), 7: (4, 7), 8: (6, 9), 9: (5, 8)}
+_Q2 = [False]                           # (make's q2, for _monsters)
 
 
 class Retry(Exception):
@@ -1094,7 +1098,8 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
     _guardian(lvls, rooms_of, sections, special, where, rng, A, T, WT, Side)
     _guardian_north(lvls, rooms_of, sections, special, where, A, T, WT, Side)
     # ---- the monsters
-    if VARIETY:                                 # (the test branch: each set's kinds - both quests' rooms)
+    _Q2[0] = q2
+    if VARIETY:                                 # (each set's kinds - both quests' rooms)
         kinds = {}
         for e, sets in seen_e.items():
             for st in sets:
@@ -1810,8 +1815,12 @@ def _monsters(n, lv, rs, ent, base, seen_e, seen_b, boss_tpl, lvls, rng, A, T, W
     can = lambda e: (lv.enemy_sprite_set in seen_e.get(e, ()) and lv.boss_sprite_set in seen_b.get(e, ()))
     bosses = [e for e in boss_tpl if can(e) and e not in (Enemy.HUNGRY_GORIYA, Enemy.THE_BEAST, Enemy.THE_KIDNAPPED,
                                                          Enemy.RUPEE_BOSS)]   # (the rupee stash: with the groups)
-    lo, hi = EXTRA_BOSSES[n]
-    want = 1 + rng.randint(lo, hi)
+    if _Q2[0]:
+        from .secondq import LABELS
+        lo, hi = BOSSES_2Q[LABELS.get(n, n)]
+    else:
+        lo, hi = BOSSES_1Q[n]
+    want = rng.randint(lo, hi)
     for _ in range(want if bosses else 0):
         e = rng.choice(bosses)
         tpl, src = boss_tpl[e]

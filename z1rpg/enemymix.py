@@ -99,7 +99,7 @@ def apply(out: bytearray, src: bytes, seed) -> dict:
     from zora.rom.layout import MIXED_ENEMY_DATA_ADDRESS, MIXED_ENEMY_DATA_SIZE
     lists = range(MIXED_ENEMY_DATA_ADDRESS, MIXED_ENEMY_DATA_ADDRESS + MIXED_ENEMY_DATA_SIZE)
     clash = [i for i in changed if (i - R.HEADER) // R.BANK_SIZE not in (3, 6) and out[i] != src[i]
-             and i not in lists]                # (the test branch: enemy variety's mixed lists - redrawn here too)
+             and i not in lists]                # (0.267: enemy variety's mixed lists - redrawn here too)
     assert not clash, ("enemy shuffle over Z1RPG's bytes", [hex(i) for i in clash[:8]])
     for i in changed:
         out[i] = new[i]

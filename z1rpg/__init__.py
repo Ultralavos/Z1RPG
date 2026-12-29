@@ -1,5 +1,5 @@
 """Z1RPG: The Legend of Zelda rebuilt as an RPG (from the Gambitomizer's tools)."""
-VERSION = "0.266T"
+VERSION = "0.267T"
 
 
 def _paths() -> None:

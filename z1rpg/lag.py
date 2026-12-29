@@ -14,7 +14,7 @@ MIXED_PTRS, MIXED_FIRST, MIXED_N = 0x873F, 0x62, 0x1E      # (bank 5's mixed gro
 LIGHT = {0x1B, 0x1C, 0x1D, 0x14, 0x15, 0x23, 0x24, 0x16, 0x27}     # Keese, Gels, Wizzrobes, Pols Voice, Wallmasters
 HEAVY = {0x05, 0x06, 0x0B, 0x0C, 0x12, 0x13, 0x17, 0x28, 0x2A, 0x30}
 CAP_FROM, CAP_TO = 3, 2                         # (count index 3, 8 monsters -> 2, 6)
-VARIETY = False                                 # (the test branch, owner 2026-12-29: enemy variety - a mixed group
+VARIETY = False                                 # (0.267, owner 2026-12-29: enemy variety, with the enemy shuffle - a mixed group
 LAG_CAP = 6                                     #  capped only when more than LAG_CAP of its 8 are ones that lag)
 
 

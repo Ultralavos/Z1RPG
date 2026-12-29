@@ -1000,7 +1000,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         _sh.VARIETY = False
         _sh.FRESH.clear()
         _sh.MIX_SET.clear()
-        if o.get("variety"):                    # (the test branch, owner 2026-12-29: enemy variety - z1rpg.shapes)
+        if o.get("variety"):                    # (0.267, owner 2026-12-29: enemy variety, with the enemy shuffle - z1rpg.shapes)
             _variety_setup(_sh, src, world)
         if cross or (q2 and not vanilla_type):
             from . import secondq, shapes, roomext, trade
@@ -1766,7 +1766,7 @@ def _variety_bytes(src) -> list:
 
 def install(rom: bytearray, p: dict) -> None:
     """The dealt levels' bytes (after z1rpg.tweaks, which reads the first quest's)."""
-    for a, data in p.get("bank5", ()):         # (the test branch: enemy variety's mixed lists)
+    for a, data in p.get("bank5", ()):         # (0.267: enemy variety's mixed lists)
         rom[R.off(5, a):R.off(5, a) + len(data)] = data
     for a, data in p["bank6"]:
         rom[R.off(6, a):R.off(6, a) + len(data)] = data
