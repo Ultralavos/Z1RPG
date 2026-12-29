@@ -1785,8 +1785,10 @@ def _variety_pool(n, lv, base, lvls, replace) -> list:
             continue
         body = FRESH[code]
         for k in range(4):
-            if 3 <= qty[k] <= len(body) and heavy_in(body[:qty[k]]) <= LAG_CAP \
-                    and any(m in MIX_KINDS for m in body[:qty[k]]):    # (never only bubbles or traps)
+            sp = body[:qty[k]]                  # (owner 2026-12-29: bubbles only with 3 or more other monsters;
+            if any(m in BUBBLES for m in sp) and sum(1 for m in sp if m in MIX_KINDS) < 3:    # traps alone ok)
+                continue
+            if 3 <= qty[k] <= len(body) and heavy_in(sp) <= LAG_CAP:
                 ei = replace(tpl, enemy=Enemy(code), count_index=k)
                 if ei not in out:
                     out.append(ei)
