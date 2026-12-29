@@ -35,7 +35,7 @@ def roll(seed: int) -> dict:
 FLAGS = ("armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
          "bosses", "ganonzelda", "chaos", "secondq", "dlogic", "bombmen", "goriya", "rpg",
          "start", "owquest", "owshuffle", "counter", "levelnum", "spoiler", "gambit", "newenemies",
-         "shrines", "relics", "droptiles")
+         "shrines", "relics", "droptiles", "variety")
 # (owner 2026-12-20) the old flags "overworld" (yes / no), "compass" and "mapname" (off / on / random) are gone from the
 # flags code - the overworld shuffle's five ways and the item counter / level numbers took their place; as options
 # (the build's callers, the CLI) they still mean "all", "compass" and "map" (legacy)
@@ -92,10 +92,10 @@ FLAG_VALUES = {"armos": (False, True), "anyroads": (False, True), "extra": (Fals
                "newenemies": (False, True),     # (the test branch: z1rpg.newenemies)
                "shrines": (False, True),        # (the test branch: z1rpg.shrines)
                "relics": (False, True),         # (the test branch: z1rpg.relics)
-               "droptiles": (False, True)}      # (the test branch, owner 2026-12-26: dshuffle.droptiles)
+               "droptiles": (False, True), "variety": (False, True)}      # (the test branch, owner 2026-12-26: dshuffle.droptiles)
 NEW_OFF = {"bombmen": "no", "goriya": "no", "rpg": "on", "start": "vanilla", "owquest": "1q", "owshuffle": "none",
            "counter": "off", "levelnum": "shown", "spoiler": False, "gambit": "off",
-           "newenemies": False, "shrines": False, "relics": False, "droptiles": False}     # (flags whose default leaves a seed's rolls as before them)
+           "newenemies": False, "shrines": False, "relics": False, "droptiles": False, "variety": False}     # (flags whose default leaves a seed's rolls as before them)
 DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
@@ -162,6 +162,7 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
     o["anyroads"] = bool(o.get("anyroads") and o["owshuffle"] in ("all", "open18"))
     o["owquest"] = owquest.resolve(o.get("owquest", "1q"), seed)
     d = {k: o.pop(k, v) for k, v in dshuffle.OPTIONS.items()}
+    lag.VARIETY = bool(d.get("variety"))        # (the test branch, owner 2026-12-29: enemy variety's lag cap)
     hud = {}
     rp = o.pop("rpg", "on")                     # (owner 2026-12-19: z1rpg.mode - random one roll a seed, its own)
     from . import mode

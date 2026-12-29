@@ -49,7 +49,7 @@ DRAW_ORDER = (7, 6, 4, 8, 3, 1, 2, 5, 9)     # (owner 2026-12-15) the full shuff
 OPTIONS = {"dungeons": "off", "pushq": False, "extra": False, "bosses": False, "ganonzelda": "no", "secondq": False,
            "dlogic": "default", "q2": None, "bombmen": "no", "goriya": "no",
            "ichaos": False, "classic": False, "tchaos": False, "majors_on": False,
-           "ow_changed": False, "droptiles": False}   # (the test branch, owner 2026-12-26: random drop tiles)             # (z1rpg.ichaos also reads the plan's "hearts" and "mapcomp", the build's)   # (owner 2026-12-19: z1rpg.people)
+           "ow_changed": False, "droptiles": False, "variety": False}   # (the test branch, owner 2026-12-26: random drop tiles)             # (z1rpg.ichaos also reads the plan's "hearts" and "mapcomp", the build's)   # (owner 2026-12-19: z1rpg.people)
 GZ_MODES = ("no", "linked", "unlinked")     # (owner 2026-12-15, ZORA's: Shuffle Ganon and Zelda; linked: Ganon
                                             #  must be beaten - ZORA's Force Ganon Fight)
 BOSS_SETS = 0x8014                          # bank 3: the boss-set pointers (0 the overworld, 1-9 the levels)
@@ -996,6 +996,12 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             spread_1q(world, src)               # (owner 2026-12-19: Levels 4-6 in grid 3, Level 5's room off the map)
         if not q2:
             shuffle_people([])
+        from . import shapes as _sh
+        _sh.VARIETY = False
+        _sh.FRESH.clear()
+        _sh.MIX_SET.clear()
+        if o.get("variety"):                    # (the test branch, owner 2026-12-29: enemy variety - z1rpg.shapes)
+            _variety_setup(_sh, src, world)
         if cross or (q2 and not vanilla_type):
             from . import secondq, shapes, roomext, trade
             geo = secondq.vanilla_geo(world, "2Q" if t2 else "1Q") if cross else None
@@ -1131,7 +1137,8 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         sets = {"A": 0x9FDB, "B": 0xA3DB, "C": 0xA7DB}      # (bank 3: the boss pattern blocks)
         boss_ptrs = [(BOSS_SETS + 2 * lv.level_num, sets[lv.boss_sprite_set.name].to_bytes(2, "little"))
                      for lv in world.levels] if o["bosses"] else []
-        p = {"bank6": [(a, bytes(h[R.off(6, a):R.off(6, a) + n])) for a, n in regions] + dest_bytes,
+        p = {"bank5": _variety_bytes(src) if o.get("variety") else [],
+             "bank6": [(a, bytes(h[R.off(6, a):R.off(6, a) + n])) for a, n in regions] + dest_bytes,
              "bank3": boss_ptrs, "tiers": tiers,
              "extras": extras, "tri": {n: v["tri"] for n, v in starts.items()}, "where": where,
              "options": o, "ways": ways, "stairs": stairs, "layout": layout, "cellars": cellars, "muggers": muggers,
@@ -1721,8 +1728,46 @@ def spoiler(p: dict) -> list:
     return lines
 
 
+MIXED_PTRS = 0x873F                     # (bank 5: the mixed lists' pointers, groups 1-30)
+
+
+def _variety_setup(sh, src, world) -> None:
+    """(enemy variety) z1rpg.shapes's switch, the game's mixed lists and the second quest levels' groups by set."""
+    from zora.model.enums import Enemy
+    sh.VARIETY = True
+    sh.VANILLA_MIXES.clear()
+    ptr = [src[R.off(5, MIXED_PTRS + 2 * i)] | src[R.off(5, MIXED_PTRS + 2 * i + 1)] << 8 for i in range(30)]
+    order = sorted(range(30), key=lambda i: ptr[i])
+    for a, b in zip(order, order[1:] + [None]):
+        end = ptr[b] if b is not None else MIXED_PTRS
+        sh.VANILLA_MIXES[0x62 + a] = bytes(src[R.off(5, ptr[a]):R.off(5, end)])
+    sh.Q2_GROUPS.clear()
+    for L in _z().parse(src).levels_2q:        # (the game's own second quest levels)
+        for r in L.rooms:
+            e = r.enemy_info.enemy
+            if r.room_num in L.room_nums and e != Enemy.NOTHING and not e.is_boss and not r.is_person \
+                    and int(e) < 0x62:
+                sh.Q2_GROUPS.setdefault(L.enemy_sprite_set.name, [])
+                if r.enemy_info not in sh.Q2_GROUPS[L.enemy_sprite_set.name]:
+                    sh.Q2_GROUPS[L.enemy_sprite_set.name].append(r.enemy_info)
+
+
+def _variety_bytes(src) -> list:
+    """(enemy variety) The fresh mixed lists into their own places: [(cpu, bytes)]."""
+    from . import shapes as sh
+    out = []
+    for code, body in sorted(sh.FRESH.items()):
+        i = code - 0x62
+        a = src[R.off(5, MIXED_PTRS + 2 * i)] | src[R.off(5, MIXED_PTRS + 2 * i + 1)] << 8
+        assert len(body) == len(sh.VANILLA_MIXES[code])
+        out.append((a, bytes(body)))
+    return out
+
+
 def install(rom: bytearray, p: dict) -> None:
     """The dealt levels' bytes (after z1rpg.tweaks, which reads the first quest's)."""
+    for a, data in p.get("bank5", ()):         # (the test branch: enemy variety's mixed lists)
+        rom[R.off(5, a):R.off(5, a) + len(data)] = data
     for a, data in p["bank6"]:
         rom[R.off(6, a):R.off(6, a) + len(data)] = data
     for a, data in p.get("bank3", ()):

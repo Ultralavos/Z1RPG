@@ -113,6 +113,60 @@ def _map_cost(cells, walls, links, starts, walk_ok, WT, Side, q2=False):
                 heapq.heappush(todo, (d + k, q))
     return best
 FILL_MAX = 2                            # (0.110) a drawn group's count index at most (the counts 3, 5, 6, 8: 6)
+# ---- (the test branch, owner 2026-12-29) enemy variety (the "variety" option; set by z1rpg.dshuffle):
+#  - the dungeon mixed lists (12-30) written again each seed: each picture set (A 1/2/7, B 3/5/8, C 4/6/9) its own
+#    six or seven, two or three of the set's kinds each (some with corner traps or bubbles), each list its old length;
+#  - an empty room's group dealt from a shuffled deck (every group once before any again), the second quest levels'
+#    groups of the set in it too;
+#  - the lag cap only where the monsters that lag would be more than LAG_CAP: traps, bubbles, keese and the other
+#    light ones (z1rpg.lag's LIGHT) not counted.
+VARIETY = False
+VANILLA_MIXES = {}                      # (code: the game's list - z1rpg.dshuffle reads them)
+Q2_GROUPS = {}                          # (sprite set name: the second quest levels' groups)
+FRESH = {}                              # (code: this build's list)
+MIX_SET = {}                            # (code: its sprite set name)
+MIX_CODES = range(0x6D, 0x80)           # (mixed groups 12-30: the dungeons')
+MIX_KINDS = {0x05, 0x06, 0x0B, 0x0C, 0x12, 0x13, 0x15, 0x16, 0x17, 0x1B, 0x1C, 0x1D, 0x23, 0x24, 0x27, 0x28,
+             0x2A, 0x30}                # (Goriyas, Darknuts, Vire, Zol, Gel, Pols Voice, Like Like, Keese, Wizzrobes,
+                                        #  Wallmaster, Rope, Stalfos, Gibdo)
+HEAVY = {0x05, 0x06, 0x0B, 0x0C, 0x12, 0x13, 0x17, 0x28, 0x2A, 0x30}     # (z1rpg.lag's: the ones that lag)
+TRAPS, BUBBLES, KEESE = 0x4A, (0x2B, 0x2C, 0x2D), (0x1B, 0x1C, 0x1D)
+LAG_CAP = 6
+MIX_SPLIT = {"A": 6, "B": 6, "C": 7}
+
+
+def heavy_in(members) -> int:
+    return sum(1 for m in members if m in HEAVY)
+
+
+def fresh_mixes(rng, kinds: dict) -> None:
+    """FRESH, MIX_SET: the dungeon lists dealt to the sets and written again. kinds: {set name: [codes]}."""
+    FRESH.clear()
+    MIX_SET.clear()
+    codes = list(MIX_CODES)
+    rng.shuffle(codes)
+    at = 0
+    for s in ("A", "B", "C"):
+        for code in codes[at:at + MIX_SPLIT[s]]:
+            MIX_SET[code] = s
+            n = len(VANILLA_MIXES.get(code, b"\0" * 8))
+            ks = list(kinds.get(s, ()))
+            if not ks:
+                FRESH[code] = VANILLA_MIXES.get(code, bytes(n))
+                continue
+            pick = rng.sample(ks, min(len(ks), rng.choice((2, 2, 3))))
+            roll = rng.random()
+            if n == 8 and roll < 0.2:           # (corner traps: their four slots first, never with a Wallmaster)
+                pick = [k for k in pick if k != 0x27] or [k for k in ks if k != 0x27][:1] or pick
+                body = [TRAPS, 0, 0, 0] + [rng.choice(pick) for _ in range(4)]
+            elif n >= 6 and roll < 0.45:        # (bubbles first, two or three)
+                b = rng.choice((2, 3))
+                body = [rng.choice(BUBBLES[:1] * 3 + BUBBLES[1:])] * b + [rng.choice(pick) for _ in range(n - b)]
+            else:
+                body = [pick[i % len(pick)] for i in range(n)]
+                rng.shuffle(body)
+            FRESH[code] = bytes(body[:n])
+        at += MIX_SPLIT[s]
 SIZES = (12, 17), (13, 18), (14, 21), (14, 23), (17, 27), (24, 43), (20, 37), (29, 43), (39, 61)  # (owner 2026-12-26:
                                         #  ZORA's per-level rooms, nine rolls - labelled by size as before)
 WIDTH = 8                                   # (the level map's window)
@@ -1040,9 +1094,27 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
     _guardian(lvls, rooms_of, sections, special, where, rng, A, T, WT, Side)
     _guardian_north(lvls, rooms_of, sections, special, where, A, T, WT, Side)
     # ---- the monsters
+    if VARIETY:                                 # (the test branch: each set's kinds - both quests' rooms)
+        kinds = {}
+        for e, sets in seen_e.items():
+            for st in sets:
+                if int(e) in MIX_KINDS:
+                    kinds.setdefault(st.name, set()).add(int(e))
+        for st, eis in Q2_GROUPS.items():
+            kinds.setdefault(st, set()).update(int(ei.enemy) for ei in eis if int(ei.enemy) in MIX_KINDS)
+        fresh_mixes(rng, {st: sorted(v) for st, v in kinds.items()})
     for n in sorted(lvls):
         _monsters(n, lvls[n], rooms_of[n], ways[n], base, seen_e, seen_b, boss_tpl, lvls, rng, A, T, WT,
                   Side, Enemy, replace)
+    if VARIETY:                                 # (a room still naming a dungeon list of another set - a kept room's
+        for n in sorted(lvls):                  #  own: a group of its level's set instead, or none)
+            st = lvls[n].enemy_sprite_set.name
+            pool = [ei for ei in _variety_pool(n, lvls[n], base, lvls, replace)]
+            for c, r in rooms_of[n].items():
+                v = int(r.enemy_info.enemy)
+                if v in MIX_CODES and MIX_SET.get(v) != st:
+                    ok = [ei for ei in pool if ei.count_index == r.enemy_info.count_index] or pool
+                    r.enemy_info = rng.choice(ok) if ok else r.enemy_info.__class__(Enemy.NOTHING)
     # (owner 2026-12-26, 2Q logic) a room whose shutters open as its monsters die or with its push block: its open
     # doors shutters too; the way in's shutters open doors
     if (q2 and q2shuffle_mod.PER_LEVEL) or (not q2 and q2shuffle_mod.PER_LEVEL_1Q):
@@ -1690,6 +1762,36 @@ def _doors_q2(n, segs, rs, links, vsolids, rng, D, special=(), swaps=None):
     return {ent: set(cells)}
 
 
+def _variety_pool(n, lv, base, lvls, replace) -> list:
+    """(enemy variety) The level's groups: the set's single kinds from both quests (a lagging kind's count capped,
+    a light one's kept) and the set's fresh mixed lists at each count the list holds (and the cap allows)."""
+    from zora.model.enums import Enemy
+    s = lv.enemy_sprite_set.name
+    qty = base[n]["qty"]
+    out = []
+    singles = [ei for m, lm in lvls.items() if lm.enemy_sprite_set == lv.enemy_sprite_set for ei in base[m]["groups"]]
+    singles += Q2_GROUPS.get(s, [])
+    for ei in singles:
+        v = int(ei.enemy)
+        if 0x62 <= v:                           # (the mixed lists: this build's own below)
+            continue
+        if v in HEAVY:
+            ei = replace(ei, count_index=min(ei.count_index, FILL_MAX))
+        if ei not in out:
+            out.append(ei)
+    tpl = next((ei for ei in singles), None)
+    for code, st in sorted(MIX_SET.items()):
+        if st != s or tpl is None:
+            continue
+        body = FRESH[code]
+        for k in range(4):
+            if 3 <= qty[k] <= len(body) and heavy_in(body[:qty[k]]) <= LAG_CAP:
+                ei = replace(tpl, enemy=Enemy(code), count_index=k)
+                if ei not in out:
+                    out.append(ei)
+    return out
+
+
 def _monsters(n, lv, rs, ent, base, seen_e, seen_b, boss_tpl, lvls, rng, A, T, WT, Side, Enemy, replace):
     from .dshuffle import _barred, Card
     from zora.model.enums import BossSound
@@ -1728,14 +1830,28 @@ def _monsters(n, lv, rs, ent, base, seen_e, seen_b, boss_tpl, lvls, rng, A, T, W
     # (ZORA: A 1, 2, 7; B 3, 5, 8; C 4, 6, 9) - redrawn while the room can't hold it; a drawn group's count at most
     # FILL_MAX (the 8s to 6: lag)
     pool = []
-    for m, lm in lvls.items():
-        if lm.enemy_sprite_set == lv.enemy_sprite_set:
-            for ei in base[m]["groups"]:
-                ei = replace(ei, count_index=min(ei.count_index, FILL_MAX))
-                if ei not in pool:
-                    pool.append(ei)
+    if VARIETY:
+        pool = _variety_pool(n, lv, base, lvls, replace)
+    else:
+        for m, lm in lvls.items():
+            if lm.enemy_sprite_set == lv.enemy_sprite_set:
+                for ei in base[m]["groups"]:
+                    ei = replace(ei, count_index=min(ei.count_index, FILL_MAX))
+                    if ei not in pool:
+                        pool.append(ei)
     pool.sort(key=lambda ei: (int(ei.enemy), ei.count_index))
+    deck = []
     for c in sorted(free()) if pool else ():
+        if VARIETY:                             # (a shuffled deck: every group once before any again)
+            for _ in range(2 * len(pool) + 2):
+                if not deck:
+                    deck = pool[:]
+                    rng.shuffle(deck)
+                ei = deck.pop()
+                if fits(rs[c], ei):
+                    rs[c].enemy_info = ei
+                    break
+            continue
         for _ in range(100):
             ei = pool[rng.randrange(len(pool))]
             if fits(rs[c], ei):

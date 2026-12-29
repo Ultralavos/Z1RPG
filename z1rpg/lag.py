@@ -14,13 +14,15 @@ MIXED_PTRS, MIXED_FIRST, MIXED_N = 0x873F, 0x62, 0x1E      # (bank 5's mixed gro
 LIGHT = {0x1B, 0x1C, 0x1D, 0x14, 0x15, 0x23, 0x24, 0x16, 0x27}     # Keese, Gels, Wizzrobes, Pols Voice, Wallmasters
 HEAVY = {0x05, 0x06, 0x0B, 0x0C, 0x12, 0x13, 0x17, 0x28, 0x2A, 0x30}
 CAP_FROM, CAP_TO = 3, 2                         # (count index 3, 8 monsters -> 2, 6)
+VARIETY = False                                 # (the test branch, owner 2026-12-29: enemy variety - a mixed group
+LAG_CAP = 6                                     #  capped only when more than LAG_CAP of its 8 are ones that lag)
 
 
 def _mixed(rom) -> dict:
     out = {}
     for i in range(MIXED_N):
         p = rom[R.off(5, MIXED_PTRS + 2 * i)] | rom[R.off(5, MIXED_PTRS + 2 * i + 1)] << 8
-        out[MIXED_FIRST + i] = set(rom[R.off(5, p):R.off(5, p) + 8])
+        out[MIXED_FIRST + i] = list(rom[R.off(5, p):R.off(5, p) + 8])
     return out
 
 
@@ -37,7 +39,10 @@ def cap(rom) -> int:
             if rom[d] & 0x3F in (0x3E, 0x3F) or rom[c] >> 6 != CAP_FROM:
                 continue
             typ = (rom[c] & 0x3F) | (0x40 if rom[d] & 0x80 else 0)
-            if typ in HEAVY or (typ in mixed and mixed[typ] & HEAVY):
+            if typ in mixed and VARIETY:
+                if sum(1 for m in mixed[typ] if m in HEAVY) <= LAG_CAP:
+                    continue
+            if typ in HEAVY or (typ in mixed and set(mixed[typ]) & HEAVY):
                 rom[c] = (rom[c] & 0x3F) | CAP_TO << 6
                 n += 1
     return n
