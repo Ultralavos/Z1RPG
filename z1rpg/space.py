@@ -6,6 +6,7 @@ used); a region belongs to one purpose, and nothing is placed anywhere else.
   bank 1 $B870-$BF4F (1760 bytes)  "bank1q": past the game's WRAM copy of bank 1 (z1rpg.quotes: the words, their table)
   bank 1 $8CAE-$8CFF (82 bytes)    "bank1b": free in bank 1's code (z1rpg.statmen's tables; then "bank1q", "bank1")
   bank 5 $B8A0-$BF4F (1712 bytes)  "bank5": code run with bank 5 in (z1rpg.roomext: a room's item)
+  bank 5 $AC2A-$AFFF (982 bytes)   "bank5b": the test branch's Mercury Boots when "bank5" is short
   bank 2 $B100-$BF2E (3631 bytes)  "bank2": the file menus' and the save's code (z1rpg.save)
   bank 4 $B480-$BEFF (2688 bytes)  "bank4": code run with bank 4 in (z1rpg.enemies' health at a spawn)
   bank 6 $AE00-$BF2E (4399 bytes)  "bank6": code run with bank 6 in (the level loads)
@@ -24,6 +25,8 @@ REGIONS = {
                                         #  $7F00-$7FFE, any bank in)
     "bank2": (2, 0xB100, 0xBF2F),
     "bank5": (5, 0xB8A0, 0xBF50),
+    "bank5b": (5, 0xAC2A, 0xB000),      # (the test branch: $FF fill in both PRGs, the Gambitomizer's bank5b and stubs -
+                                        #  z1rpg.relics' Mercury Boots when "bank5" is short)
     "bank4": (4, 0xB480, 0xBF00),
     "bank4b": (4, 0xA895, 0xA8C0),     # (the test branch: bank 4's other $FF runs, both PRGs - the Gambitomizer's
     "bank4c": (4, 0x9B01, 0x9B20),     #  gambit.space bank4b-f; z1rpg.relics' effects when "bank4" is short)

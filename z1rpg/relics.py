@@ -790,27 +790,51 @@ def boots8(a, g) -> None:
     a.label("mb_o").b(0xBA).abs(0x9D, ARG).b(0x60)
 
 
+def _input_call(rom, bank: int):
+    """UpdatePlayer's input call (LDA #5 / JSR SwitchBank / JSR Link_HandleInput / JSR Walker_Move): its place and
+    what it calls now (z1rpg.newenemies' LFZ when the New Enemies flag took it first); None where it isn't."""
+    from . import rom as R
+    base = 0xC000 if bank == 7 else 0x8000
+    lo = R.off(bank, base)
+    data = bytes(rom[lo:lo + R.BANK_SIZE])
+    hits = [i for i in range(len(data) - 10) if data[i:i + 6] == HANDLE_INPUT_CALL[:6]
+            and data[i + 8:i + 11] == HANDLE_INPUT_CALL[8:]]
+    if len(hits) != 1:
+        return None
+    i = hits[0]
+    return base + i, data[i + 6] | data[i + 7] << 8
+
+
 def boots(rom: bytearray) -> None:
-    """Bank 5 MB, called in Link_HandleInput's place every frame UpdatePlayer runs (fixed bank $EDBF)."""
+    """Bank 5 MB, called in Link_HandleInput's place every frame UpdatePlayer runs (fixed bank $EDBF). With the New
+    Enemies flag its LFZ holds that call first: MB calls LFZ for the input step, and leaves a frozen Link to it."""
     from . import rom as R, space
     from .asm import Asm
     from .gate import GATE
     if not CUR or not CUR["rpg"] or "mercury boots" not in placed():
         return
-    site = R.find(rom, 7, HANDLE_INPUT_CALL, "relics: UpdatePlayer's input call")
+    site = _input_call(rom, 7)
+    assert site, "relics: UpdatePlayer's input call"
+    inp = site[1]                       # (Link_HandleInput, or z1rpg.newenemies' LFZ in its place)
     w = _bomb_wall(rom)
 
     def build(org):
         a = Asm(org)
-        a.label("MB").abs(0x2C, OWNED).br(0x30, "mb_own").abs(0x4C, HANDLE_INPUT)
-        a.label("mb_own").abs(0xAD, GB).br(0xF0, "mb_o1").abs(0xCE, GB)
+        a.label("MB").abs(0x2C, OWNED).br(0x30, "mb_own").abs(0x4C, inp)
+        if inp != HANDLE_INPUT:         # (z1rpg.newenemies: Link frozen - LFZ's, no dash)
+            from .newenemies import STUN
+            a.label("mb_own").abs(0xAD, STUN).br(0xF0, "mb_o0").abs(0x4C, inp)
+            a.label("mb_o0")
+        else:
+            a.label("mb_own")
+        a.abs(0xAD, GB).br(0xF0, "mb_o1").abs(0xCE, GB)
         a.label("mb_o1").b(0xA5, 0x12, 0xC9, 0x05).br(0xF0, "mb_5")
         a.b(0xC9, 0x04).br(0xF0, "mb_hi").b(0xC9, 0x06).br(0xF0, "mb_hi").b(0xC9, 0x07).br(0xF0, "mb_hi")   # (a screen's
         a.b(0xA9, 0x00).abs(0x8D, MS)                                                   #  change: on)
-        a.label("mb_hi").abs(0x4C, HANDLE_INPUT)
+        a.label("mb_hi").abs(0x4C, inp)
         a.label("mb_5").abs(0xAD, MS).br(0xD0, "mb_act")
         # idle: the usual input; a stab's beam frame (state 3) with A held - back to the sword out, the wind-up
-        a.abs(0x20, HANDLE_INPUT).b(0xA5, 0xB9, 0x29, 0x0F, 0xC9, 0x03).br(0xD0, "mb_r")
+        a.abs(0x20, inp).b(0xA5, 0xB9, 0x29, 0x0F, 0xC9, 0x03).br(0xD0, "mb_r")
         a.b(0xA5, 0xFA, 0x29, 0x80).br(0xF0, "mb_r").b(0xA5, 0xC0).br(0xD0, "mb_r")
         a.b(0xA9, 0x02, 0x85, 0xB9).abs(0x8D, 0x03DD).b(0xA9, 0x01).abs(0x8D, MS).b(0xA9, BOOTS_WIND).abs(0x8D, MT)
         a.b(0xA9, 0x00).abs(0x8D, MC).b(0x85, 0xAC)
@@ -831,7 +855,7 @@ def boots(rom: bytearray) -> None:
         a.b(0xA5, 0x84).abs(0xCD, MY).br(0xD0, "mb_d0").abs(0x4C, "mb_blk")
         a.label("mb_d0").b(0xA9, 0x01).abs(0x8D, MC).b(0xA5, 0x70).abs(0x8D, MX).b(0xA5, 0x84).abs(0x8D, MY)
         a.abs(0x20, "mb_keep").b(0xA5, 0x98).abs(0x8D, 0x03F8).b(0xA5, 0xF8, 0x29, 0x3F, 0x85, 0xF8)
-        a.abs(0x20, HANDLE_INPUT).b(0xA5, 0x12, 0xC9, 0x05).br(0xD0, "mb_r2").b(0xA5, 0xC0).br(0xD0, "mb_r2")
+        a.abs(0x20, inp).b(0xA5, 0x12, 0xC9, 0x05).br(0xD0, "mb_r2").b(0xA5, 0xC0).br(0xD0, "mb_r2")
         a.b(0xA5, 0x70, 0xC9, 0x20).br(0x90, "mb_r2").b(0xC9, 0xD0).br(0xB0, "mb_r2")
         a.b(0xA5, 0x84, 0xC9, 0x5D).br(0x90, "mb_r2").b(0xC9, 0xBD).br(0xB0, "mb_r2")
         a.b(0xA2, 0x00).abs(0x20, WALKER_MOVE).abs(0x4C, "mb_r2")
@@ -866,22 +890,24 @@ def boots(rom: bytearray) -> None:
         a.b(0xA9, 0x06, 0x85, 0x54, 0xA5, 0x02, 0x85, 0x55)
         a.label("mb_ox").b(0x60)
         return a
-    org = space.next_free(rom, "bank5")
+    size = len(build(0x8000).final())   # (where it goes: "bank5", else bank 5's other run - New Enemies,
+    reg = next((r for r in ("bank5", "bank5b") if space.left(rom, r) >= size), None)   #  Shrines and the rest fill
+    assert reg, f"relics: bank 5 short ({size} wanted)"                              #  "bank5" first)
+    org = space.next_free(rom, reg)
     a = build(org)
     code = bytearray(a.final())
     # (the gate's routine number: LDX #$FF above)
     i = code.find(bytes([0xA2, 0xFF, 0x20, GATE & 0xFF, GATE >> 8]))
     assert i > 0
     code[i + 1] = _mb["fn"]
-    assert space.left(rom, "bank5") >= len(code), f"relics: bank 5 short ({len(code)} wanted)"
-    assert space.alloc(rom, "bank5", bytes(code)) == org
+    assert space.alloc(rom, reg, bytes(code)) == org
     mb = a.labels["MB"]
     for b in (7, 15):
-        try:
-            c = R.find(rom, b, HANDLE_INPUT_CALL, "relics: UpdatePlayer's input call")
-        except Exception:
+        here = _input_call(rom, b)
+        if not here:
             continue
-        R.patch(rom, b, c + 5, bytes([0x20, HANDLE_INPUT & 0xFF, HANDLE_INPUT >> 8]), bytes([0x20, mb & 0xFF, mb >> 8]),
+        c, t = here
+        R.patch(rom, b, c + 5, bytes([0x20, t & 0xFF, t >> 8]), bytes([0x20, mb & 0xFF, mb >> 8]),
                 "relics: the Mercury Boots")
     # (bank 4) UpdateRockWall's search for a blast in slot $10: RW - GB set and the slot empty, a blast there
     org = space.next_free(rom, "bank4")
