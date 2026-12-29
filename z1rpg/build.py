@@ -348,6 +348,10 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
         # monsters already dealt (Moblins and Lynels in levels), and the final build's deal took those for overworld
         # monsters and drew the overworld group's (Darknuts, Wizzrobes) in levels that don't load their pictures
         base0 = _build(src, layout, seed, ow=dict(ow, enemies=False), final=False)
+        if ow["enemies"]:                       # (owner 2026-12-29: the boss groups with the enemy shuffle)
+            from . import enemymix
+            d["bosscommon"] = enemymix.common_free()
+            d["bossdeal"] = enemymix.boss_deal(seed, d["bosscommon"])
         dp = dshuffle.plan(src, base0, d, random.Random(f"z1rpg-dungeons-{seed}"
                                                        + (f"-{owquest.ATTEMPT}" if owquest.ATTEMPT else "")), roll(seed)["sword_pieces"])
         if info is not None:
@@ -522,7 +526,7 @@ def _build(src: bytes, layout: dict = None, seed: int = 0, plan: dict = None, pl
     rando.push_again(out)                       # (0.155: the any roads' rocks move every visit)
     if ow and ow.get("enemies"):                # (owner 2026-12-15: the enemy shuffle, ZORA's groups)
         from . import enemymix
-        em = enemymix.apply(out, src, ow["seed"])
+        em = enemymix.apply(out, src, ow["seed"], (dungeons or {}).get("bossdeal"))
         # (0.196) each hungry one's picture from its level's group as the enemy shuffle packed it (the pictures
         # moved: the plain sets' tiles drew halves of two monsters); DRAW's table, bank 8
         sets = (dungeons or {}).get("goriya_sets") or {}
@@ -598,7 +602,7 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
         rando.recorder_safe(out)
     if ow and ow.get("enemies"):
         from . import enemymix
-        enemymix.apply(out, src, ow["seed"])
+        enemymix.apply(out, src, ow["seed"], (dungeons or {}).get("bossdeal"))
     if final and ow:                            # (owner 2026-12-20: the start screen)
         from . import start as ST
         ST.apply(out, src, ow.get("start"), ow["seed"])
