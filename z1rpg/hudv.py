@@ -23,7 +23,9 @@ HOOK = bytes.fromhex("a003ad6f06850ead7006850f20796e")
 def apply(rom: bytearray, g: gate.Gate, a: Asm, maps: bool = False) -> bool:
     """VDRAW into a (bank 8's code; registered in g) and the hook - when a HUD flag is on, or (maps) z1rpg.mapv's
     numbered maps and compasses (their number slots' digits). True if so."""
-    if not (counter.COMPASS_COUNT or counter.MAP_NAME or counter.SUBMENU or maps or len(counter.WORD) == 6):
+    from . import markers
+    if not (counter.COMPASS_COUNT or counter.MAP_NAME or counter.SUBMENU or maps or len(counter.WORD) == 6
+            or markers.CUR.get("marks")):       # (the test branch: z1rpg.markers' pictures and squares)
         # (owner 2026-12-20: a six-letter word's first letter is ours, a column left of the game's record)
         return False
     a.label("VDRAW").b(0xA0, 0x03).abs(0xAD, 0x066F).b(0x85, 0x0E).abs(0xAD, 0x0670).b(0x85, 0x0F).abs(0x20, 0x6E79)
@@ -31,6 +33,7 @@ def apply(rom: bytearray, g: gate.Gate, a: Asm, maps: bool = False) -> bool:
     a.label("vd_m").abs(0xEE, REF).abs(0xAD, REF).b(0x29, 0x1F).br(0xD0, "vd_go")
     a.label("vd_f").abs(0xAD, MSIG).b(0x49, 0xFF).abs(0x8D, MSIG)
     a.label("vd_go").b(0xA2, END)
+    markers.frame(a, BUF, "vd_e")               # (the test branch: an overworld marker's picture, its square)
     if maps:                                    # (one call the number slot's digit, the next the counter's records:
         from . import mapv, mapcomp             #  the tile buffer ends at $0340 - the game's $0341 on)
         a.abs(0xEE, mapv.TOGGLE).abs(0xAD, mapv.TOGGLE).b(0x29, 0x01).br(0xD0, "vd_rf").abs(0x4C, "vd_cn")

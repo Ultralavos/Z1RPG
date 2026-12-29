@@ -97,6 +97,9 @@ def refresh(a: Asm, buf: int, glyphs) -> None:
     people.refresh(a)                                   # (owner 2026-12-19: a hungry something's picture)
     from . import statmen
     statmen.refresh(a, buf)                             # (owner 2026-12-18: a mugger's boosts - letters only)
+    from . import markers, relics as _rl
+    markers.frame(a, buf, "rf_x", "rf_x", submenu=True, wait=_rl.RD if _rl.ON else None)   # (the test branch: an
+                                                        #  overworld marker's picture in the slots, its square)
     from . import relics
     relics.gate(a, buf)                                 # (the test branch: the item screen open - the RELICS box's)
     from . import horseshoe

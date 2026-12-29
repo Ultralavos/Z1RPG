@@ -35,7 +35,7 @@ def roll(seed: int) -> dict:
 FLAGS = ("armos", "anyroads", "extra", "majors", "mapcomp", "hearts", "dungeons", "pushq", "enemies",
          "bosses", "ganonzelda", "chaos", "secondq", "dlogic", "bombmen", "goriya", "rpg",
          "start", "owquest", "owshuffle", "counter", "levelnum", "spoiler", "gambit", "newenemies",
-         "shrines", "relics", "droptiles")
+         "shrines", "relics", "droptiles", "markers")
 # (owner 2026-12-20) the old flags "overworld" (yes / no), "compass" and "mapname" (off / on / random) are gone from the
 # flags code - the overworld shuffle's five ways and the item counter / level numbers took their place; as options
 # (the build's callers, the CLI) they still mean "all", "compass" and "map" (legacy)
@@ -92,10 +92,11 @@ FLAG_VALUES = {"armos": (False, True), "anyroads": (False, True), "extra": (Fals
                "newenemies": (False, True),     # (the test branch: z1rpg.newenemies)
                "shrines": (False, True),        # (the test branch: z1rpg.shrines)
                "relics": (False, True),         # (the test branch: z1rpg.relics)
-               "droptiles": (False, True)}      # (the test branch, owner 2026-12-26: dshuffle.droptiles)
+               "droptiles": (False, True),      # (the test branch, owner 2026-12-26: dshuffle.droptiles)
+               "markers": ("none", "have", "on", "random")}     # (the test branch, owner 2026-12-29: z1rpg.markers)
 NEW_OFF = {"bombmen": "no", "goriya": "no", "rpg": "on", "start": "vanilla", "owquest": "1q", "owshuffle": "none",
            "counter": "off", "levelnum": "shown", "spoiler": False, "gambit": "off",
-           "newenemies": False, "shrines": False, "relics": False, "droptiles": False}     # (flags whose default leaves a seed's rolls as before them)
+           "newenemies": False, "shrines": False, "relics": False, "droptiles": False, "markers": "none"}     # (flags whose default leaves a seed's rolls as before them)
 DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
@@ -177,6 +178,8 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
         newenemies.roll(seed, rpg)
     from . import shrines                       # (the test branch: the Shrines flag)
     shrines.ON[:] = [1] if o.get("shrines") else []
+    from . import markers                       # (the test branch: the Markers flag - its random its own draw)
+    markers.MODE = markers.pick(o.get("markers", "none"), seed)
     from . import relics                        # (the test branch: the Relics flag - its codes the numbered maps')
     relics.ON[:] = [1] if o.get("relics") else []
     relics.set_mode(rpg)                        # (its codes: RPG off $2C-$32, RPG on $35-$3B)
@@ -349,6 +352,8 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
             info["spoiler_text"] += shrines.spoiler()
             from . import relics
             info["spoiler_text"] += relics.spoiler()
+            from . import markers
+            info["spoiler_text"] += markers.spoiler()
         return bytes(out)
     # (owner 2026-12-15) the overworld's own shuffles, in every build of the seed (ZORA's): the Armos, the any roads
     ow = {"armos": bool(o["armos"]), "anyroads": bool(o["anyroads"] and o["overworld"]), "seed": seed,
@@ -560,6 +565,8 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
     stats.MUG_AMOUNTS[:] = [[dict(zip(st, am)).get(k, 0) for k in range(5)]
                             for _, _, st, am in choices["statmen"].get("muggers", ())]    # (z1rpg.secondq's muggers)
     gambit_rpg.reserve(out)                     # (the test branch: the gambitomized shops' words)
+    from . import markers                       # (the test branch: the overworld's markers, as built - mapcomp's refresh)
+    markers.prepare(out, (ow or {}).get("owquest"), True)
     code = stats.build(out, g, choices["gains"], choices["statmen"]["amounts"], choices["luck"]["gains"])   # bank 8's routines (registered in g)
     gambit_rpg.LABELS.clear()
     gambit_rpg.LABELS.update(code.labels)
@@ -749,8 +756,10 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
     if roomext.EXTRA or gamb or shrines.extra():  # (z1rpg.mapv: numbered maps and compasses on a floor; the test
         from . import mapv                      #  branch: gambitomize - a room's item as Link would get it; shrines)
         roomext.apply(out, {**roomext.EXTRA, **shrines.extra()}, savx=mapv.SAVX, gate_call=gamb)
+    from . import markers                       # (the test branch: the overworld's markers, as built - hudv's VDRAW)
+    markers.prepare(out, (ow or {}).get("owquest"), False)
     if counter.COMPASS_COUNT or counter.MAP_NAME or counter.SUBMENU or maps or len(counter.WORD) == 6 or gamb \
-            or newenemies.ON or shrines.CUR.get("shrines") or _relics_kill():   # (the HUD flags; the test branch:
+            or newenemies.ON or shrines.CUR.get("shrines") or _relics_kill() or markers.CUR.get("marks"):   # (the HUD flags; the test branch:
                                         #  New Enemies' / the relics' kill /
                                         #  the shrines' bank 8 routines)
         from . import hudv                      #  on the game's HUD - z1rpg.hudv; the counter's rooms the built game's)
