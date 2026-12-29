@@ -180,6 +180,10 @@ BOSSES_2Q = {1: (2, 4), 2: (2, 4), 3: (1, 3), 4: (4, 6), 5: (3, 5), 6: (3, 5), 7
 _Q2 = [False]                           # (make's q2, for _monsters)
 
 
+LEVEL_TRIES = 25                        # (0.272: a level's walls dealt again, alone, this often - then its shape grown
+REGROWS = 6                             #  again, alone, up to REGROWS times - before all nine start over)
+
+
 class Retry(Exception):
     pass
 
@@ -203,9 +207,37 @@ def _span_ok(cols, c):
     return max(cs) - min(cs) < WIDTH
 
 
-def grow(n, taken, rng, cols0=(), max_seg=None):
+def way_in_ok(cells, c, nine=False):
+    """(0.272, owner 2026-12-29) A room that can be a level's way in: no room of the level south of it (the way out).
+    Level 9's also a room north of it for the entry old man (the guardian), and that room leading on - 1 to 3 more
+    rooms past him (north, east or west)."""
+    if c + 16 in cells:
+        return False
+    if not nine:
+        return True
+    g = c - 16
+    return c >= 16 and g in cells and any(q in cells for k, q in _nb(g).items() if k != "S")
+
+
+def pick_way_in(n, segs, rng):
+    """(0.272, owner 2026-12-29) The shape has its level number: its way in, at random from every room that can be
+    one (way_in_ok) - first in its part, and its part first. With none the shape stays as it was (make's Retry)."""
+    cells = {c for sg in segs for c in sg}
+    ok = [c for c in sorted(cells) if way_in_ok(cells, c, n == 9)]
+    if not ok:
+        return
+    c = rng.choice(ok)
+    k = next(i for i, sg in enumerate(segs) if c in sg)
+    sg = segs.pop(k)
+    sg.remove(c)
+    segs.insert(0, [c] + sg)
+
+
+def grow(n, taken, rng, cols0=(), max_seg=None, free_start=False):
     """One shape on a grid (taken: its squares in use): [segments: [cells]], its way in first. (0.160) cols0: columns
-    another part of the level already uses (the shape stays within the map's 8 with them); max_seg: its segments."""
+    another part of the level already uses (the shape stays within the map's 8 with them); max_seg: its segments.
+    (0.272) free_start: the first square only where the growing starts, nothing kept free south of it (the way in
+    picked later, once the shape has its level: pick_way_in)."""
     max_seg = MAX_SEGMENTS if max_seg is None else max_seg
     cols0 = set(cols0)
     free = [c for c in range(128) if c not in taken and (not cols0 or _span_ok(cols0, c))]
@@ -213,7 +245,7 @@ def grow(n, taken, rng, cols0=(), max_seg=None):
         raise Retry
     start = rng.choice(free)
     placed, cols = [start], cols0 | {start & 15}
-    out = {start + 16}                          # (the way in's south: the way out, never a room)
+    out = set() if free_start else {start + 16}    # (the way in's south: the way out, never a room)
     seg = [[start]]
     order, i, seeds = [start], 0, {start}
     while len(placed) < n:
@@ -377,7 +409,7 @@ def geometry(rng, q2=False):
                     if 128 - len(taken[g]) < n + 20:
                         continue
                     try:
-                        seg = grow(n, taken[g], rng)
+                        seg = grow(n, taken[g], rng, free_start=True)
                     except Retry:
                         continue
                     break
@@ -853,6 +885,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
     from zora.generate.steps.shuffle_dungeon_palettes import color_candidates
     colors = color_candidates(world)            # (from the levels' own, before any change)
     geo_given = geo is not None
+    regrow = False                              # (0.272: a level's shape grown again alone - geometry's shapes only)
     if geo is not None:                         # (the dungeon logic flag: the shapes given)
         geo = dict(geo)
         taken = {g: set() for g in GRIDS}
@@ -890,6 +923,10 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
         geo, taken = geometry_mixed(rng, world, LAST_CHAOS, pairs)
     else:
         geo, taken = geometry(rng, q2)
+        regrow = True
+        for n in sorted(geo):                   # (0.272, owner 2026-12-29: the way in picked now each shape has its
+            if n not in LAST_SNAKE:             #  level - Level 9's with the entry old man's room north of it; was
+                pick_way_in(n, geo[n][1], rng)  #  a shape's first square, and a quarter of all tries thrown out)
     layout = {n: geo[n][0] for n in lvls}
     # (owner 2026-12-19) a shape's every part past the first (a part touching no other side to side) gets a transport
     # of its own; the level's own transports are its quest's (2Q Level 2's one only reached its separate part: none)
@@ -904,7 +941,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
     # ---- the special rooms and the stairs, level by level
     stairs_of, links = {}, {}
     special = {}                                # level -> its cells dealt before the pool (people, stairs ...)
-    for n in sorted(lvls):
+    def special_for(n):                     # (0.272: one level's - make's rebuild of a level uses it too)
         g, segs = geo[n]
         cells = [c for s in segs for c in s]
         cellset = set(cells)
@@ -918,7 +955,8 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
             return [c for c in cells if c not in rs and pred(c)]
         nb = lambda c: {k: q for k, q in _nb(c).items() if q in cellset}
         from zora.model.levels import L9_ENTRY_PERSON
-        for old, r in base[n]["people"]:
+        # (0.272: Level 9's entry old man first - his one room, before another person can take it)
+        for old, r in sorted(base[n]["people"], key=lambda p_: p_[1].enemy != L9_ENTRY_PERSON):
             # (owner 2026-12-19: rooms north of a person are fine - a cut-off part gets a transport's end or a bomb
             # wall; was: never where the north door was the only way on)
             ok = free_cells(lambda c: any(k in nb(c) for k in "EWS"))
@@ -985,6 +1023,8 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
         stairs_of[n] = (st, seg_ends)
         rooms_of[n] = rs
         special[n] = set(rs)
+    for n in sorted(lvls):
+        special_for(n)
     # ---- the pool
     rng.shuffle(pool)
     for n in DEAL_ORDER:
@@ -1010,7 +1050,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
                            LayoutInfo, EnemyInfo, A, Enemy, Item, nothing, WT)
             rs[c] = r
     # ---- the cellars
-    for n in sorted(lvls):
+    def cellars_for(n):                     # (0.272: one level's - make's rebuild of a level uses it too)
         g, segs = geo[n]
         st, seg_ends = stairs_of[n]
         cells = set(c for s in segs for c in s)
@@ -1053,6 +1093,8 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
         if len(out) > 10:
             raise Retry
         stairs_of[n] = out
+    for n in sorted(lvls):
+        cellars_for(n)
     # cellar squares on each grid
     for g in GRIDS:
         used = set().union(*[set(c for s in geo[n][1] for c in s) for n in lvls if geo[n][0] == g] or [set()])
@@ -1067,18 +1109,81 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
                 ns.room_num = spots.pop(0)
                 if ns.room_type == T.ITEM_STAIRCASE:
                     items[(n, old)] = ns.room_num
+    def rebuild_level(n):
+        """(0.272, owner 2026-12-29) Level n alone again: its shape grown anew on its grid, the same rooms (the
+        other levels' squares and cellars kept), its way in, people, stairs, its own dealt rooms back in, its cellars
+        and their squares - the other eight as they were."""
+        g, segs = geo[n]
+        size = sum(len(sg) for sg in segs)
+        kept = [rooms_of[n][c] for sg in segs for c in sg if c not in special[n]]
+        kept.sort(key=lambda r: r.item_info == ItemInfo(Item(nothing)))     # (rooms holding something kept first)
+        others = set()
+        for m in lvls:
+            if m != n and geo[m][0] == g:
+                others |= {c for sg in geo[m][1] for c in sg} | {ns.room_num for ns in stairs_of[m]}
+        for _t in range(30):
+            try:
+                seg = grow(size, others, rng, free_start=True)
+            except Retry:
+                continue
+            break
+        else:
+            raise Retry
+        pick_way_in(n, seg, rng)
+        geo[n] = (g, seg)
+        links.pop(n, None)
+        special_for(n)
+        rs = rooms_of[n]
+        for c in [c for sg in seg for c in sg if c not in rs]:
+            if kept:
+                r = kept.pop(0)
+                r.room_num = c
+            else:
+                ok = [t for t in T if t not in (T.TURNSTILE_ROOM, T.GANON_ROOM, T.ZELDA_ROOM, T.ENTRANCE_ROOM,
+                                                 T.DIAMOND_STAIR_ROOM, T.NARROW_STAIR_ROOM, T.SPIRAL_STAIR_ROOM)
+                      and int(t) < 0x2A]
+                r = _plain(c, rng.choice(ok), False, rng.choice(palettes), Room, WallSet, SecretInfo, ItemInfo,
+                           LayoutInfo, EnemyInfo, A, Enemy, Item, nothing, WT)
+            rs[c] = r
+        cellars_for(n)
+        used = others | {c for sg in seg for c in sg}
+        spots = [c for c in _holes_first(g, used, rng)]
+        for ns in stairs_of[n]:
+            if not spots:
+                raise Retry
+            old = ns.room_num
+            ns.room_num = spots.pop(0)
+            if ns.room_type == T.ITEM_STAIRCASE:
+                items[(n, old)] = ns.room_num
     # ---- the doors
     budget = [more_ways] if more_ways and not q2 else None
     sections = {}
     swaps = []
     for n in sorted(lvls):
-        if q2:                                  # (2Q logic: the walls as z1rpg.q2shuffle makes them)
-            sections[n] = _doors_q2(n, geo[n][1], rooms_of[n], links.get(n, []), base[n]["solids"], rng, D,
-                                    special[n], swaps)
+        # (0.272, owner 2026-12-29) a level whose walls can't be made is dealt its walls again, alone - the others
+        # kept (was: all nine shapes thrown out)
+        for _try in range(LEVEL_TRIES * (1 + (REGROWS if regrow else 0))):
+            if _try and _try % LEVEL_TRIES == 0:        # (0.272, owner 2026-12-29: still none - the level's shape
+                rebuild_level(n)                        #  grown again, alone)
+            keep = copy.deepcopy((rooms_of[n], special[n], links.get(n), budget))
+            try:
+                if q2:                          # (2Q logic: the walls as z1rpg.q2shuffle makes them)
+                    sections[n] = _doors_q2(n, geo[n][1], rooms_of[n], links.get(n, []), base[n]["solids"], rng, D,
+                                            special[n], swaps)
+                else:
+                    sections[n] = _doors(n, geo[n][1], rooms_of[n], links.get(n, []), base[n]["solids"], rng, D, A,
+                                         T, WT, Side, Enemy, budget, special[n],
+                                         lambda c, n=n: _way_in(base[n]["entrance"], c), swaps)
+                break
+            except Retry:
+                rooms_of[n], special[n], ln, b = keep
+                if ln is not None:
+                    links[n] = ln
+                if budget is not None:
+                    budget[:] = b
+                swaps.clear()
         else:
-            sections[n] = _doors(n, geo[n][1], rooms_of[n], links.get(n, []), base[n]["solids"], rng, D, A, T, WT,
-                                 Side, Enemy, budget, special[n],
-                                 lambda c, n=n: _way_in(base[n]["entrance"], c), swaps)
+            raise Retry
         # (owner 2026-12-19) an old man moved: where he is; a transport's end moved into a cut-off part: its stairway
         # and link follow
         for sw in [x for x in swaps if x[0] == "person"]:
@@ -1605,7 +1710,7 @@ def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy, bu
             now = dflood(ways)
             pof = {c: w for w in ways for c in flood([w])} if len(ways) > 1 else {}
             cand = [(c, k) for c in sorted(now) for k in S2 if nbr(c, k) is not None and nbr(c, k) not in now
-                    and leaves(c, k) and pof.get(c) == pof.get(nbr(c, k))
+                    and leaves(c, k) and pof.get(nbr(c, k)) in (None, pof.get(c))
                     and not (rs[c].is_person and k == "N" and rs[c].room_action != A.MONEY_OR_LIFE)
                     and rs[c].room_type != T.ZELDA_ROOM and rs[nbr(c, k)].room_type != T.ZELDA_ROOM
                     and not (rs[c].room_type == T.NARROW_STAIR_ROOM and k == "E")
@@ -1643,7 +1748,8 @@ def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy, bu
             continue
         partof = {c: w for w in ways for c in flood([w])} if len(ways) > 1 else {}
         cand = [(c, k) for c in sorted(seen) for k in S2 if nbr(c, k) is not None and nbr(c, k) not in seen
-                and leaves(c, k) and partof.get(c) == partof.get(nbr(c, k))    # (0.221: the ways in's parts apart)
+                and leaves(c, k) and partof.get(nbr(c, k)) in (None, partof.get(c))   # (0.221: the ways in's parts
+                # apart - 0.272, owner 2026-12-29: a room no way in reaches joins any one part)
                 and not (rs[c].room_type == T.ZELDA_ROOM) and not (rs[nbr(c, k)].room_type == T.ZELDA_ROOM)
                 and not (rs[c].is_person and k == "N" and rs[c].room_action != A.MONEY_OR_LIFE)
                 and not (rs[c].room_type == T.NARROW_STAIR_ROOM and k == "E")       # (its stairs block the east)
@@ -1653,7 +1759,12 @@ def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy, bu
         if not cand:
             raise Retry
         c, k = rng.choice(cand)
-        put(c, k, BOMB, BOMB)
+        # (0.272, owner 2026-12-29) a bomb wall into the cut-off room, or a shutter (the reached room's monsters
+        # cleared opens it)
+        if shut_ok(c) and rs[c].enemy_info.enemy != Enemy.NOTHING and rng.random() < 0.5:
+            put(c, k, SHUT, OPEN)
+        else:
+            put(c, k, BOMB, BOMB)
     if dflood(ways) != cells:                   # (0.221: never a room no one reaches)
         raise Retry
     _p = [flood([w]) for w in ways]             # (the ways in's parts still apart)
