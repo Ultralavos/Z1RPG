@@ -155,6 +155,8 @@ def build(src: bytes, layout: dict = None, seed: int = 0, options: dict = None, 
     o["anyroads"] = bool(o.get("anyroads") and o["owshuffle"] in ("all", "open18"))
     o["owquest"] = owquest.resolve(o.get("owquest", "1q"), seed)
     d = {k: o.pop(k, v) for k, v in dshuffle.OPTIONS.items()}
+    d["variety"] = bool(o.get("enemies"))      # (0.267, owner 2026-12-29: enemy variety - part of the enemy shuffle)
+    lag.VARIETY = d["variety"]                  # (its lag cap)
     hud = {}
     rp = o.pop("rpg", "on")                     # (owner 2026-12-19: z1rpg.mode - random one roll a seed, its own)
     from . import mode
