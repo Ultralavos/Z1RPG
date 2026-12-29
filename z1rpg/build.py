@@ -286,35 +286,46 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
                          "overworld quest": owquest.resolve(o.get("owquest", "1q"), seed)
                          + (" (random)" if o0.get("owquest") == "random" else "")},
                 start={"HP": ch["start_hp"], "MP": ch["start_mp"], "STR": ch["str"], "INT": ch["int"],
-                       "DEF": ch["def"], "luck (hidden)": ch["luck"]["start"],
-                       "luck gains (levels 2-30)": "".join(str(x) for x in ch["luck"]["gains"])} if mode.RPG else {})
+                       "DEF": ch["def"], "LUCK": ch["luck"]["start"]} if mode.RPG else {},
+                # (owner 2026-12-29: the classic randomizer's log; RPG on the triforce caves, the enchantress, the
+                #  trade caves up top and the stats table after the maps)
+                flags=flagset(options), pieces=ch["sword_pieces"],
+                enchantress=(trade.where(upgrade.SCREEN), upgrade.name(), upgrade.CUR["price"]) if mode.RPG and upgrade.CUR else None,
+                gains={"stats": ch["gains"], "luck": "".join(str(x) for x in ch["luck"]["gains"])},
+                quest=2 if dp is not None and dshuffle.is_2q(dp["options"]) else 1)
             info["spoiler_text"] += economy.spoiler(out, seed, said)
             if old_said:                        # (0.230: RPG off - levels 1-8's old men)
-                info["spoiler_text"] += "\n  Old men's hints (levels 1-8): " + "; ".join(old_said)
-            if mode.RPG:
-                from . import horseshoe
-                info["spoiler_text"] += horseshoe.spoiler()
-            info["spoiler_text"] += "".join(f"\n  {n}: {cave_said[d]}" for d, n in ((0x10, "Wood Sword Cave"),
+                info["spoiler_text"] += "".join(f"\nOld man in a level: {t}" for t in old_said)
+            info["spoiler_text"] += "".join(f"\n{n}: {cave_said[d]}" for d, n in ((0x10, "Wooden Sword Cave"),
                                                                                 (0x18, "Letter Cave")) if d in cave_said)
-            if dp is not None and dp.get("chaos"):     # (owner 2026-12-16: mixed chaos's shapes)
-                info["spoiler_text"] += "\n  Mixed chaos shapes: " + "; ".join(
-                    f"Level {n}: " + (f"{pk[0]} Level {pk[1]}" if pk else "random shape")
-                    + ("" if not pk or len(pk) == 2 else " and a random shape" if len(pk) == 3 else f" and {pk[2]} Level {pk[3]}")
-                    for n, pk in sorted(dp["chaos"].items()))
-            if dp is not None and dshuffle.is_2q(dp["options"]):     # (owner 2026-12-18: z1rpg.secondq's muggers)
-                from .statmen import NAMES as _SN
-                info["spoiler_text"] += "\n  Muggers: " + ("; ".join(
-                    f"Level {dshuffle.label(n)} room ${c:02X} (" + ", ".join(f"{_SN[k]} -{v}" for k, v in zip(st, am))
-                    + ")" for n, c, st, am in dp.get("muggers", ())) or "none")
-            if dp is not None and dp.get("people"):     # (owner 2026-12-19: z1rpg.people's moves)
-                from . import people as _PP
-                info["spoiler_text"] += _PP.spoiler(dp["people"]["moves"])
-            info["spoiler_text"] += "".join(f"\n  Level 9 old man ({n}): {l9_said[t]}" for t, n in
+            info["spoiler_text"] += "".join(f"\nLevel 9 old man ({n}): {l9_said[t]}" for t, n in
                                             ((0x4B, "guardian"), (0x4C, "Ganon"), (0x4D, "Zelda"), (0x4E, "arrows"))
                                             if t in l9_said and t not in ((dp or {}).get("people") or {}).get("left9", ()))
+            other = []                          # (owner 2026-12-29: the rest, after the hints)
+            if mode.RPG:
+                from . import horseshoe
+                other.append(horseshoe.spoiler().strip())
+            if dp is not None and dp.get("chaos"):     # (owner 2026-12-16: mixed chaos's shapes)
+                other.append("Mixed chaos shapes: " + "; ".join(
+                    f"Level {n}: " + (f"{pk[0]} Level {pk[1]}" if pk else "random shape")
+                    + ("" if not pk or len(pk) == 2 else " and a random shape" if len(pk) == 3 else f" and {pk[2]} Level {pk[3]}")
+                    for n, pk in sorted(dp["chaos"].items())))
+            if dp is not None and dshuffle.is_2q(dp["options"]):     # (owner 2026-12-18: z1rpg.secondq's muggers)
+                from .statmen import NAMES as _SN
+                other.append("Muggers: " + ("; ".join(
+                    f"Level {dshuffle.label(n)} room ${c:02X} (" + ", ".join(f"{_SN[k]} -{v}" for k, v in zip(st, am))
+                    + ")" for n, c, st, am in dp.get("muggers", ())) or "none"))
+            if dp is not None and dp.get("people"):     # (owner 2026-12-19: z1rpg.people's moves)
+                from . import people as _PP
+                other.append(_PP.spoiler(dp["people"]["moves"]).strip())
+            other = [t for t in other if t]
+            if other:
+                info["spoiler_text"] += "\n" + SP.RULE2 + "\nOTHER\n" + "\n".join(other)
             if mode.RPG:
                 from . import damage
                 info["spoiler_text"] += damage.spoiler()
+            info["spoiler_text"] = "\n".join(w for ln in info["spoiler_text"].rstrip("\n").split("\n")
+                                              for w in (SP.wrapped(ln, "    ") if len(ln) > SP.WIDTH else [ln])) + "\n"
         return bytes(out)
     # (owner 2026-12-15) the overworld's own shuffles, in every build of the seed (ZORA's): the Armos, the any roads
     ow = {"armos": bool(o["armos"]), "anyroads": bool(o["anyroads"] and o["overworld"]), "seed": seed,

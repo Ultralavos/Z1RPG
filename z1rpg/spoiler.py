@@ -38,8 +38,23 @@ CAVES = {0x10: "Wood Sword Cave", 0x11: "Take Any", 0x12: "White Sword Cave", 0x
 SHOPS = (0x1A, 0x1D, 0x1E, 0x1F, 0x20)
 
 
+RULE2 = "-" * 30
+Z1R_CAVES = {0x10: "WOODEN SWORD CAVE", 0x11: "TAKE ANY ONE", 0x12: "WHITE SWORD CAVE", 0x13: "MAGICAL SWORD CAVE",
+             0x14: "TAKE ANY ROAD...", 0x15: "LOST HILLS HINT", 0x16: "MONEY MAKING GAME", 0x17: "DOOR REPAIR",
+             0x18: "LETTER CAVE", 0x19: "DEAD WOODS HINT", 0x1A: "POTION SHOP", 0x1B: "WATERFALL PAY ME",
+             0x1C: "LOST WOODS PAY ME", 0x1D: "SHOP 1", 0x1E: "SHOP 2", 0x1F: "SHOP 3", 0x20: "SHOP 4",
+             0x21: "30 SECRET", 0x22: "100 SECRET", 0x23: "10 SECRET"}
+SPOT = {0x10: "Wooden Sword Cave", 0x12: "White Sword Cave", 0x13: "Magical Sword Cave", 0x18: "Letter Cave",
+        0x1D: "Shop 1", 0x1E: "Shop 2", 0x1F: "Shop 3", 0x20: "Shop 4"}
+SWORD_NAMES = {0x01: "Wooden Sword", 0x02: "White Sword", 0x03: "Magical Sword"}
+
+
 def heading(title):
     return ["", RULE, title, RULE]
+
+
+def section(title):
+    return [RULE2, title]
 
 
 def wrapped(text, indent="", first=None):
@@ -52,7 +67,18 @@ def screen_name(n):
     return f"{SCREEN_ROWS[row]}{column + 1} (${n:02X})"
 
 
+def short(n):
+    row, column = divmod(n, 16)
+    return f"{SCREEN_ROWS[row]}{column + 1}"
+
+
+def at(*screens):
+    """(Z1R's) "located at 48 E9": the screen's hex and its row letter and column."""
+    return "located at " + ", ".join(f"{s:02x} {short(s)}" for s in screens)
+
+
 def item_name(it):
+    from . import mode
     if isinstance(it, tuple):
         if it[0] in ("map", "compass"):
             return f"Level {label(it[1])} {it[0].title()}"
@@ -61,8 +87,10 @@ def item_name(it):
         return f"Level {label(it - 0x2B)} Map"
     if 0x35 <= it <= 0x3D:
         return f"Level {label(it - 0x34)} Compass"
+    if not mode.RPG and it in SWORD_NAMES:      # (RPG off: each item itself)
+        return SWORD_NAMES[it]
     n = ITEM.get(it, f"Item ${it:02X}")
-    return f"{LINES[n]} Upgrade ({n})" if n in LINES and n != "Sword" else ("Sword Upgrade" if n == "Sword" else n)
+    return f"Progressive {LINES[n]}" if n in LINES and mode.RPG else n
 
 
 def _start(out):
@@ -70,105 +98,148 @@ def _start(out):
     return start.screen(out)
 
 
-def text(src, out, seed, version, options=None, start=None):
-    """The log, every line at most WIDTH columns, ending in a newline."""
-    from . import rando, trade
+def text(src, out, seed, version, options=None, start=None, flags=None, pieces=None, enchantress=None,
+         gains=None, quest=1):
+    """The log (owner 2026-12-29: as the classic Zelda 1 Randomizer's - the seed, level 9's triforce pieces, the
+    start screen, the items, the caves by screen, the shops, the level maps; RPG on also the trade caves, the
+    triforce caves and the enchantress's item up top, and the stats table after the maps), ending in a newline."""
+    from . import rando, trade, mode
     from .rando import MAJOR, HEART, R, WARES
     g = rando.Game(src, out)
-    lines = [f"Z1RPG {version} spoiler log: Basic", RULE, f"Seed: {seed}",
-             "Level 9: needs 8 triforce pieces", f"Start screen: {screen_name(_start(out))}"]
-    if options:
-        lines += wrapped("Options: " + ", ".join(f"{k} {v}" for k, v in options.items()))
-    if start:
-        lines += wrapped("Start: " + ", ".join(f"{k} {v}" for k, v in start.items()))
-    from . import mode
-    if mode.RPG:                                # (0.231: RPG off has none - the game's own items, each itself)
-        lines += wrapped("Progressive Items is on: a sword, ring or boomerang is listed as the ROM holds it, with its "
-                         "line; the game gives the next level of that line that you lack.")
-    else:
-        lines += wrapped("Progressive Items is off (RPG off): every item is itself.")
+    rpg = mode.RPG
+    lines = [f"Z1RPG {version} spoiler log. It contains SPOILERS.", "", f"SEED {seed}"]
+    if flags:
+        lines.append(f"FLAGS {flags} (RPG {'on' if rpg else 'off'})")
+    lines += [RULE2, "LEVEL 9 ENTRY:", "Triforce pieces needed:  8", f"Start Screen:  {short(_start(out))}"]
     door = {}
     for s in g.entrances:
         if 1 <= g.dests[s] <= 9:
             door.setdefault(g.dests[s], []).append(s)
-    major = lambda it: isinstance(it, tuple) and it[0] not in ("map", "compass") or it in MAJOR or it == HEART
-    # ---- item places
-    lines += heading("Item places")
+    sq = dict(trade.SCREEN_QUEST)
+
+    def named(it, screens):                     # (a quest item as a ware, code QREWARD: named by its screen)
+        if it == trade.QREWARD:
+            q = [sq[s] for s in screens if s in sq]
+            return QUEST.get(q[0], "Quest Item") if q else "Quest Item"
+        return item_name(it)
+    trade_at = {trade.where(tr[0]): (k, tr) for k, tr in enumerate(trade.TRADES)} if rpg else {}
+    cave_screens = lambda d: [s for s in g.entrances if g.dests[s] == d and s not in trade_at]
+    if rpg:
+        if pieces:
+            lines += ["TRIFORCE CAVES:"]
+            for d, n in zip((0x12, 0x13), pieces):
+                where = cave_screens(d)
+                lines.append(f"{SPOT[d]}" + (f" ({at(*where)})" if where else "") + f" needs {n} triforce pieces")
+        if enchantress:
+            s, what, price = enchantress
+            lines.append(f"ENCHANTRESS ({at(s)}) enchants: {what.title()} for {price} rupees")
+        if trade_at:
+            lines.append("TRADE CAVES:")
+            for s, (k, tr) in sorted(trade_at.items()):
+                lines.append(f"{QUEST.get(tr[2], 'Quest Item')} Trade ({at(s)}) gives "
+                             f"{named(g.items[('trade', k)], [s])}")
+    major = lambda it: isinstance(it, tuple) and it[0] not in ("map", "compass") or it in MAJOR or it == HEART \
+        or it == trade.QREWARD
+    # ---- items
+    lines.append("ITEMS")
     for lv in sorted(range(1, 10), key=label):        # (by the number the player sees)
-        where = (("entrance " if len(door[lv]) == 1 else "entrances ") + ", ".join(screen_name(s) for s in door[lv])
-                 if lv in door else "no entrance")
+        where = f" ({at(*door[lv])})" if lv in door else ""
         for sp in sorted((sp for sp in g.items if sp[0] in ("room", "cellar") and sp[1] == lv),
                          key=lambda sp: (sp[2] >> 4, sp[2] & 15, sp[0])):
             if major(g.items[sp]):
-                lines += wrapped(f"Level {label(lv)} ({where}): {item_name(g.items[sp])}", " " * 6, "    ")
-    for sp, what in ((("armos",), f"Armos statue ({screen_name(g.armos_screen)})"), (("coast",), "Coast")):
-        lines.append(f"    {what}: {item_name(g.items[sp])}")
+                lines.append(f"Level {quest}-{label(lv)}{where} contains {item_name(g.items[sp])}")
+    lines.append(f"Armos Item ({at(g.armos_screen)}) contains {named(g.items[('armos',)], [g.armos_screen])}")
+    lines.append(f"Coast Ladder Spot ({at(rando.COAST_SCREEN)}) contains "
+                 f"{named(g.items[('coast',)], [rando.COAST_SCREEN])}")
     for d in rando.CAVES:
-        lines.append(f"    {CAVES[d]}: {item_name(g.items[('cave', d)])}")
-    for k, tr in enumerate(trade.TRADES):
-        it = g.items[("trade", k)]
-        lines += wrapped(f"{QUEST.get(tr[2], 'Quest Item')} trade: {item_name(it)}", " " * 6, "    ")   # (by the item it wants)
+        where = cave_screens(d)
+        lines.append(f"{SPOT[d]}" + (f" ({at(*where)})" if where else "") + f" contains "
+                     f"{named(g.items[('cave', d)], where)}")
     for d, slot in trade.POOL_SLOTS:
         it = g.items[("shop", d, slot)]
         if major(it):
-            lines.append(f"    {CAVES[d]}: {item_name(it)}")
+            lines.append(f"{SPOT[d]} contains {named(it, cave_screens(d))}")
     # ---- caves by screen
-    lines += heading("Caves: each entrance by screen")
+    lines += section("CAVES")
+    from . import upgrade
     for s in sorted(g.entrances):
         d = g.dests[s]
-        lines.append(f"    {screen_name(s)}: {f'Level {label(d)}' if 1 <= d <= 9 else CAVES.get(d, f'Cave ${d:02X}')}")
+        if s in trade_at:
+            what = f"{QUEST.get(trade_at[s][1][2], 'QUEST ITEM').upper()} TRADE"
+        elif rpg and d == upgrade.DEST:
+            what = "ENCHANTRESS"
+        else:
+            what = f"LEVEL {label(d)}" if 1 <= d <= 9 else Z1R_CAVES.get(d, f"CAVE ${d:02X}")
+        lines.append(f"Location {short(s)} contains: {what}")
     # ---- shops
-    lines += heading("Shops")
-    quest_at = {}
-    for s, n in trade.SCREEN_QUEST:
-        quest_at.setdefault(g.dests.get(s), n)
-    for d in SHOPS:
-        wares = []
+    lines += section("SHOP INFO")
+    from . import economy
+    price = lambda d, s: out[economy._price_at(d, s)]
+    for d in SHOPS[1:] + SHOPS[:1]:
+        lines.append(Z1R_CAVES[d])
         for slot in range(3):
             code = out[R.off(6, WARES + 3 * (d - 0x10) + slot)] & 0x3F
             if code == 0x3F:
                 continue
-            price = out[R.off(6, WARES + 0x3C + 3 * (d - 0x10) + slot)]
-            name = QUEST.get(quest_at.get(d), "Quest Item") if code == trade.QREWARD else item_name(code)
-            wares.append(f"{name} ({price} rupees)")
-        lines += wrapped("; ".join(wares) or "(nothing)", " " * 6, f"    {CAVES[d]}: ")
+            p = out[R.off(6, WARES + 0x3C + 3 * (d - 0x10) + slot)]
+            if d == 0x1A:
+                name = {0x1F: "BLUE", 0x20: "RED"}.get(code, item_name(code))
+            else:
+                name = named(code, cave_screens(d))
+            lines.append(f"{name}:  {p}")
+    for d in (0x21, 0x22, 0x23):
+        lines.append(f"OLD {Z1R_CAVES[d]}:  {price(d, 1)}")
+    rd = lambda at: out[R.off(1, at)]           # (read from the built game: RPG off keeps the game's own)
+    lines += [f"DOOR REPAIR:  {rd(economy.DOOR_AT)}",
+              f"BOMB UPGRADE:  {rd(economy.BOMB_COST_AT)} (+{rd(economy.BOMB_COUNT_AT)} bombs)"]
     # ---- level maps
-    lines += heading("Level maps")
-    lines += wrapped(MAP_LEGEND)
     for lv in sorted(g.world.levels, key=lambda lv: label(lv.level_num)):
-        lines += [""] + level_map(lv)
-    assert all(len(line) <= WIDTH for line in lines)
+        lines += level_map(lv, quest)
+    lines += wrapped("(* a room; - and | open both ways; > < ^ v open one way, the way it points; a v under a room "
+                     "with no room below is the way in; the same capital letter: a staircase's two rooms, or a "
+                     "room and the item cellar its stairs go down to)")
+    # ---- stats (RPG on)
+    if rpg and start and gains:
+        lines += section("STATS")
+        cols = ("HP", "STR", "MP", "INT", "DEF", "LUCK")
+        lines.append("LEVEL " + "".join(f"{c:>6}" for c in cols))
+        lines.append("Start " + "".join(f"{start[c]:>6}" for c in cols))
+        for n, (hp, st, mp, it_, df) in enumerate(gains["stats"], 2):
+            lines.append(f"{n:>5} " + "".join(f"{'+' + str(v):>6}" for v in
+                                               (hp, st, mp, it_, df, int(gains["luck"][n - 2]))))
+        lines += wrapped("(each level up adds that row; luck is hidden)")
+    if options:
+        lines += section("OPTIONS")
+        lines += wrapped(", ".join(f"{k} {v}" for k, v in options.items()))
+    lines = [w for line in lines for w in (wrapped(line, "    ") if len(line) > WIDTH else [line])]
     return "\n".join(lines) + "\n"
 
 
-def level_map(level):
+def level_map(level, quest=1):
+    """(owner 2026-12-29) The classic randomizer's map: the level's 16 x 8 grid, a * for each room, - and | between
+    rooms open both ways; here also > < ^ v for one open one way, a v under the way in, and capital letters pairing a
+    staircase's rooms (or a room and its item cellar's own square)."""
     from zora.model.enums import RoomType as T, Side, WallType as WT
-    cells = sorted(level.room_nums)
-    # (owner 2026-12-15) item cellars: the stair room and the cellar's own square on the grid, one small letter
-    cellars = [(st.return_dest, st.room_num) for st in level.staircase_rooms
-               if st.room_type == T.ITEM_STAIRCASE and st.return_dest in level.room_nums]
-    item_letters = {room: "abcdefghij"[k] for k, (room, _slot) in enumerate(cellars)}
-    spots = cells + [slot for _room, slot in cellars]
-    lo = min(c & 15 for c in spots)
-    size = max(MAP_SIZE, max(c & 15 for c in spots) - lo + 1)
+    cells = set(level.room_nums)
     rooms = {c: level.block.room(c) for c in cells}
-    grid = {((c & 15) - lo + 1, (c >> 4) + 1): c for c in cells}
-    cellar_at = {((slot & 15) - lo + 1, (slot >> 4) + 1): item_letters[room] for room, slot in cellars}
     sides = {"north": Side.NORTH, "east": Side.EAST, "south": Side.SOUTH, "west": Side.WEST}
-    letters = {}
-    k = 0
+    letters, k = {}, 0
     for st in level.staircase_rooms:
         if st.room_type == T.TRANSPORT_STAIRCASE:
-            for c in (st.left_exit, st.right_exit):
-                if c in rooms:
-                    letters[c] = STAIR_LETTERS[k]
-            k += 1
+            ends = [c for c in (st.left_exit, st.right_exit) if c in rooms]
+        elif st.room_type == T.ITEM_STAIRCASE and st.return_dest in cells:
+            ends = [st.return_dest, st.room_num]
+        else:
+            continue
+        for c in ends:
+            letters[c] = STAIR_LETTERS[k % 26]
+        k += 1
 
     def open_(c, side):
         return rooms[c].walls[sides[side]] != WT.SOLID_WALL
 
     def mark(a, b, side, both):
-        if a is None or b is None:
+        if a not in rooms or b not in rooms:
             return " "
         out, back = open_(a, side), open_(b, OPPOSITE[side])
         if out and back:
@@ -177,31 +248,17 @@ def level_map(level):
             return ONE_WAY[side]
         return ONE_WAY[OPPOSITE[side]] if back else " "
     ents = {level.entrance_room, *getattr(level, "extra_entrances", ())}
-    lines = [f"Level {label(level.level_num)}",
-             "     " + "".join(f" {c}  " for c in range(1, size + 1)).rstrip()]
-    for row in range(1, MAP_SIZE + 1):
-        cells_ = [" "]
-        for col in range(1, size + 1):
-            c = grid.get((col, row))
-            if c is None:
-                cells_.append(f"({cellar_at[(col, row)]})" if (col, row) in cellar_at else "   ")
+    lines = [f"LEVEL {label(level.level_num)} MAP"]
+    for row in range(8):
+        top, below = [" "], [" "]
+        for col in range(16):
+            c = row * 16 + col
+            top.append(letters.get(c, "*" if c in rooms else " "))
+            top.append(mark(c, c + 1, "east", TWO_WAY_ACROSS) if col < 15 else " ")
+            if c in ents:
+                below.append("v")
             else:
-                cells_.append(f"[{letters[c]}]" if c in letters else
-                              (f"[{item_letters[c]}]" if c in item_letters else "[ ]"))
-            if col < size:
-                cells_.append(mark(c, grid.get((col + 1, row)), "east", TWO_WAY_ACROSS))
-        lines.append((f"{row:>3} " + "".join(cells_)).rstrip())
-        below = [" "]
-        for col in range(1, size + 1):
-            c = grid.get((col, row))
-            if c is not None and c in ents:
-                link = "v"
-            elif row < MAP_SIZE:
-                link = mark(c, grid.get((col, row + 1)), "south", TWO_WAY_DOWN)
-            else:
-                link = " "
-            below.append(f" {link}  ")
-        lines.append(("    " + "".join(below)).rstrip())
-    while not lines[-1]:
-        lines.pop()
-    return lines
+                below.append(mark(c, c + 16, "south", TWO_WAY_DOWN) if row < 7 else " ")
+            below.append(" ")
+        lines += ["".join(top), "".join(below)]
+    return lines + [""]
