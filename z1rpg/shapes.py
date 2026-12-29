@@ -180,6 +180,9 @@ BOSSES_2Q = {1: (2, 4), 2: (2, 4), 3: (1, 3), 4: (4, 6), 5: (3, 5), 6: (3, 5), 7
 _Q2 = [False]                           # (make's q2, for _monsters)
 
 
+LAST_DEAL = {}                          # (deal test: the last deal's stair cards - for the tests)
+PUSH_REROLL = 0.75                      # (deal test, owner 2026-12-29: 2Q push blocks - a push block shutter or stair room
+                                        #  placed rolls a new one this often, else it stays as it is)
 LEVEL_TRIES = 25                        # (0.272: a level's walls dealt again, alone, this often - then its shape grown
 REGROWS = 6                             #  again, alone, up to REGROWS times - before all nine start over)
 
@@ -814,7 +817,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
     # ---- what the first quest has, level by level
     base = {}
     seen_e, seen_b, boss_tpl = {}, {}, {}
-    pool = []
+    pool, stair_pool = [], []
     minors = []
     for n, lv in lvls.items():
         rooms = {r.room_num: r for r in lv.rooms if r.room_num in lv.room_nums}
@@ -850,22 +853,22 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
                 info["zelda"] = (c, copy.deepcopy(r))
             elif r.room_type == T.GANON_ROOM:
                 info["ganon"] = (c, copy.deepcopy(r))
-            elif c != lv.entrance_room and not D.has_stairs(r):
+            elif c != lv.entrance_room:
+                # (deal test, owner 2026-12-29) every room a card - the stair rooms too, in their own pile
+                stair = D.has_stairs(r)
                 card = Card(r, c, n)
                 card.item_info = replace(r.item_info, item=Item(nothing), boss_sound=r.item_info.boss_sound.__class__(0))
-                act = A.BLOCK_DOOR if r.room_action == A.BLOCK_DOOR else A.NONE
+                act = A.BLOCK_DOOR if r.room_action == A.BLOCK_DOOR else \
+                    A.BLOCK_STAIRS if stair and r.room_action == A.BLOCK_STAIRS else A.NONE
                 card.secret_info = replace(r.secret_info, trigger=act)
                 card.enemy_info = EnemyInfo(Enemy.NOTHING)
-                if pushq and act == A.BLOCK_DOOR:
-                    from .dshuffle import _pushq
-                    _pushq(card, rng, D)
-                pool.append(card)
+                (stair_pool if stair else pool).append(card)
             if e != Enemy.NOTHING and (not e.is_boss or e == Enemy.RUPEE_BOSS) and not r.is_person \
                     and e != Enemy.HUNGRY_GORIYA \
                     and r.room_type not in (T.ZELDA_ROOM, T.GANON_ROOM):
                 info["groups"].append(r.enemy_info)
         base[n] = info
-    palettes = [(c.palette_0, c.palette_1) for c in pool]
+    palettes = [(c.palette_0, c.palette_1) for c in pool + stair_pool]
     # (2Q logic) each level's stair rooms: its item cellars, two per two-way transport, one per one-way one
     nstairs, oneways = dict(STAIRS), {n: 0 for n in lvls}
     from . import mode
@@ -928,6 +931,80 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
             if n not in LAST_SNAKE:             #  level - Level 9's with the entry old man's room north of it; was
                 pick_way_in(n, geo[n][1], rng)  #  a shape's first square, and a quarter of all tries thrown out)
     layout = {n: geo[n][0] for n in lvls}
+    # ---- (deal test, owner 2026-12-29) the deal: the shapes' sizes known, each level's pile gets its way in, its
+    # people (kept as they were), its stair rooms (its count, from the stair rooms' pile - two more made a segment past
+    # the first), then the rest of the cards one by one: a random card to a random level with room left
+    deal_st, deal = {}, {n: [] for n in lvls}
+    # (a made stair room - a segment's, or a level short of stair cards: the quest's own stair rooms' layouts; every
+    #  stair and push block stair room with 2Q logic or 2Q push blocks)
+    seg_types = stair_types if (q2 or pushq) else \
+        sorted({(k.room_type, bool(k.movable_block)) for k in stair_pool}, key=lambda t: (int(t[0]), t[1])) or stair_types
+    spile = list(stair_pool)
+    rng.shuffle(spile)
+    slots = {}
+    for n in rng.sample(sorted(lvls), len(lvls)):
+        segs = geo[n][1]
+        size = sum(len(sg) for sg in segs)
+        fixed = 1 + len(base[n]["people"]) + (1 if base[n]["goriya"] else 0) \
+            + (2 if base[n]["zelda"] and base[n]["ganon"] else 0) + 2 * (len(segs) - 1)
+        mine = [k for k in spile if k.lv == n] if within else spile
+        # (the 2Q chute: one a level, only with a two-way transport of the level's own - else another card)
+        two_way = nstairs[n] - sum(1 for x in base[n]["cellars"] if x.room_type == T.ITEM_STAIRCASE) - oneways[n]
+        chutes = 1 if two_way >= 2 else 0
+        deal_st[n] = []
+        for k in list(reversed(mine)):
+            if len(deal_st[n]) >= nstairs[n]:
+                break
+            if k.room_type == T.VERTICAL_CHUTE_ROOM:
+                if not chutes:
+                    continue
+                chutes -= 1
+            deal_st[n].append(k)
+        for k in deal_st[n]:
+            spile.remove(k)
+        slots[n] = max(0, size - fixed - nstairs[n])
+    deal_seg = {}                               # (stair cards left: a segment's stair rooms first - 2Q Level 2's own
+    for n in rng.sample(sorted(lvls), len(lvls)):   #  transport is its segment's - made only past them)
+        mine = [k for k in spile if (k.lv == n or not within) and k.room_type != T.VERTICAL_CHUTE_ROOM]
+        deal_seg[n] = mine[:2 * (len(geo[n][1]) - 1)]   # (never the chute: a segment's transport is two-way)
+        for k in deal_seg[n]:
+            spile.remove(k)
+    LAST_DEAL.clear()                           # (the stair cards: dealt, left over; the stair rooms made)
+    LAST_DEAL.update(cards=len(stair_pool), need=sum(nstairs.values()), left=len(spile) if not within else None)
+    left = list(pool)
+    rng.shuffle(left)
+    for card in left:
+        open_ = [n for n in sorted(lvls) if len(deal[n]) < slots[n] and (not within or n == card.lv)]
+        if not open_:
+            if within:
+                continue
+            break
+        deal[rng.choice(open_)].append(card)
+
+    def room_of(card, c):                       # (a dealt card as a room on square c)
+        if pushq and (card.action == A.BLOCK_DOOR or D.has_stairs(card)) and rng.random() < PUSH_REROLL:
+            from .dshuffle import _pushq        # (2Q push block rooms: all push blocks for a shutter one, all stair
+            card = copy.deepcopy(card)          #  rooms - 2Q push block stairs too - for a stair one)
+            _pushq(card, rng, D)
+        return Room(room_num=c, walls=WallSet(north=WT.SOLID_WALL, east=WT.SOLID_WALL, south=WT.SOLID_WALL,
+                                              west=WT.SOLID_WALL),
+                    enemy_info=card.enemy_info, layout_info=card.layout_info, item_info=card.item_info,
+                    secret_info=card.secret_info, palette_0=card.palette_0, palette_1=card.palette_1)
+
+    def plain_room(c):                          # (no card left: a new plain room)
+        ok = [t for t in T if t not in (T.TURNSTILE_ROOM, T.GANON_ROOM, T.ZELDA_ROOM, T.ENTRANCE_ROOM,
+                                         T.DIAMOND_STAIR_ROOM, T.NARROW_STAIR_ROOM, T.SPIRAL_STAIR_ROOM)
+              and int(t) < 0x2A]
+        return _plain(c, rng.choice(ok), False, rng.choice(palettes), Room, WallSet, SecretInfo, ItemInfo,
+                      LayoutInfo, EnemyInfo, A, Enemy, Item, nothing, WT)
+
+    def fill_for(n):                            # (the level's dealt cards on its squares left, at random)
+        rs = rooms_of[n]
+        free = [c for sg in geo[n][1] for c in sg if c not in rs]
+        rng.shuffle(free)
+        cards = list(deal[n])
+        for c in free:
+            rs[c] = room_of(cards.pop(), c) if cards else plain_room(c)
     # (owner 2026-12-19) a shape's every part past the first (a part touching no other side to side) gets a transport
     # of its own; the level's own transports are its quest's (2Q Level 2's one only reached its separate part: none)
     blocks = {g: LevelBlock([Room.blank(i) for i in range(128)]) for g in GRIDS}
@@ -979,6 +1056,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
             where[(n, old)] = c
         # the segments' transports: segment i to segment i + 1
         seg_ends = []
+        sdealt = list(deal_seg[n])
         for a, b in zip(segs, segs[1:]):
             ea = [c for c in a if c not in rs]
             eb = [c for c in b if c not in rs]
@@ -986,7 +1064,10 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
                 raise Retry
             pair = [rng.choice(ea), rng.choice(eb)]
             for c in pair:
-                t, blk = rng.choice(stair_types)
+                if sdealt:
+                    rs[c] = room_of(sdealt.pop(), c)
+                    continue
+                t, blk = rng.choice(seg_types)
                 rs[c] = _plain(c, t, blk, rng.choice(palettes), Room, WallSet, SecretInfo, ItemInfo, LayoutInfo,
                                EnemyInfo, A, Enemy, Item, nothing, WT)
             seg_ends.append(pair)
@@ -1003,52 +1084,35 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
         # Level 9's $15): one end of a two-way transport for the counts, one way for the logic - Link comes up east of
         # the chute and leaves east (its east wall open, a bomb wall or a walk-through: z1rpg.q2shuffle), never
         # reaching its stairs; one a level at most, only with a two-way transport of the level's own to be
-        two_way = nstairs[n] - sum(1 for x in base[n]["cellars"] if x.room_type == T.ITEM_STAIRCASE) - oneways[n]
-        chute_ok = q2 and two_way >= 2
+        # (deal test, owner 2026-12-29: the chute from the pile, dealt only to a level that can have one - placed
+        #  first, where it fits: a room of the level east of it, not the way in, Zelda's or Ganon's)
+        dealt = sorted(deal_st[n], key=lambda k: k.room_type == T.VERTICAL_CHUTE_ROOM)   # (the chute popped first)
         for _ in range(nstairs[n]):
-            ok = free_cells()
+            if dealt:
+                r = room_of(dealt.pop(), 0)
+            else:                               # (short of stair cards: one made)
+                t, blk = rng.choice(seg_types)
+                r = _plain(0, t, blk, rng.choice(palettes), Room, WallSet, SecretInfo, ItemInfo, LayoutInfo,
+                           EnemyInfo, A, Enemy, Item, nothing, WT)
+            if r.room_type == T.VERTICAL_CHUTE_ROOM:
+                ok = free_cells(lambda c: nb(c).get("E") is not None and nb(c)["E"] != ent
+                                and not (nb(c)["E"] in rs and rs[nb(c)["E"]].room_type in (T.ZELDA_ROOM, T.GANON_ROOM)))
+            else:
+                ok = free_cells()
             if not ok:
                 raise Retry
             c = rng.choice(ok)
-            t, blk = rng.choice(stair_types + ([(T.VERTICAL_CHUTE_ROOM, True)] if chute_ok else []))
-            if t == T.VERTICAL_CHUTE_ROOM:
-                e_ = nb(c).get("E")
-                if e_ is None or e_ == ent or (e_ in rs and rs[e_].room_type in (T.ZELDA_ROOM, T.GANON_ROOM)):
-                    t, blk = rng.choice(stair_types)
-                else:
-                    chute_ok = False
-            rs[c] = _plain(c, t, blk, rng.choice(palettes), Room, WallSet, SecretInfo, ItemInfo, LayoutInfo,
-                           EnemyInfo, A, Enemy, Item, nothing, WT)
+            r.room_num = c
+            rs[c] = r
             st.append(c)
         stairs_of[n] = (st, seg_ends)
         rooms_of[n] = rs
         special[n] = set(rs)
     for n in sorted(lvls):
         special_for(n)
-    # ---- the pool
-    rng.shuffle(pool)
-    for n in DEAL_ORDER:
-        g, segs = geo[n]
-        rs = rooms_of[n]
-        mine = [k for k in pool if k.lv == n] if within else pool
-        for c in [c for s in segs for c in s]:
-            if c in rs:
-                continue
-            if mine:
-                card = mine.pop()
-                if within:
-                    pool.remove(card)
-                r = Room(room_num=c, walls=WallSet(north=WT.SOLID_WALL, east=WT.SOLID_WALL, south=WT.SOLID_WALL,
-                                                   west=WT.SOLID_WALL),
-                         enemy_info=card.enemy_info, layout_info=card.layout_info, item_info=card.item_info,
-                         secret_info=card.secret_info, palette_0=card.palette_0, palette_1=card.palette_1)
-            else:
-                ok = [t for t in T if t not in (T.TURNSTILE_ROOM, T.GANON_ROOM, T.ZELDA_ROOM, T.ENTRANCE_ROOM,
-                                                 T.DIAMOND_STAIR_ROOM, T.NARROW_STAIR_ROOM, T.SPIRAL_STAIR_ROOM)
-                      and int(t) < 0x2A]
-                r = _plain(c, rng.choice(ok), False, rng.choice(palettes), Room, WallSet, SecretInfo, ItemInfo,
-                           LayoutInfo, EnemyInfo, A, Enemy, Item, nothing, WT)
-            rs[c] = r
+    # ---- the pool (deal test: each level's dealt cards)
+    for n in sorted(lvls):
+        fill_for(n)
     # ---- the cellars
     def cellars_for(n):                     # (0.272: one level's - make's rebuild of a level uses it too)
         g, segs = geo[n]
@@ -1115,8 +1179,6 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
         and their squares - the other eight as they were."""
         g, segs = geo[n]
         size = sum(len(sg) for sg in segs)
-        kept = [rooms_of[n][c] for sg in segs for c in sg if c not in special[n]]
-        kept.sort(key=lambda r: r.item_info == ItemInfo(Item(nothing)))     # (rooms holding something kept first)
         others = set()
         for m in lvls:
             if m != n and geo[m][0] == g:
@@ -1133,18 +1195,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
         geo[n] = (g, seg)
         links.pop(n, None)
         special_for(n)
-        rs = rooms_of[n]
-        for c in [c for sg in seg for c in sg if c not in rs]:
-            if kept:
-                r = kept.pop(0)
-                r.room_num = c
-            else:
-                ok = [t for t in T if t not in (T.TURNSTILE_ROOM, T.GANON_ROOM, T.ZELDA_ROOM, T.ENTRANCE_ROOM,
-                                                 T.DIAMOND_STAIR_ROOM, T.NARROW_STAIR_ROOM, T.SPIRAL_STAIR_ROOM)
-                      and int(t) < 0x2A]
-                r = _plain(c, rng.choice(ok), False, rng.choice(palettes), Room, WallSet, SecretInfo, ItemInfo,
-                           LayoutInfo, EnemyInfo, A, Enemy, Item, nothing, WT)
-            rs[c] = r
+        fill_for(n)
         cellars_for(n)
         used = others | {c for sg in seg for c in sg}
         spots = [c for c in _holes_first(g, used, rng)]
