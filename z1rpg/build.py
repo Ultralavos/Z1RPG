@@ -325,7 +325,8 @@ def _build_seed(src, layout, seed, o, o0, d, hud, info, player, shown, options):
                 from . import damage
                 info["spoiler_text"] += damage.spoiler()
             info["spoiler_text"] = "\n".join(w for ln in info["spoiler_text"].rstrip("\n").split("\n")
-                                              for w in (SP.wrapped(ln, "    ") if len(ln) > SP.WIDTH else [ln])) + "\n"
+                                              for w in (SP.wrapped(ln, " " * (len(ln) - len(ln.lstrip()) + 4), "")
+                                                        if len(ln) > SP.WIDTH else [ln])) + "\n"
         return bytes(out)
     # (owner 2026-12-15) the overworld's own shuffles, in every build of the seed (ZORA's): the Armos, the any roads
     ow = {"armos": bool(o["armos"]), "anyroads": bool(o["anyroads"] and o["overworld"]), "seed": seed,
