@@ -1095,7 +1095,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
             put(rs[c], code)
             items[tag] = c
     # (owner 2026-12-21) the minor items: the quest's keys, bombs and rupees in one pool (0.246: their own counts);
-    # dealt level 1 to 9 and round again till dealt, each empty room that can hold
+    # dealt level 1 to 9 (mixed chaos: smallest level first) and round again till dealt, each empty room that can hold
     # one in turn - MINOR_DEAL's chance of one, then its kind (a kind the pool is out of: rolled again among what is
     # left); it drops when the room is cleared MINOR_DROP of the time (push-block rooms, rooms without monsters: it
     # stands)
@@ -1110,10 +1110,12 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
     # (owner 2026-12-26) the first sweep moves on to the next level once a level has MINOR_FIRST; the rooms it
     # skipped are rolled from level 1 the normal way, then the rounds as before
     skipped = set()
+    # (0.265, owner 2026-12-29) mixed chaos: the levels dealt smallest first (rooms; then level number)
+    order = sorted(lvls, key=lambda n: (len(rooms_of[n]), n)) if chaos else sorted(lvls)
     for _round in range(301):
         if not any(left.values()):
             break
-        for n in sorted(lvls):
+        for n in order:
             got = 0
             for c in sorted(rooms_of[n]):
                 r = rooms_of[n][c]
