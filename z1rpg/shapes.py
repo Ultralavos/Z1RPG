@@ -1785,7 +1785,8 @@ def _variety_pool(n, lv, base, lvls, replace) -> list:
             continue
         body = FRESH[code]
         for k in range(4):
-            if 3 <= qty[k] <= len(body) and heavy_in(body[:qty[k]]) <= LAG_CAP:
+            if 3 <= qty[k] <= len(body) and heavy_in(body[:qty[k]]) <= LAG_CAP \
+                    and any(m in MIX_KINDS for m in body[:qty[k]]):    # (never only bubbles or traps)
                 ei = replace(tpl, enemy=Enemy(code), count_index=k)
                 if ei not in out:
                     out.append(ei)
