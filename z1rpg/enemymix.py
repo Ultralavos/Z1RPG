@@ -7,7 +7,13 @@ ZORA's Shuffle Enemy Groups with the overworld's group and Level 9 in the deal, 
   - ZORA's bars: Lanmola, Wallmaster, Vire, Zol and Like Like never on the overworld, Lanmolas never in the layouts
     they crash in, no blue Moblin (or any palette-3 monster) on a screen with a rock or gravestone to push.
 
-The bosses stay (z1rpg's boss shuffle is its own option). Each build of the seed draws the same deal (the logic
+The bosses (gambit-test, owner 2026-12-29): ZORA's Randomize Boss Groups (B40) as part of the shuffle - the seven
+boss pictures (Dodongo, Gleeok, Aquamentus, Gohma, Manhandla, Digdogger, Patra) dealt again into the three boss
+picture sets, one of Aquamentus, Manhandla or Digdogger (the special) into the common set every level loads (RPG off and no
+relics only: common_free); every
+boss room draws again from the bosses its level's set now holds (boss_deal: the dungeon plan redraws them, before
+the logic's check - dshuffle.redraw_bosses; apply packs the pictures). z1rpg's boss shuffle (ZORA's B34) is still
+its own option, before it. Each build of the seed draws the same deal (the logic
 reads it too: only Pols Voice blocks its walk, and Link always has a sword).
 
 A blue Moblin in a level keeps the overworld's colors (owner 2026-12-15, as the Gambitomizer's): InitObject's health
@@ -19,7 +25,41 @@ from . import rom as R, space
 INIT_AT, INIT_BYTES = 0xFD67, bytes.fromhex("9d8504")      # bank 7: InitObject's STA ObjHP,X
 
 
-def apply(out: bytearray, src: bytes, seed) -> dict:
+def common_free() -> bool:
+    """(gambit-test, owner 2026-12-29) The common block's tiles (background patterns $30-$4F, ZORA's boss expansion)
+    are Z1RPG's own with RPG on (the stat icons, the stick, the HUD's) and with the Relics flag ($40-$4D): the special
+    boss goes there only with RPG off and no relics."""
+    from . import mode, relics
+    return not mode.RPG and not relics.ON
+
+
+def boss_deal(seed, common: bool):
+    """(gambit-test, owner 2026-12-29) ZORA's PS-BGRP-01 boss deal for the seed - the same in every build of it.
+    common: ZORA's own (a special - Aquamentus, Manhandla or Digdogger - in the common block, and what else fits);
+    else the seven dealt into blocks A, B, C alone (each drawing a block of those it fits; one that fits none sits the
+    seed out - 136 tiles for 136), dealt again till each holds one (C, Level 9's 8 tiles: Patra or Digdogger)."""
+    from .rando import _paths
+    _paths()
+    from gambit import mix as MX
+    import zora.generate.steps.randomize_boss_groups as RBG
+    rng = MX._Rng(f"z1rpg {seed} boss deal")
+    if common:
+        return RBG.deal_bosses(rng)
+    while True:
+        free = list(RBG.BLOCK_FREE_TILES[:3])
+        blocks = {g: [] for g in RBG.GROUPS}
+        for boss in RBG.BOSS_ORDER:
+            fits = [k for k in range(3) if RBG.BOSSES[boss].cost <= free[k]]
+            if not fits:                        # (136 tiles for 136: one that no longer fits sits the seed out)
+                continue
+            k = fits[rng.below(len(fits))]
+            free[k] -= RBG.BOSSES[boss].cost
+            blocks[k].append(boss)
+        if all(blocks[k] for k in range(3)):
+            return RBG.BossDeal(None, blocks)
+
+
+def apply(out: bytearray, src: bytes, seed, bosses=None) -> dict:
     """The Gambitomizer's gambit.mix.apply, but over all four room grids (z1rpg.levels: any level in any grid; ZORA's
     reader wants levels 1-6 in one block and 7-9 in another, so it reads the game with the first quest's pointers -
     grids 1 and 2 its blocks, 3 and 4 its second quest's - and every room of the four is drawn again: a room's new
@@ -87,6 +127,27 @@ def apply(out: bytearray, src: bytes, seed) -> dict:
         gw.overworld_wizzrobe_patch = staged.red_wizzrobe_overworld
         gw.object_type_operand_873d = SEG.OBJECT_TYPE_OPERAND
         new = bytearray(serialize_to_rom(gw, snap))
+        boss_bytes = []
+        if bosses is not None:                  # (gambit-test, owner 2026-12-29: ZORA's PS-SPR-02 pack, the seed's deal -
+                                                #  bosses: its common block or not, as the dungeon plan drew it)
+            import zora.generate.steps.randomize_boss_groups as RBG
+            sb = Staged()
+            RBG.pack_bosses(gw, boss_deal(seed, bosses), sb)
+            for block, offset, data in sb.tiles:
+                gw.sprites.write_tile(block, offset, data)
+            for offset, value in sorted(sb.frames.items()):
+                gw.enemies.set_frame_bytes(offset, [value])
+            if sb.aquamentus_tiles is not None:
+                gw.enemies.aquamentus_tile_layout_table = sb.aquamentus_tiles
+                gw.enemies.aquamentus_sprite_ptr = sb.aquamentus_open_mouth
+            if sb.gleeok_body_tiles is not None:
+                gw.enemies.gleeok_body_tiles = sb.gleeok_body_tiles
+                gw.enemies.gleeok_head_sprite_ptr_a = sb.gleeok_neck
+                gw.enemies.gleeok_head_sprite_ptr_b = sb.gleeok_head
+                gw.enemies.gleeok_head_sprite_ptr_c = sb.frames[RBG.GLEEOK_HEAP_OFFSET]
+            new2 = bytearray(serialize_to_rom(gw, snap))
+            boss_bytes = [i for i in range(len(new)) if new2[i] != new[i]]
+            new = new2
     finally:
         SEG.pack_enemies = pack0
     # (grids 3 and 4: the reader's second quest, which no level reads - written here)
@@ -101,6 +162,8 @@ def apply(out: bytearray, src: bytes, seed) -> dict:
     clash = [i for i in changed if (i - R.HEADER) // R.BANK_SIZE not in (3, 6) and out[i] != src[i]
              and i not in lists]                # (0.267: enemy variety's mixed lists - redrawn here too)
     assert not clash, ("enemy shuffle over Z1RPG's bytes", [hex(i) for i in clash[:8]])
+    bclash = [i for i in boss_bytes if out[i] != src[i]]   # (the boss pictures and frames: the game's own till now)
+    assert not bclash, ("boss pictures over Z1RPG's bytes", [hex(i) for i in bclash[:8]])
     for i in changed:
         out[i] = new[i]
     _moblin(out)
@@ -113,7 +176,8 @@ def apply(out: bytearray, src: bytes, seed) -> dict:
             c.append(SEG.WALLMASTER_GORIYA_TILE)
         hungry[g] = c or [SEG.GORIYA_FALLBACK_TILE]
     return dict(groups={g: [e.name for e in deal.members(g)] for g in sorted(deal.groups)}, seed=deal.seed.name,
-                rooms=redrawn, bytes=len(changed), hungry=hungry)
+                rooms=redrawn, bytes=len(changed), hungry=hungry,
+                bosses=bosses)
 
 
 def _moblin(out: bytearray) -> None:

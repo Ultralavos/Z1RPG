@@ -1084,6 +1084,8 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             layout = dict(SPREAD)
         # (owner 2026-12-15) the boss shuffle and Shuffle Ganon and Zelda, ZORA's, after the rooms
         tiers = _shuffle_bosses(world, rng) if o["bosses"] else {}
+        if o.get("bossdeal") is not None:       # (gambit-test, owner 2026-12-29: the enemy shuffle's boss groups)
+            redraw_bosses(world, o["bossdeal"], rng)
         if o["ganonzelda"] != "no":
             from . import ganonzelda
             try:
@@ -1139,9 +1141,9 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
                      for lv in world.levels] if o["bosses"] else []
         p = {"bank5": _variety_bytes(src) if o.get("variety") else [],
              "bank6": [(a, bytes(h[R.off(6, a):R.off(6, a) + n])) for a, n in regions] + dest_bytes,
-             "bank3": boss_ptrs, "tiers": tiers,
+             "bank3": boss_ptrs, "tiers": tiers, "bossdeal": o.get("bosscommon") if o.get("bossdeal") is not None else None,
              "extras": extras, "tri": {n: v["tri"] for n, v in starts.items()}, "where": where,
-             "options": o, "ways": ways, "stairs": stairs, "layout": layout, "cellars": cellars, "muggers": muggers,
+             "options": {k: v for k, v in o.items() if k not in ("bossdeal", "bosscommon")}, "ways": ways, "stairs": stairs, "layout": layout, "cellars": cellars, "muggers": muggers,
              "chaos": dict(shapes.LAST_CHAOS) if o["dungeons"] == "mixed" else None, "people": ppl,
              "hidden": not q2 and mode.RPG,                  # (spread_1q: Level 5's room off the map, his own stat old man)
              "goriya_tiles": people.tiles_for({L.level_num: L.enemy_sprite_set.name for L in world.levels},
@@ -1284,6 +1286,36 @@ def _shuffle_bosses(world, rng) -> dict:
             boss = rng.choice(ok)
             r.enemy_info = EnemyInfo(Enemy(boss), 0)
     return out
+
+
+def redraw_bosses(world, deal, rng) -> int:
+    """(gambit-test, owner 2026-12-29) ZORA's PS-BGRP-03 on the dungeon plan's rooms: every boss room of the levels
+    (count bits 0) draws again from the bosses the seed's deal (z1rpg.enemymix.boss_deal) put in its old boss's set,
+    and the special in the common set - drawn again while the layout bars it (ZORA's bars, and _barred's).
+    Before the logic's check, so a Gohma (the bow) or a Digdogger (the recorder) where it lands is read."""
+    import zora.generate.steps.randomize_boss_groups as RBG
+    from zora.model.rooms import EnemyInfo
+    n = 0
+    for lv in world.levels:
+        rooms = {r.room_num: r for r in lv.rooms}
+        for c in lv.room_nums:
+            r = rooms[c]
+            g = RBG.OLD_BOSS_GROUPS.get(r.enemy_info.enemy.value)
+            if g is None:
+                continue
+            choices = deal.widened(g)
+            was = r.enemy_info
+            for _ in range(200):
+                pick = choices[rng.randrange(len(choices))]
+                if RBG.is_boss_pick_barred(pick, int(r.room_type), r.movable_block):
+                    continue
+                r.enemy_info = EnemyInfo(pick)
+                if not _barred(r):
+                    break
+            else:
+                r.enemy_info = was
+            n += 1
+    return n
 
 
 def roar(world) -> None:
