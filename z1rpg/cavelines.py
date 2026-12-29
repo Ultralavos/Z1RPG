@@ -41,6 +41,7 @@ LINES = {
            ("THESE WILL BE TRUE, BUT WILL THEY BE HELPFUL?", None),
            ("PAY ME AND I'LL TELL YOU SOMETHING POSSIBLY USEFUL", None)],
 }
+HOLES = []                                      # (what the old quotes' places have left: [start, end))
 POVERTY = {0x23: 5, 0x21: 25, 0x22: 60}         # (small, medium, large: each below)
 RICH = {0x23: 15, 0x21: 40, 0x22: 130}          # (each above)
 
@@ -91,7 +92,10 @@ def apply(rom: bytearray, seed, rpg: bool) -> dict:
         rows = text.split("/") if "/" in text else wrap(text)     # ("/": the owner's own line breaks)
         assert len(rows) <= 3 and all(len(r) <= 24 for r in rows), text
         data[q] = words(rows)
-    spans = sorted(_span(rom, q) for q in said)
+    from .goriyaquote import GORIYA_QUOTE
+    freed = [GORIYA_QUOTE] + ([0x00, 0x06] if rpg else [])     # (RPG on: the wood sword and letter caves' own
+    spans = sorted(_span(rom, q) for q in list(said) + freed)  #  words are never said - z1rpg.cavequote's instead)    # (0.266: the Goriya's old words' place
+                                                                           #  too - z1rpg.goriyaquote takes from HOLES)
     free = []                                   # [start, end) - the old words' places, touching ones merged
     for at, n in spans:
         if free and free[-1][1] == at:
@@ -112,4 +116,5 @@ def apply(rom: bytearray, seed, rpg: bool) -> dict:
         rom[o:o + len(d)] = d
         t = R.off(1, quotes.QUOTES + 2 * q)
         rom[t:t + 2] = bytes([at & 0xFF, at >> 8])
+    HOLES[:] = [h for h in free if h[1] > h[0]]
     return said

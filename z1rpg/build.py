@@ -587,11 +587,11 @@ def _build_rpg(src, layout, seed, plan, player, dungeons, ow, final) -> bytes:
     shopquote.apply(out, bool(gambit_rpg.CUR))  # (0.234, owner 2026-12-22: E12's and C16's shops' words)
     gambit_rpg.hook(out)                        # (the test branch: GSR from InitCave)
     gambit_rpg.price_hook(out)                  # (the test branch: an item mugger's price row)
-    from . import goriyaquote
-    goriyaquote.reserve(out)                    # (0.263: the hungry Goriya's words, filled at the end)
     from . import cavelines
     cavelines.apply(out, seed, True)            # (0.262, owner 2026-12-28: the caves' everyday words, one of each list)
-    quotes.finish(out)
+    from . import goriyaquote
+    goriyaquote.reserve(out)                    # (0.263: the hungry Goriya's words, filled at the end - 0.266: in
+    quotes.finish(out)                          #  what cavelines left of the old quotes' places)
     tweaks.apply(out, choices["sword_pieces"])
     if dungeons is not None:
         dshuffle.install(out, dungeons)
@@ -698,11 +698,11 @@ def _build_vanilla(src: bytes, layout: dict = None, seed: int = 0, plan: dict = 
     shopquote.apply(out, gamb)                  # (0.234, owner 2026-12-22: E12's and C16's shops' words)
     if gamb:
         gambitize.reserve(out)
-    from . import goriyaquote
-    goriyaquote.reserve(out)                    # (0.263: the hungry Goriya's words, filled at the end)
     from . import cavelines
     cavelines.apply(out, seed, False)           # (0.262, owner 2026-12-28: the caves' everyday words, one of each list)
-    quotes.finish(out)
+    from . import goriyaquote
+    goriyaquote.reserve(out)                    # (0.263: the hungry Goriya's words, filled at the end - 0.266: in
+    quotes.finish(out)                          #  what cavelines left of the old quotes' places)
     if dungeons is not None:
         dshuffle.install(out, dungeons)
         dshuffle.exit_hook(out, bool(dungeons.get("extras")))
