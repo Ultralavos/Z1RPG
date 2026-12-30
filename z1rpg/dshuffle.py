@@ -997,7 +997,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             from . import mode as _m            #  door north: taken from, they are gone)
             if not _m.RPG:
                 return set()
-            return set(ppl["stat"].values()) if ppl else set(people.stat_list("2Q" if q2 else "1Q"))
+            return {x for x in ppl["stat"] if x} if ppl else set(people.stat_list("2Q" if q2 else "1Q"))
         shapes_mod.EXTRA_STAIRS.clear()
         ic_info = {}
         ppl = None
@@ -1777,8 +1777,8 @@ def setup(p: dict) -> dict:
         trade.SCREEN_QUEST[:] = list(trade.SCREEN_QUEST) + list(p.get("screen_quest", ()))
     elif mode.RPG and p.get("layout"):          # (0.273: random shapes - a 1Q stat old man may have a door north)
         from . import people as _pp
-        stat = p["people"]["stat"].values() if p.get("people") else _pp.stat_list("1Q")
-        rando.PASS_PEOPLE[:] = [(lv, move(p, lv, rm)) for lv, rm in stat]
+        stat = p["people"]["stat"] if p.get("people") else _pp.stat_list("1Q")
+        rando.PASS_PEOPLE[:] = [(x[0], move(p, x[0], x[1])) for x in stat if x]
     if p.get("people"):                         # (owner 2026-12-19: a stat old man in a hungry Goriya's old room)
         rando.PASS_PEOPLE.extend((lv, move(p, lv, rm)) for lv, rm in p["people"]["pass"])
     rando.LAYOUT.update(p.get("layout") or {})
