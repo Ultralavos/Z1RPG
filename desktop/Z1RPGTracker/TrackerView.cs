@@ -750,6 +750,7 @@ namespace Z1RPGTracker
             Blockers(g);
             Box(g, new RectangleF(area.Right + 8, BY + 24, LW + 6, 8 * (RH + DG) + 28), Panel, Edge);
             LevelColumn(g, S.Cur, area.Right + 14, BY + 28);
+            var doorHits = new List<Hit>();     // (owner 2026-12-30: over the rooms - their wider spots reach into both)
             for (int rm = 0; rm < 64; rm++)
             {
                 int c = rm % 8, rw = rm / 8;
@@ -790,9 +791,10 @@ namespace Z1RPGTracker
                 h.Down = () => PickRoomItem(k2);
                 h.Mid = () => { string o; S.RoomMark.TryGetValue(k2, out o); if (o == "circle") S.RoomMark.Remove(k2); else S.RoomMark[k2] = "circle"; Done(); };
                 // its doors: east and south
-                if (c < 7) Door(g, "h" + key, new RectangleF(r.Right, r.Y + 3, DG, RH - 6), true);
-                if (rw < 7) Door(g, "v" + key, new RectangleF(r.X + 3, r.Bottom, RW - 6, DG), false);
+                if (c < 7) doorHits.Add(Door(g, "h" + key, new RectangleF(r.Right, r.Y + 3, DG, RH - 6), true));
+                if (rw < 7) doorHits.Add(Door(g, "v" + key, new RectangleF(r.X + 3, r.Bottom, RW - 6, DG), false));
             }
+            foreach (var dh in doorHits) { hits.Remove(dh); hits.Add(dh); }
         }
 
         // (owner 2026-12-17) what blocks each level: three boxes a level, three levels a row, above the notes
@@ -837,7 +839,7 @@ namespace Z1RPGTracker
             }
         }
 
-        void Door(Graphics g, string key, RectangleF r, bool east)
+        Hit Door(Graphics g, string key, RectangleF r, bool east)
         {
             int d; S.Doors.TryGetValue(key, out d);
             var c = r;
@@ -855,16 +857,18 @@ namespace Z1RPGTracker
                     if (d == 2) using (var k = new SolidBrush(Color.Black)) g.FillEllipse(k, c.X + c.Width / 2 - 1.5f, c.Y + c.Height / 2 - 1.5f, 3, 3);
                 }
             string k2 = key;
-            var hit = new RectangleF(c.X - 1, c.Y - 1, c.Width + 2, c.Height + 2);
+            // (owner 2026-12-30) the spot to click a little thicker: 5 more each side across the gap, into the rooms
+            var hit = east ? new RectangleF(c.X - 5, c.Y - 1, c.Width + 10, c.Height + 2)
+                           : new RectangleF(c.X - 1, c.Y - 5, c.Width + 2, c.Height + 10);
             // (owner 2026-12-18) click: open on / off; right click: a wall on / off; middle click: a key door on / off;
-            // the mouse wheel: the others in turn (bombed, shutter, walk through)
+            // the mouse wheel: the others in turn (locked - owner 2026-12-30 -, bombed, shutter, walk through)
             Action<int> flip = v => { int o; S.Doors.TryGetValue(k2, out o); if (o == v) S.Doors.Remove(k2); else S.Doors[k2] = v; Done(); };
             Action<int> turn = dir =>
             {
-                int[] others = { 0, 3, 4, 6 };
+                int[] others = { 0, 2, 3, 4, 6 };
                 int o; S.Doors.TryGetValue(k2, out o);
                 int i = System.Array.IndexOf(others, o);
-                int n = i < 0 ? (dir > 0 ? 1 : 3) : (i + dir + others.Length) % others.Length;
+                int n = i < 0 ? (dir > 0 ? 1 : others.Length - 1) : (i + dir + others.Length) % others.Length;
                 if (others[n] == 0) S.Doors.Remove(k2); else S.Doors[k2] = others[n];
                 Done();
             };
@@ -872,6 +876,7 @@ namespace Z1RPGTracker
             hd.Mid = () => flip(2);
             hd.Up = () => turn(1);
             hd.Down = () => turn(-1);
+            return hd;
         }
 
         void PickRoomType(string room, string shot = null)
