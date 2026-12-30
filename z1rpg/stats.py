@@ -66,6 +66,8 @@ SAVED = 0x6422                          # saved copy
 N_STATS = 16
 T = 0x6432                              # scratch
 HPL, HPH, MHL, MHH, MP, MMP, LV, XPL, XPH, STR, INT, DEF, QSEL = (STATS + k for k in range(13))
+LASTR = 0x0191                          # (0.279) RAM: the roar test's last answer (bit 0) - the stack page's unused bottom
+                                        #  (z1rpg.roarhud's ROARF with RPG off, which this is never with)
 ROAR_TILES = (0x1B, 0x18, 0x0A, 0x1B)  # (owner 2026-12-15) R O A R: the XP number's place while a room roars   # (QSEL: z1rpg.quest)
 RB = T                                  # the row's 10 tiles
 NUML, NUMH, DG, CUR, TMP, TMP2 = T + 10, T + 11, T + 12, T + 17, T + 18, T + 19
@@ -713,7 +715,8 @@ def _routines(a: Asm, g: Gate):
     a.b(0xA9, SLASH).abs(0x20, "putc"); num8(MMP); a.b(0x60)
     a.label("rw_2").b(0xC0, 0x02).br(0xD0, "rw_3")
     icon(4); num8(STR); at(4); icon(2); num8(LV); a.b(0x60)
-    a.label("rw_3").b(0xC0, 0x03).br(0xD0, "rw_4")
+    a.label("rw_3").b(0xC0, 0x03).br(0xF0, "rw_3g").abs(0x4C, "rw_4")   # (0.279: past a branch's reach)
+    a.label("rw_3g")
     icon(6)
     a.abs(0x20, "deft").abs(0x8D, NUML).b(0xA9, 0x00).abs(0x8D, NUMH).abs(0x20, "putn")
     at(4); icon(3)
@@ -726,12 +729,17 @@ def _routines(a: Asm, g: Gate):
     # ROARQ: carry set while the room roars - in a level, the room's sound bits (its item byte, WRAM $6A7E + room:
     # bits 6-5) and the level's boss alive (its boss room's memory, ($6BAF) + $6BBC, not bits 7-6 both set: the
     # game's own test, CheckBossSoundEffectUW); X, Y used
-    a.label("roarq").b(0xA5, 0x10).br(0xF0, "rq_n").b(0xA4, 0xEB).abs(0xB9, 0x6A7E).b(0x29, 0x60).br(0xF0, "rq_n")
+    # (0.279, SirLinkalot 2026-12-30: ROAR on the overworld after going into Level 9 and out) asked only in play or
+    # scrolling ($12 5 / 7) - going in, the level's number is set while $EB is still the overworld screen and $6A7E
+    # still the overworld's (the graveyard's bits read as a roar); else the last answer (LASTR)
+    a.label("roarq").b(0xA5, 0x12, 0xC9, 0x05).br(0xF0, "rq_g").b(0xC9, 0x07).br(0xF0, "rq_g")
+    a.abs(0xAD, LASTR).b(0x4A, 0x60)
+    a.label("rq_g").b(0xA5, 0x10).br(0xF0, "rq_n").b(0xA4, 0xEB).abs(0xB9, 0x6A7E).b(0x29, 0x60).br(0xF0, "rq_n")
     a.b(0xA5, 0x00, 0x48, 0xA5, 0x01, 0x48)
     a.abs(0xAD, 0x6BAF).b(0x85, 0x00).abs(0xAD, 0x6BB0).b(0x85, 0x01).abs(0xAC, 0x6BBC)
     a.b(0xB1, 0x00, 0x29, 0xC0, 0x49, 0xC0, 0xAA)
-    a.b(0x68, 0x85, 0x01, 0x68, 0x85, 0x00, 0x8A).br(0xF0, "rq_n").b(0x38, 0x60)
-    a.label("rq_n").b(0x18, 0x60)
+    a.b(0x68, 0x85, 0x01, 0x68, 0x85, 0x00, 0x8A).br(0xF0, "rq_n").b(0xA9, 0x01).abs(0x8D, LASTR).b(0x38, 0x60)
+    a.label("rq_n").b(0xA9, 0x00).abs(0x8D, LASTR).b(0x18, 0x60)
     a.label("rw_4")
     icon(5); num8(INT)
     at(4); icon(7)
@@ -951,7 +959,8 @@ def _routines(a: Asm, g: Gate):
     a.label("rs1").b(0xC0, 0x01).br(0xD0, "rs2").abs(0xAD, MP).b(0x2A).abs(0x6D, MMP).b(0x60)
     a.label("rs2").b(0xC0, 0x02).br(0xD0, "rs3").abs(0xAD, STR).b(0x2A).abs(0x6D, LV).b(0x60)
     a.label("rs3").b(0xC0, 0x03).br(0xD0, "rs4").abs(0x20, "deft").b(0x2A).abs(0x6D, XPL).b(0x2A).abs(0x6D, XPH)
-    a.b(0x48).abs(0x20, "roarq").b(0x68, 0x69, 0x00, 0x60)
+    a.b(0x48).abs(0x20, "roarq").b(0x68).br(0x90, "rs3r").b(0x49, 0x5A)      # (0.279: the roar flips bits, not +1)
+    a.label("rs3r").b(0x60)
     a.label("rs4").abs(0xAD, INT).b(0x2A).abs(0x6D, LV).b(0x2A).abs(0x6D, XPL).b(0x2A).abs(0x6D, XPH).b(0x60)
     from . import rods, trade, mapcomp
     from .quest import helpers2
