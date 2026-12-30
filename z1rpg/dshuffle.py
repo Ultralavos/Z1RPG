@@ -1050,12 +1050,9 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             except shapes.Retry:
                 continue
             where = {k: v for k, v in where_s.items()}
-<<<<<<< HEAD
             MOVED.update({k: (k[0], v) for k, v in where_s.items()})   # (people stay in their level)
-=======
             if o["dungeons"] == "full":         # (0.275: the full room shuffle's rooms from other levels)
                 foreign = dict(shapes.LAST_FOREIGN)
->>>>>>> main
             muggers = [(n, where.get((n, c), c), st, am) for n, c, st, am in muggers]
             if q2:                              # (the 2Q tables' rooms: cellars and floor items as dealt)
                 keys = set(ex) | {(lv, rm) for lv, rms_ in rms.items() for rm in rms_}
