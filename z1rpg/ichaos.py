@@ -10,7 +10,7 @@ room's item gone, a new item cellar (a copy of the level's, or any level's) hold
 hungry Goriya's room). Z1RPG's own extras (a floor item past $1F, a quest item, the 2Q tables') stay where they are.
 
 Total chaos (owner 2026-12-20; "dlogic" "tchaos": the dungeon type's own quest otherwise): with the major item shuffle
-on, the dungeons' items of the mix (the major items; heart containers, maps and compasses shuffled anywhere - "yes") are
+on, the dungeons' items of the mix (the major items; heart containers shuffled anywhere - "yes") are
 dealt to the levels again: level 1 to 9 and round again, each a 50/50 roll for one more (seven a level at most), until
 all are dealt; items kept to their own level ("inside") stay in it. Every item then rolls floor or cellar as above. Each
 level also rolls its item squares: the centre one ($89, the Triforce's) stays, the other three are random squares of
@@ -31,8 +31,10 @@ def apply(world, rng, options: dict, keep=frozenset()) -> dict:
     total = bool(options.get("tchaos"))
     hearts, mapcomp = options.get("hearts", "no"), options.get("mapcomp", "no")
     ok_code = lambda c: c in MAJOR or (hearts != "no" and c == HEART) or (mapcomp != "no" and c in (MAP, COMPASS))
-    in_mix = lambda c: total and options.get("majors_on") and (
-        c in MAJOR or (hearts == "yes" and c == HEART) or (mapcomp == "yes" and c in (MAP, COMPASS)))
+    # (0.277, SirLinkalot 2026-12-30: never the maps and compasses - their code is the level's own, so one dealt to another level was read as
+    #  that level's: duplicates, and some missing. They stay in their level here; z1rpg.rando's shuffle ("yes") still
+    #  deals them anywhere)
+    in_mix = lambda c: total and options.get("majors_on") and (c in MAJOR or (hearts == "yes" and c == HEART))
     tpl = next((s for L in world.levels for s in L.staircase_rooms if s.room_type == T.ITEM_STAIRCASE), None)
     nothing = int(Item.NOTHING)
     out = {}
