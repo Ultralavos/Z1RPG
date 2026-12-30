@@ -415,6 +415,7 @@ def _doors(n, cells, deal, e, links, rng, D, vsolids, shapes: bool = False, swap
     """The level's walls ({cell: {side: wall}}, the one-way shutters' rooms) or None. shapes (z1rpg.shapes' 2Q
     logic): the rooms' monsters come after the walls - a shutter wherever a person, push block stairs, the hungry
     Goriya and the way in aren't (its room without monsters later: an open door); no one-way shutters."""
+    from .shapes import blocks_north as _bn     # (0.273: who may have a door north)
     from zora.model.enums import RoomAction as A, RoomType as T, Side, WallType as WT, Enemy
     from zora.model.room_grid import neighbor
     OPEN, SHUT, LOCK, BOMB, SOLID = WT.OPEN_DOOR, WT.SHUTTER_DOOR, WT.LOCKED_DOOR_1, WT.BOMB_HOLE, WT.SOLID_WALL
@@ -464,8 +465,8 @@ def _doors(n, cells, deal, e, links, rng, D, vsolids, shapes: bool = False, swap
         fixed = []
         if card.room_type == T.NARROW_STAIR_ROOM:
             fixed.append((E, SOLID, SOLID))
-        if card.enemy_info.is_person and card.room_action != A.MONEY_OR_LIFE:   # (owner 2026-12-19: a mugger may
-            fixed.append((N, SOLID, SOLID))                                         # have a door north)
+        if _bn(card):                           # (owner 2026-12-19: a mugger may have a door north - 0.273: a stat
+            fixed.append((N, SOLID, SOLID))     #  old man and the guardian too)
         if card.room_type == T.ZELDA_ROOM:
             fixed += [(N, SOLID, SOLID), (E, SOLID, SOLID), (W, SOLID, SOLID), (S, OPEN, SHUT)]
         if card.enemy_info.enemy == Enemy.HUNGRY_GORIYA:
@@ -572,8 +573,7 @@ def _doors(n, cells, deal, e, links, rng, D, vsolids, shapes: bool = False, swap
         ok_side = lambda c, sd: any(D.passes(deal[c].room_type, a, sd) for a in arr.get(c, ()))
         cand = [(c, sd) for c in sorted(seen) for sd in Side if nb(c, sd) is not None and nb(c, sd) not in seen
                 and deal[c].room_type != T.ZELDA_ROOM and deal[nb(c, sd)].room_type != T.ZELDA_ROOM
-                and not (deal[c].enemy_info.is_person and sd == N and c != guard
-                         and deal[c].room_action != A.MONEY_OR_LIFE)
+                and not (_bn(deal[c]) and sd == N and c != guard) and not (_bn(deal[nb(c, sd)]) and sd == S)
                 and not (guard is not None and c in (e, guard))]
         cand = [x for x in cand if ok_side(*x)] or cand
         if not cand:
@@ -597,9 +597,8 @@ def _doors(n, cells, deal, e, links, rng, D, vsolids, shapes: bool = False, swap
         if c == e or not mine or any(walls[c][sd] != SOLID for sd in mine):
             continue
         ok = [sd for sd in mine if deal[nb(c, sd)].room_type != T.ZELDA_ROOM and deal[c].room_type != T.ZELDA_ROOM
-              and not (deal[c].enemy_info.is_person and sd == N and deal[c].room_action != A.MONEY_OR_LIFE)
-              and not (deal[nb(c, sd)].enemy_info.is_person and sd == S
-                       and deal[nb(c, sd)].room_action != A.MONEY_OR_LIFE)
+              and not (_bn(deal[c]) and sd == N)
+              and not (_bn(deal[nb(c, sd)]) and sd == S)
               and not (deal[c].room_type == T.NARROW_STAIR_ROOM and sd == E)
               and not (deal[nb(c, sd)].room_type == T.NARROW_STAIR_ROOM and sd == W)
               and not (guard is not None and {guard, e} & {c, nb(c, sd)})]

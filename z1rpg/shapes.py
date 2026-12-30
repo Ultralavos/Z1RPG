@@ -180,6 +180,19 @@ BOSSES_2Q = {1: (2, 4), 2: (2, 4), 3: (1, 3), 4: (4, 6), 5: (3, 5), 6: (3, 5), 7
 _Q2 = [False]                           # (make's q2, for _monsters)
 
 
+NORTH_OK = set()                        # (0.273, z1rpg.dshuffle: (level, content room) of the people who may have a
+                                        #  door north - the stat old men; the guardian and the muggers always)
+
+
+def blocks_north(r) -> bool:
+    """(0.273, owner 2026-12-29) A person whose room's north is no way on: hint old men and bomb upgrade men - not the
+    stat old men (z1_north), the muggers or Level 9's guardian (gone once taken from / paid / the triforces had)."""
+    from zora.model.enums import RoomAction as A
+    from zora.model.levels import L9_ENTRY_PERSON
+    return bool(r.enemy_info.is_person) and not getattr(r, "z1_north", False) \
+        and r.room_action != A.MONEY_OR_LIFE and r.enemy_info.enemy != L9_ENTRY_PERSON
+
+
 LAST_DEAL = {}                          # (deal test: the last deal's stair cards - for the tests)
 PUSH_REROLL = 0.75                      # (deal test, owner 2026-12-29: 2Q push blocks - a push block shutter or stair room
                                         #  placed rolls a new one this often, else it stays as it is)
@@ -846,7 +859,10 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
                 else:
                     minors.append(code)
             if r.is_person:
-                info["people"].append((c, copy.deepcopy(r)))
+                pr = copy.deepcopy(r)
+                if (n, c) in NORTH_OK:          # (0.273: a stat old man - a door north allowed)
+                    pr.z1_north = True
+                info["people"].append((c, pr))
             elif e == Enemy.HUNGRY_GORIYA:
                 info["goriya"] = (c, copy.deepcopy(r))
             elif r.room_type == T.ZELDA_ROOM:
@@ -889,6 +905,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
     colors = color_candidates(world)            # (from the levels' own, before any change)
     geo_given = geo is not None
     regrow = False                              # (0.272: a level's shape grown again alone - geometry's shapes only)
+    reseat = False
     if geo is not None:                         # (the dungeon logic flag: the shapes given)
         geo = dict(geo)
         taken = {g: set() for g in GRIDS}
@@ -924,6 +941,9 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
         pairs = nine_pairs(src, max(list(need.values()) + [NINE_ALONE] + (list(PARTNER_Q2.values()) if q2 else [])))
         LAST_CHAOS.update(chaos_roll(rng, sizes, need, pairs, q2))
         geo, taken = geometry_mixed(rng, world, LAST_CHAOS, pairs)
+        for n in sorted(geo):                   # (0.273, owner 2026-12-29: mixed chaos too - the way in picked now
+            pick_way_in(n, geo[n][1], rng)      #  each shape has its level)
+        reseat = True                           # (a level failing its walls: its way in picked again, its shape kept)
     else:
         geo, taken = geometry(rng, q2)
         regrow = True
@@ -1036,7 +1056,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
         for old, r in sorted(base[n]["people"], key=lambda p_: p_[1].enemy != L9_ENTRY_PERSON):
             # (owner 2026-12-19: rooms north of a person are fine - a cut-off part gets a transport's end or a bomb
             # wall; was: never where the north door was the only way on)
-            ok = free_cells(lambda c: any(k in nb(c) for k in "EWS"))
+            ok = free_cells(lambda c: any(k in nb(c) for k in ("EWS" if blocks_north(r) else "NEWS")))
             if n == 9 and r.enemy == L9_ENTRY_PERSON:   # (0.135, owner 2026-12-17: directly north of the way in)
                 ok = [c for c in ok if c == ent - 16 and ent >= 16]
             if not ok:
@@ -1173,7 +1193,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
                 ns.room_num = spots.pop(0)
                 if ns.room_type == T.ITEM_STAIRCASE:
                     items[(n, old)] = ns.room_num
-    def rebuild_level(n):
+    def rebuild_level(n, new_shape=True):
         """(0.272, owner 2026-12-29) Level n alone again: its shape grown anew on its grid, the same rooms (the
         other levels' squares and cellars kept), its way in, people, stairs, its own dealt rooms back in, its cellars
         and their squares - the other eight as they were."""
@@ -1183,14 +1203,17 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
         for m in lvls:
             if m != n and geo[m][0] == g:
                 others |= {c for sg in geo[m][1] for c in sg} | {ns.room_num for ns in stairs_of[m]}
-        for _t in range(30):
-            try:
-                seg = grow(size, others, rng, free_start=True)
-            except Retry:
-                continue
-            break
-        else:
-            raise Retry
+        if new_shape:
+            for _t in range(30):
+                try:
+                    seg = grow(size, others, rng, free_start=True)
+                except Retry:
+                    continue
+                break
+            else:
+                raise Retry
+        else:                                   # (mixed chaos: the same shape, another way in)
+            seg = [list(sg) for sg in segs]
         pick_way_in(n, seg, rng)
         geo[n] = (g, seg)
         links.pop(n, None)
@@ -1213,9 +1236,9 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
     for n in sorted(lvls):
         # (0.272, owner 2026-12-29) a level whose walls can't be made is dealt its walls again, alone - the others
         # kept (was: all nine shapes thrown out)
-        for _try in range(LEVEL_TRIES * (1 + (REGROWS if regrow else 0))):
+        for _try in range(LEVEL_TRIES * (1 + (REGROWS if regrow or reseat else 0))):
             if _try and _try % LEVEL_TRIES == 0:        # (0.272, owner 2026-12-29: still none - the level's shape
-                rebuild_level(n)                        #  grown again, alone)
+                rebuild_level(n, regrow)                #  grown again, alone - mixed chaos: its way in picked again)
             keep = copy.deepcopy((rooms_of[n], special[n], links.get(n), budget))
             try:
                 if q2:                          # (2Q logic: the walls as z1rpg.q2shuffle makes them)
@@ -1253,6 +1276,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
     ways = {n: set(sections[n]) for n in lvls}
     _guardian(lvls, rooms_of, sections, special, where, rng, A, T, WT, Side)
     _guardian_north(lvls, rooms_of, sections, special, where, A, T, WT, Side)
+    _people_doors(rooms_of, A, Enemy, WT, Side)
     for n0 in lvls:                             # (0.269) no narrow stair room with a way in from the east: its stairs
         for r0 in rooms_of[n0].values():        #  fill the square inside that door (Link can't pass)
             if r0.room_type == T.NARROW_STAIR_ROOM and r0.walls[Side.EAST] != WT.SOLID_WALL:
@@ -1437,8 +1461,7 @@ def _guardian(lvls, rooms_of, sections, special, where, rng, A, T, WT, Side):
     ok = [c for c in sorted(secs[sec_of[ganon]]) if c not in special and c not in secs
           and not rs[c].is_person and rs[c].room_action not in (A.BLOCK_STAIRS, A.BLOCK_DOOR)
           and rs[c].room_type not in (T.ZELDA_ROOM, T.GANON_ROOM)
-          and rs[c].walls[Side.NORTH] == WT.SOLID_WALL
-          and any(rs[c].walls[sd] != WT.SOLID_WALL for sd in (Side.SOUTH, Side.EAST, Side.WEST))
+          and any(rs[c].walls[sd] != WT.SOLID_WALL for sd in Side)     # (0.273: his north may be a door)
           and not (rs[c].room_type == T.NARROW_STAIR_ROOM and rs[g].walls[Side.EAST] != WT.SOLID_WALL)]   # (0.269:
           # its stairs block its east - Static Scenery seed 1094887483's Level 9: an east door Link couldn't pass)
     if not ok:
@@ -1521,10 +1544,11 @@ def _guardian_north(lvls, rooms_of, sections, special, where, A, T, WT, Side):
 
     def can_open(x, sd):                        # (not the way in's own sides; no person's north)
         m = neighbor(x, sd)
-        return x != w and m != w and not (rs[x].is_person and sd == Side.NORTH) \
-            and not (rs[m].is_person and sd == Side.SOUTH) \
+        return x != w and m != w and not (blocks_north(rs[x]) and sd == Side.NORTH) \
+            and not (blocks_north(rs[m]) and sd == Side.SOUTH) \
             and not (rs[x].room_type == T.NARROW_STAIR_ROOM and sd == Side.EAST) \
-            and not (rs[m].room_type == T.NARROW_STAIR_ROOM and sd == Side.WEST)
+            and not (rs[m].room_type == T.NARROW_STAIR_ROOM and sd == Side.WEST) \
+            and T.ZELDA_ROOM not in (rs[x].room_type, rs[m].room_type)    # (0.273: Zelda's only door: Ganon's)
     seen = reached()
     while not cells <= seen:                    # the rooms cut off: a wall to the reached ones opened
         pair = next(((x, sd) for x in sorted(seen) for sd in Side
@@ -1533,9 +1557,9 @@ def _guardian_north(lvls, rooms_of, sections, special, where, A, T, WT, Side):
             raise Retry
         x, sd = pair
         m = neighbor(x, sd)
-        rs[x].walls[sd] = WT.SHUTTER_DOOR if x == c else WT.OPEN_DOOR
-        rs[m].walls[sd.opposite] = WT.SHUTTER_DOOR if m == c else WT.OPEN_DOOR
-        seen = reached()
+        rs[x].walls[sd] = WT.SHUTTER_DOOR if x == c or rs[x].room_type == T.GANON_ROOM else WT.OPEN_DOOR
+        rs[m].walls[sd.opposite] = WT.SHUTTER_DOOR if m == c or rs[m].room_type == T.GANON_ROOM else WT.OPEN_DOOR
+        seen = reached()                        # (0.273: Ganon's doors shutters, as everywhere)
     for sd in (Side.NORTH, Side.EAST, Side.WEST):
         if r.walls[sd] != WT.SOLID_WALL:
             r.walls[sd] = WT.SHUTTER_DOOR
@@ -1543,6 +1567,36 @@ def _guardian_north(lvls, rooms_of, sections, special, where, A, T, WT, Side):
             if m in rs:                         #  shutter (was whatever it rolled - a locked door, a bomb wall)
                 rs[m].walls[sd.opposite] = WT.OPEN_DOOR
     r.secret_info = replace(r.secret_info, trigger=A.ALL_DEAD)
+
+
+def _people_doors(rooms_of, A, Enemy, WT, Side):
+    """(0.273, owner 2026-12-29) The people's doors, last: no shutter in a stat old man's or a hungry Goriya's room
+    (open doors); every door of a mugger's room a shutter (they open once he is paid); no shutter south in Level 9's
+    guardian's room; a stat old man's or a mugger's north no bomb wall or walk-through (an open door / a shutter -
+    the room beyond's side open)."""
+    from zora.model.levels import L9_ENTRY_PERSON
+    from zora.model.room_grid import neighbor
+    BOMBISH = (WT.BOMB_HOLE, WT.WALK_THROUGH_WALL_1, WT.WALK_THROUGH_WALL_2)
+    for n, rs in rooms_of.items():
+        for c, r in rs.items():
+            stat = getattr(r, "z1_north", False)
+            mugger = r.room_action == A.MONEY_OR_LIFE
+            goriya = r.enemy_info.enemy == Enemy.HUNGRY_GORIYA
+            if (stat or mugger) and r.walls[Side.NORTH] in BOMBISH:
+                m = neighbor(c, Side.NORTH)
+                r.walls[Side.NORTH] = WT.OPEN_DOOR
+                if m in rs:
+                    rs[m].walls[Side.SOUTH] = WT.OPEN_DOOR
+            for sd in Side:
+                w = r.walls[sd]
+                if w == WT.SOLID_WALL:
+                    continue
+                if mugger:                      # (a mugger first: 2Q's stat list holds his room too)
+                    r.walls[sd] = WT.SHUTTER_DOOR
+                elif (stat or goriya) and w == WT.SHUTTER_DOOR:
+                    r.walls[sd] = WT.OPEN_DOOR
+                elif r.enemy_info.enemy == L9_ENTRY_PERSON and sd == Side.SOUTH and w == WT.SHUTTER_DOOR:
+                    r.walls[sd] = WT.OPEN_DOOR
 
 
 def _way_in(tpl, c):
@@ -1630,7 +1684,7 @@ def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy, bu
         fixed = []
         if r.room_type == T.NARROW_STAIR_ROOM:
             fixed.append(("E", SOLID, SOLID))
-        if r.is_person:
+        if blocks_north(r):                     # (0.273: hint old men, bomb upgrade men)
             fixed.append(("N", SOLID, SOLID))
         if r.room_type == T.ZELDA_ROOM:
             fixed += [("N", SOLID, SOLID), ("E", SOLID, SOLID), ("W", SOLID, SOLID), ("S", OPEN, SHUT)]
@@ -1745,7 +1799,7 @@ def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy, bu
             ways.append(c)
             budget[0] -= 1
     def _move_person(seen):
-        blk = [c for c in sorted(seen) if rs[c].is_person and rs[c].room_action != A.MONEY_OR_LIFE
+        blk = [c for c in sorted(seen) if blocks_north(rs[c])
                and nbr(c, "N") is not None and nbr(c, "N") not in seen]
         to = [t for t in sorted(seen) if t not in special and t not in ways and not rs[t].is_person
               and rs[t].room_type not in (T.ZELDA_ROOM, T.GANON_ROOM) and rs[t].enemy_info.enemy != Enemy.HUNGRY_GORIYA
@@ -1762,7 +1816,7 @@ def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy, bu
             pof = {c: w for w in ways for c in flood([w])} if len(ways) > 1 else {}
             cand = [(c, k) for c in sorted(now) for k in S2 if nbr(c, k) is not None and nbr(c, k) not in now
                     and leaves(c, k) and pof.get(nbr(c, k)) in (None, pof.get(c))
-                    and not (rs[c].is_person and k == "N" and rs[c].room_action != A.MONEY_OR_LIFE)
+                    and not (blocks_north(rs[c]) and k == "N") and not (blocks_north(rs[nbr(c, k)]) and k == "S") and not (blocks_north(rs[nbr(c, k)]) and k == "S")
                     and rs[c].room_type != T.ZELDA_ROOM and rs[nbr(c, k)].room_type != T.ZELDA_ROOM
                     and not (rs[c].room_type == T.NARROW_STAIR_ROOM and k == "E")
                     and not (rs[nbr(c, k)].room_type == T.NARROW_STAIR_ROOM and k == "W")]
@@ -1802,7 +1856,7 @@ def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy, bu
                 and leaves(c, k) and partof.get(nbr(c, k)) in (None, partof.get(c))   # (0.221: the ways in's parts
                 # apart - 0.272, owner 2026-12-29: a room no way in reaches joins any one part)
                 and not (rs[c].room_type == T.ZELDA_ROOM) and not (rs[nbr(c, k)].room_type == T.ZELDA_ROOM)
-                and not (rs[c].is_person and k == "N" and rs[c].room_action != A.MONEY_OR_LIFE)
+                and not (blocks_north(rs[c]) and k == "N") and not (blocks_north(rs[nbr(c, k)]) and k == "S")
                 and not (rs[c].room_type == T.NARROW_STAIR_ROOM and k == "E")       # (its stairs block the east)
                 and not (rs[nbr(c, k)].room_type == T.NARROW_STAIR_ROOM and k == "W")]
         if not cand and swaps is not None:      # (owner 2026-12-19) only an old man's north leads on: he trades rooms
@@ -1832,7 +1886,7 @@ def _doors(n, segs, rs, links, vanilla_solids, rng, D, A, T, WT, Side, Enemy, bu
             continue
         ok = [k for k in S2 if nbr(c, k) is not None and own.get(nbr(c, k)) == own.get(c)
               and rs[nbr(c, k)].room_type != T.ZELDA_ROOM
-              and not (rs[c].is_person and k == "N") and not (rs[nbr(c, k)].is_person and k == "S")
+              and not (blocks_north(rs[c]) and k == "N") and not (blocks_north(rs[nbr(c, k)]) and k == "S")
               and not (rs[c].room_type == T.NARROW_STAIR_ROOM and k == "E")
               and not (rs[nbr(c, k)].room_type == T.NARROW_STAIR_ROOM and k == "W")]
         if not ok:

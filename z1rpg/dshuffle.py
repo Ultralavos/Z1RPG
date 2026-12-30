@@ -973,6 +973,12 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         shapes_mod = __import__("z1rpg.shapes", fromlist=["x"])
         shapes_mod.COUNT_CONTENT = bool(o.get("ichaos"))
         shapes_mod.TCHAOS = bool(o.get("tchaos"))
+
+        def north_ok():                         # (0.273, owner 2026-12-29: the stat old men - RPG on - may have a
+            from . import mode as _m            #  door north: taken from, they are gone)
+            if not _m.RPG:
+                return set()
+            return set(ppl["stat"].values()) if ppl else set(people.stat_list("2Q" if q2 else "1Q"))
         shapes_mod.EXTRA_STAIRS.clear()
         ic_info = {}
         ppl = None
@@ -1011,6 +1017,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
                     kept |= {(lv, rm) for lv, rms_ in rms.items() for rm in rms_}
                 ic_info = _ic.apply(world, rng, options, kept)
             try:
+                shapes.NORTH_OK = north_ok()
                 layout, where_s, items, geo, starts = shapes.make(
                     world, rng, o["pushq"] and not q2, D, tables, len(doors) if o["extra"] and not cross else 0,
                     chaos=o["dungeons"] == "mixed", geo=geo, q2=q2, within=cross and o["dungeons"] != "full")
@@ -1047,6 +1054,7 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
                 ic_info = _ic.apply(world, rng, options, set(roomext.EXTRA) |
                                     {(lv, rm) for lv, rm, _n in trade.FLOOR_QUEST})
             try:
+                shapes.NORTH_OK = north_ok()
                 layout, where_s, items, geo, starts = shapes.make(
                     world, rng, o["pushq"], D,
                     (dict(roomext.EXTRA), {(lv, rm) for lv, rm, _n in trade.FLOOR_QUEST}),
@@ -1081,6 +1089,8 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
                 ganonzelda.ganon_zelda(world, rng, o["ganonzelda"])
             except RuntimeError:
                 continue
+        if o["ganonzelda"] != "unlinked":       # (0.273, owner 2026-12-29: every door into Zelda's room the final
+            zelda_doors(world)                  #  boss shutter - a last scan, every build)
         _bubbles(world, rng)
         roar(world)
         _light(world)
@@ -1570,6 +1580,39 @@ def tchaos_fix(world, D, items: dict) -> list:
     return bad
 
 
+def zelda_doors(world) -> None:
+    """(0.273, owner 2026-12-29) The last scan: every door into Zelda's room is the final boss shutter - her side open,
+    the room before it a shutter, its trigger LAST_BOSS (open once the Triforce of Power is taken: z1rpg.ganonzelda's
+    gate); Ganon's own room as it is (his shutters, his trigger). A room that can't be the gate - a person's, stairs,
+    a push block's, an item's - is walled from her instead (the walks after it check she is still reached)."""
+    from dataclasses import replace
+    from zora.model.enums import RoomAction as A, Enemy, Item, Side, WallType as WT
+    from zora.model.room_grid import neighbor
+    D = _z()
+    for level in world.levels:
+        rooms = {r.room_num: r for r in level.rooms if r.room_num in level.room_nums}
+        z = next((c for c, r in rooms.items() if r.enemy == Enemy.THE_KIDNAPPED), None)
+        if z is None:
+            continue
+        for sd in Side:
+            m = neighbor(z, sd)
+            if m not in rooms or (rooms[z].walls[sd] == WT.SOLID_WALL and rooms[m].walls[sd.opposite] == WT.SOLID_WALL):
+                continue
+            rm, back = rooms[m], sd.opposite
+            if rm.enemy == Enemy.THE_BEAST:
+                rooms[z].walls[sd], rm.walls[back] = WT.OPEN_DOOR, WT.SHUTTER_DOOR
+                continue
+            if rm.is_person or D.has_stairs(rm) or rm.room_action in (A.BLOCK_STAIRS, A.BLOCK_DOOR, A.MONEY_OR_LIFE) \
+                    or rm.item_info.item != Item.NOTHING:
+                rooms[z].walls[sd] = rm.walls[back] = WT.SOLID_WALL
+                continue
+            rooms[z].walls[sd], rm.walls[back] = WT.OPEN_DOOR, WT.SHUTTER_DOOR
+            for o in Side:                      # (its trigger opens its shutters only once Ganon is beaten: its
+                if o != back and rm.walls[o] == WT.SHUTTER_DOOR:    # other shutters open doors)
+                    rm.walls[o] = WT.OPEN_DOOR
+            rm.secret_info = replace(rm.secret_info, trigger=A.LAST_BOSS)
+
+
 def _empty_turnstiles(world) -> None:
     """(owner 2026-12-20) No monsters in a turnstile room, whatever put them there: the game hangs as they appear
     (seen: a 2Q chaos seed's Level 4, entered from the south). Its trigger then fires as Link comes in."""
@@ -1711,6 +1754,10 @@ def setup(p: dict) -> dict:
             [(n, c) for n, c, _, _ in p.get("muggers", ())]
         LABELS.update(secondq.LABELS)
         trade.SCREEN_QUEST[:] = list(trade.SCREEN_QUEST) + list(p.get("screen_quest", ()))
+    elif mode.RPG and p.get("layout"):          # (0.273: random shapes - a 1Q stat old man may have a door north)
+        from . import people as _pp
+        stat = p["people"]["stat"].values() if p.get("people") else _pp.stat_list("1Q")
+        rando.PASS_PEOPLE[:] = [(lv, move(p, lv, rm)) for lv, rm in stat]
     if p.get("people"):                         # (owner 2026-12-19: a stat old man in a hungry Goriya's old room)
         rando.PASS_PEOPLE.extend((lv, move(p, lv, rm)) for lv, rm in p["people"]["pass"])
     rando.LAYOUT.update(p.get("layout") or {})
