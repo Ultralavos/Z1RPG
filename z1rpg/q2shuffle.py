@@ -229,7 +229,8 @@ def _level(level, cards, rng, D, vsolids, vrooms, qty) -> dict:
     for attempt in range(TRIES):
         deal = {}
         free = lambda: [c for c in cells if c not in deal]
-        ents = [c for c in cells if neighbor(c, S) not in cs and (n != 9 or neighbor(c, N) in cs)]
+        ents = [c for c in cells if neighbor(c, S) not in cs and (n != 9 or (neighbor(c, N) in cs and any(
+            neighbor(neighbor(c, N), sd) in cs for sd in (N, Side.EAST, Side.WEST))))]   # (0.274: his room leads on)
         e = rng.choice(ents)
         deal[e] = by["entrance"][0]
         if n == 9:

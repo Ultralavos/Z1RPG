@@ -295,14 +295,29 @@ def _deal(level, cards, rng):
         z = rng.choice([c for c in cells if neighbor(c, S) in rooms])
         deal[z], deal[neighbor(z, S)] = left.pop(zelda), left.pop(ganon)
     ents = [c for c in cells if c not in deal and neighbor(c, S) not in rooms]
+    # (0.274, owner 2026-12-29) Level 9: the way in with a room north of it for the guardian, his room leading on (1 to
+    # 3 more rooms north, east or west) - he is dealt there
+    from zora.model.levels import L9_ENTRY_PERSON
+    guard = next((k for k in left if cards[k].enemy_info.is_person and cards[k].enemy_info.enemy == L9_ENTRY_PERSON),
+                 None) if level.level_num == 9 else None
+    if guard is not None:
+        g_ents = [c for c in ents if neighbor(c, N) in rooms and neighbor(c, N) not in deal
+                  and any(neighbor(neighbor(c, N), sd) in rooms for sd in (N, E, W))]
+        if g_ents:
+            ents = g_ents
+        else:
+            guard = None
     e = rng.choice(ents)
     deal[e] = left.pop(next(k for k in cards if cards[k].entrance))
+    if guard is not None:
+        deal[neighbor(e, N)] = left.pop(guard)
     rest = list(left.values())
     for c in cells:                              # the top row first, left to right
         if c not in deal:
             deal[c] = rest.pop(rng.randrange(len(rest)))
     # an old man with no east, west or south neighbor in the level changes places with a random room
-    fixed = {e} | ({neighbor(z, S), z} if zelda is not None and ganon is not None else set())
+    fixed = {e} | ({neighbor(z, S), z} if zelda is not None and ganon is not None else set()) \
+        | ({neighbor(e, N)} if guard is not None else set())
     for c in cells:
         if deal[c].enemy_info.is_person and not any(neighbor(c, sd) in rooms for sd in (E, W, S)):
             others = [d for d in cells if d not in fixed and d != c and not deal[d].enemy_info.is_person
@@ -405,9 +420,11 @@ def _doors(level, deal, e, links, rng, D):
                     if t in pile:
                         pile.remove(t)
                 put(c, S, a, b)
-    # a solid wall north of every old man
+    # a solid wall north of every old man (0.274: not Level 9's guardian - his room leads on, maybe north)
+    from zora.model.levels import L9_ENTRY_PERSON
     for c in sorted(cells):
-        if deal[c].enemy_info.is_person and walls[c][N] is None:
+        if deal[c].enemy_info.is_person and walls[c][N] is None \
+                and not (level.level_num == 9 and deal[c].enemy_info.enemy == L9_ENTRY_PERSON):
             solid_pair(c, N)
     # the corridor stair room's east, Zelda's north, west and east
     for c in sorted(cells):
