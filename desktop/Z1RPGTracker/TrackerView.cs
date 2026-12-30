@@ -240,21 +240,35 @@ namespace Z1RPGTracker
                         () => { S.LevelItems.Remove(k2); Done(); }, "Level " + lv + "'s heart container: click when taken");
                     continue;
                 }
-                FindPic(g, it, Shrink(br, 3));
+                // (owner 2026-12-29) a box's find: in color got, a silhouette seen and not taken. Empty: click picks it
+                // as got, right click picks it as seen; with one: click picks again, right click toggles got / seen
+                bool seen = it != null && S.LevelSeen.ContainsKey(key);
+                FindPic(g, it, Shrink(br, 3), seen);
                 Text(g, kind == 'S' ? "S" : kind == '?' ? "?" : "F", f9, Color.FromArgb(150, 120, 120), new RectangleF(br.Right - 9, br.Bottom - 11, 9, 11));
                 string where = kind == 'S' ? "a stair item" : kind == '?' ? "an item (floor or stair)" : "a floor item";
-                var bh = Add(br, () => PickFind("Level " + nm + ": " + where, S.LevelNum(l), it, v => { if (v == null) S.LevelItems.Remove(k2); else S.LevelItems[k2] = v; }),
-                    () => { S.LevelItems.Remove(k2); Done(); }, (it == null ? "Level " + nm + ": " + where : Data.FindName(it)) + (unknown ? " (middle click: floor / stair)" : ""));
+                Action<bool> pickBox = asSeen => PickFind("Level " + nm + ": " + where + (asSeen ? " (seen)" : ""), S.LevelNum(l), it, v =>
+                {
+                    if (v == null) { S.LevelItems.Remove(k2); S.LevelSeen.Remove(k2); return; }
+                    bool keepSeen = S.LevelItems.ContainsKey(k2) ? S.LevelSeen.ContainsKey(k2) : asSeen;
+                    S.LevelItems[k2] = v;
+                    if (keepSeen) S.LevelSeen[k2] = true; else S.LevelSeen.Remove(k2);
+                });
+                var bh = Add(br, () => pickBox(false),
+                    () => { if (it == null) pickBox(true); else { if (seen) S.LevelSeen.Remove(k2); else S.LevelSeen[k2] = true; Done(); } },
+                    (it == null ? "Level " + nm + ": " + where + ". Click: got it, right click: seen (pick the item)"
+                                : Data.FindName(it) + (seen ? " (seen, not taken)" : " (got)") + ". Click: change, right click: got / seen")
+                    + (unknown ? " (middle click: floor / stair)" : ""));
                 int sl2 = slot;
                 if (unknown) bh.Mid = () => { string hk = l + "_" + sl2; if (S.HidKinds.ContainsKey(hk)) S.HidKinds.Remove(hk); else S.HidKinds[hk] = "S"; Done(); };
             }
         }
 
         /// <summary>A placed find's picture: a progressive one with a small P, a map or compass with its level.</summary>
-        void FindPic(Graphics g, string it, RectangleF r)
+        void FindPic(Graphics g, string it, RectangleF r, bool seen = false)
         {
             if (it == null) return;
-            Pic(g, Data.FindPic(it), r);
+            if (seen) Images.Draw(g, Images.Silhouette(Data.FindPic(it)), r);     // (seen, not taken)
+            else Pic(g, Data.FindPic(it), r);
             if (Data.Progressive(it)) Text(g, "P", f9, Gold, new RectangleF(r.X - 2, r.Y - 3, 10, 11), StringAlignment.Near);
             if ((it.StartsWith("map") && it.Length == 4) || (it.StartsWith("comp") && it.Length == 5))
                 Text(g, it.Substring(it.Length - 1), f11, Color.White, new RectangleF(r.Right - 9, r.Bottom - 12, 10, 12));

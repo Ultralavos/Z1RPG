@@ -47,6 +47,7 @@ namespace Z1RPGTracker
                 s.HeartMode = "inside"; s.MapMode = "full"; s.LevelItems.Clear();
                 s.LevelItems["1_0"] = "bow"; s.LevelItems["1_1"] = "candle"; s.LevelItems["1_2"] = "map3"; s.LevelItems["1_3"] = "comp1";
                 s.LevelItems["2_0"] = "sword"; s.LevelItems["2_1"] = "heart"; s.LevelItems["9_0"] = "map9";
+                s.LevelSeen["1_1"] = true;          // (the demo: a seen, not taken box)
             }
             int w = 1000, h = 1014;
             foreach (var a in args)

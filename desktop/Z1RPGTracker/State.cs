@@ -22,6 +22,8 @@ namespace Z1RPGTracker
         public List<int> Maps = new List<int>(), Compasses = new List<int>();
         public Dictionary<string, int> LevelState = new Dictionary<string, int>(); // "1".."9" -> 0 none, 1 found, 2 beaten
         public Dictionary<string, string> LevelItems = new Dictionary<string, string>();   // "lv_slot" -> find key
+        // (owner 2026-12-29) a level box's find seen, not taken: shown as a silhouette, not in the inventory
+        public Dictionary<string, bool> LevelSeen = new Dictionary<string, bool>();
         public Dictionary<string, string> Ow = new Dictionary<string, string>();   // screen -> spot key
         public Dictionary<string, bool> OwX = new Dictionary<string, bool>();      // screen -> nothing (more) there
         public Dictionary<string, string> TradeGives = new Dictionary<string, string>();   // trade (wanted) -> find key
@@ -94,29 +96,41 @@ namespace Z1RPGTracker
         {
             string after = Kinds(c);
             var items = new List<KeyValuePair<char, string>>();
+            var seen = new Dictionary<int, bool>();      // (the items' index: seen, not taken - it moves with them)
             for (int i = 0; i < before.Length; i++)
             {
                 string v;
-                if (LevelItems.TryGetValue(c + "_" + i, out v)) { items.Add(new KeyValuePair<char, string>(before[i], v)); LevelItems.Remove(c + "_" + i); }
+                if (LevelItems.TryGetValue(c + "_" + i, out v))
+                {
+                    if (LevelSeen.ContainsKey(c + "_" + i)) seen[items.Count] = true;
+                    items.Add(new KeyValuePair<char, string>(before[i], v)); LevelItems.Remove(c + "_" + i);
+                }
             }
+            for (int i = 0; i < 8; i++) LevelSeen.Remove(c + "_" + i);
             for (int i = before.Length; i < 8; i++) LevelItems.Remove(c + "_" + i);
+            int ix = 0;
             var free = new List<int>();
             for (int i = 0; i < after.Length; i++) free.Add(i);
-            var rest = new List<KeyValuePair<char, string>>();
+            var rest = new List<KeyValuePair<int, KeyValuePair<char, string>>>();
             foreach (var it in items)
             {
+                int me = ix++;
                 char want = it.Key == 'H' ? 'H' : it.Key;
                 int at = free.FindIndex(i => after[i] == want);
                 if (at < 0 && it.Value == "heart") at = free.FindIndex(i => after[i] == 'H');
-                if (at < 0) { rest.Add(it); continue; }
-                LevelItems[c + "_" + free[at]] = it.Value; free.RemoveAt(at);
+                if (at < 0) { rest.Add(new KeyValuePair<int, KeyValuePair<char, string>>(me, it)); continue; }
+                LevelItems[c + "_" + free[at]] = it.Value;
+                if (seen.ContainsKey(me)) LevelSeen[c + "_" + free[at]] = true;
+                free.RemoveAt(at);
             }
-            foreach (var it in rest)
+            foreach (var r in rest)
             {
                 int at = free.FindIndex(i => after[i] != 'H');
                 if (at < 0 && free.Count > 0) at = 0;
                 if (at < 0) break;          // (more items than boxes: dropped)
-                LevelItems[c + "_" + free[at]] = it.Value; free.RemoveAt(at);
+                LevelItems[c + "_" + free[at]] = r.Value.Value;
+                if (seen.ContainsKey(r.Key)) LevelSeen[c + "_" + free[at]] = true;
+                free.RemoveAt(at);
             }
         }
 
@@ -152,7 +166,7 @@ namespace Z1RPGTracker
                 if (p.Length != 2 || !int.TryParse(p[0], out lv) || !int.TryParse(p[1], out slot)) continue;
                 string b = Kinds(lv);
                 if (slot >= b.Length || b[slot] == 'H') continue;
-                if (kv.Value == key) n++;
+                if (kv.Value == key && !LevelSeen.ContainsKey(kv.Key)) n++;     // (seen, not taken: not had)
             }
             foreach (var kv in TradeGives) { bool d; TradeDone.TryGetValue(kv.Key, out d); if (d && kv.Value == key) n++; }
             if (CoastGot && Coast == key) n++;
