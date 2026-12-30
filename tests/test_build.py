@@ -86,9 +86,9 @@ def main():
         d1 = build.build(src, seed=5, options=dopts, info=dinfo)
         assert d1 == build.build(src, seed=5, options=dopts) and d1 != build.build(src, seed=5)
         w = dinfo["dungeons"]["where"]
-        for lv in range(1, 10):
-            olds = sorted(a for (l, a) in w if l == lv)
-            assert sorted(b for (l, a), b in w.items() if l == lv) == olds
+        own = {L.level_num: set(L.room_nums) for L in dshuffle._z().parse(R.prepare(src)).levels}
+        for (lv, _a), b in w.items():           # (0.275: shape rules on the game's own shapes - its own cells)
+            assert b in own[lv], (lv, _a, b)
         build.build(src, seed=5, options=dict(dopts, overworld=True, majors=True, mapcomp="yes", hearts="yes"))
         finfo = {}
         f1 = build.build(src, seed=6, options={"dungeons": "full", "pushq": True}, info=finfo)

@@ -193,6 +193,7 @@ def blocks_north(r) -> bool:
         and r.room_action != A.MONEY_OR_LIFE and r.enemy_info.enemy != L9_ENTRY_PERSON
 
 
+LAST_FOREIGN = {}
 LAST_DEAL = {}                          # (0.273: the last deal's stair cards - for the tests)
 PUSH_REROLL = 0.75                      # (0.273, owner 2026-12-29: 2Q push blocks - a push block shutter or stair room
                                         #  placed rolls a new one this often, else it stays as it is)
@@ -927,6 +928,8 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
                 piece = segs.pop(k)
                 segs[j - (j > k)] += piece
             geo[n] = (g, segs)
+            pick_way_in(n, segs, rng)           # (0.275, owner 2026-12-29: the game's own shapes too - shape rules)
+        reseat = True
     elif chaos:                                 # (owner 2026-12-16: mixed chaos)
         LAST_CHAOS.clear()
         sizes = {("1Q", lv.level_num): len(lv.room_nums) for lv in getattr(world, "levels_1q", world.levels)}
@@ -1000,6 +1003,9 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
                 continue
             break
         deal[rng.choice(open_)].append(card)
+
+    LAST_FOREIGN.clear()                        # (0.275: each level's rooms dealt from another level)
+    LAST_FOREIGN.update({n: sum(1 for k in deal[n] if k.lv != n) for n in lvls})
 
     def room_of(card, c):                       # (a dealt card as a room on square c)
         if pushq and (card.action == A.BLOCK_DOOR or D.has_stairs(card)) and rng.random() < PUSH_REROLL:

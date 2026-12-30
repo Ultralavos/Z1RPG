@@ -990,7 +990,9 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
         cellars, muggers = None, []
         q2, t2 = is_2q(o), type_2q(o)
         vanilla_type = o["dungeons"] in ("off", "within", "full")
-        cross = vanilla_type and (q2 != t2 or bool(o.get("ichaos")))   # (the dungeon logic flag: the other quest's
+        cross = vanilla_type and (q2 != t2 or bool(o.get("ichaos")) or o["dungeons"] in ("within", "full"))
+        # (0.275, owner 2026-12-29: the room shuffles on the game's own shapes follow the shapes' rules - z1rpg.shapes
+        #  with the vanilla shapes given; full: the rooms pooled; the dungeon logic flag: the other quest's
         # logic in these shapes; 1Q / 2Q chaos: the cellars rolled again - the shapes deal the stair rooms)
         from . import ichaos as _ic
         shapes_mod = __import__("z1rpg.shapes", fromlist=["x"])
@@ -1048,7 +1050,12 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
             except shapes.Retry:
                 continue
             where = {k: v for k, v in where_s.items()}
+<<<<<<< HEAD
             MOVED.update({k: (k[0], v) for k, v in where_s.items()})   # (people stay in their level)
+=======
+            if o["dungeons"] == "full":         # (0.275: the full room shuffle's rooms from other levels)
+                foreign = dict(shapes.LAST_FOREIGN)
+>>>>>>> main
             muggers = [(n, where.get((n, c), c), st, am) for n, c, st, am in muggers]
             if q2:                              # (the 2Q tables' rooms: cellars and floor items as dealt)
                 keys = set(ex) | {(lv, rm) for lv, rms_ in rms.items() for rm in rms_}
