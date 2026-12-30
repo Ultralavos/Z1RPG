@@ -193,8 +193,8 @@ def blocks_north(r) -> bool:
         and r.room_action != A.MONEY_OR_LIFE and r.enemy_info.enemy != L9_ENTRY_PERSON
 
 
-LAST_DEAL = {}                          # (deal test: the last deal's stair cards - for the tests)
-PUSH_REROLL = 0.75                      # (deal test, owner 2026-12-29: 2Q push blocks - a push block shutter or stair room
+LAST_DEAL = {}                          # (0.273: the last deal's stair cards - for the tests)
+PUSH_REROLL = 0.75                      # (0.273, owner 2026-12-29: 2Q push blocks - a push block shutter or stair room
                                         #  placed rolls a new one this often, else it stays as it is)
 LEVEL_TRIES = 25                        # (0.272: a level's walls dealt again, alone, this often - then its shape grown
 REGROWS = 6                             #  again, alone, up to REGROWS times - before all nine start over)
@@ -870,7 +870,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
             elif r.room_type == T.GANON_ROOM:
                 info["ganon"] = (c, copy.deepcopy(r))
             elif c != lv.entrance_room:
-                # (deal test, owner 2026-12-29) every room a card - the stair rooms too, in their own pile
+                # (0.273, owner 2026-12-29) every room a card - the stair rooms too, in their own pile
                 stair = D.has_stairs(r)
                 card = Card(r, c, n)
                 card.item_info = replace(r.item_info, item=Item(nothing), boss_sound=r.item_info.boss_sound.__class__(0))
@@ -951,7 +951,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
             if n not in LAST_SNAKE:             #  level - Level 9's with the entry old man's room north of it; was
                 pick_way_in(n, geo[n][1], rng)  #  a shape's first square, and a quarter of all tries thrown out)
     layout = {n: geo[n][0] for n in lvls}
-    # ---- (deal test, owner 2026-12-29) the deal: the shapes' sizes known, each level's pile gets its way in, its
+    # ---- (0.273, owner 2026-12-29) the deal: the shapes' sizes known, each level's pile gets its way in, its
     # people (kept as they were), its stair rooms (its count, from the stair rooms' pile - two more made a segment past
     # the first), then the rest of the cards one by one: a random card to a random level with room left
     deal_st, deal = {}, {n: [] for n in lvls}
@@ -1104,7 +1104,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
         # Level 9's $15): one end of a two-way transport for the counts, one way for the logic - Link comes up east of
         # the chute and leaves east (its east wall open, a bomb wall or a walk-through: z1rpg.q2shuffle), never
         # reaching its stairs; one a level at most, only with a two-way transport of the level's own to be
-        # (deal test, owner 2026-12-29: the chute from the pile, dealt only to a level that can have one - placed
+        # (0.273, owner 2026-12-29: the chute from the pile, dealt only to a level that can have one - placed
         #  first, where it fits: a room of the level east of it, not the way in, Zelda's or Ganon's)
         dealt = sorted(deal_st[n], key=lambda k: k.room_type == T.VERTICAL_CHUTE_ROOM)   # (the chute popped first)
         for _ in range(nstairs[n]):
@@ -1130,7 +1130,7 @@ def make(world, rng, pushq: bool, D, base_tables, more_ways: int = 0, chaos: boo
         special[n] = set(rs)
     for n in sorted(lvls):
         special_for(n)
-    # ---- the pool (deal test: each level's dealt cards)
+    # ---- the pool (0.273: each level's dealt cards)
     for n in sorted(lvls):
         fill_for(n)
     # ---- the cellars
