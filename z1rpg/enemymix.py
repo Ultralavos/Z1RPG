@@ -105,6 +105,12 @@ def apply(out: bytearray, src: bytes, seed, bosses=None) -> dict:
                                                   for r in lv.block.rooms)), None)
     tier = tiers.get(goriya.enemy_sprite_set, 0) if goriya else 0
     staged = Staged()
+    # (0.278, SirLinkalot 2026-12-30: a red Darknut drawn split down the middle) every monster's pictures one run of
+    # tiles - gambit.mix's _contiguous: the deal and the packing (a frame names its left half, the right half two
+    # tiles on; the Darknut was packed around the Wallmaster's fixed tiles)
+    import contextlib
+    contig = MX._contiguous(SEG) if hasattr(MX, "_contiguous") else contextlib.nullcontext()
+    contig.__enter__()
     packed, pack0 = {}, SEG.pack_enemies         # (0.196: each group's packed pictures - a hungry one's tile per level)
     SEG.pack_enemies = lambda *a_, **k_: packed.setdefault("p", pack0(*a_, **k_))
     try:
@@ -149,6 +155,7 @@ def apply(out: bytearray, src: bytes, seed, bosses=None) -> dict:
             new = new2
     finally:
         SEG.pack_enemies = pack0
+        contig.__exit__(None, None, None)
     # (grids 3 and 4: the reader's second quest, which no level reads - written here)
     for at, before, block in zip((LEVEL_1_6_DATA_ADDRESS_Q2, LEVEL_7_9_DATA_ADDRESS_Q2), q2, gw.blocks_2q):
         after = encode_level_block(block, code)
