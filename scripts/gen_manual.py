@@ -18,8 +18,8 @@ items=[
   ('bow','Bow','Shoots arrows; each arrow costs a rupee.'),
   ('arrow1','Arrows','Wooden first (16 + STR ÷ 2), then silver (40 + INT). Silver arrows finish Ganon.'),
   ('boom1','Boomerangs','Stun enemies and grab items. The magical one costs 2 MP a throw and hurts a little.'),
-  ('bomb','Bombs','25 + INT ÷ 4. Open bomb walls and hidden caves.'),
-  ('redbomb','Red Bomb upgrade','More bombs, and they turn red: 50 + INT ÷ 2.'),
+  ('bomb','Bombs','25 + INT ÷ 2. Open bomb walls and hidden caves. A Dodongo takes double from a bomb it eats.'),
+  ('redbomb','Red Bomb upgrade','More bombs, and they turn red: 50 + INT.'),
  ]),
  ('Magic',[
   ('icerod','Ice Rod','5 MP a shot. Strong against Zora, Leevers, Wizzrobes, Like Likes, Zols and Digdoggers.'),
