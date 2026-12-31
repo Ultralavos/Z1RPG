@@ -265,9 +265,10 @@ def apply(rom: bytearray, health: dict) -> None:
     # instead - with the game's $20): the type's health, as HP gives it (owner 2026-12-14)
     a.label("seg").b(0x98, 0x48).abs(0x20, "kfor").abs(0x9D, 0x0485).b(0x68, 0xA8, 0x60)
     # ---- Dodongo (owner 2026-12-14): real health; Link's sword (not the sticks) hurts it only stunned
-    # DEAT (bank 4 $992C, a bomb eaten - the bloat's start): the bomb's damage (WRAM BOMB_DMG, halved as its health
-    # was) off its health; 0: the bloat's bomb count 2 (it dies, the game's second-bomb death), else 0 (it recovers)
-    a.label("deat").b(0x98, 0x48).abs(0x20, "kfor").abs(0xAD, BOMB_DMG).b(0xC0, 0x00).br(0xF0, "de_s")
+    # DEAT (bank 4 $992C, a bomb eaten - the bloat's start): the bomb's damage doubled (0.281, owner 2026-12-30; at
+    # most 255) (WRAM BOMB_DMG, halved as its health was) off its health; 0: the bloat's bomb count 2 (it dies, the game's second-bomb death), else 0 (it recovers)
+    a.label("deat").b(0x98, 0x48).abs(0x20, "kfor").abs(0xAD, BOMB_DMG).b(0x0A).br(0x90, "de_x").b(0xA9, 0xFF)
+    a.label("de_x").b(0xC0, 0x00).br(0xF0, "de_s")
     a.label("de_l").b(0x4A, 0x69, 0x00, 0x88).br(0xD0, "de_l")
     a.label("de_s").abs(0x8D, TMP2).abs(0xBD, 0x0485).b(0x38).abs(0xED, TMP2).br(0x90, "de_d").br(0xF0, "de_d")
     a.abs(0x9D, 0x0485).b(0xA9, 0x00).br(0xF0, "de_c")

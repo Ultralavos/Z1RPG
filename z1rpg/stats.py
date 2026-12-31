@@ -101,7 +101,7 @@ LEECH_MP, LEECH_DIV = 10, 10            # (0.164, owner 2026-12-18: 10 MP a crit
 SHIELD_DEF = 5                          # (owner 2026-12-15) the magic shield's DEF
 MP_A_ROOM = 1                           # (owner 2026-12-14) MP back for every room or screen entered
 WAND_MP = 5                             # (owner 2026-12-14) MP a rod's shot costs (z1rpg.quest's MPCK)
-BOMB_BASE, BOMB_DMG = 25, 0x7CFA        # (owner 2026-12-14) a bomb's damage 25 + INT / 4 (WRAM: the game's $40)
+BOMB_BASE, BOMB_DMG = 25, 0x7CFA        # (owner 2026-12-14) a bomb's damage 25 + INT / 2 (0.281; red 50 + INT) (WRAM: the game's $40)
 START_HP = 50                           # (owner 2026-12-16) a start or continue: half max HP, at least this
 # (owner 2026-12-14) the XP to reach each level from the one before (XP counts from 0 again at each level); 11-30 for
 # now 100 more each (to be set)
@@ -820,12 +820,13 @@ def _routines(a: Asm, g: Gate):
     _bn.regen(a)
     a.label("dw_rx")
     _bn.show(a)
-    # (owner 2026-12-14) a bomb's damage: BOMB_BASE + INT / 4 (rounded down; WRAM $7CFA, its LDA #$40's operand);
-    # with the red bomb upgrade (z1rpg.redbomb's RED) RED_BASE + INT / 2, and the bombs red (palette 2, else 1)
+    # (owner 2026-12-14) a bomb's damage: BOMB_BASE + INT / 2 (0.281, owner 2026-12-30: was INT / 4; rounded down;
+    # WRAM $7CFA, its LDA #$40's operand); with the red bomb upgrade (z1rpg.redbomb's RED) RED_BASE + INT (0.281: was
+    # INT / 2; at most 255), and the bombs red (palette 2, else 1)
     from .redbomb import RED, RED_BASE, BOMB_PAL
-    a.abs(0xAD, RED).br(0xD0, "dw_rb").abs(0xAD, INT).b(0x4A, 0x4A, 0x18, 0x69, BOMB_BASE).br(0x90, "dw_bd")
+    a.abs(0xAD, RED).br(0xD0, "dw_rb").abs(0xAD, INT).b(0x4A, 0x18, 0x69, BOMB_BASE).br(0x90, "dw_bd")
     a.b(0xA9, 0xFF).br(0xD0, "dw_bd")
-    a.label("dw_rb").abs(0xAD, INT).b(0x4A, 0x18, 0x69, RED_BASE).br(0x90, "dw_bd").b(0xA9, 0xFF)
+    a.label("dw_rb").abs(0xAD, INT).b(0x18, 0x69, RED_BASE).br(0x90, "dw_bd").b(0xA9, 0xFF)
     a.label("dw_bd").abs(0x8D, BOMB_DMG)
     a.b(0xA9, 0x01).abs(0xAC, RED).br(0xF0, "dw_bp").b(0xA9, 0x02)
     a.label("dw_bp").abs(0x8D, BOMB_PAL)
