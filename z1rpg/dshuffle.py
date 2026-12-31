@@ -1112,6 +1112,8 @@ def plan(src: bytes, out: bytes, options: dict, rng, pieces) -> dict:
                 continue
         if o["ganonzelda"] != "unlinked":       # (0.273, owner 2026-12-29: every door into Zelda's room the final
             zelda_doors(world)                  #  boss shutter - a last scan, every build)
+        if not zelda_reached(world):            # (0.282: and she can still be reached)
+            continue
         _bubbles(world, rng)
         roar(world)
         _light(world)
@@ -1623,8 +1625,9 @@ def zelda_doors(world) -> None:
             if rm.enemy == Enemy.THE_BEAST:
                 rooms[z].walls[sd], rm.walls[back] = WT.OPEN_DOOR, WT.SHUTTER_DOOR
                 continue
-            if rm.is_person or D.has_stairs(rm) or rm.room_action in (A.BLOCK_STAIRS, A.BLOCK_DOOR, A.MONEY_OR_LIFE) \
-                    or rm.item_info.item != Item.NOTHING:
+            # (0.282, owner 2026-12-31 bug: Zelda walled in on every side after Ganon - her only gate had an item and
+            # was walled here; a gate's item moves to another room anyway: _access's gated)
+            if rm.is_person or D.has_stairs(rm) or rm.room_action in (A.BLOCK_STAIRS, A.BLOCK_DOOR, A.MONEY_OR_LIFE):
                 rooms[z].walls[sd] = rm.walls[back] = WT.SOLID_WALL
                 continue
             rooms[z].walls[sd], rm.walls[back] = WT.OPEN_DOOR, WT.SHUTTER_DOOR
@@ -1632,6 +1635,21 @@ def zelda_doors(world) -> None:
                 if o != back and rm.walls[o] == WT.SHUTTER_DOOR:    # other shutters open doors)
                     rm.walls[o] = WT.OPEN_DOOR
             rm.secret_info = replace(rm.secret_info, trigger=A.LAST_BOSS)
+
+
+def zelda_reached(world) -> bool:
+    """(0.282, owner 2026-12-31 bug: Zelda walled in on every side) Level 9's Zelda reached from a way in, with
+    everything open (no Zelda: true)."""
+    from zora.model.enums import Enemy
+    from . import ganonzelda as GZ
+    lv = world.levels[8]
+    rooms = {r.room_num: r for r in lv.rooms if r.room_num in lv.room_nums}
+    z = next((c for c, r in rooms.items() if r.enemy == Enemy.THE_KIDNAPPED), None)
+    if z is None:
+        return True
+    ents = [lv.entrance_room] + [w for w in getattr(lv, "extra_entrances", ()) if w in rooms]
+    links = GZ._dlinks(lv, rooms)
+    return any(z in GZ._reach(rooms, links, w) for w in ents)
 
 
 def _empty_turnstiles(world) -> None:
