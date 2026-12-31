@@ -165,8 +165,27 @@ def fresh_mixes(rng, kinds: dict) -> None:
             else:
                 body = [pick[i % len(pick)] for i in range(n)]
                 rng.shuffle(body)
-            FRESH[code] = bytes(body[:n])
+            FRESH[code] = bytes(_grouped_last(body[:n]))
         at += MIX_SPLIT[s]
+
+
+def _grouped_last(body: list) -> list:
+    """(0.280, Chaos Reigns seed 555: a Like Like in Level 6 drawn as half Tektite, half Wizzrobe; Darknuts in Level 3
+    drawn from the boss's tiles) the enemy shuffle (ZORA's PS-EGRP-04) redraws a mixed list from the group of its last
+    shuffled monster - but leaves the list alone when a Zol comes after that one, so its monsters stayed while their
+    pictures moved to another set. A Zol after the last shuffled monster trades places with it."""
+    from .rando import _paths
+    _paths()
+    from zora.generate.steps.shuffle_enemy_groups import GROUPED_VALUES
+    zol = 0x13
+    last = max((i for i, v in enumerate(body) if v in GROUPED_VALUES), default=None)
+    if last is None:
+        return body
+    after = [i for i in range(last + 1, len(body)) if body[i] == zol]
+    if after:
+        j = after[-1]
+        body[last], body[j] = body[j], body[last]
+    return body
 SIZES = (12, 17), (13, 18), (14, 21), (14, 23), (17, 27), (24, 43), (20, 37), (29, 43), (39, 61)  # (owner 2026-12-26:
                                         #  ZORA's per-level rooms, nine rolls - labelled by size as before)
 WIDTH = 8                                   # (the level map's window)
