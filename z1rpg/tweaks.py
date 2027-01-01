@@ -146,7 +146,7 @@ def apply(rom: bytearray, pieces=(4, 8)) -> None:
     # once Link has the map): the game's record (bank 6 $9D04, copied to WRAM $681C at power-on: $2042, 7 tiles,
     # "LEVEL-" and the number InitMode3 stores at $6825) blank, the number's store (bank 5: STA $6825) to NAME_SINK
     blank_name(rom)
-    # (owner 2026-12-21, was 2026-12-14: none) the low-health beep at 5% of max HP or less (fixed bank: LDA $066F /
+    # (owner 2026-12-21, was 2026-12-14: none) the low-health beep at 10% (0.284; was 5%) of max HP or less (fixed bank: LDA $066F /
     # AND #$0F / BNE - a heart or less - becomes NOP NOP / LDA LOWHP / BEQ: z1rpg.stats' sync sets it); the player's
     # nobeep turns it off
     from .stats import LOWHP

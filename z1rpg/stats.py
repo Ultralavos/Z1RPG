@@ -80,8 +80,9 @@ CTX = T + 28                            # (z1rpg.counter: the record's place)
 SAVX2 = T + 29                          # (z1rpg.roomext: X kept)
 SCRATCH_END = T + 30                    # (save RAM free after this)
 LOWHP = 0x0192                          # (owner 2026-12-21; RAM, the stack page's unused bottom - 0.243: was $6512, file
-                                        # 1's active flag, so RETRY erased a file never saved) 1: HP at 5% of max HP or
-                                        # less - the low-health beep's (z1rpg.tweaks; sync sets it)
+                                        # 1's active flag, so RETRY erased a file never saved) 1: HP at 10% of max HP or
+                                        # less (0.284; was 5%) - the low-health beep's (z1rpg.tweaks; sync sets it) and
+                                        # the HUD numbers' red
 # (0.146, owner 2026-12-17: draw only what changed - lag) RAM, the stack page's unused bottom (the stack never comes
 # below $01A0; z1rpg.bonus' $0166/$0167 beside): each HUD row's signature last drawn (HSIG, 5), the weapons' (WSIG),
 # (0.148) the quest item upkeep's (QSIG), the minimap extras' (MSIG: z1rpg.counter); weapons unchanged this call
@@ -191,6 +192,8 @@ DMG_TABLE = 0x7A4A                      # (WRAM) object damage to Link
 ROW_PPU = (0x2056, 0x2076, 0x2096, 0x20B6, 0x20D6)
 BUF = 0x0302
 BUF_AT = 0x12                           # our rows after the counts' records
+PAL_WHITE, PAL_RED = 0x30, 0x16         # (0.284, owner 2027-01-01) the HUD numbers' colours (palette 1 colour 1)
+HUD_PAL1_OLD, HUD_PAL1 = bytes.fromhex("0f162736"), bytes.fromhex("0f301630")   # the status bar's palette 1: white, red, white
 
 ICON_TILE = 0x31
 ICONS = ["HP", "MP", "LV", "XP", "ST", "IN", "DF", "NX"]
@@ -277,9 +280,9 @@ def _routines(a: Asm, g: Gate):
     _progressive(a)
     from .drops import MINI_MP, SMALL_HEART_HP, FAIRY_HP, FAIRY_MP
     # ---- SYNC: the hearts mirror from HP / max HP
-    # (owner 2026-12-21) after the mirror, LOWHP: 1 when HP x 20 <= max HP (max HP less HP twenty times, never below
-    # zero), else 0
-    a.label("sync").abs(0x20, "sy_0").abs(0xAD, MHL).abs(0x8D, NUML).abs(0xAD, MHH).abs(0x8D, NUMH).b(0xA2, 20)
+    # (owner 2026-12-21) after the mirror, LOWHP: 1 when HP x 10 <= max HP (max HP less HP ten times, never below
+    # zero), else 0 (0.284, owner 2027-01-01: 10%, was 20 - 5%; the HUD's numbers red then too)
+    a.label("sync").abs(0x20, "sy_0").abs(0xAD, MHL).abs(0x8D, NUML).abs(0xAD, MHH).abs(0x8D, NUMH).b(0xA2, 10)
     a.label("sy_lw").abs(0xAD, NUML).b(0x38).abs(0xED, HPL).abs(0x8D, NUML).abs(0xAD, NUMH).abs(0xED, HPH)
     a.abs(0x8D, NUMH).br(0x90, "sy_hi").b(0xCA).br(0xD0, "sy_lw").b(0xA9, 0x01).abs(0x8D, LOWHP).b(0x60)
     a.label("sy_hi").b(0xA9, 0x00).abs(0x8D, LOWHP).b(0x60)
@@ -952,7 +955,15 @@ def _routines(a: Asm, g: Gate):
     a.label("dw_cc")
     counter.draw(a, BUF, TMP, TMP2)                     # (owner 2026-12-14) the others: the item counter, the level's name
     a.label("dw_nc")
-    a.b(0xA9, 0xFF).abs(0x9D, BUF).b(0x60)
+    # (0.284, owner 2027-01-01) the stats' numbers white, red at 10% of max HP or less (LOWHP): every 4th call the
+    # status bar's palette 1 colour 1 ($3F05, the numbers' colour; hooks: the levels' palettes 1 white - the labels
+    # colour 3, white) queued after our records, while the buffer has room
+    a.abs(0xAD, REF).b(0x29, 0x03).br(0xD0, "pal_n").b(0xE0, 0x3A).br(0xB0, "pal_n")
+    a.b(0xA9, 0x3F).abs(0x9D, BUF).b(0xE8, 0xA9, 0x05).abs(0x9D, BUF).b(0xE8, 0xA9, 0x01).abs(0x9D, BUF).b(0xE8)
+    a.abs(0xAD, LOWHP).br(0xF0, "pal_w").b(0xA9, PAL_RED).br(0xD0, "pal_s")
+    a.label("pal_w").b(0xA9, PAL_WHITE)
+    a.label("pal_s").abs(0x9D, BUF).b(0xE8)
+    a.label("pal_n").b(0xA9, 0xFF).abs(0x9D, BUF).b(0x60)
     a.label("ppulo").b(*[p & 0xFF for p in ROW_PPU])
     # RSIG (A the row): A its signature - its numbers mixed (row 3: DEF as shown, the roar); X, Y used
     a.label("rsig").b(0xA8).br(0xD0, "rs1").abs(0xAD, HPL).b(0x18).abs(0x6D, HPH).b(0x2A).abs(0x6D, MHL).b(0x2A)
@@ -1138,6 +1149,15 @@ def hooks(rom: bytearray, g: Gate) -> None:
     c, old = at(6, "6215120f0e62", "stats: -LIFE-")
     R.patch(rom, 6, c, old, b"\x24" * 6, "stats: -LIFE-")
     # the icons
+    # (0.284, owner 2027-01-01) every level's palette 1 (the status bar's stats) white / red / white: the numbers
+    # (colour 1) white, the labels and slash (colour 3) white; DRAW turns colour 1 red at 10% of max HP or less
+    pals = bytes.fromhex("0f300012") + HUD_PAL1_OLD
+    at, n = rom.find(pals), 0
+    while at >= 0:
+        rom[at + 4:at + 8] = HUD_PAL1
+        n += 1
+        at = rom.find(pals, at + 1)
+    assert n >= 10, f"stats: the levels' status bar palettes ({n})"
     for k, t in enumerate(icon_tiles()):
         o = COMMON_BG + 16 * (ICON_TILE + k)
         assert all(x == 0 for x in rom[o:o + 16]), f"stats: tile {ICON_TILE + k:#x} not blank"
