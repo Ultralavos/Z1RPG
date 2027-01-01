@@ -7,7 +7,7 @@ number at GATE + 2 (z1rpg.gate's block: LDA #bank); with bank 4 in, JMP to the r
 instructions that the JSR replaced (nothing the new code does matters there).
 
   fixed2 ($FFC0): B4 (Z set: bank 4 in), BD (a boomerang's hit: LDA #0 / STA $07), CD (0.145: a flame's or bomb's hit - JSR $7C16: CDMG first)
-  fixed1 ($FF42): DH (a monster hurt: LDA $0485,X / CMP $07)
+  fixed1 ($FF43): DH (a monster hurt: LDA $0485,X / CMP $07 - that part in fixed5 ($EB2A): 0.283, fixed1 one byte shorter)
 """
 from . import space, rom as R
 from .asm import Asm
@@ -25,9 +25,12 @@ def stubs(rom: bytearray, bdmg: int, cdmg: int, dh: int) -> dict:
     a.label("cdo").abs(0x4C, 0x7C16)
     code = a.final()
     assert space.alloc(rom, "fixed2", code) == a.org
+    f = Asm(space.next_free(rom, "fixed5"))
+    f.label("f").abs(0xBD, 0x0485).b(0xC5, 0x07, 0x60)
+    assert space.alloc(rom, "fixed5", f.final()) == f.org
     b = Asm(space.next_free(rom, "fixed1"))
-    b.label("dh").abs(0x20, a.labels["b4"]).br(0xD0, "f").abs(0x4C, dh)
-    b.label("f").abs(0xBD, 0x0485).b(0xC5, 0x07, 0x60)
+    b.label("dh").abs(0x20, a.labels["b4"]).br(0xF0, "dj").abs(0x4C, f.labels["f"])
+    b.label("dj").abs(0x4C, dh)
     code = b.final()
     assert space.alloc(rom, "fixed1", code) == b.org
     return {"bd": a.labels["bd"], "cd": a.labels["cd"], "dh": b.labels["dh"]}

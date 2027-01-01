@@ -10,7 +10,7 @@ used); a region belongs to one purpose, and nothing is placed anywhere else.
   bank 2 $B100-$BF2E (3631 bytes)  "bank2": the file menus' and the save's code (z1rpg.save)
   bank 4 $B480-$BEFF (2688 bytes)  "bank4": code run with bank 4 in (z1rpg.enemies' health at a spawn)
   bank 6 $AE00-$BF2E (4399 bytes)  "bank6": code run with bank 6 in (the level loads)
-  bank 7 $FF42-$FF4F, $FFC0-$FFEA, $ED94-$ED9F, $FAE4-$FAEF  "fixed1", "fixed2": the fixed bank's (z1rpg.banksafe: bank-safe stubs)
+  bank 7 $FF43-$FF4F, $FFC0-$FFEA, $ED94-$ED9F, $FAE4-$FAEF, $EB2A-$EB2F  "fixed1", "fixed2": the fixed bank's (z1rpg.banksafe: bank-safe stubs)
   banks 8-14 $8000-$BF4F           the 256 KB build's new banks (z1rpg.rom; bank 8: the gate's routines)
 """
 from . import rom as R
@@ -34,10 +34,13 @@ REGIONS = {
     "bank4e": (4, 0xAFBA, 0xAFF5),
     "bank4f": (4, 0xB46F, 0xB480),
     "bank6": (6, 0xAE00, 0xBF2F),       # (bank 6's free run past what the builds write: code run with bank 6 in)
-    "fixed1": (7, 0xFF42, 0xFF50),      # (the fixed bank's free runs: z1rpg.banksafe's stubs)
+    "fixed1": (7, 0xFF43, 0xFF50),      # (the fixed bank's free runs: z1rpg.banksafe's stubs. 0.283, owner 2026-12-31
+                                        #  bug: leaving the lake's screen after the recorder drained it froze the game -
+                                        #  $FF42 is the $FF of the drain's JMP $FF0A, not free)
     "fixed2": (7, 0xFFC0, 0xFFEB),
     "fixed3": (7, 0xED94, 0xEDA0),      # (padding between routines in both PRGs)
     "fixed4": (7, 0xFAE4, 0xFAF0),
+    "fixed5": (7, 0xEB2A, 0xEB30),      # (0.283: past a JMP $A121, both PRGs - z1rpg.banksafe's DH tail)
     **{f"bank{b}": (b, 0x8000, 0xBF50) for b in range(8, 15)},
 }
 _next = {}
