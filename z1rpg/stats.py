@@ -193,7 +193,7 @@ ROW_PPU = (0x2056, 0x2076, 0x2096, 0x20B6, 0x20D6)
 BUF = 0x0302
 BUF_AT = 0x12                           # our rows after the counts' records
 PAL_WHITE, PAL_RED = 0x30, 0x16         # (0.284, owner 2027-01-01) the HUD numbers' colours (palette 1 colour 1)
-HUD_PAL1_OLD, HUD_PAL1 = bytes.fromhex("0f162736"), bytes.fromhex("0f301630")   # the status bar's palette 1: white, red, white
+HUD_PAL1_OLD, HUD_PAL1 = bytes.fromhex("0f162736"), bytes.fromhex("0f302730")   # the status bar's palette 1: white, orange (the rupee and key icons), white (the labels; the rupee's highlight, was pale pink)
 
 ICON_TILE = 0x31
 ICONS = ["HP", "MP", "LV", "XP", "ST", "IN", "DF", "NX"]
