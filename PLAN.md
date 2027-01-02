@@ -123,6 +123,13 @@ Base game first, randomizer later. Each step is playable on its own and checked 
   the patched game out. The Python build runs there as it does here; the seed decides every random part (so far:
   the starting HP, 1-16).
 
+## Queued for the week 2 update (owner 2027-01-01; main stays on 0.283 until week 1 is done)
+- The HUD colours (0.284T, on gambit-test): the stats white, the numbers red and the low-health beep at 10% of max
+  HP or less - if the owner likes it after week 1.
+- The enchanter woman: no quest items (broom, necklace, pineapple, hibiscus, lens) - they're very boring to enchant
+  compared to the rest. z1rpg.upgrade: drop "quest" from KINDS (QUESTS, QUEST_PALS, UPG_Q and NEEDED then unused),
+  so she picks from the other nine.
+
 ## Later
 - The Gambitomizer's enemies and relics (not yet).
 - A randomizer: dungeon shapes, entrances, shrines, items.
